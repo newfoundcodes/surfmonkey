@@ -1,0 +1,589 @@
+package browser
+
+import (
+	"context"
+	"encoding/json"
+	"math"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/chromedp/cdproto/cdp"
+	"github.com/chromedp/cdproto/dom"
+	"github.com/chromedp/cdproto/emulation"
+	cdpio "github.com/chromedp/cdproto/io"
+	"github.com/chromedp/cdproto/page"
+	"github.com/chromedp/chromedp"
+)
+
+// Capture is binary output with metadata.
+type Capture struct {
+	Data        []byte `json:"-"`
+	ContentType string `json:"contentType" doc:"MIME type of the data."`
+	Extension   string `json:"extension" doc:"Suggested file extension."`
+	Width       int    `json:"width,omitempty" doc:"Image width in pixels."`
+	Height      int    `json:"height,omitempty" doc:"Image height in pixels."`
+	Size        int    `json:"size" doc:"Size in bytes."`
+	DurationMs  int64  `json:"durationMs" doc:"Capture time."`
+	URL         string `json:"url,omitempty" doc:"Page URL at capture time."`
+	Title       string `json:"title,omitempty" doc:"Page title at capture time."`
+}
+
+// normaliseScreenshotOptions validates and fills defaults.
+func (p *Page) normaliseScreenshotOptions(o *ScreenshotOptions) error {
+	switch strings.ToLower(o.Format) {
+	case "", "png":
+		o.Format = "png"
+	case "jpeg", "jpg":
+		o.Format = "jpeg"
+	case "webp":
+		o.Format = "webp"
+	default:
+		return NewError(CodeInvalidArgument, "unsupported image format %q", o.Format)
+	}
+	if o.Quality < 0 || o.Quality > 100 {
+		return NewError(CodeInvalidArgument, "quality must be between 0 and 100")
+	}
+	if o.Quality == 0 && o.Format != "png" {
+		o.Quality = 80
+	}
+	if o.Scale < 0 || o.Scale > 8 {
+		return NewError(CodeInvalidArgument, "scale must be between 0 and 8")
+	}
+	if o.Clip != nil && (o.Clip.Width <= 0 || o.Clip.Height <= 0) {
+		return NewError(CodeInvalidArgument, "clip width and height must be positive")
+	}
+	if o.ScrollDelayMs < 0 || o.ScrollDelayMs > 5000 {
+		return NewError(CodeInvalidArgument, "scrollDelayMs must be between 0 and 5000")
+	}
+	if max := p.engine.limits.MaxWaitTimeout.Std(); o.DelayMs < 0 || time.Duration(o.DelayMs)*time.Millisecond > max {
+		return NewError(CodeInvalidArgument, "delayMs must be between 0 and %d", max.Milliseconds())
+	}
+	switch strings.ToLower(o.Encoding) {
+	case "", "binary":
+		o.Encoding = "binary"
+	case "base64":
+		o.Encoding = "base64"
+	case "json":
+		o.Encoding = "json"
+	default:
+		return NewError(CodeInvalidArgument, "encoding must be binary, base64 or json")
+	}
+	return nil
+}
+
+// Screenshot captures an image of the page.
+func (p *Page) Screenshot(ctx context.Context, o ScreenshotOptions) (*Capture, error) {
+	if err := p.normaliseScreenshotOptions(&o); err != nil {
+		return nil, err
+	}
+	var out *Capture
+	err := p.Do(ctx, 0, func(ctx context.Context) error {
+		var err error
+		out, err = p.screenshot(ctx, o)
+		return err
+	})
+	return out, err
+}
+
+// screenshot performs the capture. Callers hold the page lock.
+func (p *Page) screenshot(ctx context.Context, o ScreenshotOptions) (*Capture, error) {
+	start := time.Now()
+	if err := p.prepareCapture(ctx, o.HideSelectors, o.RemoveSelectors, o.HighlightSelector, o.DisableAnimations, o.WaitForFonts == nil || *o.WaitForFonts); err != nil {
+		return nil, err
+	}
+	if o.ScrollToBottom {
+		if err := p.scrollToBottom(ctx, o.ScrollDelayMs); err != nil {
+			return nil, err
+		}
+	}
+	if o.DelayMs > 0 {
+		if err := sleepCtx(ctx, time.Duration(o.DelayMs)*time.Millisecond); err != nil {
+			return nil, err
+		}
+	}
+
+	params := page.CaptureScreenshotParams{Format: page.CaptureScreenshotFormat(o.Format), FromSurface: ptr(true), OptimizeForSpeed: ptr(o.OptimizeForSpeed)}
+	if o.Format != "png" {
+		params.Quality = ptr(int64(o.Quality))
+	}
+	beyond := o.FullPage || o.Clip != nil || o.Selector != ""
+	if o.CaptureBeyondViewport != nil {
+		beyond = *o.CaptureBeyondViewport
+	}
+	params.CaptureBeyondViewport = ptr(beyond)
+
+	scale := o.Scale
+	if scale == 0 {
+		scale = 1
+	}
+	var clip *page.Viewport
+	switch {
+	case o.Selector != "":
+		rect, err := p.elementRect(ctx, o.Selector, true)
+		if err != nil {
+			return nil, err
+		}
+		if rect.Width == 0 || rect.Height == 0 {
+			return nil, NewError(CodeElementNotFound, "element %q has no visible box", o.Selector)
+		}
+		clip = &page.Viewport{X: rect.X, Y: rect.Y, Width: math.Ceil(rect.Width), Height: math.Ceil(rect.Height), Scale: scale}
+	case o.Clip != nil:
+		clip = &page.Viewport{X: o.Clip.X, Y: o.Clip.Y, Width: o.Clip.Width, Height: o.Clip.Height, Scale: scale}
+		if o.Clip.Scale > 0 {
+			clip.Scale = o.Clip.Scale
+		}
+	case o.FullPage:
+		metrics, err := call(ctx, p, page.GetLayoutMetrics, cdp.Empty{})
+		if err != nil {
+			return nil, WrapError(CodeProtocol, err, "layout metrics")
+		}
+		size := metrics.CSSContentSize
+		if size == nil {
+			return nil, NewError(CodeInternal, "layout metrics unavailable")
+		}
+		w, h := math.Ceil(size.Width), math.Ceil(size.Height)
+		if lim := float64(p.engine.limits.MaxViewportHeight); h > lim {
+			h = lim
+		}
+		if lim := float64(p.engine.limits.MaxViewportWidth); w > lim {
+			w = lim
+		}
+		if w == 0 || h == 0 {
+			vp := p.Viewport()
+			w, h = float64(vp.Width), float64(vp.Height)
+		}
+		clip = &page.Viewport{X: 0, Y: 0, Width: w, Height: h, Scale: scale}
+	default:
+		if scale != 1 {
+			vp := p.Viewport()
+			clip = &page.Viewport{X: 0, Y: 0, Width: float64(vp.Width), Height: float64(vp.Height), Scale: scale}
+		}
+	}
+	if clip != nil {
+		if clip.Width*clip.Scale > 16384 || clip.Height*clip.Scale > 16384 {
+			return nil, NewError(CodeInvalidArgument, "resulting image would exceed 16384 pixels in one dimension; reduce scale or viewport")
+		}
+		params.Clip = clip
+	}
+
+	if o.OmitBackground {
+		if _, err := call(ctx, p, emulation.SetDefaultBackgroundColorOverride, emulation.SetDefaultBackgroundColorOverrideParams{Color: &cdp.RGBA{R: 0, G: 0, B: 0, A: 0}}); err == nil {
+			defer func() {
+				_, _ = call(ctx, p, emulation.SetDefaultBackgroundColorOverride, emulation.SetDefaultBackgroundColorOverrideParams{})
+			}()
+		}
+	}
+
+	res, err := call(ctx, p, page.CaptureScreenshot, params)
+	if err != nil {
+		return nil, WrapError(CodeInternal, err, "capture screenshot")
+	}
+	p.engine.Stats.Screenshots.Add(1)
+	p.engine.Stats.BytesCaptured.Add(int64(len(res.Data)))
+	out := &Capture{Data: res.Data, ContentType: "image/" + o.Format, Extension: o.Format, Size: len(res.Data), DurationMs: time.Since(start).Milliseconds()}
+	if o.Format == "jpeg" {
+		out.Extension = "jpg"
+	}
+	out.Width, out.Height = imageSize(res.Data)
+	out.URL, out.Title = p.urlAndTitle()
+	return out, nil
+}
+
+func (p *Page) urlAndTitle() (string, string) {
+	p.evMu.Lock()
+	defer p.evMu.Unlock()
+	return p.url, p.title
+}
+
+// prepareCapture hides/removes elements and waits for fonts.
+func (p *Page) prepareCapture(ctx context.Context, hide, remove []string, highlight string, disableAnimations, waitFonts bool) error {
+	if len(hide) > 0 {
+		if _, err := p.callJS(ctx, jsHide, map[string]any{"selectors": hide, "mode": "hide"}); err != nil {
+			return err
+		}
+	}
+	if len(remove) > 0 {
+		if _, err := p.callJS(ctx, jsHide, map[string]any{"selectors": remove, "mode": "remove"}); err != nil {
+			return err
+		}
+	}
+	if highlight != "" {
+		if _, err := p.callJS(ctx, jsHide, map[string]any{"selectors": []string{highlight}, "mode": "highlight"}); err != nil {
+			return err
+		}
+	}
+	if disableAnimations {
+		if _, err := p.callJS(ctx, jsDisableAnimations, nil); err != nil {
+			return err
+		}
+	}
+	if waitFonts {
+		fctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		_ = chromedp.Do(fctx, chromedp.Evaluate[chromedp.Void](`document.fonts ? document.fonts.ready : Promise.resolve()`, chromedp.EvalAwaitPromise))
+		cancel()
+	}
+	return nil
+}
+
+// scrollToBottom scrolls through the page to trigger lazy loading.
+func (p *Page) scrollToBottom(ctx context.Context, delayMs int) error {
+	if delayMs <= 0 {
+		delayMs = 100
+	}
+	_, err := p.callJS(ctx, jsScrollToBottom, map[string]any{"delayMs": delayMs, "maxSteps": p.engine.limits.MaxScrollSteps})
+	return err
+}
+
+// ScrollToBottom scrolls through the page with exclusive access.
+func (p *Page) ScrollToBottom(ctx context.Context, delayMs int) error {
+	return p.Do(ctx, 0, func(ctx context.Context) error { return p.scrollToBottom(ctx, delayMs) })
+}
+
+type elementRect struct {
+	X, Y, Width, Height float64
+	ViewportX           float64 `json:"viewportX"`
+	ViewportY           float64 `json:"viewportY"`
+	Visible             bool
+}
+
+// elementRect returns the document coordinates of the first match.
+func (p *Page) elementRect(ctx context.Context, selector string, scroll bool) (*elementRect, error) {
+	raw, err := p.callJS(ctx, jsElementRect, map[string]any{"selector": selector, "scrollIntoView": scroll})
+	if err != nil {
+		return nil, err
+	}
+	if string(raw) == "null" {
+		return nil, NewError(CodeElementNotFound, "no element matches %q", selector)
+	}
+	var r struct {
+		X, Y, Width, Height float64
+		ViewportX           float64 `json:"viewportX"`
+		ViewportY           float64 `json:"viewportY"`
+		Visible             bool
+	}
+	if err := json.Unmarshal(raw, &r); err != nil {
+		return nil, WrapError(CodeInternal, err, "decode element rect")
+	}
+	return &elementRect{X: r.X, Y: r.Y, Width: r.Width, Height: r.Height, ViewportX: r.ViewportX, ViewportY: r.ViewportY, Visible: r.Visible}, nil
+}
+
+// imageSize decodes the dimensions of png, jpeg and webp data cheaply.
+func imageSize(data []byte) (int, int) {
+	n := len(data)
+	switch {
+	case n > 24 && string(data[1:4]) == "PNG":
+		return int(beUint32(data[16:20])), int(beUint32(data[20:24]))
+	case n > 30 && string(data[0:4]) == "RIFF" && string(data[8:12]) == "WEBP":
+		switch string(data[12:16]) {
+		case "VP8 ":
+			if n > 30 {
+				return int(data[26]) | int(data[27]&0x3f)<<8, int(data[28]) | int(data[29]&0x3f)<<8
+			}
+		case "VP8L":
+			if n > 25 {
+				b := data[21:25]
+				w := 1 + (int(b[0]) | int(b[1]&0x3f)<<8)
+				h := 1 + (int(b[1]>>6) | int(b[2])<<2 | int(b[3]&0x0f)<<10)
+				return w, h
+			}
+		case "VP8X":
+			if n > 30 {
+				w := 1 + (int(data[24]) | int(data[25])<<8 | int(data[26])<<16)
+				h := 1 + (int(data[27]) | int(data[28])<<8 | int(data[29])<<16)
+				return w, h
+			}
+		}
+	case n > 4 && data[0] == 0xFF && data[1] == 0xD8:
+		i := 2
+		for i+9 < n {
+			if data[i] != 0xFF {
+				i++
+				continue
+			}
+			marker := data[i+1]
+			if marker == 0xD8 || marker == 0x01 || (marker >= 0xD0 && marker <= 0xD7) {
+				i += 2
+				continue
+			}
+			segLen := int(data[i+2])<<8 | int(data[i+3])
+			if (marker >= 0xC0 && marker <= 0xC3) || (marker >= 0xC5 && marker <= 0xC7) || (marker >= 0xC9 && marker <= 0xCB) || (marker >= 0xCD && marker <= 0xCF) {
+				h := int(data[i+5])<<8 | int(data[i+6])
+				w := int(data[i+7])<<8 | int(data[i+8])
+				return w, h
+			}
+			i += 2 + segLen
+		}
+	}
+	return 0, 0
+}
+
+func beUint32(b []byte) uint32 {
+	return uint32(b[0])<<24 | uint32(b[1])<<16 | uint32(b[2])<<8 | uint32(b[3])
+}
+
+// paper sizes in inches.
+var paperSizes = map[string][2]float64{
+	"letter": {8.5, 11}, "legal": {8.5, 14}, "tabloid": {11, 17}, "ledger": {17, 11},
+	"a0": {33.1, 46.8}, "a1": {23.4, 33.1}, "a2": {16.54, 23.4}, "a3": {11.7, 16.54}, "a4": {8.27, 11.7}, "a5": {5.83, 8.27}, "a6": {4.13, 5.83},
+}
+
+var unitRe = regexp.MustCompile(`^\s*([0-9]*\.?[0-9]+)\s*(in|cm|mm|px|pt)?\s*$`)
+
+// parseLength converts "10mm" style lengths to inches.
+func parseLength(s string) (float64, error) {
+	if strings.TrimSpace(s) == "" {
+		return 0, nil
+	}
+	m := unitRe.FindStringSubmatch(s)
+	if m == nil {
+		return 0, NewError(CodeInvalidArgument, "invalid length %q (use in, cm, mm, px or pt)", s)
+	}
+	v, err := strconv.ParseFloat(m[1], 64)
+	if err != nil {
+		return 0, NewError(CodeInvalidArgument, "invalid length %q", s)
+	}
+	switch m[2] {
+	case "", "in":
+		return v, nil
+	case "cm":
+		return v / 2.54, nil
+	case "mm":
+		return v / 25.4, nil
+	case "px":
+		return v / 96, nil
+	case "pt":
+		return v / 72, nil
+	}
+	return v, nil
+}
+
+// PDF prints the page.
+func (p *Page) PDF(ctx context.Context, o PDFOptions) (*Capture, error) {
+	params, err := pdfParams(o)
+	if err != nil {
+		return nil, err
+	}
+	switch strings.ToLower(o.Encoding) {
+	case "", "binary", "base64", "json":
+	default:
+		return nil, NewError(CodeInvalidArgument, "encoding must be binary, base64 or json")
+	}
+	var out *Capture
+	err = p.Do(ctx, 0, func(ctx context.Context) error {
+		start := time.Now()
+		if o.EmulateMedia != "" {
+			if _, err := call(ctx, p, emulation.SetEmulatedMedia, emulation.SetEmulatedMediaParams{Media: o.EmulateMedia}); err != nil {
+				return WrapError(CodeInvalidArgument, err, "emulate media")
+			}
+		}
+		if o.DelayMs > 0 {
+			if err := sleepCtx(ctx, time.Duration(o.DelayMs)*time.Millisecond); err != nil {
+				return err
+			}
+		}
+		res, err := call(ctx, p, page.PrintToPDF, params)
+		if err != nil {
+			return WrapError(CodeInternal, err, "print to pdf")
+		}
+		data := res.Data
+		if len(data) == 0 && res.Stream != "" {
+			data, err = p.readStream(ctx, res.Stream)
+			if err != nil {
+				return err
+			}
+		}
+		p.engine.Stats.PDFs.Add(1)
+		p.engine.Stats.BytesCaptured.Add(int64(len(data)))
+		out = &Capture{Data: data, ContentType: "application/pdf", Extension: "pdf", Size: len(data), DurationMs: time.Since(start).Milliseconds()}
+		out.URL, out.Title = p.urlAndTitle()
+		return nil
+	})
+	return out, err
+}
+
+// pdfParams converts options into protocol parameters.
+func pdfParams(o PDFOptions) (page.PrintToPDFParams, error) {
+	params := page.PrintToPDFParams{
+		Landscape:               ptr(o.Landscape),
+		DisplayHeaderFooter:     ptr(o.DisplayHeaderFooter || o.HeaderTemplate != "" || o.FooterTemplate != ""),
+		PrintBackground:         ptr(o.PrintBackground == nil || *o.PrintBackground),
+		PreferCSSPageSize:       ptr(o.PreferCSSPageSize),
+		GenerateTaggedPDF:       ptr(o.Tagged),
+		GenerateDocumentOutline: ptr(o.Outline),
+	}
+	if o.Scale != 0 {
+		if o.Scale < 0.1 || o.Scale > 2 {
+			return params, NewError(CodeInvalidArgument, "scale must be between 0.1 and 2")
+		}
+		params.Scale = o.Scale
+	}
+	if o.Format != "" {
+		size, ok := paperSizes[strings.ToLower(o.Format)]
+		if !ok {
+			return params, NewError(CodeInvalidArgument, "unknown paper format %q", o.Format)
+		}
+		params.PaperWidth, params.PaperHeight = size[0], size[1]
+	}
+	var err error
+	setLen := func(dst **float64, s string) {
+		if err != nil || s == "" {
+			return
+		}
+		var v float64
+		v, err = parseLength(s)
+		if err == nil {
+			*dst = ptr(v)
+		}
+	}
+	if o.Width != "" {
+		if params.PaperWidth, err = parseLength(o.Width); err != nil {
+			return params, err
+		}
+	}
+	if o.Height != "" {
+		if params.PaperHeight, err = parseLength(o.Height); err != nil {
+			return params, err
+		}
+	}
+	if o.Margin != "" {
+		setLen(&params.MarginTop, o.Margin)
+		setLen(&params.MarginBottom, o.Margin)
+		setLen(&params.MarginLeft, o.Margin)
+		setLen(&params.MarginRight, o.Margin)
+	}
+	setLen(&params.MarginTop, o.MarginTop)
+	setLen(&params.MarginBottom, o.MarginBottom)
+	setLen(&params.MarginLeft, o.MarginLeft)
+	setLen(&params.MarginRight, o.MarginRight)
+	if err != nil {
+		return params, err
+	}
+	if o.PageRanges != "" {
+		if !regexp.MustCompile(`^[0-9,\s-]+$`).MatchString(o.PageRanges) {
+			return params, NewError(CodeInvalidArgument, "pageRanges must look like 1-5, 8, 11-13")
+		}
+		params.PageRanges = o.PageRanges
+	}
+	if *params.DisplayHeaderFooter {
+		params.HeaderTemplate = o.HeaderTemplate
+		params.FooterTemplate = o.FooterTemplate
+		if params.HeaderTemplate == "" {
+			params.HeaderTemplate = "<span></span>"
+		}
+		if params.FooterTemplate == "" {
+			params.FooterTemplate = "<span></span>"
+		}
+	}
+	return params, nil
+}
+
+// Content returns the serialized HTML of the document.
+func (p *Page) Content(ctx context.Context, selector string) (string, error) {
+	var out string
+	err := p.Do(ctx, 0, func(ctx context.Context) error {
+		if selector != "" {
+			html, err := chromedp.Run(ctx, chromedp.OuterHTML(chromedp.CSS(selector), chromedp.NodeReady))
+			if err != nil {
+				return AsError(err)
+			}
+			out = html
+			return nil
+		}
+		root, err := p.documentNodeID(ctx)
+		if err != nil {
+			return err
+		}
+		res, err := call(ctx, p, dom.GetOuterHTML, dom.GetOuterHTMLParams{NodeID: root})
+		if err != nil {
+			return WrapError(CodeProtocol, err, "get document html")
+		}
+		out = res.OuterHTML
+		return nil
+	})
+	return out, err
+}
+
+// Text returns the visible text of the document or an element.
+func (p *Page) Text(ctx context.Context, selector string, textContent bool) (string, error) {
+	var out string
+	err := p.Do(ctx, 0, func(ctx context.Context) error {
+		return p.callJSInto(ctx, jsText, map[string]any{"selector": selector, "textContent": textContent}, &out)
+	})
+	return out, err
+}
+
+// Title returns the document title.
+func (p *Page) Title(ctx context.Context) (string, error) {
+	var out string
+	err := p.Do(ctx, 0, func(ctx context.Context) error {
+		t, err := chromedp.Run(ctx, chromedp.Title())
+		if err != nil {
+			return AsError(err)
+		}
+		out = t
+		return nil
+	})
+	return out, err
+}
+
+// MHTML captures the page as an MHTML archive.
+func (p *Page) MHTML(ctx context.Context) (*Capture, error) {
+	var out *Capture
+	err := p.Do(ctx, 0, func(ctx context.Context) error {
+		start := time.Now()
+		res, err := call(ctx, p, page.CaptureSnapshot, page.CaptureSnapshotParams{Format: page.CaptureSnapshotFormatMhtml})
+		if err != nil {
+			return WrapError(CodeInternal, err, "capture mhtml")
+		}
+		out = &Capture{Data: []byte(res.Data), ContentType: "multipart/related", Extension: "mhtml", Size: len(res.Data), DurationMs: time.Since(start).Milliseconds()}
+		out.URL, out.Title = p.urlAndTitle()
+		return nil
+	})
+	return out, err
+}
+
+// Info returns a summary of the current document.
+func (p *Page) Info(ctx context.Context) (*PageInfo, error) {
+	var out PageInfo
+	err := p.Do(ctx, 0, func(ctx context.Context) error {
+		if err := p.callJSInto(ctx, jsPageInfo, nil, &out); err != nil {
+			return err
+		}
+		p.evMu.Lock()
+		p.title = out.Title
+		if out.URL != "" {
+			p.url = out.URL
+		}
+		p.evMu.Unlock()
+		return nil
+	})
+	return &out, err
+}
+
+// readStream reads an IO stream handle fully.
+func (p *Page) readStream(ctx context.Context, handle cdpio.StreamHandle) ([]byte, error) {
+	var buf []byte
+	for {
+		res, err := call(ctx, p, cdpio.Read, cdpio.ReadParams{Handle: handle})
+		if err != nil {
+			return nil, WrapError(CodeProtocol, err, "read stream")
+		}
+		buf = append(buf, res.Data...)
+		if res.EOF {
+			break
+		}
+	}
+	_, _ = call(ctx, p, cdpio.Close, cdpio.CloseParams{Handle: handle})
+	return buf, nil
+}
+
+func sleepCtx(ctx context.Context, d time.Duration) error {
+	select {
+	case <-time.After(d):
+		return nil
+	case <-ctx.Done():
+		return waitErr(ctx, "delay")
+	}
+}
