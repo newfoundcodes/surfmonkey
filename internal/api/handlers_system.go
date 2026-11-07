@@ -1,0 +1,316 @@
+package api
+
+import (
+	"fmt"
+	"net/http"
+	"runtime"
+	"strings"
+	"time"
+
+	"github.com/newfoundcodes/surfmonkey/internal/browser"
+	"github.com/newfoundcodes/surfmonkey/internal/config"
+	"github.com/newfoundcodes/surfmonkey/internal/jobs"
+	"github.com/newfoundcodes/surfmonkey/internal/openapi"
+	"github.com/newfoundcodes/surfmonkey/internal/version"
+)
+
+// HealthResponse is returned by the health endpoints.
+type HealthResponse struct {
+	Status        string            `json:"status" doc:"ok or degraded." example:"ok"`
+	Version       string            `json:"version" doc:"Server version."`
+	UptimeSeconds float64           `json:"uptimeSeconds" doc:"Seconds since start."`
+	Browser       BrowserHealth     `json:"browser" doc:"Browser pool state."`
+	Sessions      int               `json:"sessions" doc:"Live sessions."`
+	Slots         SlotHealth        `json:"slots" doc:"Browser slot usage."`
+	Checks        map[string]string `json:"checks" doc:"Individual check results."`
+	Time          time.Time         `json:"time" doc:"Server time."`
+}
+
+// BrowserHealth summarises the pool.
+type BrowserHealth struct {
+	Healthy   bool   `json:"healthy" doc:"At least one browser process answers."`
+	Instances int    `json:"instances" doc:"Configured processes."`
+	Alive     int    `json:"alive" doc:"Processes alive."`
+	Product   string `json:"product,omitempty" doc:"Browser product string."`
+	Protocol  string `json:"protocolVersion,omitempty" doc:"DevTools protocol version."`
+	OpenPages int64  `json:"openPages" doc:"Open pages."`
+}
+
+// SlotHealth reports browser slot usage.
+type SlotHealth struct {
+	Used  int `json:"used" doc:"Slots in use."`
+	Total int `json:"total" doc:"Total slots."`
+}
+
+// SystemInfo describes the running server.
+type SystemInfo struct {
+	Version    version.Info           `json:"version" doc:"Build information."`
+	StartedAt  time.Time              `json:"startedAt" doc:"Start time."`
+	Uptime     string                 `json:"uptime" doc:"Human readable uptime."`
+	Hostname   string                 `json:"hostname,omitempty" doc:"Server host name."`
+	GoRoutines int                    `json:"goroutines" doc:"Active goroutines."`
+	Memory     MemoryInfo             `json:"memory" doc:"Go runtime memory."`
+	Browser    BrowserHealth          `json:"browser" doc:"Browser pool state."`
+	Executable string                 `json:"browserExecutable,omitempty" doc:"Resolved browser binary."`
+	Instances  []browser.InstanceInfo `json:"instances" doc:"Browser processes."`
+	Auth       bool                   `json:"authRequired" doc:"API keys are required."`
+	Operations int                    `json:"operations" doc:"Number of API operations."`
+	Features   Capabilities           `json:"capabilities" doc:"Enabled features."`
+}
+
+// MemoryInfo is a subset of runtime.MemStats.
+type MemoryInfo struct {
+	AllocBytes  uint64 `json:"allocBytes" doc:"Live heap bytes."`
+	SysBytes    uint64 `json:"sysBytes" doc:"Bytes obtained from the OS."`
+	NumGC       uint32 `json:"numGc" doc:"Completed GC cycles."`
+	HeapObjects uint64 `json:"heapObjects" doc:"Live heap objects."`
+}
+
+// Capabilities lists optional features.
+type Capabilities struct {
+	Jobs            bool     `json:"jobs" doc:"Asynchronous jobs API."`
+	Evaluate        bool     `json:"evaluate" doc:"Client supplied JavaScript."`
+	RawCDP          bool     `json:"rawCdp" doc:"Raw DevTools protocol passthrough."`
+	Admin           bool     `json:"admin" doc:"Admin endpoints."`
+	Metrics         bool     `json:"metrics" doc:"Prometheus metrics."`
+	Docs            bool     `json:"docs" doc:"Interactive documentation."`
+	SSE             bool     `json:"events" doc:"Server-Sent Events."`
+	FileURLs        bool     `json:"fileUrls" doc:"file:// navigation."`
+	DataURLs        bool     `json:"dataUrls" doc:"data: navigation."`
+	PrivateNetworks bool     `json:"privateNetworks" doc:"Navigation to private networks."`
+	Formats         []string `json:"imageFormats" doc:"Screenshot formats."`
+	WaitUntil       []string `json:"waitUntil" doc:"Supported navigation wait strategies."`
+	Actions         []string `json:"actions" doc:"Supported automation step types."`
+	JobTypes        []string `json:"jobTypes" doc:"Supported job types."`
+}
+
+// StatsResponse bundles runtime counters.
+type StatsResponse struct {
+	Engine   browser.StatsSnapshot `json:"engine" doc:"Browser engine counters."`
+	Sessions int                   `json:"sessions" doc:"Live sessions."`
+	Slots    SlotHealth            `json:"slots" doc:"Browser slot usage."`
+	Jobs     *jobs.Stats           `json:"jobs,omitempty" doc:"Job queue counters."`
+	Uptime   float64               `json:"uptimeSeconds" doc:"Seconds since start."`
+}
+
+// LimitsResponse exposes the configured limits.
+type LimitsResponse struct {
+	Limits                config.LimitsConfig    `json:"limits" doc:"Operation limits."`
+	RequestTimeoutMs      int64                  `json:"requestTimeoutMs" doc:"Default operation timeout."`
+	MaxBodyBytes          int64                  `json:"maxBodyBytes" doc:"Maximum request body."`
+	MaxSessions           int                    `json:"maxSessions" doc:"Maximum sessions."`
+	MaxPagesPerSession    int                    `json:"maxPagesPerSession" doc:"Maximum pages per session."`
+	DefaultSessionTTLMs   int64                  `json:"defaultSessionTtlMs" doc:"Default session TTL."`
+	MaxSessionTTLMs       int64                  `json:"maxSessionTtlMs" doc:"Maximum session TTL."`
+	MaxConcurrentRequests int                    `json:"maxConcurrentRequests" doc:"Browser slots."`
+	RateLimit             config.RateLimitConfig `json:"rateLimit" doc:"Rate limit settings."`
+}
+
+// RootResponse is served at /.
+type RootResponse struct {
+	Name    string            `json:"name" doc:"Product name."`
+	Version string            `json:"version" doc:"Version."`
+	Tagline string            `json:"tagline" doc:"Description."`
+	Links   map[string]string `json:"links" doc:"Useful URLs."`
+}
+
+func (s *Server) registerSystemRoutes(r *Router) {
+	r.Handle("GET", "/", s.handleRoot, openapi.Op{ID: "root", Summary: "Service descriptor", Description: "Returns the service name, version and links to the documentation and OpenAPI document.", Tags: []string{"System"}, NoAuth: true, Responses: []openapi.Resp{{Status: 200, Description: "Service descriptor.", Body: RootResponse{}}}})
+	health := openapi.Op{ID: "health", Summary: "Health check", Description: "Reports whether the browser pool is healthy. Returns 503 when no browser process answers.", Tags: []string{"System"}, NoAuth: true, Responses: []openapi.Resp{{Status: 200, Description: "Healthy.", Body: HealthResponse{}}, {Status: 503, Description: "Degraded; no browser available.", Body: HealthResponse{}}}}
+	r.Handle("GET", "/health", s.handleHealth, health)
+	hz := health
+	hz.ID = "healthz"
+	hz.Summary = "Health check (Kubernetes style)"
+	r.Handle("GET", "/healthz", s.handleHealth, hz)
+	r.Handle("GET", "/readyz", s.handleHealth, openapi.Op{ID: "readyz", Summary: "Readiness probe", Description: "Succeeds once at least one browser process is ready to accept work.", Tags: []string{"System"}, NoAuth: true, Responses: []openapi.Resp{{Status: 200, Description: "Ready.", Body: HealthResponse{}}, {Status: 503, Description: "Not ready.", Body: HealthResponse{}}}})
+	r.Handle("GET", "/livez", s.handleLive, openapi.Op{ID: "livez", Summary: "Liveness probe", Description: "Always succeeds while the process is running.", Tags: []string{"System"}, NoAuth: true, Responses: []openapi.Resp{{Status: 200, Description: "Alive.", Body: OKResult{}}}})
+	r.Handle("GET", "/version", s.handleVersion, openapi.Op{ID: "version", Summary: "Build information", Tags: []string{"System"}, NoAuth: true, Responses: []openapi.Resp{{Status: 200, Description: "Build information.", Body: version.Info{}}}})
+	r.Handle("GET", "/api/v1/ping", func(c *Ctx) error { return c.OK(map[string]any{"pong": true, "time": time.Now().UTC()}) }, openapi.Op{ID: "ping", Summary: "Ping", Description: "Cheap authenticated round trip, useful to validate an API key.", Tags: []string{"System"}, Responses: []openapi.Resp{{Status: 200, Description: "Pong."}}})
+	r.Handle("GET", "/api/v1/system/info", s.handleSystemInfo, openapi.Op{ID: "systemInfo", Summary: "System information", Description: "Runtime, memory, browser processes and enabled capabilities.", Tags: []string{"System"}, Responses: []openapi.Resp{{Status: 200, Description: "System information.", Body: SystemInfo{}}}})
+	r.Handle("GET", "/api/v1/system/stats", s.handleStats, openapi.Op{ID: "systemStats", Summary: "Runtime statistics", Tags: []string{"System"}, Responses: []openapi.Resp{{Status: 200, Description: "Counters.", Body: StatsResponse{}}}})
+	r.Handle("GET", "/api/v1/capabilities", s.handleCapabilities, openapi.Op{ID: "capabilities", Summary: "Enabled capabilities", Description: "Lists optional features and supported values so clients can adapt.", Tags: []string{"System"}, Responses: []openapi.Resp{{Status: 200, Description: "Capabilities.", Body: Capabilities{}}}})
+	r.Handle("GET", "/api/v1/limits", s.handleLimits, openapi.Op{ID: "limits", Summary: "Configured limits", Tags: []string{"System"}, Responses: []openapi.Resp{{Status: 200, Description: "Limits.", Body: LimitsResponse{}}}})
+	r.Handle("GET", "/api/v1/routes", s.handleRoutes, openapi.Op{ID: "routes", Summary: "List routes", Description: "Lists every registered route with its operation id.", Tags: []string{"System"}, Responses: []openapi.Resp{{Status: 200, Description: "Routes.", Body: []Route{}}}})
+	if s.cfg.Docs.OpenAPI {
+		r.Handle("GET", "/openapi.json", s.handleOpenAPIJSON, openapi.Op{ID: "openapiJson", Summary: "OpenAPI document (JSON)", Tags: []string{"System"}, NoAuth: true, Responses: []openapi.Resp{{Status: 200, Description: "OpenAPI 3.1 document.", ContentType: "application/json"}}})
+		r.Handle("GET", "/openapi.yaml", s.handleOpenAPIYAML, openapi.Op{ID: "openapiYaml", Summary: "OpenAPI document (YAML)", Tags: []string{"System"}, NoAuth: true, Responses: []openapi.Resp{{Status: 200, Description: "OpenAPI 3.1 document.", ContentType: "application/yaml"}}})
+	}
+	if s.cfg.Docs.Enabled {
+		r.Handle("GET", "/docs", s.handleDocs, openapi.Op{ID: "docs", Summary: "Interactive API reference", Description: "Serves a browser based API explorer rendering /openapi.json.", Tags: []string{"System"}, NoAuth: true, Responses: []openapi.Resp{{Status: 200, Description: "HTML page.", ContentType: "text/html"}}})
+	}
+	if s.cfg.Metrics.Enabled {
+		r.Handle("GET", s.cfg.Metrics.Path, s.handleMetrics, openapi.Op{ID: "metrics", Summary: "Prometheus metrics", Description: "Exposes request, browser, session and job metrics in Prometheus text format.", Tags: []string{"System"}, NoAuth: !s.cfg.Metrics.RequireAuth, Responses: []openapi.Resp{{Status: 200, Description: "Metrics.", ContentType: "text/plain; version=0.0.4"}}})
+	}
+}
+
+func (s *Server) handleRoot(c *Ctx) error {
+	base := s.PublicURL()
+	links := map[string]string{"health": base + "/health", "version": base + "/version", "api": base + "/api/v1"}
+	if s.cfg.Docs.OpenAPI {
+		links["openapi"] = base + "/openapi.json"
+	}
+	if s.cfg.Docs.Enabled {
+		links["docs"] = base + "/docs"
+	}
+	if s.cfg.Docs.ExternalURL != "" {
+		links["documentation"] = s.cfg.Docs.ExternalURL
+	}
+	return c.OK(RootResponse{Name: "Surfmonkey", Version: version.Version, Tagline: "Headless Chromium as an HTTP API.", Links: links})
+}
+
+func (s *Server) health() HealthResponse {
+	instances := s.engine.Instances()
+	bh := BrowserHealth{Instances: len(instances), Healthy: s.engine.Healthy()}
+	for _, i := range instances {
+		info := i.Info()
+		if info.Healthy {
+			bh.Alive++
+		}
+		bh.OpenPages += info.OpenPages
+	}
+	v := s.engine.Version()
+	bh.Product, bh.Protocol = v.Product, v.ProtocolVersion
+	checks := map[string]string{"browser": "ok", "sessions": "ok", "slots": "ok"}
+	status := "ok"
+	if !bh.Healthy {
+		checks["browser"] = "no healthy browser process"
+		status = "degraded"
+	} else if bh.Alive < bh.Instances {
+		checks["browser"] = fmt.Sprintf("%d of %d processes alive", bh.Alive, bh.Instances)
+		status = "degraded"
+	}
+	if n := s.engine.Sessions.Count(); n >= s.cfg.Sessions.Max {
+		checks["sessions"] = "session limit reached"
+		status = "degraded"
+	}
+	if len(s.slots) >= cap(s.slots) {
+		checks["slots"] = "all browser slots busy"
+	}
+	return HealthResponse{Status: status, Version: version.Version, UptimeSeconds: time.Since(s.started).Seconds(), Browser: bh, Sessions: s.engine.Sessions.Count(), Slots: SlotHealth{Used: len(s.slots), Total: cap(s.slots)}, Checks: checks, Time: time.Now().UTC()}
+}
+
+func (s *Server) handleHealth(c *Ctx) error {
+	h := s.health()
+	if !h.Browser.Healthy {
+		return c.JSON(http.StatusServiceUnavailable, h)
+	}
+	return c.OK(h)
+}
+
+func (s *Server) handleLive(c *Ctx) error { return c.OK(OKResult{OK: true}) }
+
+func (s *Server) handleVersion(c *Ctx) error { return c.OK(version.Get()) }
+
+func (s *Server) capabilities() Capabilities {
+	caps := Capabilities{
+		Jobs: s.jobs != nil, Evaluate: !s.cfg.Security.DisableEvaluate, RawCDP: !s.cfg.Security.DisableRawCDP, Admin: !s.cfg.Security.DisableAdminAPI,
+		Metrics: s.cfg.Metrics.Enabled, Docs: s.cfg.Docs.Enabled, SSE: true,
+		FileURLs: s.cfg.Security.URLPolicy.AllowFileURLs, DataURLs: s.cfg.Security.URLPolicy.AllowDataURLs, PrivateNetworks: !s.cfg.Security.URLPolicy.BlockPrivateNetworks,
+		Formats: []string{"png", "jpeg", "webp"}, WaitUntil: []string{"load", "domcontentloaded", "networkidle", "networkalmostidle", "commit", "none"},
+		Actions: s.stepTypes(),
+	}
+	if s.jobs != nil {
+		caps.JobTypes = s.jobs.Types()
+	}
+	return caps
+}
+
+func (s *Server) handleCapabilities(c *Ctx) error { return c.OK(s.capabilities()) }
+
+func (s *Server) handleSystemInfo(c *Ctx) error {
+	var ms runtime.MemStats
+	runtime.ReadMemStats(&ms)
+	h := s.health()
+	infos := make([]browser.InstanceInfo, 0)
+	for _, i := range s.engine.Instances() {
+		infos = append(infos, i.Info())
+	}
+	return c.OK(SystemInfo{
+		Version:    version.Get(),
+		StartedAt:  s.started,
+		Uptime:     time.Since(s.started).Round(time.Second).String(),
+		Hostname:   hostname(),
+		GoRoutines: runtime.NumGoroutine(),
+		Memory:     MemoryInfo{AllocBytes: ms.Alloc, SysBytes: ms.Sys, NumGC: ms.NumGC, HeapObjects: ms.HeapObjects},
+		Browser:    h.Browser,
+		Executable: s.engine.ExecPath(),
+		Instances:  infos,
+		Auth:       s.cfg.AuthRequired(),
+		Operations: s.spec.Stats().Operations,
+		Features:   s.capabilities(),
+	})
+}
+
+func (s *Server) handleStats(c *Ctx) error {
+	resp := StatsResponse{Engine: s.engine.Stats.Snapshot(), Sessions: s.engine.Sessions.Count(), Slots: SlotHealth{Used: len(s.slots), Total: cap(s.slots)}, Uptime: time.Since(s.started).Seconds()}
+	if s.jobs != nil {
+		st := s.jobs.Stats()
+		resp.Jobs = &st
+	}
+	return c.OK(resp)
+}
+
+func (s *Server) handleLimits(c *Ctx) error {
+	return c.OK(LimitsResponse{
+		Limits:                s.cfg.Limits,
+		RequestTimeoutMs:      s.cfg.Server.RequestTimeout.Std().Milliseconds(),
+		MaxBodyBytes:          s.cfg.Server.MaxBodyBytes,
+		MaxSessions:           s.cfg.Sessions.Max,
+		MaxPagesPerSession:    s.cfg.Sessions.MaxPagesPerSession,
+		DefaultSessionTTLMs:   s.cfg.Sessions.DefaultTTL.Std().Milliseconds(),
+		MaxSessionTTLMs:       s.cfg.Sessions.MaxTTL.Std().Milliseconds(),
+		MaxConcurrentRequests: s.cfg.Security.MaxConcurrentRequests,
+		RateLimit:             s.cfg.Security.RateLimit,
+	})
+}
+
+func (s *Server) handleRoutes(c *Ctx) error { return c.OK(s.router.Routes()) }
+
+func (s *Server) handleOpenAPIJSON(c *Ctx) error {
+	c.W.Header().Set("Content-Type", "application/json; charset=utf-8")
+	c.W.Header().Set("Cache-Control", "public, max-age=300")
+	c.W.WriteHeader(http.StatusOK)
+	_, err := c.W.Write(s.specJSON)
+	return err
+}
+
+func (s *Server) handleOpenAPIYAML(c *Ctx) error {
+	c.W.Header().Set("Content-Type", "application/yaml; charset=utf-8")
+	c.W.Header().Set("Cache-Control", "public, max-age=300")
+	c.W.WriteHeader(http.StatusOK)
+	_, err := c.W.Write(s.specYAML)
+	return err
+}
+
+func (s *Server) handleMetrics(c *Ctx) error {
+	c.W.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+	c.W.WriteHeader(http.StatusOK)
+	_, err := s.metrics.WriteTo(c.W)
+	return err
+}
+
+const docsHTML = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>%s – API reference</title>
+<meta name="description" content="Interactive API reference for Surfmonkey.">
+<link rel="icon" href="data:image/svg+xml,%%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%%3E%%3Crect width='32' height='32' rx='8' fill='%%235e6ad2'/%%3E%%3Ctext x='16' y='22' font-size='18' text-anchor='middle' fill='white' font-family='sans-serif'%%3ES%%3C/text%%3E%%3C/svg%%3E">
+<style>body{margin:0;background:#0b0c10}</style>
+</head>
+<body>
+<script id="api-reference" data-url="%s/openapi.json" data-configuration='{"theme":"deepSpace","layout":"modern","darkMode":true,"hideDownloadButton":false,"searchHotKey":"k","metaData":{"title":"%s"}}'></script>
+<script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference"></script>
+<noscript>JavaScript is required to render the API reference. The raw document is available at <a href="%s/openapi.json">/openapi.json</a>.</noscript>
+</body>
+</html>`
+
+func (s *Server) handleDocs(c *Ctx) error {
+	c.W.Header().Set("Content-Type", "text/html; charset=utf-8")
+	c.W.Header().Set("Content-Security-Policy", "default-src 'self' https://cdn.jsdelivr.net; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src https://fonts.gstatic.com https://cdn.jsdelivr.net data:; img-src 'self' data: https:; connect-src 'self' "+strings.TrimRight(s.PublicURL(), "/")+" https://cdn.jsdelivr.net; frame-ancestors 'none'")
+	c.W.WriteHeader(http.StatusOK)
+	base := s.PublicURL()
+	_, err := fmt.Fprintf(c.W, docsHTML, s.cfg.Docs.Title, base, s.cfg.Docs.Title, base)
+	return err
+}
