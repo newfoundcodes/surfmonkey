@@ -297,3 +297,20 @@ func parseLiteral(lit string, t reflect.Type) any {
 	}
 	return lit
 }
+
+// Register adds the struct type of v as a component under an explicit name
+// and returns a reference to it.
+func (g *Generator) Register(name string, v any) *Schema {
+	t := reflect.TypeOf(v)
+	for t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	if t.Kind() != reflect.Struct {
+		return g.SchemaFor(t)
+	}
+	if _, ok := g.Components.Get(name); !ok {
+		g.Components.Set(name, nil)
+		g.Components.Set(name, g.structSchema(t))
+	}
+	return RefSchema(name)
+}

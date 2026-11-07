@@ -458,3 +458,18 @@ func (p *Page) BringToFront(ctx context.Context) error {
 		return nil
 	})
 }
+
+// WaitForNavigation waits for the next navigation to start and reach the
+// lifecycle event.
+func (p *Page) WaitForNavigation(ctx context.Context, waitUntil string, timeout time.Duration) (*NavigateResult, error) {
+	var out *NavigateResult
+	err := p.Do(ctx, timeout, func(ctx context.Context) error {
+		res, err := p.waitNavigationAfter(ctx, p.currentLoaderID(), waitUntil)
+		if err != nil {
+			return err
+		}
+		out = res
+		return nil
+	})
+	return out, err
+}
