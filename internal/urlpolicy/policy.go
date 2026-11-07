@@ -1,0 +1,296 @@
+// Package urlpolicy decides which URLs the browser may open. It protects
+// against server side request forgery by validating schemes, host patterns and
+// the resolved IP addresses of hosts.
+package urlpolicy
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net"
+	"net/url"
+	"path"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/newfoundcodes/surfmonkey/internal/config"
+)
+
+// ErrDenied is wrapped by every policy failure.
+var ErrDenied = errors.New("url denied by policy")
+
+// DeniedError describes why a URL was refused.
+type DeniedError struct {
+	URL    string
+	Reason string
+}
+
+// Error implements the error interface.
+func (e *DeniedError) Error() string { return fmt.Sprintf("%s: %s", e.Reason, e.URL) }
+
+// Unwrap returns ErrDenied.
+func (e *DeniedError) Unwrap() error { return ErrDenied }
+
+// Resolver looks up host addresses. net.DefaultResolver satisfies it.
+type Resolver interface {
+	LookupIPAddr(ctx context.Context, host string) ([]net.IPAddr, error)
+}
+
+// Policy implements browser.URLPolicy.
+type Policy struct {
+	cfg      config.URLPolicyConfig
+	resolver Resolver
+	mu       sync.Mutex
+	cache    map[string]cacheEntry
+	now      func() time.Time
+}
+
+type cacheEntry struct {
+	ips     []net.IP
+	expires time.Time
+}
+
+// New creates a policy from configuration.
+func New(cfg config.URLPolicyConfig) *Policy {
+	return &Policy{cfg: cfg, resolver: net.DefaultResolver, cache: map[string]cacheEntry{}, now: time.Now}
+}
+
+// WithResolver replaces the DNS resolver (used by tests).
+func (p *Policy) WithResolver(r Resolver) *Policy {
+	p.resolver = r
+	return p
+}
+
+// Config returns the configuration.
+func (p *Policy) Config() config.URLPolicyConfig { return p.cfg }
+
+// Permissive reports whether the policy allows everything.
+func (p *Policy) Permissive() bool {
+	return !p.cfg.BlockPrivateNetworks && len(p.cfg.AllowedHosts) == 0 && len(p.cfg.DeniedHosts) == 0 && p.cfg.AllowFileURLs && p.cfg.AllowDataURLs
+}
+
+// Check validates a URL.
+func (p *Policy) Check(ctx context.Context, raw string) error {
+	if p.cfg.MaxURLLength > 0 && len(raw) > p.cfg.MaxURLLength {
+		return &DeniedError{URL: truncate(raw), Reason: fmt.Sprintf("url longer than %d characters", p.cfg.MaxURLLength)}
+	}
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil {
+		return &DeniedError{URL: truncate(raw), Reason: "malformed url"}
+	}
+	scheme := strings.ToLower(u.Scheme)
+	switch scheme {
+	case "":
+		return &DeniedError{URL: truncate(raw), Reason: "url has no scheme"}
+	case "about":
+		if u.Opaque == "blank" || u.Path == "blank" {
+			return nil
+		}
+		return &DeniedError{URL: truncate(raw), Reason: "about: urls other than about:blank are not allowed"}
+	case "data":
+		if p.cfg.AllowDataURLs {
+			return nil
+		}
+		return &DeniedError{URL: truncate(raw), Reason: "data: urls are disabled"}
+	case "file":
+		if p.cfg.AllowFileURLs {
+			return nil
+		}
+		return &DeniedError{URL: truncate(raw), Reason: "file: urls are disabled"}
+	case "javascript", "vbscript", "chrome", "chrome-extension", "devtools", "view-source", "blob", "filesystem", "ws", "wss", "ftp":
+		if !p.schemeAllowed(scheme) {
+			return &DeniedError{URL: truncate(raw), Reason: "scheme " + scheme + " is not allowed"}
+		}
+	}
+	if !p.schemeAllowed(scheme) {
+		return &DeniedError{URL: truncate(raw), Reason: "scheme " + scheme + " is not allowed"}
+	}
+	host := strings.ToLower(u.Hostname())
+	if host == "" {
+		return &DeniedError{URL: truncate(raw), Reason: "url has no host"}
+	}
+	host = strings.TrimSuffix(host, ".")
+	if u.User != nil && u.User.String() != "" {
+		return &DeniedError{URL: truncate(raw), Reason: "credentials in the url are not allowed; use the credentials option"}
+	}
+	for _, pat := range p.cfg.DeniedHosts {
+		if hostMatch(pat, host) {
+			return &DeniedError{URL: truncate(raw), Reason: "host matches denied pattern " + pat}
+		}
+	}
+	if len(p.cfg.AllowedHosts) > 0 {
+		allowed := false
+		for _, pat := range p.cfg.AllowedHosts {
+			if hostMatch(pat, host) {
+				allowed = true
+				break
+			}
+		}
+		if !allowed {
+			return &DeniedError{URL: truncate(raw), Reason: "host is not in the allowed list"}
+		}
+	}
+	if p.cfg.BlockPrivateNetworks {
+		if isLocalhostName(host) {
+			if p.cfg.AllowLocalhost {
+				return nil
+			}
+			return &DeniedError{URL: truncate(raw), Reason: "localhost is not allowed"}
+		}
+		ips, err := p.resolve(ctx, host)
+		if err != nil {
+			return &DeniedError{URL: truncate(raw), Reason: "host could not be resolved"}
+		}
+		for _, ip := range ips {
+			if reason := privateReason(ip); reason != "" {
+				if p.cfg.AllowLocalhost && ip.IsLoopback() {
+					continue
+				}
+				return &DeniedError{URL: truncate(raw), Reason: fmt.Sprintf("host resolves to %s address %s", reason, ip)}
+			}
+		}
+	}
+	return nil
+}
+
+func (p *Policy) schemeAllowed(scheme string) bool {
+	for _, s := range p.cfg.AllowedSchemes {
+		if strings.EqualFold(s, scheme) {
+			return true
+		}
+	}
+	return false
+}
+
+// resolve returns the addresses of a host with a short cache.
+func (p *Policy) resolve(ctx context.Context, host string) ([]net.IP, error) {
+	if ip := net.ParseIP(strings.Trim(host, "[]")); ip != nil {
+		return []net.IP{ip}, nil
+	}
+	p.mu.Lock()
+	if e, ok := p.cache[host]; ok && p.now().Before(e.expires) {
+		p.mu.Unlock()
+		return e.ips, nil
+	}
+	p.mu.Unlock()
+	rctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	addrs, err := p.resolver.LookupIPAddr(rctx, host)
+	if err != nil {
+		return nil, err
+	}
+	ips := make([]net.IP, 0, len(addrs))
+	for _, a := range addrs {
+		ips = append(ips, a.IP)
+	}
+	p.mu.Lock()
+	if len(p.cache) > 4096 {
+		p.cache = map[string]cacheEntry{}
+	}
+	p.cache[host] = cacheEntry{ips: ips, expires: p.now().Add(30 * time.Second)}
+	p.mu.Unlock()
+	return ips, nil
+}
+
+func isLocalhostName(host string) bool {
+	return host == "localhost" || strings.HasSuffix(host, ".localhost") || host == "ip6-localhost" || host == "ip6-loopback"
+}
+
+// privateReason returns a label when the IP must not be reached.
+func privateReason(ip net.IP) string {
+	switch {
+	case ip.IsLoopback():
+		return "loopback"
+	case ip.IsUnspecified():
+		return "unspecified"
+	case ip.IsLinkLocalUnicast(), ip.IsLinkLocalMulticast():
+		return "link-local"
+	case ip.IsPrivate():
+		return "private"
+	case ip.IsMulticast():
+		return "multicast"
+	case ip.IsInterfaceLocalMulticast():
+		return "interface-local"
+	}
+	if ip4 := ip.To4(); ip4 != nil {
+		switch {
+		case ip4[0] == 100 && ip4[1]&0xC0 == 64: // 100.64.0.0/10 carrier NAT
+			return "shared-address-space"
+		case ip4[0] == 192 && ip4[1] == 0 && ip4[2] == 0: // 192.0.0.0/24
+			return "ietf-protocol"
+		case ip4[0] == 198 && ip4[1]&0xFE == 18: // 198.18.0.0/15 benchmarking
+			return "benchmarking"
+		case ip4[0] == 0:
+			return "this-network"
+		case ip4[0] >= 240:
+			return "reserved"
+		}
+		return ""
+	}
+	if len(ip) == net.IPv6len {
+		if ip[0]&0xFE == 0xFC { // fc00::/7 unique local
+			return "unique-local"
+		}
+		if ip[0] == 0x20 && ip[1] == 0x01 && ip[2] == 0x0d && ip[3] == 0xb8 { // 2001:db8::/32 documentation
+			return "documentation"
+		}
+		if ip[0] == 0 && ip[1] == 0x64 && ip[2] == 0xff && ip[3] == 0x9b { // 64:ff9b::/96 NAT64 - check embedded IPv4
+			if v4 := net.IPv4(ip[12], ip[13], ip[14], ip[15]); privateReason(v4) != "" {
+				return "nat64-" + privateReason(v4)
+			}
+		}
+	}
+	return ""
+}
+
+// hostMatch matches a host against a glob such as *.example.com. The
+// pattern *.example.com also matches example.com itself.
+func hostMatch(pattern, host string) bool {
+	pattern = strings.ToLower(strings.TrimSpace(pattern))
+	if pattern == "" {
+		return false
+	}
+	if pattern == "*" {
+		return true
+	}
+	if strings.HasPrefix(pattern, "*.") && host == pattern[2:] {
+		return true
+	}
+	if ok, err := path.Match(pattern, host); err == nil && ok {
+		return true
+	}
+	// Allow CIDR patterns for IP hosts.
+	if _, cidr, err := net.ParseCIDR(pattern); err == nil {
+		if ip := net.ParseIP(host); ip != nil {
+			return cidr.Contains(ip)
+		}
+	}
+	return pattern == host
+}
+
+func truncate(s string) string {
+	if len(s) > 200 {
+		return s[:200] + "..."
+	}
+	return s
+}
+
+// CheckCallback validates a webhook target against the policy and an optional
+// allow list of host globs.
+func (p *Policy) CheckCallback(ctx context.Context, raw string, allowed []string) error {
+	if len(allowed) > 0 {
+		u, err := url.Parse(raw)
+		if err != nil {
+			return &DeniedError{URL: truncate(raw), Reason: "malformed url"}
+		}
+		host := strings.ToLower(u.Hostname())
+		for _, pat := range allowed {
+			if hostMatch(pat, host) {
+				return nil
+			}
+		}
+		return &DeniedError{URL: truncate(raw), Reason: "callback host is not allowed"}
+	}
+	return p.Check(ctx, raw)
+}
