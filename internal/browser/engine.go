@@ -1,0 +1,669 @@
+// Package browser drives headless Chromium through the Chrome DevTools
+// Protocol. It manages a pool of browser processes, isolated sessions (browser
+// contexts), pages (tabs) and the high level operations exposed by the API.
+package browser
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/chromedp/cdproto/browser"
+	"github.com/chromedp/cdproto/cdp"
+	"github.com/chromedp/cdproto/target"
+	"github.com/chromedp/chromedp"
+
+	"github.com/newfoundcodes/surfmonkey/internal/config"
+)
+
+// URLPolicy decides whether a page may open a URL.
+type URLPolicy interface {
+	Check(ctx context.Context, rawURL string) error
+}
+
+// allowAll is the permissive policy used when none is configured.
+type allowAll struct{}
+
+func (allowAll) Check(context.Context, string) error { return nil }
+
+// Stats are engine wide counters.
+type Stats struct {
+	PagesOpened   atomic.Int64
+	Navigations   atomic.Int64
+	Screenshots   atomic.Int64
+	PDFs          atomic.Int64
+	Evaluations   atomic.Int64
+	Errors        atomic.Int64
+	Restarts      atomic.Int64
+	BytesCaptured atomic.Int64
+}
+
+// StatsSnapshot is a JSON friendly copy of Stats.
+type StatsSnapshot struct {
+	PagesOpened   int64 `json:"pagesOpened" doc:"Pages opened since start."`
+	Navigations   int64 `json:"navigations" doc:"Navigations performed."`
+	Screenshots   int64 `json:"screenshots" doc:"Screenshots captured."`
+	PDFs          int64 `json:"pdfs" doc:"PDF documents generated."`
+	Evaluations   int64 `json:"evaluations" doc:"Scripts evaluated."`
+	Errors        int64 `json:"errors" doc:"Failed operations."`
+	Restarts      int64 `json:"restarts" doc:"Browser process restarts."`
+	BytesCaptured int64 `json:"bytesCaptured" doc:"Bytes of screenshots and PDFs produced."`
+}
+
+// Snapshot copies the counters.
+func (s *Stats) Snapshot() StatsSnapshot {
+	return StatsSnapshot{
+		PagesOpened:   s.PagesOpened.Load(),
+		Navigations:   s.Navigations.Load(),
+		Screenshots:   s.Screenshots.Load(),
+		PDFs:          s.PDFs.Load(),
+		Evaluations:   s.Evaluations.Load(),
+		Errors:        s.Errors.Load(),
+		Restarts:      s.Restarts.Load(),
+		BytesCaptured: s.BytesCaptured.Load(),
+	}
+}
+
+// Engine owns the browser processes.
+type Engine struct {
+	cfg      config.BrowserConfig
+	limits   config.LimitsConfig
+	sessions config.SessionsConfig
+	log      *slog.Logger
+	policy   URLPolicy
+
+	execPath    string
+	downloadDir string
+	ownTempDirs []string
+
+	mu        sync.RWMutex
+	instances []*Instance
+	closed    bool
+	next      atomic.Uint64
+
+	Stats Stats
+
+	// Sessions is the session manager bound to this engine.
+	Sessions *SessionManager
+}
+
+// Options configure an Engine.
+type Options struct {
+	Browser  config.BrowserConfig
+	Limits   config.LimitsConfig
+	Sessions config.SessionsConfig
+	Logger   *slog.Logger
+	Policy   URLPolicy
+}
+
+// New creates an engine. Call Start to launch the browsers.
+func New(opts Options) (*Engine, error) {
+	if opts.Logger == nil {
+		opts.Logger = slog.Default()
+	}
+	if opts.Policy == nil {
+		opts.Policy = allowAll{}
+	}
+	e := &Engine{
+		cfg:      opts.Browser,
+		limits:   opts.Limits,
+		sessions: opts.Sessions,
+		log:      opts.Logger.With("component", "browser"),
+		policy:   opts.Policy,
+	}
+	e.Sessions = newSessionManager(e)
+	return e, nil
+}
+
+// ExecPath returns the resolved browser executable.
+func (e *Engine) ExecPath() string { return e.execPath }
+
+// DownloadDir returns the directory used for downloads.
+func (e *Engine) DownloadDir() string { return e.downloadDir }
+
+// Config returns the browser configuration.
+func (e *Engine) Config() config.BrowserConfig { return e.cfg }
+
+// Limits returns the configured limits.
+func (e *Engine) Limits() config.LimitsConfig { return e.limits }
+
+// Logger returns the engine logger.
+func (e *Engine) Logger() *slog.Logger { return e.log }
+
+// Policy returns the URL policy.
+func (e *Engine) Policy() URLPolicy { return e.policy }
+
+// Start launches the configured number of browser processes.
+func (e *Engine) Start(ctx context.Context) error {
+	path, err := FindExecutable(e.cfg.Path)
+	if err != nil {
+		return err
+	}
+	e.execPath = path
+
+	if e.cfg.DownloadDir != "" {
+		if err := os.MkdirAll(e.cfg.DownloadDir, 0o750); err != nil {
+			return fmt.Errorf("create download directory: %w", err)
+		}
+		e.downloadDir = e.cfg.DownloadDir
+	} else {
+		dir, err := os.MkdirTemp("", "surfmonkey-downloads-")
+		if err != nil {
+			return fmt.Errorf("create temporary download directory: %w", err)
+		}
+		e.downloadDir = dir
+		e.ownTempDirs = append(e.ownTempDirs, dir)
+	}
+
+	size := e.cfg.PoolSize
+	if size <= 0 {
+		size = 1
+	}
+	for i := 0; i < size; i++ {
+		inst, err := e.launch(ctx, i)
+		if err != nil {
+			_ = e.Stop(context.Background())
+			return fmt.Errorf("launch browser %d: %w", i, err)
+		}
+		e.mu.Lock()
+		e.instances = append(e.instances, inst)
+		e.mu.Unlock()
+	}
+	e.Sessions.start()
+	e.log.Info("browser pool started", "executable", path, "instances", size, "version", e.instances[0].Version().Product)
+	return nil
+}
+
+// allocatorOptions builds the Chromium command line.
+func (e *Engine) allocatorOptions(instance int) []chromedp.ExecAllocatorOption {
+	opts := append([]chromedp.ExecAllocatorOption{}, chromedp.DefaultExecAllocatorOptions[:]...)
+	opts = append(opts,
+		chromedp.ExecPath(e.execPath),
+		chromedp.WindowSize(e.cfg.DefaultViewport.Width, e.cfg.DefaultViewport.Height),
+		chromedp.Flag("hide-scrollbars", false),
+		chromedp.Flag("mute-audio", true),
+		chromedp.Flag("no-default-browser-check", true),
+		chromedp.Flag("disable-search-engine-choice-screen", true),
+		chromedp.Flag("disable-component-update", true),
+		chromedp.Flag("disable-domain-reliability", true),
+		chromedp.Flag("no-pings", true),
+		chromedp.Flag("disable-notifications", true),
+		chromedp.Flag("autoplay-policy", "no-user-gesture-required"),
+		chromedp.Flag("font-render-hinting", "none"),
+	)
+	if !e.cfg.Headless {
+		opts = append(opts, chromedp.Flag("headless", false))
+	}
+	if e.cfg.NoSandbox {
+		opts = append(opts, chromedp.NoSandbox)
+	}
+	if e.cfg.DisableGPU {
+		opts = append(opts, chromedp.DisableGPU)
+	}
+	if e.cfg.IgnoreCertificateErrors {
+		opts = append(opts, chromedp.IgnoreCertErrors)
+	}
+	if e.cfg.UserAgent != "" {
+		opts = append(opts, chromedp.UserAgent(e.cfg.UserAgent))
+	}
+	if e.cfg.Language != "" {
+		opts = append(opts, chromedp.Flag("lang", strings.Split(e.cfg.Language, ",")[0]), chromedp.Flag("accept-lang", e.cfg.Language))
+	}
+	if e.cfg.Proxy != "" {
+		opts = append(opts, chromedp.ProxyServer(e.cfg.Proxy))
+		if e.cfg.ProxyBypass != "" {
+			opts = append(opts, chromedp.Flag("proxy-bypass-list", e.cfg.ProxyBypass))
+		}
+	}
+	if e.cfg.UserDataDir != "" {
+		dir := e.cfg.UserDataDir
+		if e.cfg.PoolSize > 1 {
+			dir = filepath.Join(dir, fmt.Sprintf("instance-%d", instance))
+		}
+		opts = append(opts, chromedp.UserDataDir(dir))
+	}
+	if len(e.cfg.Env) > 0 {
+		opts = append(opts, chromedp.Env(e.cfg.Env...))
+	}
+	for _, arg := range e.cfg.Args {
+		name, value := parseArg(arg)
+		if name == "" {
+			continue
+		}
+		opts = append(opts, chromedp.Flag(name, value))
+	}
+	if e.log.Enabled(context.Background(), slog.LevelDebug) {
+		opts = append(opts, chromedp.CombinedOutput(&slogWriter{log: e.log.With("source", "chromium")}))
+	}
+	return opts
+}
+
+// parseArg splits "--name=value" / "name=value" / "--flag" into name and value.
+func parseArg(arg string) (string, any) {
+	arg = strings.TrimSpace(arg)
+	arg = strings.TrimLeft(arg, "-")
+	if arg == "" {
+		return "", nil
+	}
+	if i := strings.IndexByte(arg, '='); i >= 0 {
+		v := arg[i+1:]
+		switch strings.ToLower(v) {
+		case "true":
+			return arg[:i], true
+		case "false":
+			return arg[:i], false
+		}
+		return arg[:i], v
+	}
+	return arg, true
+}
+
+type slogWriter struct {
+	log *slog.Logger
+}
+
+func (w *slogWriter) Write(p []byte) (int, error) {
+	for _, line := range strings.Split(strings.TrimRight(string(p), "\n"), "\n") {
+		if strings.TrimSpace(line) != "" {
+			w.log.Debug(line)
+		}
+	}
+	return len(p), nil
+}
+
+// launch starts one browser process and waits until it answers.
+func (e *Engine) launch(ctx context.Context, id int) (*Instance, error) {
+	allocCtx, allocCancel := chromedp.NewExecAllocator(context.Background(), e.allocatorOptions(id)...)
+	logf := func(format string, args ...any) { e.log.Debug(fmt.Sprintf(format, args...), "instance", id) }
+	errf := func(format string, args ...any) { e.log.Warn(fmt.Sprintf(format, args...), "instance", id) }
+	bctx, bcancel := chromedp.NewContext(allocCtx, chromedp.WithLogf(logf), chromedp.WithErrorf(errf))
+
+	inst := &Instance{
+		ID:          id,
+		engine:      e,
+		allocCtx:    allocCtx,
+		allocCancel: allocCancel,
+		ctx:         bctx,
+		cancel:      bcancel,
+		startedAt:   time.Now(),
+		pages:       map[target.ID]*Page{},
+	}
+
+	startCtx, cancel := context.WithTimeout(ctx, e.cfg.StartupTimeout.Std())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- chromedp.Do(bctx) }()
+	select {
+	case err := <-done:
+		if err != nil {
+			bcancel()
+			allocCancel()
+			return nil, fmt.Errorf("start browser: %w", err)
+		}
+	case <-startCtx.Done():
+		bcancel()
+		allocCancel()
+		return nil, fmt.Errorf("browser did not start within %s", e.cfg.StartupTimeout)
+	}
+
+	ver, err := chromedp.CallBrowser(bctx, browser.GetVersion, cdp.Empty{})
+	if err != nil {
+		bcancel()
+		allocCancel()
+		return nil, fmt.Errorf("query browser version: %w", err)
+	}
+	inst.version = ver
+	inst.healthy.Store(true)
+
+	// Route browser level events (downloads) to pages.
+	if err := chromedp.ListenBrowser(bctx, inst.onBrowserEvent); err != nil {
+		e.log.Warn("browser event listener not installed", "error", err)
+	}
+	go inst.watch()
+	return inst, nil
+}
+
+// Instance is one Chromium process.
+type Instance struct {
+	ID int
+
+	engine      *Engine
+	allocCtx    context.Context
+	allocCancel context.CancelFunc
+	ctx         context.Context
+	cancel      context.CancelFunc
+	startedAt   time.Time
+	version     browser.GetVersionResult
+	healthy     atomic.Bool
+	pagesOpened atomic.Int64
+	openPages   atomic.Int64
+
+	mu    sync.Mutex
+	pages map[target.ID]*Page
+}
+
+// Version returns the browser version information.
+func (i *Instance) Version() browser.GetVersionResult { return i.version }
+
+// Healthy reports whether the process is alive.
+func (i *Instance) Healthy() bool { return i.healthy.Load() }
+
+// Context returns the browser level chromedp context.
+func (i *Instance) Context() context.Context { return i.ctx }
+
+// InstanceInfo is the JSON view of an instance.
+type InstanceInfo struct {
+	ID              int       `json:"id" doc:"Instance index in the pool."`
+	Healthy         bool      `json:"healthy" doc:"Process is alive and answering."`
+	Product         string    `json:"product" doc:"Browser product string." example:"Chrome/120.0.6099.109"`
+	ProtocolVersion string    `json:"protocolVersion" doc:"DevTools protocol version."`
+	JSVersion       string    `json:"jsVersion" doc:"V8 version."`
+	UserAgent       string    `json:"userAgent" doc:"Default user agent."`
+	StartedAt       time.Time `json:"startedAt" doc:"Process start time."`
+	UptimeSeconds   float64   `json:"uptimeSeconds" doc:"Uptime in seconds."`
+	PagesOpened     int64     `json:"pagesOpened" doc:"Pages opened by this process."`
+	OpenPages       int64     `json:"openPages" doc:"Currently open pages."`
+	PID             int       `json:"pid,omitempty" doc:"Operating system process id."`
+}
+
+// Info returns the JSON view.
+func (i *Instance) Info() InstanceInfo {
+	info := InstanceInfo{
+		ID:              i.ID,
+		Healthy:         i.healthy.Load(),
+		Product:         i.version.Product,
+		ProtocolVersion: i.version.ProtocolVersion,
+		JSVersion:       i.version.JsVersion,
+		UserAgent:       i.version.UserAgent,
+		StartedAt:       i.startedAt,
+		UptimeSeconds:   time.Since(i.startedAt).Seconds(),
+		PagesOpened:     i.pagesOpened.Load(),
+		OpenPages:       i.openPages.Load(),
+	}
+	if c := chromedp.FromContext(i.ctx); c != nil && c.Browser != nil {
+		if p := c.Browser.Process(); p != nil {
+			info.PID = p.Pid
+		}
+	}
+	return info
+}
+
+// watch marks the instance unhealthy when its context ends and schedules a
+// restart.
+func (i *Instance) watch() {
+	<-i.ctx.Done()
+	wasHealthy := i.healthy.Swap(false)
+	i.engine.mu.RLock()
+	closed := i.engine.closed
+	i.engine.mu.RUnlock()
+	if closed || !wasHealthy {
+		return
+	}
+	i.engine.log.Error("browser process exited unexpectedly", "instance", i.ID)
+	i.engine.Stats.Restarts.Add(1)
+	i.closePages()
+	go i.engine.restart(i)
+}
+
+func (i *Instance) closePages() {
+	i.mu.Lock()
+	pages := make([]*Page, 0, len(i.pages))
+	for _, p := range i.pages {
+		pages = append(pages, p)
+	}
+	i.mu.Unlock()
+	for _, p := range pages {
+		p.markDead("browser process exited")
+	}
+}
+
+// restart replaces a dead instance.
+func (e *Engine) restart(dead *Instance) {
+	backoff := e.cfg.RestartBackoff.Std()
+	if backoff <= 0 {
+		backoff = time.Second
+	}
+	for attempt := 1; ; attempt++ {
+		e.mu.RLock()
+		closed := e.closed
+		e.mu.RUnlock()
+		if closed {
+			return
+		}
+		time.Sleep(backoff)
+		ctx, cancel := context.WithTimeout(context.Background(), e.cfg.StartupTimeout.Std()+5*time.Second)
+		inst, err := e.launch(ctx, dead.ID)
+		cancel()
+		if err != nil {
+			e.log.Error("browser restart failed", "instance", dead.ID, "attempt", attempt, "error", err)
+			if backoff < time.Minute {
+				backoff *= 2
+			}
+			continue
+		}
+		e.mu.Lock()
+		for idx, cur := range e.instances {
+			if cur == dead {
+				e.instances[idx] = inst
+			}
+		}
+		e.mu.Unlock()
+		dead.cancel()
+		dead.allocCancel()
+		e.log.Info("browser process restarted", "instance", dead.ID, "attempt", attempt)
+		return
+	}
+}
+
+// Instances returns the current pool.
+func (e *Engine) Instances() []*Instance {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	return append([]*Instance{}, e.instances...)
+}
+
+// pick returns the healthy instance with the fewest open pages.
+func (e *Engine) pick() (*Instance, error) {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	if e.closed {
+		return nil, NewError(CodeBrowserUnavailable, "engine is shutting down")
+	}
+	var best *Instance
+	for _, inst := range e.instances {
+		if !inst.healthy.Load() {
+			continue
+		}
+		if int(inst.openPages.Load()) >= e.cfg.MaxPagesPerBrowser {
+			continue
+		}
+		if best == nil || inst.openPages.Load() < best.openPages.Load() {
+			best = inst
+		}
+	}
+	if best == nil {
+		for _, inst := range e.instances {
+			if inst.healthy.Load() {
+				return nil, NewError(CodeLimitExceeded, "all browser processes are at their page limit (%d pages)", e.cfg.MaxPagesPerBrowser)
+			}
+		}
+		return nil, NewError(CodeBrowserUnavailable, "no healthy browser process available")
+	}
+	return best, nil
+}
+
+// Healthy reports whether at least one instance is alive.
+func (e *Engine) Healthy() bool {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	for _, inst := range e.instances {
+		if inst.healthy.Load() {
+			return true
+		}
+	}
+	return false
+}
+
+// Version returns the version of the first healthy browser.
+func (e *Engine) Version() browser.GetVersionResult {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	for _, inst := range e.instances {
+		if inst.healthy.Load() {
+			return inst.version
+		}
+	}
+	if len(e.instances) > 0 {
+		return e.instances[0].version
+	}
+	return browser.GetVersionResult{}
+}
+
+// TargetInfo is a JSON view of a browser target.
+type TargetInfo struct {
+	TargetID         string `json:"targetId" doc:"Target id."`
+	Type             string `json:"type" doc:"Target type (page, iframe, service_worker, ...)."`
+	Title            string `json:"title" doc:"Target title."`
+	URL              string `json:"url" doc:"Target URL."`
+	Attached         bool   `json:"attached" doc:"A client is attached."`
+	BrowserContextID string `json:"browserContextId,omitempty" doc:"Owning browser context."`
+	Instance         int    `json:"instance" doc:"Browser process index."`
+}
+
+// Targets lists all targets across the pool.
+func (e *Engine) Targets(ctx context.Context) ([]TargetInfo, error) {
+	var out []TargetInfo
+	for _, inst := range e.Instances() {
+		if !inst.healthy.Load() {
+			continue
+		}
+		res, err := chromedp.CallBrowser(inst.ctx, target.GetTargets, target.GetTargetsParams{})
+		if err != nil {
+			return nil, WrapError(CodeBrowserUnavailable, err, "list targets")
+		}
+		for _, t := range res.TargetInfos {
+			out = append(out, TargetInfo{
+				TargetID:         string(t.TargetID),
+				Type:             t.Type,
+				Title:            t.Title,
+				URL:              t.URL,
+				Attached:         t.Attached,
+				BrowserContextID: string(t.BrowserContextID),
+				Instance:         inst.ID,
+			})
+		}
+	}
+	return out, nil
+}
+
+// RestartAll gracefully recycles every browser process. Sessions are closed.
+func (e *Engine) RestartAll(ctx context.Context) error {
+	e.Sessions.CloseAll("browser restart")
+	for _, inst := range e.Instances() {
+		if err := e.recycle(ctx, inst); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// recycle replaces inst with a fresh process.
+func (e *Engine) recycle(ctx context.Context, inst *Instance) error {
+	e.mu.RLock()
+	closed := e.closed
+	e.mu.RUnlock()
+	if closed {
+		return NewError(CodeBrowserUnavailable, "engine is shutting down")
+	}
+	fresh, err := e.launch(ctx, inst.ID)
+	if err != nil {
+		return WrapError(CodeBrowserUnavailable, err, "launch replacement browser")
+	}
+	e.mu.Lock()
+	for idx, cur := range e.instances {
+		if cur == inst {
+			e.instances[idx] = fresh
+		}
+	}
+	e.mu.Unlock()
+	inst.healthy.Store(false)
+	inst.closePages()
+	inst.cancel()
+	inst.allocCancel()
+	e.Stats.Restarts.Add(1)
+	return nil
+}
+
+// maybeRecycle recycles an instance that exceeded its page budget and has no
+// open pages left.
+func (e *Engine) maybeRecycle(inst *Instance) {
+	if e.cfg.RecycleAfterPages <= 0 {
+		return
+	}
+	if inst.pagesOpened.Load() < int64(e.cfg.RecycleAfterPages) || inst.openPages.Load() > 0 {
+		return
+	}
+	if !inst.healthy.CompareAndSwap(true, false) {
+		return
+	}
+	inst.healthy.Store(true)
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), e.cfg.StartupTimeout.Std()+5*time.Second)
+		defer cancel()
+		if err := e.recycle(ctx, inst); err != nil {
+			e.log.Warn("browser recycle failed", "instance", inst.ID, "error", err)
+		} else {
+			e.log.Info("browser process recycled", "instance", inst.ID, "pagesOpened", inst.pagesOpened.Load())
+		}
+	}()
+}
+
+// Stop closes every session and browser process.
+func (e *Engine) Stop(ctx context.Context) error {
+	e.mu.Lock()
+	if e.closed {
+		e.mu.Unlock()
+		return nil
+	}
+	e.closed = true
+	instances := append([]*Instance{}, e.instances...)
+	e.mu.Unlock()
+
+	if e.Sessions != nil {
+		e.Sessions.stop()
+	}
+	var errs []error
+	for _, inst := range instances {
+		inst.healthy.Store(false)
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			if err := chromedp.Cancel(inst.ctx); err != nil && !errors.Is(err, context.Canceled) {
+				errs = append(errs, err)
+			}
+			inst.allocCancel()
+		}()
+		select {
+		case <-done:
+		case <-ctx.Done():
+			inst.cancel()
+			inst.allocCancel()
+		}
+	}
+	for _, dir := range e.ownTempDirs {
+		_ = os.RemoveAll(dir)
+	}
+	return errors.Join(errs...)
+}
+
+// nextID returns a unique identifier.
+func (e *Engine) nextID(prefix string) string {
+	return fmt.Sprintf("%s_%s", prefix, randomID(12))
+}

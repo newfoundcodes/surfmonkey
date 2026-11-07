@@ -1,0 +1,480 @@
+package browser
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"os"
+	"path/filepath"
+	"sort"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/chromedp/cdproto/browser"
+	"github.com/chromedp/cdproto/cdp"
+	"github.com/chromedp/cdproto/target"
+	"github.com/chromedp/chromedp"
+)
+
+// SessionOptions configure a new session.
+type SessionOptions struct {
+	Name            string            `json:"name,omitempty" doc:"Free form label for the session." example:"checkout-flow"`
+	TTL             Millis            `json:"ttl,omitempty" doc:"Idle time in milliseconds after which the session is closed automatically. Defaults to sessions.defaultTtl." example:"600000"`
+	Proxy           string            `json:"proxy,omitempty" doc:"Proxy server for this session only (http, https, socks4, socks5)." example:"socks5://127.0.0.1:1080"`
+	ProxyBypass     string            `json:"proxyBypass,omitempty" doc:"Comma separated hosts that bypass the session proxy."`
+	Emulation       *EmulationOptions `json:"emulation,omitempty" doc:"Emulation applied to every page opened in the session."`
+	AcceptDownloads *bool             `json:"acceptDownloads,omitempty" doc:"Allow downloads and store them on the server (default true)."`
+	DialogPolicy    *DialogPolicy     `json:"dialogPolicy,omitempty" doc:"Default handling of JavaScript dialogs for pages in the session."`
+	RecordNetwork   *bool             `json:"recordNetwork,omitempty" doc:"Buffer network activity per page (default true)."`
+	RecordConsole   *bool             `json:"recordConsole,omitempty" doc:"Buffer console messages per page (default true)."`
+	Metadata        map[string]string `json:"metadata,omitempty" doc:"Arbitrary client supplied key/value pairs returned with the session."`
+	OpenPage        bool              `json:"openPage,omitempty" doc:"Create a first page immediately and return it."`
+	URL             string            `json:"url,omitempty" doc:"Navigate the first page to this URL (implies openPage)."`
+}
+
+// SessionInfo is the JSON view of a session.
+type SessionInfo struct {
+	ID           string            `json:"id" doc:"Session id." example:"ses_3f9a2c1b7d4e"`
+	Name         string            `json:"name,omitempty" doc:"Session label."`
+	CreatedAt    time.Time         `json:"createdAt" doc:"Creation time."`
+	LastActivity time.Time         `json:"lastActivity" doc:"Last request that touched the session."`
+	ExpiresAt    time.Time         `json:"expiresAt" doc:"When the session will be reaped if idle."`
+	TTLMs        int64             `json:"ttlMs" doc:"Idle TTL in milliseconds."`
+	PageCount    int               `json:"pageCount" doc:"Open pages."`
+	Pages        []string          `json:"pages" doc:"Page ids."`
+	Instance     int               `json:"instance" doc:"Browser process index."`
+	ContextID    string            `json:"browserContextId" doc:"Chromium browser context id."`
+	Proxy        string            `json:"proxy,omitempty" doc:"Session proxy."`
+	Metadata     map[string]string `json:"metadata,omitempty" doc:"Client metadata."`
+	Ephemeral    bool              `json:"ephemeral,omitempty" doc:"Created internally for a one-shot request."`
+	Closed       bool              `json:"closed,omitempty" doc:"Session has been closed."`
+}
+
+// Session is an isolated browser context with its own cookies and storage.
+type Session struct {
+	ID        string
+	Name      string
+	CreatedAt time.Time
+	Options   SessionOptions
+	Ephemeral bool
+
+	engine      *Engine
+	inst        *Instance
+	bctxID      cdp.BrowserContextID
+	ttl         time.Duration
+	downloadDir string
+
+	mu           sync.RWMutex
+	pages        map[string]*Page
+	order        []string
+	lastActivity time.Time
+	closed       bool
+	closeReason  string
+	pageSeq      atomic.Int64
+}
+
+// SessionManager tracks sessions and reaps idle ones.
+type SessionManager struct {
+	engine   *Engine
+	mu       sync.RWMutex
+	sessions map[string]*Session
+	stopCh   chan struct{}
+	stopped  chan struct{}
+	started  bool
+}
+
+func newSessionManager(e *Engine) *SessionManager {
+	return &SessionManager{engine: e, sessions: map[string]*Session{}, stopCh: make(chan struct{}), stopped: make(chan struct{})}
+}
+
+func (m *SessionManager) start() {
+	m.mu.Lock()
+	if m.started {
+		m.mu.Unlock()
+		return
+	}
+	m.started = true
+	m.mu.Unlock()
+	go m.reaper()
+}
+
+func (m *SessionManager) stopReaper() {
+	m.mu.Lock()
+	started := m.started
+	m.mu.Unlock()
+	if !started {
+		return
+	}
+	select {
+	case <-m.stopCh:
+	default:
+		close(m.stopCh)
+	}
+	<-m.stopped
+}
+
+func (m *SessionManager) stop() {
+	m.stopReaper()
+	m.CloseAll("shutdown")
+}
+
+func (m *SessionManager) reaper() {
+	defer close(m.stopped)
+	interval := m.engine.sessions.ReapInterval.Std()
+	if interval <= 0 {
+		interval = 30 * time.Second
+	}
+	t := time.NewTicker(interval)
+	defer t.Stop()
+	for {
+		select {
+		case <-m.stopCh:
+			return
+		case <-t.C:
+			m.Reap()
+		}
+	}
+}
+
+// Reap closes expired sessions and returns how many were closed.
+func (m *SessionManager) Reap() int {
+	now := time.Now()
+	var expired []*Session
+	m.mu.RLock()
+	for _, s := range m.sessions {
+		s.mu.RLock()
+		if now.Sub(s.lastActivity) > s.ttl {
+			expired = append(expired, s)
+		}
+		s.mu.RUnlock()
+	}
+	m.mu.RUnlock()
+	for _, s := range expired {
+		m.engine.log.Info("session expired", "session", s.ID, "idle", now.Sub(s.LastActivity()).Round(time.Second))
+		_ = m.Close(s.ID, "idle timeout")
+	}
+	return len(expired)
+}
+
+// Count returns the number of live sessions.
+func (m *SessionManager) Count() int {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return len(m.sessions)
+}
+
+// Create opens a new session.
+func (m *SessionManager) Create(ctx context.Context, opts SessionOptions, ephemeral bool) (*Session, error) {
+	cfg := m.engine.sessions
+	m.mu.RLock()
+	count := len(m.sessions)
+	m.mu.RUnlock()
+	if count >= cfg.Max {
+		return nil, NewError(CodeLimitExceeded, "session limit reached (%d)", cfg.Max)
+	}
+	ttl := cfg.DefaultTTL.Std()
+	if opts.TTL > 0 {
+		ttl = opts.TTL.Duration()
+	}
+	if ttl > cfg.MaxTTL.Std() {
+		ttl = cfg.MaxTTL.Std()
+	}
+	if ttl <= 0 {
+		ttl = time.Minute
+	}
+	inst, err := m.engine.pick()
+	if err != nil {
+		return nil, err
+	}
+	params := target.CreateBrowserContextParams{DisposeOnDetach: ptr(true)}
+	if opts.Proxy != "" {
+		params.ProxyServer = opts.Proxy
+		if opts.ProxyBypass != "" {
+			params.ProxyBypassList = opts.ProxyBypass
+		}
+	}
+	res, err := chromedp.CallBrowser(inst.ctx, target.CreateBrowserContext, params)
+	if err != nil {
+		return nil, WrapError(CodeBrowserUnavailable, err, "create browser context")
+	}
+	s := &Session{
+		ID:           m.engine.nextID("ses"),
+		Name:         opts.Name,
+		CreatedAt:    time.Now(),
+		Options:      opts,
+		Ephemeral:    ephemeral,
+		engine:       m.engine,
+		inst:         inst,
+		bctxID:       res.BrowserContextID,
+		ttl:          ttl,
+		pages:        map[string]*Page{},
+		lastActivity: time.Now(),
+	}
+	s.downloadDir = filepath.Join(m.engine.downloadDir, s.ID)
+	if opts.AcceptDownloads == nil || *opts.AcceptDownloads {
+		if err := os.MkdirAll(s.downloadDir, 0o750); err == nil {
+			_, err := chromedp.CallBrowser(inst.ctx, browser.SetDownloadBehavior, browser.SetDownloadBehaviorParams{
+				Behavior:         browser.SetDownloadBehaviorBehaviorAllowAndName,
+				BrowserContextID: s.bctxID,
+				DownloadPath:     s.downloadDir,
+				EventsEnabled:    ptr(true),
+			})
+			if err != nil {
+				m.engine.log.Debug("download behaviour not configured", "error", err)
+			}
+		}
+	} else {
+		_, _ = chromedp.CallBrowser(inst.ctx, browser.SetDownloadBehavior, browser.SetDownloadBehaviorParams{
+			Behavior:         browser.SetDownloadBehaviorBehaviorDeny,
+			BrowserContextID: s.bctxID,
+		})
+	}
+	m.mu.Lock()
+	m.sessions[s.ID] = s
+	m.mu.Unlock()
+	if !ephemeral {
+		m.engine.log.Info("session created", "session", s.ID, "name", opts.Name, "instance", inst.ID, "ttl", ttl)
+	}
+	return s, nil
+}
+
+// Get returns a session and refreshes its activity timestamp.
+func (m *SessionManager) Get(id string) (*Session, error) {
+	m.mu.RLock()
+	s, ok := m.sessions[id]
+	m.mu.RUnlock()
+	if !ok {
+		return nil, NewError(CodeNotFound, "session %q not found", id)
+	}
+	s.Touch()
+	return s, nil
+}
+
+// List returns all sessions sorted by creation time.
+func (m *SessionManager) List(includeEphemeral bool) []*Session {
+	m.mu.RLock()
+	out := make([]*Session, 0, len(m.sessions))
+	for _, s := range m.sessions {
+		if s.Ephemeral && !includeEphemeral {
+			continue
+		}
+		out = append(out, s)
+	}
+	m.mu.RUnlock()
+	sort.Slice(out, func(i, j int) bool { return out[i].CreatedAt.Before(out[j].CreatedAt) })
+	return out
+}
+
+// Close closes a session and disposes its browser context.
+func (m *SessionManager) Close(id, reason string) error {
+	m.mu.Lock()
+	s, ok := m.sessions[id]
+	if ok {
+		delete(m.sessions, id)
+	}
+	m.mu.Unlock()
+	if !ok {
+		return NewError(CodeNotFound, "session %q not found", id)
+	}
+	s.close(reason)
+	return nil
+}
+
+// CloseAll closes every session.
+func (m *SessionManager) CloseAll(reason string) int {
+	m.mu.Lock()
+	all := make([]*Session, 0, len(m.sessions))
+	for _, s := range m.sessions {
+		all = append(all, s)
+	}
+	m.sessions = map[string]*Session{}
+	m.mu.Unlock()
+	for _, s := range all {
+		s.close(reason)
+	}
+	return len(all)
+}
+
+// Touch refreshes the activity timestamp.
+func (s *Session) Touch() {
+	s.mu.Lock()
+	s.lastActivity = time.Now()
+	s.mu.Unlock()
+}
+
+// LastActivity returns the last activity time.
+func (s *Session) LastActivity() time.Time {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.lastActivity
+}
+
+// TTL returns the idle TTL.
+func (s *Session) TTL() time.Duration { return s.ttl }
+
+// SetTTL changes the idle TTL within the configured maximum.
+func (s *Session) SetTTL(d time.Duration) {
+	max := s.engine.sessions.MaxTTL.Std()
+	if d > max {
+		d = max
+	}
+	if d <= 0 {
+		return
+	}
+	s.mu.Lock()
+	s.ttl = d
+	s.lastActivity = time.Now()
+	s.mu.Unlock()
+}
+
+// Instance returns the browser process hosting the session.
+func (s *Session) Instance() *Instance { return s.inst }
+
+// BrowserContextID returns the Chromium browser context id.
+func (s *Session) BrowserContextID() cdp.BrowserContextID { return s.bctxID }
+
+// DownloadDir returns the directory holding downloads of this session.
+func (s *Session) DownloadDir() string { return s.downloadDir }
+
+// Closed reports whether the session has been closed.
+func (s *Session) Closed() bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.closed
+}
+
+// Info returns the JSON view.
+func (s *Session) Info() SessionInfo {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return SessionInfo{
+		ID:           s.ID,
+		Name:         s.Name,
+		CreatedAt:    s.CreatedAt,
+		LastActivity: s.lastActivity,
+		ExpiresAt:    s.lastActivity.Add(s.ttl),
+		TTLMs:        s.ttl.Milliseconds(),
+		PageCount:    len(s.order),
+		Pages:        append([]string{}, s.order...),
+		Instance:     s.inst.ID,
+		ContextID:    string(s.bctxID),
+		Proxy:        s.Options.Proxy,
+		Metadata:     s.Options.Metadata,
+		Ephemeral:    s.Ephemeral,
+		Closed:       s.closed,
+	}
+}
+
+// Pages returns the open pages in creation order.
+func (s *Session) Pages() []*Page {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := make([]*Page, 0, len(s.order))
+	for _, id := range s.order {
+		if p, ok := s.pages[id]; ok {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// Page returns a page by id.
+func (s *Session) Page(id string) (*Page, error) {
+	s.mu.RLock()
+	p, ok := s.pages[id]
+	s.mu.RUnlock()
+	if !ok {
+		return nil, NewError(CodeNotFound, "page %q not found in session %q", id, s.ID)
+	}
+	if p.Dead() {
+		return nil, NewError(CodeSessionClosed, "page %q is closed: %s", id, p.deadReason())
+	}
+	s.Touch()
+	return p, nil
+}
+
+// FirstPage returns the oldest open page or an error.
+func (s *Session) FirstPage() (*Page, error) {
+	pages := s.Pages()
+	if len(pages) == 0 {
+		return nil, NewError(CodeNotFound, "session %q has no pages", s.ID)
+	}
+	return pages[0], nil
+}
+
+// ClosePage closes one page.
+func (s *Session) ClosePage(id string) error {
+	s.mu.Lock()
+	p, ok := s.pages[id]
+	if ok {
+		delete(s.pages, id)
+		for i, pid := range s.order {
+			if pid == id {
+				s.order = append(s.order[:i], s.order[i+1:]...)
+				break
+			}
+		}
+	}
+	s.mu.Unlock()
+	if !ok {
+		return NewError(CodeNotFound, "page %q not found in session %q", id, s.ID)
+	}
+	p.close("closed by client")
+	return nil
+}
+
+func (s *Session) close(reason string) {
+	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		return
+	}
+	s.closed = true
+	s.closeReason = reason
+	pages := make([]*Page, 0, len(s.pages))
+	for _, p := range s.pages {
+		pages = append(pages, p)
+	}
+	s.pages = map[string]*Page{}
+	s.order = nil
+	s.mu.Unlock()
+	for _, p := range pages {
+		p.close(reason)
+	}
+	if s.inst.healthy.Load() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		_, _ = chromedp.CallBrowser(ctxWithParent(ctx, s.inst.ctx), target.DisposeBrowserContext, target.DisposeBrowserContextParams{BrowserContextID: s.bctxID})
+		cancel()
+	}
+	if s.downloadDir != "" && s.downloadDir != s.engine.downloadDir {
+		_ = os.RemoveAll(s.downloadDir)
+	}
+	if !s.Ephemeral {
+		s.engine.log.Info("session closed", "session", s.ID, "reason", reason)
+	}
+}
+
+// ctxWithParent returns a chromedp context derived from parent whose deadline
+// is bounded by bound.
+func ctxWithParent(bound context.Context, parent context.Context) context.Context {
+	ctx, cancel := context.WithCancel(parent)
+	go func() {
+		select {
+		case <-bound.Done():
+			cancel()
+		case <-ctx.Done():
+		}
+	}()
+	return ctx
+}
+
+func ptr[T any](v T) *T { return &v }
+
+func randomID(n int) string {
+	b := make([]byte, (n+1)/2)
+	if _, err := rand.Read(b); err != nil {
+		return hex.EncodeToString([]byte(time.Now().Format(time.RFC3339Nano)))[:n]
+	}
+	return hex.EncodeToString(b)[:n]
+}
