@@ -1,0 +1,17 @@
+//go:build !windows
+
+package main
+
+import (
+	"log/slog"
+
+	"github.com/newfoundcodes/surfmonkey/internal/config"
+)
+
+// isWindowsService reports whether the process runs as a Windows service.
+func isWindowsService() bool { return false }
+
+// runWindowsService is a no-op on non-Windows platforms.
+func runWindowsService(cfg *config.Config, configPath string, log *slog.Logger) int {
+	return serve(nil, cfg, configPath, log)
+}

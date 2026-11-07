@@ -1,0 +1,563 @@
+// Command surfmonkey runs the Surfmonkey browser automation server and a few
+// helper commands.
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"log/slog"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"text/tabwriter"
+	"time"
+
+	"github.com/newfoundcodes/surfmonkey/internal/api"
+	"github.com/newfoundcodes/surfmonkey/internal/browser"
+	"github.com/newfoundcodes/surfmonkey/internal/config"
+	"github.com/newfoundcodes/surfmonkey/internal/devices"
+	"github.com/newfoundcodes/surfmonkey/internal/urlpolicy"
+	"github.com/newfoundcodes/surfmonkey/internal/version"
+)
+
+const usage = `Surfmonkey - headless Chromium as an HTTP API
+
+Usage:
+  surfmonkey [serve] [flags]        Start the HTTP server (default command)
+  surfmonkey version                Print build information
+  surfmonkey openapi [-o file] [--yaml]
+                                    Print the OpenAPI document
+  surfmonkey config init [-o file]  Write a commented default configuration file
+  surfmonkey config show            Print the effective configuration
+  surfmonkey config validate        Validate the configuration and exit
+  surfmonkey config env             List environment variables and flags
+  surfmonkey devices [query]        List device presets
+  surfmonkey doctor                 Check the environment (browser, config)
+  surfmonkey shot <url> [-o file]   Take a screenshot without starting the server
+  surfmonkey pdf <url> [-o file]    Print a page to PDF without starting the server
+  surfmonkey help                   Show this help
+
+Global flags (also accepted by serve):
+  --config <path>                   Configuration file (YAML or JSON)
+  --<section>.<key> <value>         Override any configuration value, e.g. --server.port 8080
+
+Environment:
+  SURFMONKEY_CONFIG                 Configuration file path
+  SURFMONKEY_<SECTION>_<KEY>        Override any configuration value, e.g. SURFMONKEY_SERVER_PORT=8080
+
+Run "surfmonkey config env" to list every setting.
+`
+
+func main() {
+	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+}
+
+func run(args []string, stdout, stderr io.Writer) int {
+	cmd := "serve"
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		cmd = args[0]
+		args = args[1:]
+	}
+	switch cmd {
+	case "serve", "server", "run", "start":
+		return cmdServe(args, stdout, stderr)
+	case "version", "--version", "-v":
+		fmt.Fprintln(stdout, version.String())
+		return 0
+	case "openapi", "spec":
+		return cmdOpenAPI(args, stdout, stderr)
+	case "config":
+		return cmdConfig(args, stdout, stderr)
+	case "devices":
+		return cmdDevices(args, stdout)
+	case "doctor", "check":
+		return cmdDoctor(args, stdout, stderr)
+	case "shot", "screenshot":
+		return cmdCapture(args, stdout, stderr, false)
+	case "pdf":
+		return cmdCapture(args, stdout, stderr, true)
+	case "help", "--help", "-h":
+		fmt.Fprint(stdout, usage)
+		return 0
+	}
+	fmt.Fprintf(stderr, "unknown command %q\n\n%s", cmd, usage)
+	return 2
+}
+
+// loadConfig builds the configuration from file, environment and flags.
+func loadConfig(fs *flag.FlagSet, args []string) (*config.Config, string, error) {
+	var path string
+	fs.StringVar(&path, "config", "", "configuration file (YAML or JSON)")
+	cfg := config.Default()
+	config.RegisterFlags(cfg, fs)
+	if err := fs.Parse(args); err != nil {
+		return nil, "", err
+	}
+	loaded, usedPath, err := config.Load(path, true)
+	if err != nil {
+		return nil, usedPath, err
+	}
+	// Apply the explicitly set flags on top of the loaded configuration.
+	set := map[string]bool{}
+	fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+	if len(set) > 0 {
+		fs2 := flag.NewFlagSet(fs.Name(), flag.ContinueOnError)
+		fs2.SetOutput(io.Discard)
+		var ignore string
+		fs2.StringVar(&ignore, "config", "", "")
+		config.RegisterFlags(loaded, fs2)
+		if err := fs2.Parse(args); err != nil {
+			return nil, usedPath, err
+		}
+	}
+	return loaded, usedPath, nil
+}
+
+func newLogger(cfg config.LoggingConfig, w io.Writer) *slog.Logger {
+	var level slog.Level
+	switch strings.ToLower(cfg.Level) {
+	case "debug":
+		level = slog.LevelDebug
+	case "warn", "warning":
+		level = slog.LevelWarn
+	case "error":
+		level = slog.LevelError
+	default:
+		level = slog.LevelInfo
+	}
+	opts := &slog.HandlerOptions{Level: level, AddSource: cfg.AddSource}
+	if strings.ToLower(cfg.Format) == "json" {
+		return slog.New(slog.NewJSONHandler(w, opts))
+	}
+	return slog.New(slog.NewTextHandler(w, opts))
+}
+
+func cmdServe(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	fs.Usage = func() {
+		fmt.Fprint(stderr, usage)
+	}
+	cfg, path, err := loadConfig(fs, args)
+	if err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		fmt.Fprintf(stderr, "configuration error: %v\n", err)
+		return 2
+	}
+	if err := cfg.Validate(); err != nil {
+		fmt.Fprintf(stderr, "invalid configuration:\n%v\n", err)
+		return 2
+	}
+	log := newLogger(cfg.Logging, stderr)
+	slog.SetDefault(log)
+	if path != "" {
+		log.Info("configuration loaded", "file", path)
+	}
+	if isWindowsService() {
+		return runWindowsService(cfg, path, log)
+	}
+	return serve(context.Background(), cfg, path, log)
+}
+
+// serve starts the engine and the HTTP server and blocks until a signal or
+// ctx cancellation.
+func serve(ctx context.Context, cfg *config.Config, configPath string, log *slog.Logger) int {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	policy := urlpolicy.New(cfg.Security.URLPolicy)
+	engine, err := browser.New(browser.Options{Browser: cfg.Browser, Limits: cfg.Limits, Sessions: cfg.Sessions, Logger: log, Policy: policy})
+	if err != nil {
+		log.Error("engine setup failed", "error", err)
+		return 1
+	}
+	startCtx, cancel := context.WithTimeout(ctx, cfg.Browser.StartupTimeout.Std()+10*time.Second)
+	err = engine.Start(startCtx)
+	cancel()
+	if err != nil {
+		log.Error("browser start failed", "error", err)
+		if errors.Is(err, browser.ErrBrowserNotFound) {
+			fmt.Fprintln(os.Stderr, "\nInstall Chromium or Google Chrome, or point browser.path / SURFMONKEY_BROWSER_PATH at the executable.")
+		}
+		return 1
+	}
+	srv, err := api.New(api.Options{Config: cfg, Engine: engine, Logger: log, Policy: policy, ConfigPath: configPath})
+	if err != nil {
+		log.Error("server setup failed", "error", err)
+		_ = engine.Stop(context.Background())
+		return 1
+	}
+
+	sigCtx, stop := signal.NotifyContext(ctx, syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	errCh := make(chan error, 1)
+	go func() { errCh <- srv.Start() }()
+	select {
+	case err := <-errCh:
+		if err != nil {
+			log.Error("server failed", "error", err)
+			_ = engine.Stop(context.Background())
+			return 1
+		}
+		return 0
+	case <-sigCtx.Done():
+		log.Info("shutting down")
+	}
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.Server.ShutdownTimeout.Std())
+	defer cancel()
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		log.Warn("shutdown finished with errors", "error", err)
+	}
+	log.Info("goodbye")
+	return 0
+}
+
+// offlineServer builds a server without starting browsers, for commands that
+// only need the route table.
+func offlineServer(cfg *config.Config) (*api.Server, error) {
+	engine, err := browser.New(browser.Options{Browser: cfg.Browser, Limits: cfg.Limits, Sessions: cfg.Sessions, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	if err != nil {
+		return nil, err
+	}
+	return api.New(api.Options{Config: cfg, Engine: engine, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+}
+
+func cmdOpenAPI(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("openapi", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	var out string
+	var asYAML bool
+	fs.StringVar(&out, "o", "", "write the document to this file instead of stdout")
+	fs.BoolVar(&asYAML, "yaml", false, "render YAML instead of JSON")
+	cfg, _, err := loadConfig(fs, args)
+	if err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		fmt.Fprintf(stderr, "configuration error: %v\n", err)
+		return 2
+	}
+	if out != "" && (strings.HasSuffix(out, ".yaml") || strings.HasSuffix(out, ".yml")) {
+		asYAML = true
+	}
+	srv, err := offlineServer(cfg)
+	if err != nil {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return 1
+	}
+	var data []byte
+	if asYAML {
+		data, err = srv.Spec().YAML()
+	} else {
+		data, err = srv.Spec().JSON()
+		data = append(data, '\n')
+	}
+	if err != nil {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return 1
+	}
+	if out == "" {
+		_, _ = stdout.Write(data)
+		return 0
+	}
+	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return 1
+	}
+	if err := os.WriteFile(out, data, 0o644); err != nil {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return 1
+	}
+	st := srv.Spec().Stats()
+	fmt.Fprintf(stdout, "wrote %s (%d paths, %d operations, %d schemas)\n", out, st.Paths, st.Operations, st.Schemas)
+	return 0
+}
+
+func cmdConfig(args []string, stdout, stderr io.Writer) int {
+	sub := "show"
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		sub = args[0]
+		args = args[1:]
+	}
+	fs := flag.NewFlagSet("config "+sub, flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	var out string
+	fs.StringVar(&out, "o", "", "output file")
+	switch sub {
+	case "init":
+		if err := fs.Parse(args); err != nil {
+			return 2
+		}
+		data, err := config.Default().MarshalYAMLDocument()
+		if err != nil {
+			fmt.Fprintf(stderr, "error: %v\n", err)
+			return 1
+		}
+		if out == "" {
+			_, _ = stdout.Write(data)
+			return 0
+		}
+		if _, err := os.Stat(out); err == nil {
+			fmt.Fprintf(stderr, "refusing to overwrite existing file %s\n", out)
+			return 1
+		}
+		if err := os.WriteFile(out, data, 0o644); err != nil {
+			fmt.Fprintf(stderr, "error: %v\n", err)
+			return 1
+		}
+		fmt.Fprintf(stdout, "wrote %s\n", out)
+		return 0
+	case "show", "validate":
+		cfg, path, err := loadConfig(fs, args)
+		if err != nil {
+			fmt.Fprintf(stderr, "configuration error: %v\n", err)
+			return 2
+		}
+		if err := cfg.Validate(); err != nil {
+			fmt.Fprintf(stderr, "invalid configuration:\n%v\n", err)
+			return 2
+		}
+		if sub == "validate" {
+			if path != "" {
+				fmt.Fprintf(stdout, "%s is valid\n", path)
+			} else {
+				fmt.Fprintln(stdout, "configuration is valid (defaults, environment and flags)")
+			}
+			return 0
+		}
+		data, err := cfg.Redacted().MarshalYAMLDocument()
+		if err != nil {
+			fmt.Fprintf(stderr, "error: %v\n", err)
+			return 1
+		}
+		if path != "" {
+			fmt.Fprintf(stdout, "# loaded from %s\n", path)
+		}
+		_, _ = stdout.Write(data)
+		return 0
+	case "env", "vars", "flags":
+		tw := tabwriter.NewWriter(stdout, 0, 4, 2, ' ', 0)
+		fmt.Fprintln(tw, "FLAG\tENVIRONMENT VARIABLE\tTYPE\tDEFAULT\tDESCRIPTION")
+		for _, f := range config.Fields(config.Default()) {
+			fmt.Fprintf(tw, "--%s\t%s\t%s\t%s\t%s\n", f.Flag, f.Env, f.Type, f.Default, f.Doc)
+		}
+		_ = tw.Flush()
+		return 0
+	}
+	fmt.Fprintf(stderr, "unknown config subcommand %q (init, show, validate, env)\n", sub)
+	return 2
+}
+
+func cmdDevices(args []string, stdout io.Writer) int {
+	q := strings.Join(args, " ")
+	tw := tabwriter.NewWriter(stdout, 0, 4, 2, ' ', 0)
+	fmt.Fprintln(tw, "NAME\tCATEGORY\tVIEWPORT\tSCALE\tTOUCH")
+	for _, d := range devices.Search(q, "") {
+		fmt.Fprintf(tw, "%s\t%s\t%dx%d\t%g\t%v\n", d.Name, d.Category, d.Width, d.Height, d.DeviceScaleFactor, d.HasTouch)
+	}
+	_ = tw.Flush()
+	return 0
+}
+
+func cmdDoctor(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("doctor", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	cfg, path, err := loadConfig(fs, args)
+	if err != nil {
+		fmt.Fprintf(stderr, "configuration error: %v\n", err)
+		return 2
+	}
+	ok := true
+	report := func(name string, err error, detail string) {
+		if err != nil {
+			ok = false
+			fmt.Fprintf(stdout, "[FAIL] %-14s %v\n", name, err)
+			return
+		}
+		fmt.Fprintf(stdout, "[ OK ] %-14s %s\n", name, detail)
+	}
+	fmt.Fprintln(stdout, version.String())
+	if path != "" {
+		report("config", nil, path)
+	} else {
+		report("config", nil, "defaults (no file found)")
+	}
+	report("validate", cfg.Validate(), "configuration is valid")
+	exe, err := browser.FindExecutable(cfg.Browser.Path)
+	report("browser", err, exe)
+	if err == nil {
+		engine, err := browser.New(browser.Options{Browser: cfg.Browser, Limits: cfg.Limits, Sessions: cfg.Sessions, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+		if err == nil {
+			ctx, cancel := context.WithTimeout(context.Background(), cfg.Browser.StartupTimeout.Std())
+			err = engine.Start(ctx)
+			cancel()
+			if err == nil {
+				v := engine.Version()
+				report("launch", nil, fmt.Sprintf("%s (protocol %s, V8 %s)", v.Product, v.ProtocolVersion, v.JsVersion))
+				sctx, scancel := context.WithTimeout(context.Background(), 30*time.Second)
+				sess, serr := engine.Sessions.Create(sctx, browser.SessionOptions{}, true)
+				if serr == nil {
+					pg, perr := sess.NewPage(sctx, browser.PageOptions{})
+					if perr == nil {
+						_, nerr := pg.Navigate(sctx, browser.NavigateOptions{HTML: "<html><body><h1>Surfmonkey</h1></body></html>"})
+						report("render", nerr, "rendered a test document")
+						if nerr == nil {
+							shot, cerr := pg.Screenshot(sctx, browser.ScreenshotOptions{})
+							if cerr == nil {
+								report("screenshot", nil, fmt.Sprintf("%dx%d png, %d bytes", shot.Width, shot.Height, shot.Size))
+							} else {
+								report("screenshot", cerr, "")
+							}
+						}
+					} else {
+						report("render", perr, "")
+					}
+					_ = engine.Sessions.Close(sess.ID, "doctor")
+				} else {
+					report("render", serr, "")
+				}
+				scancel()
+				stopCtx, stopCancel := context.WithTimeout(context.Background(), 15*time.Second)
+				_ = engine.Stop(stopCtx)
+				stopCancel()
+			} else {
+				report("launch", err, "")
+				if cfg.Browser.NoSandbox == false && os.Geteuid() == 0 {
+					fmt.Fprintln(stdout, "       hint: running as root usually requires browser.noSandbox=true")
+				}
+			}
+		}
+	}
+	if cfg.Security.APIKeys == nil {
+		fmt.Fprintln(stdout, "[WARN] auth           no API keys configured; the API is open to anyone who can reach it")
+	}
+	if cfg.Server.Host != "127.0.0.1" && cfg.Server.Host != "localhost" && !cfg.AuthRequired() {
+		fmt.Fprintln(stdout, "[WARN] exposure       the server binds to a non-loopback address without authentication")
+	}
+	if !ok {
+		return 1
+	}
+	fmt.Fprintln(stdout, "all checks passed")
+	return 0
+}
+
+func cmdCapture(args []string, stdout, stderr io.Writer, pdf bool) int {
+	name := "shot"
+	if pdf {
+		name = "pdf"
+	}
+	fs := flag.NewFlagSet(name, flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	var out, device, waitUntil, format, selector string
+	var fullPage bool
+	var width, height int
+	var quality int
+	fs.StringVar(&out, "o", "", "output file (default screenshot.png / page.pdf)")
+	fs.StringVar(&device, "device", "", "device preset")
+	fs.StringVar(&waitUntil, "wait", "load", "wait strategy (load, domcontentloaded, networkidle)")
+	fs.StringVar(&format, "format", "", "image format (png, jpeg, webp) or paper format (A4, Letter)")
+	fs.StringVar(&selector, "selector", "", "capture only this element")
+	fs.BoolVar(&fullPage, "full", false, "capture the full page")
+	fs.IntVar(&width, "width", 0, "viewport width")
+	fs.IntVar(&height, "height", 0, "viewport height")
+	fs.IntVar(&quality, "quality", 0, "jpeg/webp quality")
+	if len(args) == 0 || strings.HasPrefix(args[0], "-") {
+		fmt.Fprintf(stderr, "usage: surfmonkey %s <url> [flags]\n", name)
+		return 2
+	}
+	target := args[0]
+	cfg, _, err := loadConfig(fs, args[1:])
+	if err != nil {
+		fmt.Fprintf(stderr, "configuration error: %v\n", err)
+		return 2
+	}
+	cfg.Security.URLPolicy.BlockPrivateNetworks = false
+	cfg.Security.URLPolicy.AllowFileURLs = true
+	log := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
+	engine, err := browser.New(browser.Options{Browser: cfg.Browser, Limits: cfg.Limits, Sessions: cfg.Sessions, Logger: log})
+	if err != nil {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return 1
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), cfg.Browser.StartupTimeout.Std()+cfg.Server.RequestTimeout.Std())
+	defer cancel()
+	if err := engine.Start(ctx); err != nil {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return 1
+	}
+	defer func() {
+		stopCtx, stopCancel := context.WithTimeout(context.Background(), 15*time.Second)
+		_ = engine.Stop(stopCtx)
+		stopCancel()
+	}()
+	sess, err := engine.Sessions.Create(ctx, browser.SessionOptions{}, true)
+	if err != nil {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return 1
+	}
+	emu := browser.EmulationOptions{Device: device}
+	if width > 0 && height > 0 {
+		emu.Viewport = &browser.Viewport{Width: width, Height: height}
+	}
+	pg, err := sess.NewPage(ctx, browser.PageOptions{Emulation: &emu})
+	if err != nil {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return 1
+	}
+	if !strings.Contains(target, "://") {
+		if _, statErr := os.Stat(target); statErr == nil {
+			abs, _ := filepath.Abs(target)
+			target = "file://" + abs
+		} else {
+			target = "https://" + target
+		}
+	}
+	nav, err := pg.Navigate(ctx, browser.NavigateOptions{URL: target, WaitUntil: waitUntil})
+	if err != nil {
+		fmt.Fprintf(stderr, "navigation failed: %v\n", err)
+		return 1
+	}
+	var cap *browser.Capture
+	if pdf {
+		if out == "" {
+			out = "page.pdf"
+		}
+		cap, err = pg.PDF(ctx, browser.PDFOptions{Format: format})
+	} else {
+		if out == "" {
+			out = "screenshot.png"
+		}
+		if format == "" {
+			switch strings.ToLower(filepath.Ext(out)) {
+			case ".jpg", ".jpeg":
+				format = "jpeg"
+			case ".webp":
+				format = "webp"
+			default:
+				format = "png"
+			}
+		}
+		cap, err = pg.Screenshot(ctx, browser.ScreenshotOptions{Format: format, Quality: quality, FullPage: fullPage, Selector: selector})
+	}
+	if err != nil {
+		fmt.Fprintf(stderr, "capture failed: %v\n", err)
+		return 1
+	}
+	if err := os.WriteFile(out, cap.Data, 0o644); err != nil {
+		fmt.Fprintf(stderr, "write failed: %v\n", err)
+		return 1
+	}
+	if cap.Width > 0 {
+		fmt.Fprintf(stdout, "%s -> %s (%dx%d, %d bytes, HTTP %d, %s)\n", nav.URL, out, cap.Width, cap.Height, cap.Size, nav.Status, nav.Title)
+	} else {
+		fmt.Fprintf(stdout, "%s -> %s (%d bytes, HTTP %d, %s)\n", nav.URL, out, cap.Size, nav.Status, nav.Title)
+	}
+	return 0
+}
