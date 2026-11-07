@@ -1,0 +1,170 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"time"
+
+	"github.com/newfoundcodes/surfmonkey/internal/browser"
+)
+
+// RenderRequest is shared by every one-shot operation. It describes what to
+// load and how the browser should present itself.
+type RenderRequest struct {
+	browser.NavigateOptions
+	browser.EmulationOptions
+	SessionID    string                `json:"sessionId,omitempty" doc:"Run inside an existing session (shares cookies and storage) instead of a throwaway context."`
+	PageID       string                `json:"pageId,omitempty" doc:"Operate on an existing page of the session instead of opening a new one. The URL becomes optional."`
+	Actions      []Step                `json:"actions,omitempty" doc:"Steps executed after the page loaded and before the operation (dismiss banners, log in, scroll, ...)."`
+	DialogPolicy *browser.DialogPolicy `json:"dialogPolicy,omitempty" doc:"How JavaScript dialogs are handled (default accept)."`
+	KeepPage     bool                  `json:"keepPage,omitempty" doc:"When sessionId is set, keep the page open and return its id instead of closing it."`
+	Proxy        string                `json:"proxy,omitempty" doc:"Proxy server for the throwaway context." example:"http://proxy.internal:3128"`
+}
+
+// renderContext bundles what a one-shot operation needs.
+type renderContext struct {
+	ctx        context.Context
+	page       *browser.Page
+	session    *browser.Session
+	navigation *browser.NavigateResult
+	actions    []StepResult
+	ephemeral  bool
+	kept       bool
+}
+
+// withPage prepares a page according to req and runs fn on it. For ephemeral
+// requests the session is disposed afterwards.
+func (s *Server) withPage(c *Ctx, req *RenderRequest, fn func(rc *renderContext) error) error {
+	if len(req.Actions) > s.cfg.Limits.MaxActionsPerRequest {
+		return BadRequest("at most %d actions are allowed", s.cfg.Limits.MaxActionsPerRequest)
+	}
+	timeout, err := c.Timeout(req.Timeout)
+	if err != nil {
+		return err
+	}
+	if req.EmulationOptions.InjectScripts != nil && s.cfg.Security.DisableEvaluate {
+		return Errorf(501, "evaluate_disabled", "client supplied JavaScript is disabled on this server")
+	}
+	ctx, cancel := context.WithTimeout(c.R.Context(), timeout+5*time.Second)
+	defer cancel()
+
+	rc := &renderContext{ctx: ctx}
+	if req.PageID != "" || req.SessionID != "" {
+		if req.SessionID == "" {
+			return BadRequest("sessionId is required when pageId is set")
+		}
+		sess, err := s.engine.Sessions.Get(req.SessionID)
+		if err != nil {
+			return err
+		}
+		rc.session = sess
+		if req.PageID != "" {
+			pg, err := sess.Page(req.PageID)
+			if err != nil {
+				return err
+			}
+			rc.page = pg
+			rc.kept = true
+		}
+	} else {
+		sess, err := s.engine.Sessions.Create(ctx, browser.SessionOptions{Proxy: req.Proxy, DialogPolicy: req.DialogPolicy}, true)
+		if err != nil {
+			return err
+		}
+		rc.session = sess
+		rc.ephemeral = true
+		defer func() { _ = s.engine.Sessions.Close(sess.ID, "one-shot request finished") }()
+	}
+	if rc.page == nil {
+		emu := req.EmulationOptions
+		pg, err := rc.session.NewPage(ctx, browser.PageOptions{Emulation: &emu, DialogPolicy: req.DialogPolicy})
+		if err != nil {
+			return err
+		}
+		rc.page = pg
+		if req.KeepPage && !rc.ephemeral {
+			rc.kept = true
+		} else {
+			defer func() { _ = rc.session.ClosePage(pg.ID) }()
+		}
+		if req.URL == "" && req.HTML == "" {
+			return BadRequest("url or html is required")
+		}
+	} else if !isZeroEmulation(req.EmulationOptions) {
+		if err := rc.page.ApplyEmulation(ctx, req.EmulationOptions); err != nil {
+			return err
+		}
+	}
+	if req.URL != "" || req.HTML != "" {
+		nav := req.NavigateOptions
+		nav.Timeout = browser.Millis(timeout.Milliseconds())
+		res, err := rc.page.Navigate(ctx, nav)
+		if err != nil {
+			return err
+		}
+		rc.navigation = res
+	}
+	if len(req.Actions) > 0 {
+		results, err := s.runSteps(ctx, rc.page, req.Actions, timeout)
+		rc.actions = results
+		if err != nil {
+			return err
+		}
+	}
+	return fn(rc)
+}
+
+func isZeroEmulation(e browser.EmulationOptions) bool {
+	b, _ := json.Marshal(e)
+	return string(b) == "{}"
+}
+
+// OneShotMeta is attached to one-shot JSON responses.
+type OneShotMeta struct {
+	Navigation *browser.NavigateResult `json:"navigation,omitempty" doc:"Details of the navigation that was performed."`
+	Actions    []StepResult            `json:"actions,omitempty" doc:"Results of the actions that ran before the operation."`
+	SessionID  string                  `json:"sessionId,omitempty" doc:"Session used (when the request targeted a session)."`
+	PageID     string                  `json:"pageId,omitempty" doc:"Page used (when the page was kept)."`
+	DurationMs int64                   `json:"durationMs" doc:"Total processing time."`
+}
+
+func (rc *renderContext) meta(start time.Time) OneShotMeta {
+	m := OneShotMeta{Navigation: rc.navigation, Actions: rc.actions, DurationMs: time.Since(start).Milliseconds()}
+	if rc.kept && rc.session != nil && rc.page != nil {
+		m.SessionID = rc.session.ID
+		m.PageID = rc.page.ID
+	}
+	return m
+}
+
+// filenameFor derives a file name from a page URL.
+func filenameFor(prefix string, rc *renderContext) string {
+	if rc == nil || rc.page == nil {
+		return prefix
+	}
+	u := rc.page.CurrentURL()
+	host := ""
+	if i := indexAfterScheme(u); i >= 0 {
+		host = u[i:]
+		for j, r := range host {
+			if r == '/' || r == '?' || r == '#' || r == ':' {
+				host = host[:j]
+				break
+			}
+		}
+	}
+	if host == "" {
+		return prefix
+	}
+	return fmt.Sprintf("%s-%s", prefix, host)
+}
+
+func indexAfterScheme(u string) int {
+	for i := 0; i+2 < len(u); i++ {
+		if u[i] == ':' && u[i+1] == '/' && u[i+2] == '/' {
+			return i + 3
+		}
+	}
+	return -1
+}
