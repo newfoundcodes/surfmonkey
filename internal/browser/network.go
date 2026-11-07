@@ -1,0 +1,391 @@
+package browser
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"strings"
+	"time"
+
+	"github.com/chromedp/cdproto/cdp"
+	"github.com/chromedp/cdproto/network"
+	"github.com/chromedp/cdproto/storage"
+	"github.com/chromedp/chromedp"
+)
+
+// Cookies returns the cookies of the session, optionally filtered by URLs.
+func (p *Page) Cookies(ctx context.Context, urls []string) ([]Cookie, error) {
+	var out []Cookie
+	err := p.Do(ctx, 0, func(ctx context.Context) error {
+		var cookies []*network.Cookie
+		if len(urls) > 0 {
+			res, err := call(ctx, p, network.GetCookies, network.GetCookiesParams{URLs: urls})
+			if err != nil {
+				return WrapError(CodeProtocol, err, "get cookies")
+			}
+			cookies = res.Cookies
+		} else {
+			res, err := chromedp.CallBrowser(ctxWithParent(ctx, p.inst.ctx), storage.GetCookies, storage.GetCookiesParams{BrowserContextID: p.session.bctxID})
+			if err != nil {
+				return WrapError(CodeProtocol, err, "get cookies")
+			}
+			cookies = res.Cookies
+		}
+		out = make([]Cookie, 0, len(cookies))
+		for _, c := range cookies {
+			if c == nil {
+				continue
+			}
+			out = append(out, Cookie{
+				Name: c.Name, Value: c.Value, Domain: c.Domain, Path: c.Path, Expires: c.Expires, HTTPOnly: c.HTTPOnly,
+				Secure: c.Secure, SameSite: string(c.SameSite), Session: c.Session, Size: c.Size, Priority: string(c.Priority),
+			})
+		}
+		return nil
+	})
+	return out, err
+}
+
+// setCookies stores cookies. Callers hold the page lock.
+func (p *Page) setCookies(ctx context.Context, cookies []Cookie) error {
+	if l := p.engine.limits.MaxCookies; l > 0 && len(cookies) > l {
+		return NewError(CodeInvalidArgument, "at most %d cookies per request", l)
+	}
+	params := make([]*network.CookieParam, 0, len(cookies))
+	for i, c := range cookies {
+		if c.Name == "" {
+			return NewError(CodeInvalidArgument, "cookies[%d].name is required", i)
+		}
+		if c.URL == "" && c.Domain == "" {
+			return NewError(CodeInvalidArgument, "cookies[%d] needs a url or domain", i)
+		}
+		cp := &network.CookieParam{Name: c.Name, Value: c.Value, URL: c.URL, Domain: c.Domain, Path: c.Path, Secure: c.Secure, HTTPOnly: c.HTTPOnly}
+		if c.Path == "" && c.URL == "" {
+			cp.Path = "/"
+		}
+		if c.SameSite != "" {
+			switch strings.ToLower(c.SameSite) {
+			case "strict":
+				cp.SameSite = network.CookieSameSiteStrict
+			case "lax":
+				cp.SameSite = network.CookieSameSiteLax
+			case "none":
+				cp.SameSite = network.CookieSameSiteNone
+				cp.Secure = true
+			default:
+				return NewError(CodeInvalidArgument, "cookies[%d].sameSite must be Strict, Lax or None", i)
+			}
+		}
+		if c.Expires > 0 {
+			cp.Expires = cdp.TimeSinceEpoch(c.Expires)
+		}
+		params = append(params, cp)
+	}
+	if _, err := chromedp.CallBrowser(ctxWithParent(ctx, p.inst.ctx), storage.SetCookies, storage.SetCookiesParams{Cookies: params, BrowserContextID: p.session.bctxID}); err != nil {
+		return WrapError(CodeInvalidArgument, err, "set cookies")
+	}
+	return nil
+}
+
+// SetCookies stores cookies with exclusive access.
+func (p *Page) SetCookies(ctx context.Context, cookies []Cookie) error {
+	return p.Do(ctx, 0, func(ctx context.Context) error { return p.setCookies(ctx, cookies) })
+}
+
+// DeleteCookies removes cookies by name and optional domain/path/url.
+func (p *Page) DeleteCookies(ctx context.Context, name, domain, path, url string) error {
+	return p.Do(ctx, 0, func(ctx context.Context) error {
+		if name == "" {
+			return NewError(CodeInvalidArgument, "cookie name is required")
+		}
+		if _, err := call(ctx, p, network.DeleteCookies, network.DeleteCookiesParams{Name: name, Domain: domain, Path: path, URL: url}); err != nil {
+			return WrapError(CodeProtocol, err, "delete cookies")
+		}
+		return nil
+	})
+}
+
+// ClearCookies deletes every cookie of the session.
+func (p *Page) ClearCookies(ctx context.Context) error {
+	return p.Do(ctx, 0, func(ctx context.Context) error {
+		if _, err := chromedp.CallBrowser(ctxWithParent(ctx, p.inst.ctx), storage.ClearCookies, storage.ClearCookiesParams{BrowserContextID: p.session.bctxID}); err != nil {
+			return WrapError(CodeProtocol, err, "clear cookies")
+		}
+		return nil
+	})
+}
+
+// ClearCache clears the HTTP cache.
+func (p *Page) ClearCache(ctx context.Context) error {
+	return p.Do(ctx, 0, func(ctx context.Context) error {
+		if _, err := call(ctx, p, network.ClearBrowserCache, cdp.Empty{}); err != nil {
+			return WrapError(CodeProtocol, err, "clear cache")
+		}
+		return nil
+	})
+}
+
+// ClearStorageForOrigin wipes storage (cookies, local storage, caches, ...)
+// for an origin.
+func (p *Page) ClearStorageForOrigin(ctx context.Context, origin, types string) error {
+	return p.Do(ctx, 0, func(ctx context.Context) error {
+		if origin == "" {
+			origin = originOf(p.CurrentURL())
+		}
+		if origin == "" {
+			return NewError(CodeInvalidArgument, "origin is required when the page has no URL")
+		}
+		if types == "" {
+			types = "all"
+		}
+		if _, err := call(ctx, p, storage.ClearDataForOrigin, storage.ClearDataForOriginParams{Origin: origin, StorageTypes: types}); err != nil {
+			return WrapError(CodeProtocol, err, "clear storage")
+		}
+		return nil
+	})
+}
+
+// ResponseBody returns the body of a captured response.
+type ResponseBody struct {
+	RequestID string `json:"requestId" doc:"Request id."`
+	URL       string `json:"url,omitempty" doc:"Request URL."`
+	MimeType  string `json:"mimeType,omitempty" doc:"Response MIME type."`
+	Base64    bool   `json:"base64Encoded" doc:"Body is base64 encoded binary."`
+	Body      string `json:"body" doc:"Response body."`
+	Size      int    `json:"size" doc:"Body size in bytes."`
+	Truncated bool   `json:"truncated,omitempty" doc:"Body exceeded the configured limit and was cut."`
+}
+
+// GetResponseBody fetches a captured response body.
+func (p *Page) GetResponseBody(ctx context.Context, requestID string) (*ResponseBody, error) {
+	var out *ResponseBody
+	err := p.Do(ctx, 0, func(ctx context.Context) error {
+		res, err := call(ctx, p, network.GetResponseBody, network.GetResponseBodyParams{RequestID: network.RequestID(requestID)})
+		if err != nil {
+			return WrapError(CodeNotFound, err, "response body for %q is not available", requestID)
+		}
+		out = &ResponseBody{RequestID: requestID, Base64: res.Base64encoded, Size: len(res.Body)}
+		if res.Base64encoded {
+			out.Body = base64.StdEncoding.EncodeToString(res.Body)
+		} else {
+			out.Body = string(res.Body)
+		}
+		if entry, ok := p.NetworkEntry(requestID); ok {
+			out.URL, out.MimeType = entry.URL, entry.MimeType
+		}
+		if max := p.engine.limits.MaxResponseBodyBytes; max > 0 && int64(len(out.Body)) > max {
+			out.Body = out.Body[:max]
+			out.Truncated = true
+		}
+		return nil
+	})
+	return out, err
+}
+
+// HAR is a minimal HTTP Archive 1.2 document.
+type HAR struct {
+	Log HARLog `json:"log"`
+}
+
+// HARLog is the log section of a HAR document.
+type HARLog struct {
+	Version string     `json:"version"`
+	Creator HARCreator `json:"creator"`
+	Pages   []HARPage  `json:"pages"`
+	Entries []HAREntry `json:"entries"`
+}
+
+// HARCreator identifies the producer.
+type HARCreator struct {
+	Name    string `json:"name"`
+	Version string `json:"version"`
+}
+
+// HARPage is a page record.
+type HARPage struct {
+	StartedDateTime string             `json:"startedDateTime"`
+	ID              string             `json:"id"`
+	Title           string             `json:"title"`
+	PageTimings     map[string]float64 `json:"pageTimings"`
+}
+
+// HAREntry is one request/response pair.
+type HAREntry struct {
+	PageRef         string             `json:"pageref"`
+	StartedDateTime string             `json:"startedDateTime"`
+	Time            float64            `json:"time"`
+	Request         HARRequest         `json:"request"`
+	Response        HARResponse        `json:"response"`
+	Cache           map[string]any     `json:"cache"`
+	Timings         map[string]float64 `json:"timings"`
+	ServerIPAddress string             `json:"serverIPAddress,omitempty"`
+	Comment         string             `json:"comment,omitempty"`
+	ResourceType    string             `json:"_resourceType,omitempty"`
+	Raw             json.RawMessage    `json:"_timing,omitempty"`
+}
+
+// HARRequest is the request half of an entry.
+type HARRequest struct {
+	Method      string      `json:"method"`
+	URL         string      `json:"url"`
+	HTTPVersion string      `json:"httpVersion"`
+	Cookies     []any       `json:"cookies"`
+	Headers     []HARHeader `json:"headers"`
+	QueryString []HARHeader `json:"queryString"`
+	PostData    *HARPost    `json:"postData,omitempty"`
+	HeadersSize int         `json:"headersSize"`
+	BodySize    int         `json:"bodySize"`
+}
+
+// HARResponse is the response half of an entry.
+type HARResponse struct {
+	Status      int         `json:"status"`
+	StatusText  string      `json:"statusText"`
+	HTTPVersion string      `json:"httpVersion"`
+	Cookies     []any       `json:"cookies"`
+	Headers     []HARHeader `json:"headers"`
+	Content     HARContent  `json:"content"`
+	RedirectURL string      `json:"redirectURL"`
+	HeadersSize int         `json:"headersSize"`
+	BodySize    int64       `json:"bodySize"`
+	Error       string      `json:"_error,omitempty"`
+}
+
+// HARHeader is a name/value pair.
+type HARHeader struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
+}
+
+// HARPost is request body data.
+type HARPost struct {
+	MimeType string `json:"mimeType"`
+	Text     string `json:"text"`
+}
+
+// HARContent describes the response body.
+type HARContent struct {
+	Size     int64  `json:"size"`
+	MimeType string `json:"mimeType"`
+	Text     string `json:"text,omitempty"`
+	Encoding string `json:"encoding,omitempty"`
+}
+
+// ExportHAR builds a HAR document from the buffered network entries.
+func (p *Page) ExportHAR(ctx context.Context, includeBodies bool, version string) (*HAR, error) {
+	entries := p.Network(NetworkFilter{})
+	p.evMu.Lock()
+	title, url := p.title, p.url
+	p.evMu.Unlock()
+	har := &HAR{Log: HARLog{Version: "1.2", Creator: HARCreator{Name: "Surfmonkey", Version: version}}}
+	start := p.CreatedAt
+	if len(entries) > 0 {
+		start = entries[0].StartedAt
+	}
+	har.Log.Pages = []HARPage{{StartedDateTime: start.UTC().Format(time.RFC3339Nano), ID: "page_1", Title: firstNonEmpty(title, url), PageTimings: map[string]float64{"onContentLoad": -1, "onLoad": -1}}}
+	bodies := map[string]*ResponseBody{}
+	if includeBodies {
+		for _, e := range entries {
+			if e.Status == 0 || e.Failed {
+				continue
+			}
+			if b, err := p.GetResponseBody(ctx, e.RequestID); err == nil {
+				bodies[e.RequestID] = b
+			}
+		}
+	}
+	for _, e := range entries {
+		req := HARRequest{Method: e.Method, URL: e.URL, HTTPVersion: firstNonEmpty(e.Protocol, "HTTP/1.1"), Cookies: []any{}, Headers: toHARHeaders(e.RequestHeaders), QueryString: queryPairs(e.URL), HeadersSize: -1, BodySize: len(e.PostData)}
+		if e.PostData != "" {
+			req.PostData = &HARPost{MimeType: firstNonEmpty(e.RequestHeaders["Content-Type"], e.RequestHeaders["content-type"]), Text: e.PostData}
+		}
+		resp := HARResponse{Status: e.Status, StatusText: e.StatusText, HTTPVersion: firstNonEmpty(e.Protocol, "HTTP/1.1"), Cookies: []any{}, Headers: toHARHeaders(e.ResponseHeaders), Content: HARContent{Size: e.EncodedDataLength, MimeType: e.MimeType}, RedirectURL: firstNonEmpty(e.ResponseHeaders["Location"], e.ResponseHeaders["location"]), HeadersSize: -1, BodySize: e.EncodedDataLength, Error: e.ErrorText}
+		if b, ok := bodies[e.RequestID]; ok {
+			resp.Content.Text = b.Body
+			resp.Content.Size = int64(b.Size)
+			if b.Base64 {
+				resp.Content.Encoding = "base64"
+			}
+		}
+		entry := HAREntry{PageRef: "page_1", StartedDateTime: e.StartedAt.UTC().Format(time.RFC3339Nano), Time: e.DurationMs, Request: req, Response: resp, Cache: map[string]any{}, Timings: map[string]float64{"blocked": -1, "dns": -1, "connect": -1, "ssl": -1, "send": 0, "wait": e.DurationMs, "receive": 0}, ServerIPAddress: e.RemoteIP, ResourceType: e.ResourceType, Raw: e.Timing}
+		if e.FromCache {
+			entry.Cache["afterRequest"] = map[string]any{"hitCount": 1}
+		}
+		har.Log.Entries = append(har.Log.Entries, entry)
+	}
+	return har, nil
+}
+
+func toHARHeaders(h map[string]string) []HARHeader {
+	out := make([]HARHeader, 0, len(h))
+	for k, v := range h {
+		out = append(out, HARHeader{Name: k, Value: v})
+	}
+	return out
+}
+
+func queryPairs(raw string) []HARHeader {
+	out := []HARHeader{}
+	i := strings.IndexByte(raw, '?')
+	if i < 0 {
+		return out
+	}
+	q := raw[i+1:]
+	if j := strings.IndexByte(q, '#'); j >= 0 {
+		q = q[:j]
+	}
+	for _, part := range strings.Split(q, "&") {
+		if part == "" {
+			continue
+		}
+		kv := strings.SplitN(part, "=", 2)
+		h := HARHeader{Name: kv[0]}
+		if len(kv) == 2 {
+			h.Value = kv[1]
+		}
+		out = append(out, h)
+	}
+	return out
+}
+
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+// setBlockedURLs blocks URL patterns (Chromium wildcard syntax). Callers hold
+// the page lock.
+func (p *Page) setBlockedURLs(ctx context.Context, patterns []string) error {
+	var res json.RawMessage
+	if err := p.target().Call(ctx, network.SetBlockedURLs.Method, map[string]any{"urls": patterns}, &res); err != nil {
+		// Newer browsers may drop the legacy field; fall back to interception.
+		rules := make([]InterceptRule, 0, len(patterns))
+		for _, pat := range patterns {
+			rules = append(rules, InterceptRule{Action: "block", URLPattern: pat})
+		}
+		if _, err2 := p.AddInterceptRules(ctx, rules); err2 != nil {
+			return WrapError(CodeProtocol, err, "set blocked urls")
+		}
+	}
+	return nil
+}
+
+// SetBlockedURLs replaces the blocked URL patterns.
+func (p *Page) SetBlockedURLs(ctx context.Context, patterns []string) error {
+	return p.Do(ctx, 0, func(ctx context.Context) error {
+		if patterns == nil {
+			patterns = []string{}
+		}
+		if err := p.setBlockedURLs(ctx, patterns); err != nil {
+			return err
+		}
+		p.stateMu.Lock()
+		p.emulation.BlockURLs = patterns
+		p.stateMu.Unlock()
+		return nil
+	})
+}
