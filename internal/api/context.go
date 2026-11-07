@@ -1,0 +1,296 @@
+package api
+
+import (
+	"bytes"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"mime"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/newfoundcodes/surfmonkey/internal/browser"
+)
+
+// Ctx carries request scoped state into handlers.
+type Ctx struct {
+	W         http.ResponseWriter
+	R         *http.Request
+	Server    *Server
+	Start     time.Time
+	RequestID string
+	Key       string // API key used, when any
+	Admin     bool
+	op        string
+}
+
+// HandlerFunc is a route handler. Returned errors become problem responses.
+type HandlerFunc func(c *Ctx) error
+
+// Context returns the request context.
+func (c *Ctx) Context() interface {
+	Done() <-chan struct{}
+	Err() error
+	Deadline() (time.Time, bool)
+	Value(key any) any
+} {
+	return c.R.Context()
+}
+
+// Param returns a path parameter.
+func (c *Ctx) Param(name string) string { return c.R.PathValue(name) }
+
+// Query returns a query parameter.
+func (c *Ctx) Query(name string) string { return c.R.URL.Query().Get(name) }
+
+// QueryInt returns an integer query parameter.
+func (c *Ctx) QueryInt(name string, def int) (int, error) {
+	v := c.Query(name)
+	if v == "" {
+		return def, nil
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil {
+		return 0, BadRequest("query parameter %q must be an integer", name)
+	}
+	return n, nil
+}
+
+// QueryInt64 returns an int64 query parameter.
+func (c *Ctx) QueryInt64(name string, def int64) (int64, error) {
+	v := c.Query(name)
+	if v == "" {
+		return def, nil
+	}
+	n, err := strconv.ParseInt(v, 10, 64)
+	if err != nil {
+		return 0, BadRequest("query parameter %q must be an integer", name)
+	}
+	return n, nil
+}
+
+// QueryBool returns a boolean query parameter.
+func (c *Ctx) QueryBool(name string, def bool) (bool, error) {
+	v := c.Query(name)
+	if v == "" {
+		return def, nil
+	}
+	b, err := strconv.ParseBool(v)
+	if err != nil {
+		return false, BadRequest("query parameter %q must be a boolean", name)
+	}
+	return b, nil
+}
+
+// Bind decodes the JSON body into dst. Unknown fields are rejected. An empty
+// body is allowed when optional is true.
+func (c *Ctx) Bind(dst any, optional bool) error {
+	if c.R.Body == nil {
+		if optional {
+			return nil
+		}
+		return BadRequest("request body is required")
+	}
+	body, err := io.ReadAll(c.R.Body)
+	if err != nil {
+		return err
+	}
+	if len(bytes.TrimSpace(body)) == 0 {
+		if optional {
+			return nil
+		}
+		return BadRequest("request body is required")
+	}
+	if ct := c.R.Header.Get("Content-Type"); ct != "" {
+		mt, _, _ := mime.ParseMediaType(ct)
+		if mt != "" && mt != "application/json" && !strings.HasSuffix(mt, "+json") && mt != "text/plain" {
+			return Errorf(http.StatusUnsupportedMediaType, "unsupported_media_type", "content type %s is not supported; send application/json", mt)
+		}
+	}
+	dec := json.NewDecoder(bytes.NewReader(body))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(dst); err != nil {
+		return err
+	}
+	if dec.More() {
+		return BadRequest("request body contains trailing data")
+	}
+	return nil
+}
+
+// BindQuery decodes query parameters into dst (for GET conveniences).
+func (c *Ctx) BindQuery(dst any) error {
+	return decodeQuery(c.R.URL.Query(), dst)
+}
+
+// BindAny decodes the body for POST requests and the query for GET requests.
+func (c *Ctx) BindAny(dst any, optional bool) error {
+	if c.R.Method == http.MethodGet || c.R.Method == http.MethodHead {
+		return c.BindQuery(dst)
+	}
+	return c.Bind(dst, optional)
+}
+
+// JSON writes a JSON response.
+func (c *Ctx) JSON(status int, v any) error {
+	c.W.Header().Set("Content-Type", "application/json; charset=utf-8")
+	c.W.Header().Set("X-Surfmonkey-Duration", strconv.FormatInt(time.Since(c.Start).Milliseconds(), 10))
+	c.W.WriteHeader(status)
+	if v == nil {
+		return nil
+	}
+	enc := json.NewEncoder(c.W)
+	enc.SetEscapeHTML(false)
+	if pretty, _ := strconv.ParseBool(c.Query("pretty")); pretty {
+		enc.SetIndent("", "  ")
+	}
+	return enc.Encode(v)
+}
+
+// OK writes a 200 JSON response.
+func (c *Ctx) OK(v any) error { return c.JSON(http.StatusOK, v) }
+
+// Created writes a 201 JSON response.
+func (c *Ctx) Created(v any) error { return c.JSON(http.StatusCreated, v) }
+
+// NoContent writes a 204 response.
+func (c *Ctx) NoContent() error {
+	c.W.Header().Set("X-Surfmonkey-Duration", strconv.FormatInt(time.Since(c.Start).Milliseconds(), 10))
+	c.W.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+// Deleted writes the standard deletion acknowledgement.
+func (c *Ctx) Deleted(kind, id string) error {
+	return c.OK(DeleteResult{Deleted: true, Kind: kind, ID: id})
+}
+
+// DeleteResult acknowledges a deletion.
+type DeleteResult struct {
+	Deleted bool   `json:"deleted" doc:"Always true."`
+	Kind    string `json:"kind" doc:"Kind of resource deleted."`
+	ID      string `json:"id,omitempty" doc:"Identifier of the deleted resource."`
+}
+
+// CountResult reports an affected count.
+type CountResult struct {
+	Count int `json:"count" doc:"Number of affected items."`
+}
+
+// OKResult is a generic acknowledgement.
+type OKResult struct {
+	OK bool `json:"ok" doc:"Always true."`
+}
+
+// CaptureEnvelope is the JSON form of a binary capture.
+type CaptureEnvelope struct {
+	Data        string                  `json:"data" doc:"Base64 encoded content."`
+	ContentType string                  `json:"contentType" doc:"MIME type of the content." example:"image/png"`
+	Extension   string                  `json:"extension" doc:"Suggested file extension." example:"png"`
+	Width       int                     `json:"width,omitempty" doc:"Image width."`
+	Height      int                     `json:"height,omitempty" doc:"Image height."`
+	Size        int                     `json:"size" doc:"Size in bytes."`
+	DurationMs  int64                   `json:"durationMs" doc:"Capture time."`
+	URL         string                  `json:"url,omitempty" doc:"Page URL at capture time."`
+	Title       string                  `json:"title,omitempty" doc:"Page title at capture time."`
+	Navigation  *browser.NavigateResult `json:"navigation,omitempty" doc:"Navigation details for one-shot requests."`
+}
+
+// envelope converts a capture into its JSON form.
+func envelope(cap *browser.Capture, nav *browser.NavigateResult) *CaptureEnvelope {
+	return &CaptureEnvelope{Data: base64.StdEncoding.EncodeToString(cap.Data), ContentType: cap.ContentType, Extension: cap.Extension, Width: cap.Width, Height: cap.Height, Size: cap.Size, DurationMs: cap.DurationMs, URL: cap.URL, Title: cap.Title, Navigation: nav}
+}
+
+// Capture writes binary output honouring the requested encoding and the
+// Accept header.
+func (c *Ctx) Capture(cap *browser.Capture, encoding string, nav *browser.NavigateResult, filename string) error {
+	enc := strings.ToLower(encoding)
+	if enc == "" {
+		if q := c.Query("encoding"); q != "" {
+			enc = strings.ToLower(q)
+		} else if accept := c.R.Header.Get("Accept"); strings.Contains(accept, "application/json") && !strings.Contains(accept, "*/*") && !strings.Contains(accept, cap.ContentType) {
+			enc = "json"
+		} else {
+			enc = "binary"
+		}
+	}
+	h := c.W.Header()
+	h.Set("X-Surfmonkey-Duration", strconv.FormatInt(time.Since(c.Start).Milliseconds(), 10))
+	if cap.URL != "" {
+		h.Set("X-Surfmonkey-Final-URL", sanitizeHeader(cap.URL))
+	}
+	if nav != nil && nav.Status != 0 {
+		h.Set("X-Surfmonkey-Status", strconv.Itoa(nav.Status))
+	}
+	if cap.Width > 0 {
+		h.Set("X-Surfmonkey-Width", strconv.Itoa(cap.Width))
+		h.Set("X-Surfmonkey-Height", strconv.Itoa(cap.Height))
+	}
+	switch enc {
+	case "json":
+		return c.OK(envelope(cap, nav))
+	case "base64":
+		h.Set("Content-Type", "text/plain; charset=utf-8")
+		h.Set("X-Surfmonkey-Content-Type", cap.ContentType)
+		c.W.WriteHeader(http.StatusOK)
+		_, err := io.WriteString(c.W, base64.StdEncoding.EncodeToString(cap.Data))
+		return err
+	default:
+		h.Set("Content-Type", cap.ContentType)
+		h.Set("Content-Length", strconv.Itoa(len(cap.Data)))
+		if filename == "" {
+			filename = "capture"
+		}
+		disposition := "inline"
+		if d, _ := strconv.ParseBool(c.Query("download")); d {
+			disposition = "attachment"
+		}
+		h.Set("Content-Disposition", fmt.Sprintf(`%s; filename="%s.%s"`, disposition, filename, cap.Extension))
+		c.W.WriteHeader(http.StatusOK)
+		_, err := c.W.Write(cap.Data)
+		return err
+	}
+}
+
+func sanitizeHeader(v string) string {
+	v = strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f {
+			return -1
+		}
+		return r
+	}, v)
+	if len(v) > 2048 {
+		v = v[:2048]
+	}
+	// Header values must be ASCII; percent-encode anything else.
+	var b strings.Builder
+	for _, r := range v {
+		if r > 0x7e {
+			b.WriteString(url.QueryEscape(string(r)))
+		} else {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+// Timeout derives the operation timeout from the request (ms) within limits.
+func (c *Ctx) Timeout(requested browser.Millis) (time.Duration, error) {
+	cfg := c.Server.cfg
+	d := cfg.Server.RequestTimeout.Std()
+	if requested > 0 {
+		d = requested.Duration()
+	}
+	if max := cfg.Limits.MaxOperationTimeout.Std(); max > 0 && d > max {
+		return 0, BadRequest("timeout exceeds the maximum of %d ms", max.Milliseconds())
+	}
+	return d, nil
+}
+
+// errIs reports whether err matches target.
+func errIs(err, target error) bool { return errors.Is(err, target) }

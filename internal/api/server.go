@@ -1,0 +1,266 @@
+// Package api implements the Surfmonkey HTTP API: routing, middleware,
+// OpenAPI generation and every endpoint.
+package api
+
+import (
+	"context"
+	"crypto/tls"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/newfoundcodes/surfmonkey/internal/browser"
+	"github.com/newfoundcodes/surfmonkey/internal/config"
+	"github.com/newfoundcodes/surfmonkey/internal/jobs"
+	"github.com/newfoundcodes/surfmonkey/internal/metrics"
+	"github.com/newfoundcodes/surfmonkey/internal/openapi"
+	"github.com/newfoundcodes/surfmonkey/internal/ratelimit"
+	"github.com/newfoundcodes/surfmonkey/internal/urlpolicy"
+	"github.com/newfoundcodes/surfmonkey/internal/version"
+)
+
+// Server is the Surfmonkey HTTP server.
+type Server struct {
+	cfg        *config.Config
+	engine     *browser.Engine
+	log        *slog.Logger
+	policy     *urlpolicy.Policy
+	jobs       *jobs.Queue
+	limiter    *ratelimit.Limiter
+	slots      chan struct{}
+	router     *Router
+	spec       *openapi.Spec
+	specJSON   []byte
+	specYAML   []byte
+	http       *http.Server
+	started    time.Time
+	configPath string
+
+	metrics      *metrics.Registry
+	mRequests    *metrics.Counter
+	mDuration    *metrics.Histogram
+	mInflight    *metrics.Gauge
+	mRateLimited *metrics.Counter
+	mAuthFail    *metrics.Counter
+	mSlotWait    *metrics.Histogram
+	mOps         *metrics.Counter
+}
+
+// Options configure a Server.
+type Options struct {
+	Config     *config.Config
+	Engine     *browser.Engine
+	Logger     *slog.Logger
+	Policy     *urlpolicy.Policy
+	ConfigPath string
+}
+
+// New creates a server and registers every route.
+func New(opts Options) (*Server, error) {
+	if opts.Config == nil {
+		return nil, errors.New("config is required")
+	}
+	if opts.Engine == nil {
+		return nil, errors.New("engine is required")
+	}
+	if opts.Logger == nil {
+		opts.Logger = slog.Default()
+	}
+	if opts.Policy == nil {
+		opts.Policy = urlpolicy.New(opts.Config.Security.URLPolicy)
+	}
+	s := &Server{
+		cfg:        opts.Config,
+		engine:     opts.Engine,
+		log:        opts.Logger.With("component", "api"),
+		policy:     opts.Policy,
+		started:    time.Now(),
+		configPath: opts.ConfigPath,
+	}
+	slots := opts.Config.Security.MaxConcurrentRequests
+	if slots <= 0 {
+		slots = 4
+	}
+	s.slots = make(chan struct{}, slots)
+	if opts.Config.Security.RateLimit.Enabled {
+		rl := opts.Config.Security.RateLimit
+		s.limiter = ratelimit.New(rl.RequestsPerSecond, rl.Burst, rl.MaxClients)
+	}
+	s.setupMetrics()
+	if opts.Config.Jobs.Enabled {
+		s.jobs = jobs.New(opts.Config.Jobs, opts.Logger, func(ctx context.Context, u string) error {
+			return s.policy.CheckCallback(ctx, u, opts.Config.Jobs.AllowedCallbacks)
+		}, version.UserAgent())
+		s.registerJobRunners()
+	}
+	s.router = newRouter(s)
+	s.registerRoutes()
+	spec := s.router.spec.Finish()
+	s.spec = spec
+	var err error
+	if s.specJSON, err = spec.JSON(); err != nil {
+		return nil, fmt.Errorf("render openapi json: %w", err)
+	}
+	if s.specYAML, err = spec.YAML(); err != nil {
+		return nil, fmt.Errorf("render openapi yaml: %w", err)
+	}
+	return s, nil
+}
+
+// Handler returns the root HTTP handler with middleware applied.
+func (s *Server) Handler() http.Handler {
+	return s.wrap(s.router.mux)
+}
+
+// Spec returns the OpenAPI document.
+func (s *Server) Spec() *openapi.Spec { return s.spec }
+
+// SpecJSON returns the rendered OpenAPI JSON.
+func (s *Server) SpecJSON() []byte { return s.specJSON }
+
+// Router returns the router (for tests and tooling).
+func (s *Server) Router() *Router { return s.router }
+
+// Start begins serving on the configured address. It blocks until the
+// listener fails or Shutdown is called.
+func (s *Server) Start() error {
+	if s.jobs != nil {
+		s.jobs.Start()
+	}
+	srv := &http.Server{
+		Addr:              s.cfg.Server.Addr(),
+		Handler:           s.Handler(),
+		ReadTimeout:       s.cfg.Server.ReadTimeout.Std(),
+		ReadHeaderTimeout: 15 * time.Second,
+		WriteTimeout:      s.cfg.Server.WriteTimeout.Std(),
+		IdleTimeout:       s.cfg.Server.IdleTimeout.Std(),
+		MaxHeaderBytes:    1 << 20,
+		ErrorLog:          slog.NewLogLogger(s.log.Handler(), slog.LevelWarn),
+	}
+	s.http = srv
+	ln, err := net.Listen("tcp", srv.Addr)
+	if err != nil {
+		return fmt.Errorf("listen on %s: %w", srv.Addr, err)
+	}
+	scheme := "http"
+	if s.cfg.Server.TLS.Enabled {
+		scheme = "https"
+		srv.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12}
+	}
+	s.log.Info("surfmonkey listening", "url", fmt.Sprintf("%s://%s", scheme, ln.Addr()), "version", version.Version, "operations", s.spec.Stats().Operations, "auth", s.cfg.AuthRequired())
+	if s.cfg.Server.TLS.Enabled {
+		err = srv.ServeTLS(ln, s.cfg.Server.TLS.CertFile, s.cfg.Server.TLS.KeyFile)
+	} else {
+		err = srv.Serve(ln)
+	}
+	if errors.Is(err, http.ErrServerClosed) {
+		return nil
+	}
+	return err
+}
+
+// Shutdown stops the HTTP server, the job queue and the browser engine.
+func (s *Server) Shutdown(ctx context.Context) error {
+	var errs []error
+	if s.http != nil {
+		if err := s.http.Shutdown(ctx); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	if s.jobs != nil {
+		s.jobs.Stop(ctx)
+	}
+	if err := s.engine.Stop(ctx); err != nil {
+		errs = append(errs, err)
+	}
+	return errors.Join(errs...)
+}
+
+// PublicURL returns the externally visible base URL.
+func (s *Server) PublicURL() string {
+	if s.cfg.Server.PublicURL != "" {
+		return strings.TrimRight(s.cfg.Server.PublicURL, "/")
+	}
+	host := s.cfg.Server.Host
+	if host == "0.0.0.0" || host == "::" || host == "" {
+		host = "localhost"
+	}
+	scheme := "http"
+	if s.cfg.Server.TLS.Enabled {
+		scheme = "https"
+	}
+	return fmt.Sprintf("%s://%s", scheme, net.JoinHostPort(host, fmt.Sprint(s.cfg.Server.Port)))
+}
+
+func (s *Server) setupMetrics() {
+	r := metrics.NewRegistry()
+	s.metrics = r
+	s.mRequests = r.Counter("surfmonkey_http_requests_total", "HTTP requests by operation and status class.", "operation", "status")
+	s.mDuration = r.Histogram("surfmonkey_http_request_duration_seconds", "HTTP request latency.", metrics.DefaultDurationBuckets, "operation")
+	s.mInflight = r.Gauge("surfmonkey_http_requests_in_flight", "HTTP requests currently being served.")
+	s.mRateLimited = r.Counter("surfmonkey_rate_limited_total", "Requests rejected by the rate limiter.")
+	s.mAuthFail = r.Counter("surfmonkey_auth_failures_total", "Requests rejected for missing or invalid API keys.")
+	s.mSlotWait = r.Histogram("surfmonkey_browser_slot_wait_seconds", "Time requests waited for a browser slot.", metrics.DefaultDurationBuckets)
+	s.mOps = r.Counter("surfmonkey_browser_operations_total", "Browser operations by kind.", "kind")
+	r.GaugeFunc("surfmonkey_sessions_active", "Live browser sessions.", func() float64 { return float64(s.engine.Sessions.Count()) })
+	r.GaugeFunc("surfmonkey_browser_instances_healthy", "Healthy browser processes.", func() float64 {
+		n := 0
+		for _, i := range s.engine.Instances() {
+			if i.Healthy() {
+				n++
+			}
+		}
+		return float64(n)
+	})
+	r.GaugeFunc("surfmonkey_browser_pages_open", "Open pages across the pool.", func() float64 {
+		n := int64(0)
+		for _, i := range s.engine.Instances() {
+			n += i.Info().OpenPages
+		}
+		return float64(n)
+	})
+	r.GaugeFunc("surfmonkey_browser_slots_in_use", "Browser slots currently in use.", func() float64 { return float64(len(s.slots)) })
+	r.GaugeFunc("surfmonkey_browser_pages_opened_total", "Pages opened since start.", func() float64 { return float64(s.engine.Stats.PagesOpened.Load()) })
+	r.GaugeFunc("surfmonkey_browser_navigations_total", "Navigations since start.", func() float64 { return float64(s.engine.Stats.Navigations.Load()) })
+	r.GaugeFunc("surfmonkey_browser_screenshots_total", "Screenshots since start.", func() float64 { return float64(s.engine.Stats.Screenshots.Load()) })
+	r.GaugeFunc("surfmonkey_browser_pdfs_total", "PDFs since start.", func() float64 { return float64(s.engine.Stats.PDFs.Load()) })
+	r.GaugeFunc("surfmonkey_browser_errors_total", "Failed browser operations since start.", func() float64 { return float64(s.engine.Stats.Errors.Load()) })
+	r.GaugeFunc("surfmonkey_browser_restarts_total", "Browser process restarts since start.", func() float64 { return float64(s.engine.Stats.Restarts.Load()) })
+	r.GaugeFunc("surfmonkey_uptime_seconds", "Server uptime.", func() float64 { return time.Since(s.started).Seconds() })
+	r.GaugeFunc("surfmonkey_jobs_queued", "Queued jobs.", func() float64 {
+		if s.jobs == nil {
+			return 0
+		}
+		return float64(s.jobs.Stats().Queued)
+	})
+	r.GaugeFunc("surfmonkey_jobs_running", "Running jobs.", func() float64 {
+		if s.jobs == nil {
+			return 0
+		}
+		return float64(s.jobs.Stats().Running)
+	})
+}
+
+// acquireSlot waits for a browser slot.
+func (s *Server) acquireSlot(ctx context.Context) (func(), error) {
+	start := time.Now()
+	wait := s.cfg.Security.QueueTimeout.Std()
+	if wait <= 0 {
+		wait = 30 * time.Second
+	}
+	timer := time.NewTimer(wait)
+	defer timer.Stop()
+	select {
+	case s.slots <- struct{}{}:
+		s.mSlotWait.Observe(time.Since(start).Seconds())
+		return func() { <-s.slots }, nil
+	case <-timer.C:
+		return nil, Errorf(http.StatusServiceUnavailable, browser.CodeBrowserUnavailable, "all %d browser slots are busy; retry later", cap(s.slots))
+	case <-ctx.Done():
+		return nil, Errorf(499, browser.CodeCanceled, "request canceled while waiting for a browser slot")
+	}
+}
