@@ -1,0 +1,58 @@
+# Binaries
+/bin/
+/dist/
+/build/
+/surfmonkey
+/surfmonkey.exe
+*.exe
+*.test
+*.out
+*.prof
+
+# Go
+/vendor/
+go.work
+go.work.sum
+
+# Test and fuzz artifacts
+/testdata/fuzz/*/
+/coverage/
+coverage.txt
+coverage.html
+
+# Node / docs
+/docs/node_modules/
+/docs/dist/
+/docs/.astro/
+/docs/src/content/docs/api/generated/
+/docs/.vercel/
+/docs/.netlify/
+npm-debug.log*
+
+# Editors and OS
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Local configuration and secrets
+/surfmonkey.yaml
+/surfmonkey.yml
+/surfmonkey.json
+*.local.yaml
+*.pem
+*.key
+.env
+.env.*
+
+# Packaging outputs
+/packaging/out/
+*.deb
+*.rpm
+*.msi
+*.pkg
+*.dmg
+*.wixobj
+*.wixpdb
