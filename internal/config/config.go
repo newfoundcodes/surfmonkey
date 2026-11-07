@@ -1,0 +1,665 @@
+// Package config defines the Surfmonkey configuration model and the layered
+// loading logic: built-in defaults, then a YAML/JSON file, then environment
+// variables (SURFMONKEY_*), then command line flags.
+package config
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"gopkg.in/yaml.v3"
+)
+
+// EnvPrefix is the prefix of every environment variable Surfmonkey reads.
+const EnvPrefix = "SURFMONKEY"
+
+// Duration is a time.Duration that marshals to and from human readable
+// strings ("30s", "5m") in YAML, JSON and environment variables.
+type Duration time.Duration
+
+// Std returns the value as a time.Duration.
+func (d Duration) Std() time.Duration { return time.Duration(d) }
+
+// String implements fmt.Stringer.
+func (d Duration) String() string { return time.Duration(d).String() }
+
+// MarshalText implements encoding.TextMarshaler.
+func (d Duration) MarshalText() ([]byte, error) { return []byte(d.String()), nil }
+
+// UnmarshalText implements encoding.TextUnmarshaler. It accepts Go duration
+// strings and bare numbers interpreted as milliseconds.
+func (d *Duration) UnmarshalText(text []byte) error {
+	s := strings.TrimSpace(string(text))
+	if s == "" {
+		*d = 0
+		return nil
+	}
+	v, err := time.ParseDuration(s)
+	if err != nil {
+		var ms float64
+		if _, scanErr := fmt.Sscanf(s, "%g", &ms); scanErr != nil {
+			return fmt.Errorf("invalid duration %q: %w", s, err)
+		}
+		v = time.Duration(ms * float64(time.Millisecond))
+	}
+	if v < 0 {
+		return fmt.Errorf("duration %q must not be negative", s)
+	}
+	*d = Duration(v)
+	return nil
+}
+
+// MarshalJSON implements json.Marshaler.
+func (d Duration) MarshalJSON() ([]byte, error) { return json.Marshal(d.String()) }
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (d *Duration) UnmarshalJSON(b []byte) error {
+	var s string
+	if err := json.Unmarshal(b, &s); err == nil {
+		return d.UnmarshalText([]byte(s))
+	}
+	var ms float64
+	if err := json.Unmarshal(b, &ms); err != nil {
+		return fmt.Errorf("invalid duration %s", string(b))
+	}
+	*d = Duration(time.Duration(ms * float64(time.Millisecond)))
+	return nil
+}
+
+// Config is the root configuration document.
+type Config struct {
+	Server   ServerConfig   `yaml:"server" json:"server" doc:"HTTP server settings."`
+	Browser  BrowserConfig  `yaml:"browser" json:"browser" doc:"Chromium process and pool settings."`
+	Sessions SessionsConfig `yaml:"sessions" json:"sessions" doc:"Stateful browser session settings."`
+	Security SecurityConfig `yaml:"security" json:"security" doc:"Authentication, URL policy and rate limiting."`
+	Limits   LimitsConfig   `yaml:"limits" json:"limits" doc:"Hard limits that protect the server."`
+	Jobs     JobsConfig     `yaml:"jobs" json:"jobs" doc:"Asynchronous job queue settings."`
+	Logging  LoggingConfig  `yaml:"logging" json:"logging" doc:"Logging settings."`
+	Metrics  MetricsConfig  `yaml:"metrics" json:"metrics" doc:"Prometheus metrics settings."`
+	Docs     DocsConfig     `yaml:"docs" json:"docs" doc:"Embedded API documentation settings."`
+}
+
+// ServerConfig configures the HTTP listener.
+type ServerConfig struct {
+	Host            string     `yaml:"host" json:"host" env:"HOST" flag:"host" doc:"Interface to bind. Use 0.0.0.0 to listen on all interfaces."`
+	Port            int        `yaml:"port" json:"port" env:"PORT" flag:"port" doc:"TCP port to listen on."`
+	PublicURL       string     `yaml:"publicUrl" json:"publicUrl" env:"PUBLIC_URL" flag:"public-url" doc:"Externally reachable base URL, used in the OpenAPI document and job callbacks."`
+	ReadTimeout     Duration   `yaml:"readTimeout" json:"readTimeout" env:"READ_TIMEOUT" flag:"read-timeout" doc:"Maximum duration for reading the entire request."`
+	WriteTimeout    Duration   `yaml:"writeTimeout" json:"writeTimeout" env:"WRITE_TIMEOUT" flag:"write-timeout" doc:"Maximum duration before timing out writes of the response. Zero disables it (recommended for long-running operations and SSE)."`
+	IdleTimeout     Duration   `yaml:"idleTimeout" json:"idleTimeout" env:"IDLE_TIMEOUT" flag:"idle-timeout" doc:"Maximum time to wait for the next request on a keep-alive connection."`
+	ShutdownTimeout Duration   `yaml:"shutdownTimeout" json:"shutdownTimeout" env:"SHUTDOWN_TIMEOUT" flag:"shutdown-timeout" doc:"Grace period for in-flight requests during shutdown."`
+	RequestTimeout  Duration   `yaml:"requestTimeout" json:"requestTimeout" env:"REQUEST_TIMEOUT" flag:"request-timeout" doc:"Default time budget for a browser operation when the request does not specify one."`
+	MaxBodyBytes    int64      `yaml:"maxBodyBytes" json:"maxBodyBytes" env:"MAX_BODY_BYTES" flag:"max-body-bytes" doc:"Maximum accepted request body size in bytes."`
+	TrustedProxies  []string   `yaml:"trustedProxies" json:"trustedProxies" env:"TRUSTED_PROXIES" flag:"trusted-proxies" doc:"CIDR ranges of reverse proxies whose X-Forwarded-For header is trusted."`
+	TLS             TLSConfig  `yaml:"tls" json:"tls" doc:"TLS termination settings."`
+	CORS            CORSConfig `yaml:"cors" json:"cors" doc:"Cross-Origin Resource Sharing settings."`
+}
+
+// Addr returns the host:port the server binds to.
+func (s ServerConfig) Addr() string { return net.JoinHostPort(s.Host, fmt.Sprint(s.Port)) }
+
+// TLSConfig configures HTTPS.
+type TLSConfig struct {
+	Enabled  bool   `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Serve HTTPS instead of HTTP."`
+	CertFile string `yaml:"certFile" json:"certFile" env:"CERT_FILE" flag:"cert-file" doc:"Path to the PEM encoded certificate chain."`
+	KeyFile  string `yaml:"keyFile" json:"keyFile" env:"KEY_FILE" flag:"key-file" doc:"Path to the PEM encoded private key."`
+}
+
+// CORSConfig configures CORS handling.
+type CORSConfig struct {
+	Enabled          bool     `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Enable CORS headers."`
+	AllowedOrigins   []string `yaml:"allowedOrigins" json:"allowedOrigins" env:"ALLOWED_ORIGINS" flag:"allowed-origins" doc:"Origins allowed to call the API. Use * for any origin."`
+	AllowedMethods   []string `yaml:"allowedMethods" json:"allowedMethods" env:"ALLOWED_METHODS" flag:"allowed-methods" doc:"HTTP methods allowed for cross-origin requests."`
+	AllowedHeaders   []string `yaml:"allowedHeaders" json:"allowedHeaders" env:"ALLOWED_HEADERS" flag:"allowed-headers" doc:"Request headers allowed for cross-origin requests."`
+	ExposedHeaders   []string `yaml:"exposedHeaders" json:"exposedHeaders" env:"EXPOSED_HEADERS" flag:"exposed-headers" doc:"Response headers exposed to browsers."`
+	AllowCredentials bool     `yaml:"allowCredentials" json:"allowCredentials" env:"ALLOW_CREDENTIALS" flag:"allow-credentials" doc:"Allow credentials on cross-origin requests."`
+	MaxAge           Duration `yaml:"maxAge" json:"maxAge" env:"MAX_AGE" flag:"max-age" doc:"How long browsers may cache preflight responses."`
+}
+
+// BrowserConfig configures the Chromium processes.
+type BrowserConfig struct {
+	Path                    string         `yaml:"path" json:"path" env:"PATH" flag:"path" doc:"Path to the Chromium/Chrome executable. Auto-detected when empty."`
+	Headless                bool           `yaml:"headless" json:"headless" env:"HEADLESS" flag:"headless" doc:"Run the browser without a visible window."`
+	NoSandbox               bool           `yaml:"noSandbox" json:"noSandbox" env:"NO_SANDBOX" flag:"no-sandbox" doc:"Disable the Chromium sandbox (required when running as root, e.g. in containers)."`
+	DisableGPU              bool           `yaml:"disableGpu" json:"disableGpu" env:"DISABLE_GPU" flag:"disable-gpu" doc:"Disable GPU hardware acceleration."`
+	IgnoreCertificateErrors bool           `yaml:"ignoreCertificateErrors" json:"ignoreCertificateErrors" env:"IGNORE_CERTIFICATE_ERRORS" flag:"ignore-certificate-errors" doc:"Ignore TLS certificate errors for all pages."`
+	Args                    []string       `yaml:"args" json:"args" env:"ARGS" flag:"args" doc:"Additional command line switches passed to Chromium (e.g. --lang=en-US)."`
+	Env                     []string       `yaml:"env" json:"env" env:"ENV" flag:"env" doc:"Additional environment variables for the Chromium process (KEY=VALUE)."`
+	UserDataDir             string         `yaml:"userDataDir" json:"userDataDir" env:"USER_DATA_DIR" flag:"user-data-dir" doc:"Profile directory. A temporary directory is used when empty."`
+	DownloadDir             string         `yaml:"downloadDir" json:"downloadDir" env:"DOWNLOAD_DIR" flag:"download-dir" doc:"Directory where page downloads are stored. A temporary directory is used when empty."`
+	Proxy                   string         `yaml:"proxy" json:"proxy" env:"PROXY" flag:"proxy" doc:"Default proxy server (e.g. http://proxy:3128 or socks5://proxy:1080)."`
+	ProxyBypass             string         `yaml:"proxyBypass" json:"proxyBypass" env:"PROXY_BYPASS" flag:"proxy-bypass" doc:"Comma separated hosts that bypass the proxy."`
+	Language                string         `yaml:"language" json:"language" env:"LANGUAGE" flag:"language" doc:"Default Accept-Language value."`
+	UserAgent               string         `yaml:"userAgent" json:"userAgent" env:"USER_AGENT" flag:"user-agent" doc:"Default User-Agent override. The browser default is used when empty."`
+	PoolSize                int            `yaml:"poolSize" json:"poolSize" env:"POOL_SIZE" flag:"pool-size" doc:"Number of Chromium processes to run."`
+	RecycleAfterPages       int            `yaml:"recycleAfterPages" json:"recycleAfterPages" env:"RECYCLE_AFTER_PAGES" flag:"recycle-after-pages" doc:"Restart a browser process after it opened this many pages. Zero disables recycling."`
+	StartupTimeout          Duration       `yaml:"startupTimeout" json:"startupTimeout" env:"STARTUP_TIMEOUT" flag:"startup-timeout" doc:"Maximum time to wait for a browser process to become ready."`
+	RestartBackoff          Duration       `yaml:"restartBackoff" json:"restartBackoff" env:"RESTART_BACKOFF" flag:"restart-backoff" doc:"Delay before restarting a crashed browser process."`
+	DefaultViewport         ViewportConfig `yaml:"defaultViewport" json:"defaultViewport" doc:"Viewport applied to new pages unless the request overrides it."`
+	DefaultTimezone         string         `yaml:"defaultTimezone" json:"defaultTimezone" env:"DEFAULT_TIMEZONE" flag:"default-timezone" doc:"IANA timezone applied to new pages. Browser default when empty."`
+	DefaultLocale           string         `yaml:"defaultLocale" json:"defaultLocale" env:"DEFAULT_LOCALE" flag:"default-locale" doc:"Locale applied to new pages. Browser default when empty."`
+	BlockedURLs             []string       `yaml:"blockedUrls" json:"blockedUrls" env:"BLOCKED_URLS" flag:"blocked-urls" doc:"URL patterns blocked on every page (Chromium wildcard syntax)."`
+	MaxPagesPerBrowser      int            `yaml:"maxPagesPerBrowser" json:"maxPagesPerBrowser" env:"MAX_PAGES_PER_BROWSER" flag:"max-pages-per-browser" doc:"Maximum simultaneously open pages per browser process."`
+}
+
+// ViewportConfig is the default viewport.
+type ViewportConfig struct {
+	Width             int     `yaml:"width" json:"width" env:"WIDTH" flag:"width" doc:"Viewport width in CSS pixels."`
+	Height            int     `yaml:"height" json:"height" env:"HEIGHT" flag:"height" doc:"Viewport height in CSS pixels."`
+	DeviceScaleFactor float64 `yaml:"deviceScaleFactor" json:"deviceScaleFactor" env:"DEVICE_SCALE_FACTOR" flag:"device-scale-factor" doc:"Device pixel ratio."`
+	Mobile            bool    `yaml:"mobile" json:"mobile" env:"MOBILE" flag:"mobile" doc:"Emulate a mobile viewport (meta viewport, overlay scrollbars)."`
+}
+
+// SessionsConfig configures stateful sessions.
+type SessionsConfig struct {
+	Max                 int      `yaml:"max" json:"max" env:"MAX" flag:"max" doc:"Maximum number of concurrently alive sessions."`
+	DefaultTTL          Duration `yaml:"defaultTtl" json:"defaultTtl" env:"DEFAULT_TTL" flag:"default-ttl" doc:"Idle time after which a session is reaped unless the client specifies a TTL."`
+	MaxTTL              Duration `yaml:"maxTtl" json:"maxTtl" env:"MAX_TTL" flag:"max-ttl" doc:"Upper bound for client requested TTLs."`
+	MaxPagesPerSession  int      `yaml:"maxPagesPerSession" json:"maxPagesPerSession" env:"MAX_PAGES_PER_SESSION" flag:"max-pages-per-session" doc:"Maximum pages (tabs) per session."`
+	ReapInterval        Duration `yaml:"reapInterval" json:"reapInterval" env:"REAP_INTERVAL" flag:"reap-interval" doc:"How often expired sessions are collected."`
+	MaxConsoleEntries   int      `yaml:"maxConsoleEntries" json:"maxConsoleEntries" env:"MAX_CONSOLE_ENTRIES" flag:"max-console-entries" doc:"Console messages buffered per page."`
+	MaxNetworkEntries   int      `yaml:"maxNetworkEntries" json:"maxNetworkEntries" env:"MAX_NETWORK_ENTRIES" flag:"max-network-entries" doc:"Network requests buffered per page."`
+	MaxDialogEntries    int      `yaml:"maxDialogEntries" json:"maxDialogEntries" env:"MAX_DIALOG_ENTRIES" flag:"max-dialog-entries" doc:"Dialog records buffered per page."`
+	MaxEventSubscribers int      `yaml:"maxEventSubscribers" json:"maxEventSubscribers" env:"MAX_EVENT_SUBSCRIBERS" flag:"max-event-subscribers" doc:"Maximum concurrent SSE subscribers per page."`
+	EventBufferSize     int      `yaml:"eventBufferSize" json:"eventBufferSize" env:"EVENT_BUFFER_SIZE" flag:"event-buffer-size" doc:"Buffered events per SSE subscriber before slow clients drop events."`
+}
+
+// SecurityConfig configures authentication and abuse protection.
+type SecurityConfig struct {
+	APIKeys               []string        `yaml:"apiKeys" json:"apiKeys" env:"API_KEYS" flag:"api-keys" doc:"API keys accepted for regular endpoints. Anonymous access is allowed when empty."`
+	AdminKeys             []string        `yaml:"adminKeys" json:"adminKeys" env:"ADMIN_KEYS" flag:"admin-keys" doc:"API keys accepted for admin endpoints. Falls back to apiKeys when empty."`
+	APIKeyHeader          string          `yaml:"apiKeyHeader" json:"apiKeyHeader" env:"API_KEY_HEADER" flag:"api-key-header" doc:"Header carrying the API key. Authorization: Bearer is always accepted too."`
+	AllowQueryKey         bool            `yaml:"allowQueryKey" json:"allowQueryKey" env:"ALLOW_QUERY_KEY" flag:"allow-query-key" doc:"Also accept the API key as the api_key query parameter (useful for EventSource clients)."`
+	DisableAdminAPI       bool            `yaml:"disableAdminApi" json:"disableAdminApi" env:"DISABLE_ADMIN_API" flag:"disable-admin-api" doc:"Do not register the /api/v1/admin endpoints."`
+	DisableRawCDP         bool            `yaml:"disableRawCdp" json:"disableRawCdp" env:"DISABLE_RAW_CDP" flag:"disable-raw-cdp" doc:"Do not register the raw Chrome DevTools Protocol passthrough endpoints."`
+	DisableEvaluate       bool            `yaml:"disableEvaluate" json:"disableEvaluate" env:"DISABLE_EVALUATE" flag:"disable-evaluate" doc:"Reject requests that execute client supplied JavaScript."`
+	SecureHeaders         bool            `yaml:"secureHeaders" json:"secureHeaders" env:"SECURE_HEADERS" flag:"secure-headers" doc:"Add defensive HTTP response headers."`
+	MaxConcurrentRequests int             `yaml:"maxConcurrentRequests" json:"maxConcurrentRequests" env:"MAX_CONCURRENT_REQUESTS" flag:"max-concurrent-requests" doc:"Maximum browser operations executed at the same time."`
+	QueueTimeout          Duration        `yaml:"queueTimeout" json:"queueTimeout" env:"QUEUE_TIMEOUT" flag:"queue-timeout" doc:"How long a request may wait for a free browser slot before 503."`
+	URLPolicy             URLPolicyConfig `yaml:"urlPolicy" json:"urlPolicy" doc:"Rules deciding which URLs pages may open."`
+	RateLimit             RateLimitConfig `yaml:"rateLimit" json:"rateLimit" doc:"Token bucket rate limiting."`
+}
+
+// URLPolicyConfig restricts navigable URLs (SSRF protection).
+type URLPolicyConfig struct {
+	AllowedSchemes       []string `yaml:"allowedSchemes" json:"allowedSchemes" env:"ALLOWED_SCHEMES" flag:"allowed-schemes" doc:"URL schemes that may be navigated to."`
+	AllowedHosts         []string `yaml:"allowedHosts" json:"allowedHosts" env:"ALLOWED_HOSTS" flag:"allowed-hosts" doc:"Glob patterns of hosts that may be navigated to. Any host when empty."`
+	DeniedHosts          []string `yaml:"deniedHosts" json:"deniedHosts" env:"DENIED_HOSTS" flag:"denied-hosts" doc:"Glob patterns of hosts that must never be navigated to."`
+	BlockPrivateNetworks bool     `yaml:"blockPrivateNetworks" json:"blockPrivateNetworks" env:"BLOCK_PRIVATE_NETWORKS" flag:"block-private-networks" doc:"Refuse hosts that resolve to loopback, link-local or private addresses."`
+	AllowLocalhost       bool     `yaml:"allowLocalhost" json:"allowLocalhost" env:"ALLOW_LOCALHOST" flag:"allow-localhost" doc:"Allow localhost even when private networks are blocked."`
+	AllowFileURLs        bool     `yaml:"allowFileUrls" json:"allowFileUrls" env:"ALLOW_FILE_URLS" flag:"allow-file-urls" doc:"Allow file:// URLs."`
+	AllowDataURLs        bool     `yaml:"allowDataUrls" json:"allowDataUrls" env:"ALLOW_DATA_URLS" flag:"allow-data-urls" doc:"Allow data: URLs."`
+	MaxURLLength         int      `yaml:"maxUrlLength" json:"maxUrlLength" env:"MAX_URL_LENGTH" flag:"max-url-length" doc:"Maximum accepted URL length."`
+}
+
+// RateLimitConfig configures rate limiting.
+type RateLimitConfig struct {
+	Enabled           bool    `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Enable rate limiting."`
+	RequestsPerSecond float64 `yaml:"requestsPerSecond" json:"requestsPerSecond" env:"REQUESTS_PER_SECOND" flag:"requests-per-second" doc:"Sustained requests per second per client."`
+	Burst             int     `yaml:"burst" json:"burst" env:"BURST" flag:"burst" doc:"Burst capacity per client."`
+	PerAPIKey         bool    `yaml:"perApiKey" json:"perApiKey" env:"PER_API_KEY" flag:"per-api-key" doc:"Key buckets by API key instead of client IP when a key is present."`
+	MaxClients        int     `yaml:"maxClients" json:"maxClients" env:"MAX_CLIENTS" flag:"max-clients" doc:"Maximum tracked clients before the oldest buckets are evicted."`
+}
+
+// LimitsConfig contains protective limits for browser operations.
+type LimitsConfig struct {
+	MaxViewportWidth      int      `yaml:"maxViewportWidth" json:"maxViewportWidth" env:"MAX_VIEWPORT_WIDTH" flag:"max-viewport-width" doc:"Largest accepted viewport width."`
+	MaxViewportHeight     int      `yaml:"maxViewportHeight" json:"maxViewportHeight" env:"MAX_VIEWPORT_HEIGHT" flag:"max-viewport-height" doc:"Largest accepted viewport height."`
+	MaxDeviceScaleFactor  float64  `yaml:"maxDeviceScaleFactor" json:"maxDeviceScaleFactor" env:"MAX_DEVICE_SCALE_FACTOR" flag:"max-device-scale-factor" doc:"Largest accepted device scale factor."`
+	MaxOperationTimeout   Duration `yaml:"maxOperationTimeout" json:"maxOperationTimeout" env:"MAX_OPERATION_TIMEOUT" flag:"max-operation-timeout" doc:"Upper bound for client requested timeouts."`
+	MaxWaitTimeout        Duration `yaml:"maxWaitTimeout" json:"maxWaitTimeout" env:"MAX_WAIT_TIMEOUT" flag:"max-wait-timeout" doc:"Upper bound for wait steps (selectors, functions, delays)."`
+	MaxBatchSize          int      `yaml:"maxBatchSize" json:"maxBatchSize" env:"MAX_BATCH_SIZE" flag:"max-batch-size" doc:"Maximum operations in one batch request."`
+	MaxActionsPerRequest  int      `yaml:"maxActionsPerRequest" json:"maxActionsPerRequest" env:"MAX_ACTIONS_PER_REQUEST" flag:"max-actions-per-request" doc:"Maximum steps in one automation script."`
+	MaxScriptLength       int      `yaml:"maxScriptLength" json:"maxScriptLength" env:"MAX_SCRIPT_LENGTH" flag:"max-script-length" doc:"Maximum length of a client supplied JavaScript snippet."`
+	MaxHTMLLength         int      `yaml:"maxHtmlLength" json:"maxHtmlLength" env:"MAX_HTML_LENGTH" flag:"max-html-length" doc:"Maximum length of client supplied HTML to render."`
+	MaxResponseBodyBytes  int64    `yaml:"maxResponseBodyBytes" json:"maxResponseBodyBytes" env:"MAX_RESPONSE_BODY_BYTES" flag:"max-response-body-bytes" doc:"Maximum size of captured resource bodies returned to clients."`
+	MaxDownloadBytes      int64    `yaml:"maxDownloadBytes" json:"maxDownloadBytes" env:"MAX_DOWNLOAD_BYTES" flag:"max-download-bytes" doc:"Maximum size of a page download kept on disk."`
+	MaxUploadBytes        int64    `yaml:"maxUploadBytes" json:"maxUploadBytes" env:"MAX_UPLOAD_BYTES" flag:"max-upload-bytes" doc:"Maximum size of files uploaded into file inputs."`
+	MaxPDFPages           int      `yaml:"maxPdfPages" json:"maxPdfPages" env:"MAX_PDF_PAGES" flag:"max-pdf-pages" doc:"Informational cap communicated to clients for PDF generation."`
+	MaxInterceptRules     int      `yaml:"maxInterceptRules" json:"maxInterceptRules" env:"MAX_INTERCEPT_RULES" flag:"max-intercept-rules" doc:"Maximum network interception rules per page."`
+	MaxCookies            int      `yaml:"maxCookies" json:"maxCookies" env:"MAX_COOKIES" flag:"max-cookies" doc:"Maximum cookies accepted in one request."`
+	MaxHeaders            int      `yaml:"maxHeaders" json:"maxHeaders" env:"MAX_HEADERS" flag:"max-headers" doc:"Maximum custom headers accepted in one request."`
+	MaxTracingDuration    Duration `yaml:"maxTracingDuration" json:"maxTracingDuration" env:"MAX_TRACING_DURATION" flag:"max-tracing-duration" doc:"Maximum duration of a performance trace."`
+	MaxRecordingDuration  Duration `yaml:"maxRecordingDuration" json:"maxRecordingDuration" env:"MAX_RECORDING_DURATION" flag:"max-recording-duration" doc:"Maximum duration of a screen recording."`
+	MaxScrollSteps        int      `yaml:"maxScrollSteps" json:"maxScrollSteps" env:"MAX_SCROLL_STEPS" flag:"max-scroll-steps" doc:"Maximum steps when auto-scrolling to trigger lazy content."`
+	MaxImageDiffPixels    int64    `yaml:"maxImageDiffPixels" json:"maxImageDiffPixels" env:"MAX_IMAGE_DIFF_PIXELS" flag:"max-image-diff-pixels" doc:"Maximum pixel count accepted by the visual comparison endpoint."`
+	MaxConcurrentBatchOps int      `yaml:"maxConcurrentBatchOps" json:"maxConcurrentBatchOps" env:"MAX_CONCURRENT_BATCH_OPS" flag:"max-concurrent-batch-ops" doc:"Operations of one batch executed in parallel."`
+}
+
+// JobsConfig configures the asynchronous job queue.
+type JobsConfig struct {
+	Enabled          bool     `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Enable the asynchronous jobs API."`
+	Workers          int      `yaml:"workers" json:"workers" env:"WORKERS" flag:"workers" doc:"Number of concurrent job workers."`
+	QueueSize        int      `yaml:"queueSize" json:"queueSize" env:"QUEUE_SIZE" flag:"queue-size" doc:"Maximum queued jobs before 429."`
+	Retention        Duration `yaml:"retention" json:"retention" env:"RETENTION" flag:"retention" doc:"How long finished jobs and their results are kept."`
+	MaxResultBytes   int64    `yaml:"maxResultBytes" json:"maxResultBytes" env:"MAX_RESULT_BYTES" flag:"max-result-bytes" doc:"Maximum stored result size per job."`
+	CallbackTimeout  Duration `yaml:"callbackTimeout" json:"callbackTimeout" env:"CALLBACK_TIMEOUT" flag:"callback-timeout" doc:"Timeout for webhook callbacks."`
+	CallbackRetries  int      `yaml:"callbackRetries" json:"callbackRetries" env:"CALLBACK_RETRIES" flag:"callback-retries" doc:"Retries for failed webhook callbacks."`
+	AllowedCallbacks []string `yaml:"allowedCallbacks" json:"allowedCallbacks" env:"ALLOWED_CALLBACKS" flag:"allowed-callbacks" doc:"Glob patterns of hosts allowed as webhook targets. Falls back to the URL policy when empty."`
+}
+
+// LoggingConfig configures logging.
+type LoggingConfig struct {
+	Level          string `yaml:"level" json:"level" env:"LEVEL" flag:"level" doc:"Minimum level: debug, info, warn or error."`
+	Format         string `yaml:"format" json:"format" env:"FORMAT" flag:"format" doc:"Output format: text or json."`
+	RequestLogging bool   `yaml:"requestLogging" json:"requestLogging" env:"REQUEST_LOGGING" flag:"request-logging" doc:"Log one line per HTTP request."`
+	BrowserLogging bool   `yaml:"browserLogging" json:"browserLogging" env:"BROWSER_LOGGING" flag:"browser-logging" doc:"Forward Chromium process output to the log."`
+	AddSource      bool   `yaml:"addSource" json:"addSource" env:"ADD_SOURCE" flag:"add-source" doc:"Include source file and line in log records."`
+}
+
+// MetricsConfig configures Prometheus metrics.
+type MetricsConfig struct {
+	Enabled     bool   `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Expose Prometheus metrics."`
+	Path        string `yaml:"path" json:"path" env:"PATH" flag:"path" doc:"Path of the metrics endpoint."`
+	RequireAuth bool   `yaml:"requireAuth" json:"requireAuth" env:"REQUIRE_AUTH" flag:"require-auth" doc:"Protect the metrics endpoint with the API keys."`
+}
+
+// DocsConfig configures the embedded documentation endpoints.
+type DocsConfig struct {
+	Enabled     bool   `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Serve the interactive API reference at /docs."`
+	OpenAPI     bool   `yaml:"openapi" json:"openapi" env:"OPENAPI" flag:"openapi" doc:"Serve /openapi.json and /openapi.yaml."`
+	Title       string `yaml:"title" json:"title" env:"TITLE" flag:"title" doc:"Title shown in the OpenAPI document."`
+	Description string `yaml:"description" json:"description" env:"DESCRIPTION" flag:"description" doc:"Description shown in the OpenAPI document."`
+	ContactName string `yaml:"contactName" json:"contactName" env:"CONTACT_NAME" flag:"contact-name" doc:"Contact name in the OpenAPI document."`
+	ContactURL  string `yaml:"contactUrl" json:"contactUrl" env:"CONTACT_URL" flag:"contact-url" doc:"Contact URL in the OpenAPI document."`
+	LicenseName string `yaml:"licenseName" json:"licenseName" env:"LICENSE_NAME" flag:"license-name" doc:"License name in the OpenAPI document."`
+	LicenseURL  string `yaml:"licenseUrl" json:"licenseUrl" env:"LICENSE_URL" flag:"license-url" doc:"License URL in the OpenAPI document."`
+	ExternalURL string `yaml:"externalUrl" json:"externalUrl" env:"EXTERNAL_URL" flag:"external-url" doc:"URL of the full documentation site."`
+}
+
+// Default returns the built-in defaults.
+func Default() *Config {
+	return &Config{
+		Server: ServerConfig{
+			Host:            "127.0.0.1",
+			Port:            9876,
+			ReadTimeout:     Duration(30 * time.Second),
+			WriteTimeout:    0,
+			IdleTimeout:     Duration(120 * time.Second),
+			ShutdownTimeout: Duration(20 * time.Second),
+			RequestTimeout:  Duration(60 * time.Second),
+			MaxBodyBytes:    32 << 20,
+			CORS: CORSConfig{
+				Enabled:        false,
+				AllowedOrigins: []string{"*"},
+				AllowedMethods: []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
+				AllowedHeaders: []string{"Authorization", "Content-Type", "X-API-Key", "X-Request-ID"},
+				ExposedHeaders: []string{"X-Request-ID", "X-Surfmonkey-Duration", "X-Surfmonkey-Final-URL", "X-Surfmonkey-Status"},
+				MaxAge:         Duration(10 * time.Minute),
+			},
+		},
+		Browser: BrowserConfig{
+			Headless:           true,
+			DisableGPU:         true,
+			Language:           "en-US,en",
+			PoolSize:           1,
+			RecycleAfterPages:  0,
+			StartupTimeout:     Duration(45 * time.Second),
+			RestartBackoff:     Duration(2 * time.Second),
+			MaxPagesPerBrowser: 64,
+			DefaultViewport: ViewportConfig{
+				Width:             1280,
+				Height:            800,
+				DeviceScaleFactor: 1,
+			},
+		},
+		Sessions: SessionsConfig{
+			Max:                 32,
+			DefaultTTL:          Duration(10 * time.Minute),
+			MaxTTL:              Duration(2 * time.Hour),
+			MaxPagesPerSession:  16,
+			ReapInterval:        Duration(30 * time.Second),
+			MaxConsoleEntries:   500,
+			MaxNetworkEntries:   1000,
+			MaxDialogEntries:    100,
+			MaxEventSubscribers: 8,
+			EventBufferSize:     256,
+		},
+		Security: SecurityConfig{
+			APIKeyHeader:          "X-API-Key",
+			SecureHeaders:         true,
+			MaxConcurrentRequests: 8,
+			QueueTimeout:          Duration(30 * time.Second),
+			URLPolicy: URLPolicyConfig{
+				AllowedSchemes:       []string{"http", "https"},
+				BlockPrivateNetworks: true,
+				AllowLocalhost:       false,
+				MaxURLLength:         8192,
+			},
+			RateLimit: RateLimitConfig{
+				Enabled:           false,
+				RequestsPerSecond: 20,
+				Burst:             40,
+				MaxClients:        10000,
+			},
+		},
+		Limits: LimitsConfig{
+			MaxViewportWidth:      10000,
+			MaxViewportHeight:     20000,
+			MaxDeviceScaleFactor:  4,
+			MaxOperationTimeout:   Duration(5 * time.Minute),
+			MaxWaitTimeout:        Duration(2 * time.Minute),
+			MaxBatchSize:          25,
+			MaxActionsPerRequest:  200,
+			MaxScriptLength:       256 << 10,
+			MaxHTMLLength:         8 << 20,
+			MaxResponseBodyBytes:  16 << 20,
+			MaxDownloadBytes:      256 << 20,
+			MaxUploadBytes:        32 << 20,
+			MaxPDFPages:           500,
+			MaxInterceptRules:     100,
+			MaxCookies:            200,
+			MaxHeaders:            100,
+			MaxTracingDuration:    Duration(60 * time.Second),
+			MaxRecordingDuration:  Duration(60 * time.Second),
+			MaxScrollSteps:        200,
+			MaxImageDiffPixels:    50_000_000,
+			MaxConcurrentBatchOps: 4,
+		},
+		Jobs: JobsConfig{
+			Enabled:         true,
+			Workers:         2,
+			QueueSize:       256,
+			Retention:       Duration(30 * time.Minute),
+			MaxResultBytes:  64 << 20,
+			CallbackTimeout: Duration(15 * time.Second),
+			CallbackRetries: 3,
+		},
+		Logging: LoggingConfig{
+			Level:          "info",
+			Format:         "text",
+			RequestLogging: true,
+		},
+		Metrics: MetricsConfig{
+			Enabled: true,
+			Path:    "/metrics",
+		},
+		Docs: DocsConfig{
+			Enabled:     true,
+			OpenAPI:     true,
+			Title:       "Surfmonkey API",
+			Description: "HTTP API for driving headless Chromium: screenshots, PDFs, scraping, emulation, sessions and automation.",
+			ContactName: "Surfmonkey",
+			ContactURL:  "https://github.com/newfoundcodes/surfmonkey",
+			LicenseName: "MIT",
+			LicenseURL:  "https://opensource.org/licenses/MIT",
+			ExternalURL: "https://newfoundcodes.github.io/surfmonkey",
+		},
+	}
+}
+
+// Validate checks the configuration for inconsistent or dangerous values.
+func (c *Config) Validate() error {
+	var errs []error
+	add := func(format string, args ...any) { errs = append(errs, fmt.Errorf(format, args...)) }
+
+	if c.Server.Port < 0 || c.Server.Port > 65535 {
+		add("server.port must be between 0 and 65535, got %d", c.Server.Port)
+	}
+	if c.Server.Host == "" {
+		add("server.host must not be empty")
+	}
+	if c.Server.MaxBodyBytes <= 0 {
+		add("server.maxBodyBytes must be positive")
+	}
+	if c.Server.RequestTimeout <= 0 {
+		add("server.requestTimeout must be positive")
+	}
+	if c.Server.TLS.Enabled && (c.Server.TLS.CertFile == "" || c.Server.TLS.KeyFile == "") {
+		add("server.tls.certFile and server.tls.keyFile are required when TLS is enabled")
+	}
+	for _, cidr := range c.Server.TrustedProxies {
+		if _, _, err := net.ParseCIDR(cidr); err != nil {
+			if net.ParseIP(cidr) == nil {
+				add("server.trustedProxies entry %q is not a CIDR or IP", cidr)
+			}
+		}
+	}
+	if c.Browser.PoolSize <= 0 {
+		add("browser.poolSize must be at least 1")
+	}
+	if c.Browser.PoolSize > 64 {
+		add("browser.poolSize must not exceed 64")
+	}
+	if c.Browser.DefaultViewport.Width <= 0 || c.Browser.DefaultViewport.Height <= 0 {
+		add("browser.defaultViewport width and height must be positive")
+	}
+	if c.Browser.DefaultViewport.DeviceScaleFactor <= 0 {
+		add("browser.defaultViewport.deviceScaleFactor must be positive")
+	}
+	if c.Browser.StartupTimeout <= 0 {
+		add("browser.startupTimeout must be positive")
+	}
+	if c.Browser.MaxPagesPerBrowser <= 0 {
+		add("browser.maxPagesPerBrowser must be positive")
+	}
+	if c.Sessions.Max <= 0 {
+		add("sessions.max must be positive")
+	}
+	if c.Sessions.DefaultTTL <= 0 || c.Sessions.MaxTTL <= 0 {
+		add("sessions.defaultTtl and sessions.maxTtl must be positive")
+	}
+	if c.Sessions.DefaultTTL > c.Sessions.MaxTTL {
+		add("sessions.defaultTtl must not exceed sessions.maxTtl")
+	}
+	if c.Sessions.MaxPagesPerSession <= 0 {
+		add("sessions.maxPagesPerSession must be positive")
+	}
+	if c.Sessions.ReapInterval <= 0 {
+		add("sessions.reapInterval must be positive")
+	}
+	if c.Security.MaxConcurrentRequests <= 0 {
+		add("security.maxConcurrentRequests must be positive")
+	}
+	if c.Security.APIKeyHeader == "" {
+		add("security.apiKeyHeader must not be empty")
+	}
+	for _, k := range append(append([]string{}, c.Security.APIKeys...), c.Security.AdminKeys...) {
+		if len(k) < 8 {
+			add("API keys must be at least 8 characters long")
+			break
+		}
+	}
+	if len(c.Security.URLPolicy.AllowedSchemes) == 0 {
+		add("security.urlPolicy.allowedSchemes must not be empty")
+	}
+	if c.Security.RateLimit.Enabled {
+		if c.Security.RateLimit.RequestsPerSecond <= 0 {
+			add("security.rateLimit.requestsPerSecond must be positive when rate limiting is enabled")
+		}
+		if c.Security.RateLimit.Burst <= 0 {
+			add("security.rateLimit.burst must be positive when rate limiting is enabled")
+		}
+	}
+	if c.Limits.MaxViewportWidth <= 0 || c.Limits.MaxViewportHeight <= 0 {
+		add("limits.maxViewportWidth and limits.maxViewportHeight must be positive")
+	}
+	if c.Limits.MaxOperationTimeout <= 0 || c.Limits.MaxOperationTimeout < c.Server.RequestTimeout {
+		add("limits.maxOperationTimeout must be positive and at least server.requestTimeout")
+	}
+	if c.Limits.MaxBatchSize <= 0 {
+		add("limits.maxBatchSize must be positive")
+	}
+	if c.Limits.MaxActionsPerRequest <= 0 {
+		add("limits.maxActionsPerRequest must be positive")
+	}
+	if c.Jobs.Enabled {
+		if c.Jobs.Workers <= 0 {
+			add("jobs.workers must be positive when jobs are enabled")
+		}
+		if c.Jobs.QueueSize <= 0 {
+			add("jobs.queueSize must be positive when jobs are enabled")
+		}
+	}
+	switch strings.ToLower(c.Logging.Level) {
+	case "debug", "info", "warn", "warning", "error":
+	default:
+		add("logging.level must be one of debug, info, warn, error; got %q", c.Logging.Level)
+	}
+	switch strings.ToLower(c.Logging.Format) {
+	case "text", "json":
+	default:
+		add("logging.format must be text or json; got %q", c.Logging.Format)
+	}
+	if c.Metrics.Enabled && !strings.HasPrefix(c.Metrics.Path, "/") {
+		add("metrics.path must start with /")
+	}
+	return errors.Join(errs...)
+}
+
+// Clone returns a deep copy of the configuration.
+func (c *Config) Clone() *Config {
+	b, _ := json.Marshal(c)
+	var out Config
+	_ = json.Unmarshal(b, &out)
+	return &out
+}
+
+// Redacted returns a copy with secrets masked, suitable for display.
+func (c *Config) Redacted() *Config {
+	out := c.Clone()
+	mask := func(keys []string) []string {
+		res := make([]string, len(keys))
+		for i, k := range keys {
+			if len(k) <= 4 {
+				res[i] = "****"
+				continue
+			}
+			res[i] = k[:2] + strings.Repeat("*", len(k)-4) + k[len(k)-2:]
+		}
+		return res
+	}
+	out.Security.APIKeys = mask(out.Security.APIKeys)
+	out.Security.AdminKeys = mask(out.Security.AdminKeys)
+	if out.Browser.Proxy != "" {
+		out.Browser.Proxy = redactURLUserInfo(out.Browser.Proxy)
+	}
+	return out
+}
+
+func redactURLUserInfo(raw string) string {
+	at := strings.LastIndex(raw, "@")
+	if at < 0 {
+		return raw
+	}
+	scheme := strings.Index(raw, "://")
+	if scheme < 0 {
+		return "***@" + raw[at+1:]
+	}
+	return raw[:scheme+3] + "***@" + raw[at+1:]
+}
+
+// AuthRequired reports whether regular endpoints need an API key.
+func (c *Config) AuthRequired() bool { return len(c.Security.APIKeys) > 0 }
+
+// AdminKeys returns the keys accepted for admin endpoints.
+func (c *Config) EffectiveAdminKeys() []string {
+	if len(c.Security.AdminKeys) > 0 {
+		return c.Security.AdminKeys
+	}
+	return c.Security.APIKeys
+}
+
+// LoadFile reads a YAML or JSON configuration file into cfg (merging over the
+// existing values).
+func LoadFile(cfg *Config, path string) error {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return fmt.Errorf("read config file: %w", err)
+	}
+	return Unmarshal(cfg, data, filepath.Ext(path))
+}
+
+// Unmarshal merges a configuration document into cfg. The format is chosen
+// from ext (".json" or ".yaml"/".yml"); YAML is a superset of JSON so unknown
+// extensions fall back to YAML.
+func Unmarshal(cfg *Config, data []byte, ext string) error {
+	switch strings.ToLower(ext) {
+	case ".json":
+		dec := json.NewDecoder(strings.NewReader(string(data)))
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(cfg); err != nil {
+			return fmt.Errorf("parse json config: %w", err)
+		}
+	default:
+		dec := yaml.NewDecoder(strings.NewReader(string(data)))
+		dec.KnownFields(true)
+		if err := dec.Decode(cfg); err != nil {
+			if errors.Is(err, errEOF()) || strings.Contains(err.Error(), "EOF") && len(strings.TrimSpace(string(data))) == 0 {
+				return nil
+			}
+			return fmt.Errorf("parse yaml config: %w", err)
+		}
+	}
+	return nil
+}
+
+func errEOF() error { return errors.New("EOF") }
+
+// DiscoverFile returns the first configuration file found at the conventional
+// locations, or "" when none exists.
+func DiscoverFile() string {
+	candidates := []string{
+		"surfmonkey.yaml", "surfmonkey.yml", "surfmonkey.json",
+	}
+	if xdg := os.Getenv("XDG_CONFIG_HOME"); xdg != "" {
+		candidates = append(candidates, filepath.Join(xdg, "surfmonkey", "config.yaml"))
+	}
+	if home, err := os.UserHomeDir(); err == nil {
+		candidates = append(candidates,
+			filepath.Join(home, ".config", "surfmonkey", "config.yaml"),
+			filepath.Join(home, ".surfmonkey.yaml"),
+		)
+	}
+	candidates = append(candidates, "/etc/surfmonkey/config.yaml", "/etc/surfmonkey/config.yml", "/etc/surfmonkey/config.json")
+	for _, c := range candidates {
+		if st, err := os.Stat(c); err == nil && !st.IsDir() {
+			return c
+		}
+	}
+	return ""
+}
+
+// MarshalYAML renders the configuration as a commented YAML document.
+func (c *Config) MarshalYAMLDocument() ([]byte, error) {
+	var node yaml.Node
+	if err := node.Encode(c); err != nil {
+		return nil, err
+	}
+	annotate(&node, "")
+	out, err := yaml.Marshal(&node)
+	if err != nil {
+		return nil, err
+	}
+	header := "# Surfmonkey configuration.\n# Every value can also be set with environment variables (SURFMONKEY_SECTION_KEY)\n# or command line flags (--section.key). See the documentation for details.\n\n"
+	return append([]byte(header), out...), nil
+}
+
+// annotate adds the doc tags as YAML comments.
+func annotate(n *yaml.Node, path string) {
+	if n.Kind == yaml.DocumentNode && len(n.Content) > 0 {
+		annotate(n.Content[0], path)
+		return
+	}
+	if n.Kind != yaml.MappingNode {
+		return
+	}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		key := n.Content[i]
+		val := n.Content[i+1]
+		p := key.Value
+		if path != "" {
+			p = path + "." + key.Value
+		}
+		if doc := docFor(p); doc != "" {
+			key.HeadComment = doc
+		}
+		annotate(val, p)
+	}
+}
