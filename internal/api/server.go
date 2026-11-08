@@ -100,6 +100,10 @@ func New(opts Options) (*Server, error) {
 	s.router = newRouter(s)
 	s.registerRoutes()
 	spec := s.router.spec.Finish()
+	spec.Extensions = map[string]any{
+		"x-surfmonkey-actions":     s.actionCatalogue(),
+		"x-surfmonkey-error-codes": errorCodes,
+	}
 	s.spec = spec
 	var err error
 	if s.specJSON, err = spec.JSON(); err != nil {

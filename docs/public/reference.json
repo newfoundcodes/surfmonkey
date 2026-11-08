@@ -1,0 +1,4301 @@
+{
+  "version": "0.0.0-dev",
+  "devices": [
+    {
+      "name": "Desktop 1024x768",
+      "slug": "desktop-1024x768",
+      "category": "desktop",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+      "width": 1024,
+      "height": 768,
+      "deviceScaleFactor": 1,
+      "mobile": false,
+      "hasTouch": false,
+      "landscape": false,
+      "platform": "Win32"
+    },
+    {
+      "name": "Desktop 1280x720",
+      "slug": "desktop-1280x720",
+      "category": "desktop",
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+      "width": 1280,
+      "height": 720,
+      "deviceScaleFactor": 1,
+      "mobile": false,
+      "hasTouch": false,
+      "landscape": false,
+      "platform": "Linux x86_64"
+    },
+    {
+      "name": "Desktop 1366x768",
+      "slug": "desktop-1366x768",
+      "category": "desktop",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+      "width": 1366,
+      "height": 768,
+      "deviceScaleFactor": 1,
+      "mobile": false,
+      "hasTouch": false,
+      "landscape": false,
+      "platform": "Win32"
+    },
+    {
+      "name": "Desktop 1536x864",
+      "slug": "desktop-1536x864",
+      "category": "desktop",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+      "width": 1536,
+      "height": 864,
+      "deviceScaleFactor": 1.25,
+      "mobile": false,
+      "hasTouch": false,
+      "landscape": false,
+      "platform": "Win32"
+    },
+    {
+      "name": "Desktop 1920x1080",
+      "slug": "desktop-1920x1080",
+      "category": "desktop",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+      "width": 1920,
+      "height": 1080,
+      "deviceScaleFactor": 1,
+      "mobile": false,
+      "hasTouch": false,
+      "landscape": false,
+      "platform": "Win32"
+    },
+    {
+      "name": "Desktop 1920x1080 HiDPI",
+      "slug": "desktop-1920x1080-hidpi",
+      "category": "desktop",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+      "width": 1920,
+      "height": 1080,
+      "deviceScaleFactor": 2,
+      "mobile": false,
+      "hasTouch": false,
+      "landscape": false,
+      "platform": "MacIntel"
+    },
+    {
+      "name": "Desktop 2560x1440",
+      "slug": "desktop-2560x1440",
+      "category": "desktop",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+      "width": 2560,
+      "height": 1440,
+      "deviceScaleFactor": 1,
+      "mobile": false,
+      "hasTouch": false,
+      "landscape": false,
+      "platform": "Win32"
+    },
+    {
+      "name": "Desktop 3840x2160",
+      "slug": "desktop-3840x2160",
+      "category": "desktop",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+      "width": 3840,
+      "height": 2160,
+      "deviceScaleFactor": 1,
+      "mobile": false,
+      "hasTouch": false,
+      "landscape": false,
+      "platform": "Win32"
+    },
+    {
+      "name": "Desktop 800x600",
+      "slug": "desktop-800x600",
+      "category": "desktop",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+      "width": 800,
+      "height": 600,
+      "deviceScaleFactor": 1,
+      "mobile": false,
+      "hasTouch": false,
+      "landscape": false,
+      "platform": "Win32"
+    },
+    {
+      "name": "Googlebot Desktop",
+      "slug": "googlebot-desktop",
+      "category": "desktop",
+      "userAgent": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Googlebot/2.1; +http://www.google.com/bot.html) Chrome/124.0.0.0 Safari/537.36",
+      "width": 1024,
+      "height": 1024,
+      "deviceScaleFactor": 1,
+      "mobile": false,
+      "hasTouch": false,
+      "landscape": false
+    },
+    {
+      "name": "Linux Desktop",
+      "slug": "linux-desktop",
+      "category": "desktop",
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+      "width": 1920,
+      "height": 1080,
+      "deviceScaleFactor": 1,
+      "mobile": false,
+      "hasTouch": false,
+      "landscape": false,
+      "platform": "Linux x86_64"
+    },
+    {
+      "name": "Galaxy Z Fold 6 (folded)",
+      "slug": "galaxy-z-fold-6-folded",
+      "category": "foldable",
+      "vendor": "Samsung",
+      "userAgent": "Mozilla/5.0 (Linux; Android 14; SM-F956B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+      "width": 344,
+      "height": 882,
+      "deviceScaleFactor": 2.625,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Galaxy Z Fold 6 (folded) landscape",
+      "slug": "galaxy-z-fold-6-folded-landscape",
+      "category": "foldable",
+      "vendor": "Samsung",
+      "userAgent": "Mozilla/5.0 (Linux; Android 14; SM-F956B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+      "width": 882,
+      "height": 344,
+      "deviceScaleFactor": 2.625,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Galaxy Z Fold 6 (unfolded)",
+      "slug": "galaxy-z-fold-6-unfolded",
+      "category": "foldable",
+      "vendor": "Samsung",
+      "userAgent": "Mozilla/5.0 (Linux; Android 14; SM-F956B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+      "width": 832,
+      "height": 904,
+      "deviceScaleFactor": 2.625,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Galaxy Z Fold 6 (unfolded) landscape",
+      "slug": "galaxy-z-fold-6-unfolded-landscape",
+      "category": "foldable",
+      "vendor": "Samsung",
+      "userAgent": "Mozilla/5.0 (Linux; Android 14; SM-F956B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+      "width": 904,
+      "height": 832,
+      "deviceScaleFactor": 2.625,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Pixel Fold (folded)",
+      "slug": "pixel-fold-folded",
+      "category": "foldable",
+      "vendor": "Google",
+      "userAgent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+      "width": 372,
+      "height": 900,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Pixel Fold (folded) landscape",
+      "slug": "pixel-fold-folded-landscape",
+      "category": "foldable",
+      "vendor": "Google",
+      "userAgent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+      "width": 900,
+      "height": 372,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Pixel Fold (unfolded)",
+      "slug": "pixel-fold-unfolded",
+      "category": "foldable",
+      "vendor": "Google",
+      "userAgent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+      "width": 841,
+      "height": 701,
+      "deviceScaleFactor": 2.5,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Pixel Fold (unfolded) landscape",
+      "slug": "pixel-fold-unfolded-landscape",
+      "category": "foldable",
+      "vendor": "Google",
+      "userAgent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+      "width": 701,
+      "height": 841,
+      "deviceScaleFactor": 2.5,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Chromebook",
+      "slug": "chromebook",
+      "category": "laptop",
+      "userAgent": "Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+      "width": 1366,
+      "height": 768,
+      "deviceScaleFactor": 1,
+      "mobile": false,
+      "hasTouch": false,
+      "landscape": false,
+      "platform": "Linux x86_64"
+    },
+    {
+      "name": "MacBook Air 13",
+      "slug": "macbook-air-13",
+      "category": "laptop",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 2,
+      "mobile": false,
+      "hasTouch": false,
+      "landscape": false,
+      "platform": "MacIntel"
+    },
+    {
+      "name": "MacBook Pro 14",
+      "slug": "macbook-pro-14",
+      "category": "laptop",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+      "width": 1512,
+      "height": 982,
+      "deviceScaleFactor": 2,
+      "mobile": false,
+      "hasTouch": false,
+      "landscape": false,
+      "platform": "MacIntel"
+    },
+    {
+      "name": "MacBook Pro 16",
+      "slug": "macbook-pro-16",
+      "category": "laptop",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+      "width": 1728,
+      "height": 1117,
+      "deviceScaleFactor": 2,
+      "mobile": false,
+      "hasTouch": false,
+      "landscape": false,
+      "platform": "MacIntel"
+    },
+    {
+      "name": "MacBook Pro 16 Safari",
+      "slug": "macbook-pro-16-safari",
+      "category": "laptop",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15",
+      "width": 1728,
+      "height": 1117,
+      "deviceScaleFactor": 2,
+      "mobile": false,
+      "hasTouch": false,
+      "landscape": false,
+      "platform": "MacIntel"
+    },
+    {
+      "name": "Surface Laptop",
+      "slug": "surface-laptop",
+      "category": "laptop",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 Edg/124.0.0.0",
+      "width": 1504,
+      "height": 1000,
+      "deviceScaleFactor": 1.5,
+      "mobile": false,
+      "hasTouch": false,
+      "landscape": false,
+      "platform": "Win32"
+    },
+    {
+      "name": "Windows Edge 1080p",
+      "slug": "windows-edge-1080p",
+      "category": "laptop",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 Edg/124.0.0.0",
+      "width": 1920,
+      "height": 1080,
+      "deviceScaleFactor": 1,
+      "mobile": false,
+      "hasTouch": false,
+      "landscape": false,
+      "platform": "Win32"
+    },
+    {
+      "name": "Windows Firefox 1080p",
+      "slug": "windows-firefox-1080p",
+      "category": "laptop",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:125.0) Gecko/20100101 Firefox/125.0",
+      "width": 1920,
+      "height": 1080,
+      "deviceScaleFactor": 1,
+      "mobile": false,
+      "hasTouch": false,
+      "landscape": false,
+      "platform": "Win32"
+    },
+    {
+      "name": "Windows Laptop 1080p",
+      "slug": "windows-laptop-1080p",
+      "category": "laptop",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+      "width": 1920,
+      "height": 1080,
+      "deviceScaleFactor": 1.25,
+      "mobile": false,
+      "hasTouch": false,
+      "landscape": false,
+      "platform": "Win32"
+    },
+    {
+      "name": "Galaxy A51",
+      "slug": "galaxy-a51",
+      "category": "phone",
+      "vendor": "Samsung",
+      "userAgent": "Mozilla/5.0 (Linux; Android 10; SM-G981B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+      "width": 412,
+      "height": 914,
+      "deviceScaleFactor": 2.625,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Galaxy A51 landscape",
+      "slug": "galaxy-a51-landscape",
+      "category": "phone",
+      "vendor": "Samsung",
+      "userAgent": "Mozilla/5.0 (Linux; Android 10; SM-G981B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+      "width": 914,
+      "height": 412,
+      "deviceScaleFactor": 2.625,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Galaxy Note 20",
+      "slug": "galaxy-note-20",
+      "category": "phone",
+      "vendor": "Samsung",
+      "userAgent": "Mozilla/5.0 (Linux; Android 10; SM-G981B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+      "width": 412,
+      "height": 915,
+      "deviceScaleFactor": 2.625,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Galaxy Note 20 landscape",
+      "slug": "galaxy-note-20-landscape",
+      "category": "phone",
+      "vendor": "Samsung",
+      "userAgent": "Mozilla/5.0 (Linux; Android 10; SM-G981B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+      "width": 915,
+      "height": 412,
+      "deviceScaleFactor": 2.625,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Galaxy S20",
+      "slug": "galaxy-s20",
+      "category": "phone",
+      "vendor": "Samsung",
+      "userAgent": "Mozilla/5.0 (Linux; Android 10; SM-G981B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+      "width": 360,
+      "height": 800,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Galaxy S20 Ultra",
+      "slug": "galaxy-s20-ultra",
+      "category": "phone",
+      "vendor": "Samsung",
+      "userAgent": "Mozilla/5.0 (Linux; Android 10; SM-G981B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+      "width": 412,
+      "height": 915,
+      "deviceScaleFactor": 3.5,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Galaxy S20 Ultra landscape",
+      "slug": "galaxy-s20-ultra-landscape",
+      "category": "phone",
+      "vendor": "Samsung",
+      "userAgent": "Mozilla/5.0 (Linux; Android 10; SM-G981B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+      "width": 915,
+      "height": 412,
+      "deviceScaleFactor": 3.5,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Galaxy S20 landscape",
+      "slug": "galaxy-s20-landscape",
+      "category": "phone",
+      "vendor": "Samsung",
+      "userAgent": "Mozilla/5.0 (Linux; Android 10; SM-G981B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+      "width": 800,
+      "height": 360,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Galaxy S21",
+      "slug": "galaxy-s21",
+      "category": "phone",
+      "vendor": "Samsung",
+      "userAgent": "Mozilla/5.0 (Linux; Android 10; SM-G981B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+      "width": 360,
+      "height": 800,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Galaxy S21 landscape",
+      "slug": "galaxy-s21-landscape",
+      "category": "phone",
+      "vendor": "Samsung",
+      "userAgent": "Mozilla/5.0 (Linux; Android 10; SM-G981B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+      "width": 800,
+      "height": 360,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Galaxy S23",
+      "slug": "galaxy-s23",
+      "category": "phone",
+      "vendor": "Samsung",
+      "userAgent": "Mozilla/5.0 (Linux; Android 14; SM-S921B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+      "width": 360,
+      "height": 780,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Galaxy S23 landscape",
+      "slug": "galaxy-s23-landscape",
+      "category": "phone",
+      "vendor": "Samsung",
+      "userAgent": "Mozilla/5.0 (Linux; Android 14; SM-S921B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+      "width": 780,
+      "height": 360,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Galaxy S24",
+      "slug": "galaxy-s24",
+      "category": "phone",
+      "vendor": "Samsung",
+      "userAgent": "Mozilla/5.0 (Linux; Android 14; SM-S921B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+      "width": 360,
+      "height": 780,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Galaxy S24 Ultra",
+      "slug": "galaxy-s24-ultra",
+      "category": "phone",
+      "vendor": "Samsung",
+      "userAgent": "Mozilla/5.0 (Linux; Android 14; SM-S921B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+      "width": 384,
+      "height": 824,
+      "deviceScaleFactor": 3.75,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Galaxy S24 Ultra landscape",
+      "slug": "galaxy-s24-ultra-landscape",
+      "category": "phone",
+      "vendor": "Samsung",
+      "userAgent": "Mozilla/5.0 (Linux; Android 14; SM-S921B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+      "width": 824,
+      "height": 384,
+      "deviceScaleFactor": 3.75,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Galaxy S24 landscape",
+      "slug": "galaxy-s24-landscape",
+      "category": "phone",
+      "vendor": "Samsung",
+      "userAgent": "Mozilla/5.0 (Linux; Android 14; SM-S921B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+      "width": 780,
+      "height": 360,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Googlebot Smartphone",
+      "slug": "googlebot-smartphone",
+      "category": "phone",
+      "vendor": "Google",
+      "userAgent": "Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+      "width": 412,
+      "height": 732,
+      "deviceScaleFactor": 2.625,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Googlebot Smartphone landscape",
+      "slug": "googlebot-smartphone-landscape",
+      "category": "phone",
+      "vendor": "Google",
+      "userAgent": "Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+      "width": 732,
+      "height": 412,
+      "deviceScaleFactor": 2.625,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Moto G Power",
+      "slug": "moto-g-power",
+      "category": "phone",
+      "vendor": "Motorola",
+      "userAgent": "Mozilla/5.0 (Linux; Android 11; Pixel 5) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+      "width": 412,
+      "height": 823,
+      "deviceScaleFactor": 1.75,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Moto G Power landscape",
+      "slug": "moto-g-power-landscape",
+      "category": "phone",
+      "vendor": "Motorola",
+      "userAgent": "Mozilla/5.0 (Linux; Android 11; Pixel 5) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+      "width": 823,
+      "height": 412,
+      "deviceScaleFactor": 1.75,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Nexus 5X",
+      "slug": "nexus-5x",
+      "category": "phone",
+      "vendor": "Google",
+      "userAgent": "Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+      "width": 412,
+      "height": 732,
+      "deviceScaleFactor": 2.625,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Nexus 5X landscape",
+      "slug": "nexus-5x-landscape",
+      "category": "phone",
+      "vendor": "Google",
+      "userAgent": "Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+      "width": 732,
+      "height": 412,
+      "deviceScaleFactor": 2.625,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "OnePlus 12",
+      "slug": "oneplus-12",
+      "category": "phone",
+      "vendor": "OnePlus",
+      "userAgent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+      "width": 412,
+      "height": 919,
+      "deviceScaleFactor": 3.5,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "OnePlus 12 landscape",
+      "slug": "oneplus-12-landscape",
+      "category": "phone",
+      "vendor": "OnePlus",
+      "userAgent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+      "width": 919,
+      "height": 412,
+      "deviceScaleFactor": 3.5,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Pixel 5",
+      "slug": "pixel-5",
+      "category": "phone",
+      "vendor": "Google",
+      "userAgent": "Mozilla/5.0 (Linux; Android 11; Pixel 5) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+      "width": 393,
+      "height": 851,
+      "deviceScaleFactor": 2.75,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Pixel 5 landscape",
+      "slug": "pixel-5-landscape",
+      "category": "phone",
+      "vendor": "Google",
+      "userAgent": "Mozilla/5.0 (Linux; Android 11; Pixel 5) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+      "width": 851,
+      "height": 393,
+      "deviceScaleFactor": 2.75,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Pixel 7",
+      "slug": "pixel-7",
+      "category": "phone",
+      "vendor": "Google",
+      "userAgent": "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+      "width": 412,
+      "height": 915,
+      "deviceScaleFactor": 2.625,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Pixel 7 Pro",
+      "slug": "pixel-7-pro",
+      "category": "phone",
+      "vendor": "Google",
+      "userAgent": "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+      "width": 412,
+      "height": 892,
+      "deviceScaleFactor": 3.5,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Pixel 7 Pro landscape",
+      "slug": "pixel-7-pro-landscape",
+      "category": "phone",
+      "vendor": "Google",
+      "userAgent": "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+      "width": 892,
+      "height": 412,
+      "deviceScaleFactor": 3.5,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Pixel 7 landscape",
+      "slug": "pixel-7-landscape",
+      "category": "phone",
+      "vendor": "Google",
+      "userAgent": "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+      "width": 915,
+      "height": 412,
+      "deviceScaleFactor": 2.625,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Pixel 8",
+      "slug": "pixel-8",
+      "category": "phone",
+      "vendor": "Google",
+      "userAgent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+      "width": 412,
+      "height": 915,
+      "deviceScaleFactor": 2.625,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Pixel 8 Pro",
+      "slug": "pixel-8-pro",
+      "category": "phone",
+      "vendor": "Google",
+      "userAgent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+      "width": 448,
+      "height": 998,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Pixel 8 Pro landscape",
+      "slug": "pixel-8-pro-landscape",
+      "category": "phone",
+      "vendor": "Google",
+      "userAgent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+      "width": 998,
+      "height": 448,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Pixel 8 landscape",
+      "slug": "pixel-8-landscape",
+      "category": "phone",
+      "vendor": "Google",
+      "userAgent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+      "width": 915,
+      "height": 412,
+      "deviceScaleFactor": 2.625,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Pixel 9",
+      "slug": "pixel-9",
+      "category": "phone",
+      "vendor": "Google",
+      "userAgent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+      "width": 412,
+      "height": 923,
+      "deviceScaleFactor": 2.625,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Pixel 9 landscape",
+      "slug": "pixel-9-landscape",
+      "category": "phone",
+      "vendor": "Google",
+      "userAgent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+      "width": 923,
+      "height": 412,
+      "deviceScaleFactor": 2.625,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Xiaomi 14",
+      "slug": "xiaomi-14",
+      "category": "phone",
+      "vendor": "Xiaomi",
+      "userAgent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+      "width": 393,
+      "height": 873,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Xiaomi 14 landscape",
+      "slug": "xiaomi-14-landscape",
+      "category": "phone",
+      "vendor": "Xiaomi",
+      "userAgent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+      "width": 873,
+      "height": 393,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "iPhone 11",
+      "slug": "iphone-11",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.0 Mobile/15E148 Safari/604.1",
+      "width": 414,
+      "height": 896,
+      "deviceScaleFactor": 2,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 11 Pro",
+      "slug": "iphone-11-pro",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.0 Mobile/15E148 Safari/604.1",
+      "width": 375,
+      "height": 812,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 11 Pro Max",
+      "slug": "iphone-11-pro-max",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.0 Mobile/15E148 Safari/604.1",
+      "width": 414,
+      "height": 896,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 11 Pro Max landscape",
+      "slug": "iphone-11-pro-max-landscape",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.0 Mobile/15E148 Safari/604.1",
+      "width": 896,
+      "height": 414,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 11 Pro landscape",
+      "slug": "iphone-11-pro-landscape",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.0 Mobile/15E148 Safari/604.1",
+      "width": 812,
+      "height": 375,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 11 landscape",
+      "slug": "iphone-11-landscape",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.0 Mobile/15E148 Safari/604.1",
+      "width": 896,
+      "height": 414,
+      "deviceScaleFactor": 2,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 12",
+      "slug": "iphone-12",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.0 Mobile/15E148 Safari/604.1",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 12 Mini",
+      "slug": "iphone-12-mini",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.0 Mobile/15E148 Safari/604.1",
+      "width": 375,
+      "height": 812,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 12 Mini landscape",
+      "slug": "iphone-12-mini-landscape",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.0 Mobile/15E148 Safari/604.1",
+      "width": 812,
+      "height": 375,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 12 Pro Max",
+      "slug": "iphone-12-pro-max",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.0 Mobile/15E148 Safari/604.1",
+      "width": 428,
+      "height": 926,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 12 Pro Max landscape",
+      "slug": "iphone-12-pro-max-landscape",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.0 Mobile/15E148 Safari/604.1",
+      "width": 926,
+      "height": 428,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 12 landscape",
+      "slug": "iphone-12-landscape",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.0 Mobile/15E148 Safari/604.1",
+      "width": 844,
+      "height": 390,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 13",
+      "slug": "iphone-13",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.0 Mobile/15E148 Safari/604.1",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 13 Mini",
+      "slug": "iphone-13-mini",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.0 Mobile/15E148 Safari/604.1",
+      "width": 375,
+      "height": 812,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 13 Mini landscape",
+      "slug": "iphone-13-mini-landscape",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.0 Mobile/15E148 Safari/604.1",
+      "width": 812,
+      "height": 375,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 13 Pro Max",
+      "slug": "iphone-13-pro-max",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.0 Mobile/15E148 Safari/604.1",
+      "width": 428,
+      "height": 926,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 13 Pro Max landscape",
+      "slug": "iphone-13-pro-max-landscape",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.0 Mobile/15E148 Safari/604.1",
+      "width": 926,
+      "height": 428,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 13 landscape",
+      "slug": "iphone-13-landscape",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.0 Mobile/15E148 Safari/604.1",
+      "width": 844,
+      "height": 390,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 14",
+      "slug": "iphone-14",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+      "width": 390,
+      "height": 844,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 14 Plus",
+      "slug": "iphone-14-plus",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+      "width": 428,
+      "height": 926,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 14 Plus landscape",
+      "slug": "iphone-14-plus-landscape",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+      "width": 926,
+      "height": 428,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 14 Pro",
+      "slug": "iphone-14-pro",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+      "width": 393,
+      "height": 852,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 14 Pro Max",
+      "slug": "iphone-14-pro-max",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+      "width": 430,
+      "height": 932,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 14 Pro Max landscape",
+      "slug": "iphone-14-pro-max-landscape",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+      "width": 932,
+      "height": 430,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 14 Pro landscape",
+      "slug": "iphone-14-pro-landscape",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+      "width": 852,
+      "height": 393,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 14 landscape",
+      "slug": "iphone-14-landscape",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+      "width": 844,
+      "height": 390,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 15",
+      "slug": "iphone-15",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+      "width": 393,
+      "height": 852,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 15 Plus",
+      "slug": "iphone-15-plus",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+      "width": 430,
+      "height": 932,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 15 Plus landscape",
+      "slug": "iphone-15-plus-landscape",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+      "width": 932,
+      "height": 430,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 15 Pro",
+      "slug": "iphone-15-pro",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+      "width": 393,
+      "height": 852,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 15 Pro Max",
+      "slug": "iphone-15-pro-max",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+      "width": 430,
+      "height": 932,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 15 Pro Max landscape",
+      "slug": "iphone-15-pro-max-landscape",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+      "width": 932,
+      "height": 430,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 15 Pro landscape",
+      "slug": "iphone-15-pro-landscape",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+      "width": 852,
+      "height": 393,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 15 landscape",
+      "slug": "iphone-15-landscape",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+      "width": 852,
+      "height": 393,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 16",
+      "slug": "iphone-16",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+      "width": 393,
+      "height": 852,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 16 Plus",
+      "slug": "iphone-16-plus",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+      "width": 430,
+      "height": 932,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 16 Plus landscape",
+      "slug": "iphone-16-plus-landscape",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+      "width": 932,
+      "height": 430,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 16 Pro",
+      "slug": "iphone-16-pro",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+      "width": 402,
+      "height": 874,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 16 Pro Max",
+      "slug": "iphone-16-pro-max",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+      "width": 440,
+      "height": 956,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 16 Pro Max landscape",
+      "slug": "iphone-16-pro-max-landscape",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+      "width": 956,
+      "height": 440,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 16 Pro landscape",
+      "slug": "iphone-16-pro-landscape",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+      "width": 874,
+      "height": 402,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 16 landscape",
+      "slug": "iphone-16-landscape",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+      "width": 852,
+      "height": 393,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 8",
+      "slug": "iphone-8",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.0 Mobile/15E148 Safari/604.1",
+      "width": 375,
+      "height": 667,
+      "deviceScaleFactor": 2,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 8 Plus",
+      "slug": "iphone-8-plus",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.0 Mobile/15E148 Safari/604.1",
+      "width": 414,
+      "height": 736,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 8 Plus landscape",
+      "slug": "iphone-8-plus-landscape",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.0 Mobile/15E148 Safari/604.1",
+      "width": 736,
+      "height": 414,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone 8 landscape",
+      "slug": "iphone-8-landscape",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.0 Mobile/15E148 Safari/604.1",
+      "width": 667,
+      "height": 375,
+      "deviceScaleFactor": 2,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone SE",
+      "slug": "iphone-se",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.0 Mobile/15E148 Safari/604.1",
+      "width": 375,
+      "height": 667,
+      "deviceScaleFactor": 2,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone SE landscape",
+      "slug": "iphone-se-landscape",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.0 Mobile/15E148 Safari/604.1",
+      "width": 667,
+      "height": 375,
+      "deviceScaleFactor": 2,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone X",
+      "slug": "iphone-x",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.0 Mobile/15E148 Safari/604.1",
+      "width": 375,
+      "height": 812,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone X landscape",
+      "slug": "iphone-x-landscape",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.0 Mobile/15E148 Safari/604.1",
+      "width": 812,
+      "height": 375,
+      "deviceScaleFactor": 3,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone XR",
+      "slug": "iphone-xr",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.0 Mobile/15E148 Safari/604.1",
+      "width": 414,
+      "height": 896,
+      "deviceScaleFactor": 2,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "iPhone"
+    },
+    {
+      "name": "iPhone XR landscape",
+      "slug": "iphone-xr-landscape",
+      "category": "phone",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.0 Mobile/15E148 Safari/604.1",
+      "width": 896,
+      "height": 414,
+      "deviceScaleFactor": 2,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "iPhone"
+    },
+    {
+      "name": "Galaxy Tab S9",
+      "slug": "galaxy-tab-s9",
+      "category": "tablet",
+      "vendor": "Samsung",
+      "userAgent": "Mozilla/5.0 (Linux; Android 13; SM-X910) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+      "width": 800,
+      "height": 1280,
+      "deviceScaleFactor": 2,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Galaxy Tab S9 Ultra",
+      "slug": "galaxy-tab-s9-ultra",
+      "category": "tablet",
+      "vendor": "Samsung",
+      "userAgent": "Mozilla/5.0 (Linux; Android 13; SM-X910) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+      "width": 1848,
+      "height": 2960,
+      "deviceScaleFactor": 2,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Galaxy Tab S9 Ultra landscape",
+      "slug": "galaxy-tab-s9-ultra-landscape",
+      "category": "tablet",
+      "vendor": "Samsung",
+      "userAgent": "Mozilla/5.0 (Linux; Android 13; SM-X910) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+      "width": 2960,
+      "height": 1848,
+      "deviceScaleFactor": 2,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Galaxy Tab S9 landscape",
+      "slug": "galaxy-tab-s9-landscape",
+      "category": "tablet",
+      "vendor": "Samsung",
+      "userAgent": "Mozilla/5.0 (Linux; Android 13; SM-X910) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+      "width": 1280,
+      "height": 800,
+      "deviceScaleFactor": 2,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Kindle Fire HDX",
+      "slug": "kindle-fire-hdx",
+      "category": "tablet",
+      "vendor": "Amazon",
+      "userAgent": "Mozilla/5.0 (Linux; U; en-us; KFAPWI Build/JDQ39) AppleWebKit/535.19 (KHTML, like Gecko) Silk/3.13 Safari/535.19 Silk-Accelerated=true",
+      "width": 800,
+      "height": 1280,
+      "deviceScaleFactor": 2,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "Linux x86_64"
+    },
+    {
+      "name": "Kindle Fire HDX landscape",
+      "slug": "kindle-fire-hdx-landscape",
+      "category": "tablet",
+      "vendor": "Amazon",
+      "userAgent": "Mozilla/5.0 (Linux; U; en-us; KFAPWI Build/JDQ39) AppleWebKit/535.19 (KHTML, like Gecko) Silk/3.13 Safari/535.19 Silk-Accelerated=true",
+      "width": 1280,
+      "height": 800,
+      "deviceScaleFactor": 2,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "Linux x86_64"
+    },
+    {
+      "name": "Nexus 10",
+      "slug": "nexus-10",
+      "category": "tablet",
+      "vendor": "Google",
+      "userAgent": "Mozilla/5.0 (Linux; Android 12; Nexus 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+      "width": 800,
+      "height": 1280,
+      "deviceScaleFactor": 2,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Nexus 10 landscape",
+      "slug": "nexus-10-landscape",
+      "category": "tablet",
+      "vendor": "Google",
+      "userAgent": "Mozilla/5.0 (Linux; Android 12; Nexus 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+      "width": 1280,
+      "height": 800,
+      "deviceScaleFactor": 2,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Surface Duo",
+      "slug": "surface-duo",
+      "category": "tablet",
+      "vendor": "Microsoft",
+      "userAgent": "Mozilla/5.0 (Linux; Android 11; Pixel 5) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+      "width": 540,
+      "height": 720,
+      "deviceScaleFactor": 2.5,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Surface Duo landscape",
+      "slug": "surface-duo-landscape",
+      "category": "tablet",
+      "vendor": "Microsoft",
+      "userAgent": "Mozilla/5.0 (Linux; Android 11; Pixel 5) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+      "width": 720,
+      "height": 540,
+      "deviceScaleFactor": 2.5,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Surface Pro 7",
+      "slug": "surface-pro-7",
+      "category": "tablet",
+      "vendor": "Microsoft",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 Edg/124.0.0.0",
+      "width": 912,
+      "height": 1368,
+      "deviceScaleFactor": 2,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "Win32"
+    },
+    {
+      "name": "Surface Pro 7 landscape",
+      "slug": "surface-pro-7-landscape",
+      "category": "tablet",
+      "vendor": "Microsoft",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 Edg/124.0.0.0",
+      "width": 1368,
+      "height": 912,
+      "deviceScaleFactor": 2,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "Win32"
+    },
+    {
+      "name": "iPad",
+      "slug": "ipad",
+      "category": "tablet",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+      "width": 810,
+      "height": 1080,
+      "deviceScaleFactor": 2,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "iPad"
+    },
+    {
+      "name": "iPad Air",
+      "slug": "ipad-air",
+      "category": "tablet",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+      "width": 820,
+      "height": 1180,
+      "deviceScaleFactor": 2,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "iPad"
+    },
+    {
+      "name": "iPad Air landscape",
+      "slug": "ipad-air-landscape",
+      "category": "tablet",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+      "width": 1180,
+      "height": 820,
+      "deviceScaleFactor": 2,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "iPad"
+    },
+    {
+      "name": "iPad Mini",
+      "slug": "ipad-mini",
+      "category": "tablet",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+      "width": 768,
+      "height": 1024,
+      "deviceScaleFactor": 2,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "iPad"
+    },
+    {
+      "name": "iPad Mini landscape",
+      "slug": "ipad-mini-landscape",
+      "category": "tablet",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+      "width": 1024,
+      "height": 768,
+      "deviceScaleFactor": 2,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "iPad"
+    },
+    {
+      "name": "iPad Pro 11",
+      "slug": "ipad-pro-11",
+      "category": "tablet",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15",
+      "width": 834,
+      "height": 1194,
+      "deviceScaleFactor": 2,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "MacIntel"
+    },
+    {
+      "name": "iPad Pro 11 landscape",
+      "slug": "ipad-pro-11-landscape",
+      "category": "tablet",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15",
+      "width": 1194,
+      "height": 834,
+      "deviceScaleFactor": 2,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "MacIntel"
+    },
+    {
+      "name": "iPad Pro 12.9",
+      "slug": "ipad-pro-12-9",
+      "category": "tablet",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15",
+      "width": 1024,
+      "height": 1366,
+      "deviceScaleFactor": 2,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "MacIntel"
+    },
+    {
+      "name": "iPad Pro 12.9 landscape",
+      "slug": "ipad-pro-12-9-landscape",
+      "category": "tablet",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15",
+      "width": 1366,
+      "height": 1024,
+      "deviceScaleFactor": 2,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "MacIntel"
+    },
+    {
+      "name": "iPad landscape",
+      "slug": "ipad-landscape",
+      "category": "tablet",
+      "vendor": "Apple",
+      "userAgent": "Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+      "width": 1080,
+      "height": 810,
+      "deviceScaleFactor": 2,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": true,
+      "platform": "iPad"
+    },
+    {
+      "name": "1080p TV",
+      "slug": "1080p-tv",
+      "category": "tv",
+      "userAgent": "Mozilla/5.0 (Linux; Android 11; SMART-TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/110.0.0.0 TV Safari/537.36",
+      "width": 1920,
+      "height": 1080,
+      "deviceScaleFactor": 1,
+      "mobile": false,
+      "hasTouch": false,
+      "landscape": false,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "4K TV",
+      "slug": "4k-tv",
+      "category": "tv",
+      "userAgent": "Mozilla/5.0 (Linux; Android 11; SMART-TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/110.0.0.0 TV Safari/537.36",
+      "width": 3840,
+      "height": 2160,
+      "deviceScaleFactor": 1,
+      "mobile": false,
+      "hasTouch": false,
+      "landscape": false,
+      "platform": "Linux armv8l"
+    },
+    {
+      "name": "Galaxy Watch",
+      "slug": "galaxy-watch",
+      "category": "watch",
+      "vendor": "Samsung",
+      "userAgent": "Mozilla/5.0 (Linux; Android 13; Galaxy Watch) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+      "width": 396,
+      "height": 396,
+      "deviceScaleFactor": 1.5,
+      "mobile": true,
+      "hasTouch": true,
+      "landscape": false,
+      "platform": "Linux armv8l"
+    }
+  ],
+  "networkPresets": [
+    {
+      "name": "offline",
+      "description": "No connectivity.",
+      "latencyMs": 0,
+      "downloadThroughput": 0,
+      "uploadThroughput": 0,
+      "connectionType": "none",
+      "offline": true
+    },
+    {
+      "name": "gprs",
+      "description": "GPRS 50 kbps / 20 kbps, 500 ms latency.",
+      "latencyMs": 500,
+      "downloadThroughput": 6400,
+      "uploadThroughput": 2560,
+      "connectionType": "cellular2g",
+      "offline": false
+    },
+    {
+      "name": "regular-2g",
+      "description": "Regular 2G 250 kbps / 50 kbps, 300 ms latency.",
+      "latencyMs": 300,
+      "downloadThroughput": 32000,
+      "uploadThroughput": 6400,
+      "connectionType": "cellular2g",
+      "offline": false
+    },
+    {
+      "name": "good-2g",
+      "description": "Good 2G 450 kbps / 150 kbps, 150 ms latency.",
+      "latencyMs": 150,
+      "downloadThroughput": 57600,
+      "uploadThroughput": 19200,
+      "connectionType": "cellular2g",
+      "offline": false
+    },
+    {
+      "name": "slow-3g",
+      "description": "Slow 3G 400 kbps / 400 kbps, 2000 ms latency (DevTools profile).",
+      "latencyMs": 2000,
+      "downloadThroughput": 64000,
+      "uploadThroughput": 64000,
+      "connectionType": "cellular3g",
+      "offline": false
+    },
+    {
+      "name": "regular-3g",
+      "description": "Regular 3G 750 kbps / 250 kbps, 100 ms latency.",
+      "latencyMs": 100,
+      "downloadThroughput": 96000,
+      "uploadThroughput": 32000,
+      "connectionType": "cellular3g",
+      "offline": false
+    },
+    {
+      "name": "fast-3g",
+      "description": "Fast 3G 1.6 Mbps / 750 kbps, 562 ms latency (DevTools profile).",
+      "latencyMs": 562.5,
+      "downloadThroughput": 209715.2,
+      "uploadThroughput": 96000,
+      "connectionType": "cellular3g",
+      "offline": false
+    },
+    {
+      "name": "regular-4g",
+      "description": "Regular 4G 4 Mbps / 3 Mbps, 20 ms latency.",
+      "latencyMs": 20,
+      "downloadThroughput": 524288,
+      "uploadThroughput": 393216,
+      "connectionType": "cellular4g",
+      "offline": false
+    },
+    {
+      "name": "lte",
+      "description": "LTE 12 Mbps / 12 Mbps, 70 ms latency.",
+      "latencyMs": 70,
+      "downloadThroughput": 1572864,
+      "uploadThroughput": 1572864,
+      "connectionType": "cellular4g",
+      "offline": false
+    },
+    {
+      "name": "dsl",
+      "description": "DSL 2 Mbps / 1 Mbps, 5 ms latency.",
+      "latencyMs": 5,
+      "downloadThroughput": 262144,
+      "uploadThroughput": 131072,
+      "connectionType": "other",
+      "offline": false
+    },
+    {
+      "name": "cable",
+      "description": "Cable 30 Mbps / 10 Mbps, 10 ms latency.",
+      "latencyMs": 10,
+      "downloadThroughput": 3932160,
+      "uploadThroughput": 1310720,
+      "connectionType": "ethernet",
+      "offline": false
+    },
+    {
+      "name": "wifi",
+      "description": "WiFi 30 Mbps / 15 Mbps, 2 ms latency.",
+      "latencyMs": 2,
+      "downloadThroughput": 3932160,
+      "uploadThroughput": 1966080,
+      "connectionType": "wifi",
+      "offline": false
+    },
+    {
+      "name": "fiber",
+      "description": "Fiber 1 Gbps symmetric, 1 ms latency.",
+      "latencyMs": 1,
+      "downloadThroughput": 134217728,
+      "uploadThroughput": 134217728,
+      "connectionType": "ethernet",
+      "offline": false
+    },
+    {
+      "name": "satellite",
+      "description": "Satellite 10 Mbps / 2 Mbps, 600 ms latency.",
+      "latencyMs": 600,
+      "downloadThroughput": 1310720,
+      "uploadThroughput": 262144,
+      "connectionType": "other",
+      "offline": false
+    },
+    {
+      "name": "none",
+      "description": "Disable throttling.",
+      "latencyMs": 0,
+      "downloadThroughput": -1,
+      "uploadThroughput": -1,
+      "offline": false
+    }
+  ],
+  "keys": {
+    "keys": [
+      "Abort",
+      "Again",
+      "Alt",
+      "AltLeft",
+      "AppSwitch",
+      "ArrowDown",
+      "ArrowLeft",
+      "ArrowRight",
+      "ArrowUp",
+      "AudioBassBoostToggle",
+      "AudioVolumeDown",
+      "AudioVolumeMute",
+      "AudioVolumeUp",
+      "Backquote",
+      "Backslash",
+      "Backspace",
+      "BracketLeft",
+      "BracketRight",
+      "BrightnessDown",
+      "BrightnessUp",
+      "BrowserBack",
+      "BrowserFavorites",
+      "BrowserForward",
+      "BrowserHome",
+      "BrowserRefresh",
+      "BrowserSearch",
+      "BrowserStop",
+      "Cancel",
+      "CapsLock",
+      "ChannelDown",
+      "ChannelUp",
+      "Clear",
+      "Close",
+      "ClosedCaptionToggle",
+      "Comma",
+      "ContextMenu",
+      "Control",
+      "ControlLeft",
+      "Convert",
+      "Copy",
+      "Cut",
+      "Delete",
+      "Digit0",
+      "Digit1",
+      "Digit2",
+      "Digit3",
+      "Digit4",
+      "Digit5",
+      "Digit6",
+      "Digit7",
+      "Digit8",
+      "Digit9",
+      "Eject",
+      "End",
+      "Enter",
+      "Equal",
+      "Escape",
+      "Exit",
+      "F1",
+      "F10",
+      "F11",
+      "F12",
+      "F13",
+      "F14",
+      "F15",
+      "F16",
+      "F17",
+      "F18",
+      "F19",
+      "F2",
+      "F20",
+      "F21",
+      "F22",
+      "F23",
+      "F24",
+      "F3",
+      "F4",
+      "F5",
+      "F6",
+      "F7",
+      "F8",
+      "F9",
+      "Find",
+      "Fn",
+      "FnLock",
+      "Guide",
+      "HangulMode",
+      "HanjaMode",
+      "Help",
+      "Hiragana",
+      "Home",
+      "Hyper",
+      "Info",
+      "Insert",
+      "IntlYen",
+      "KanaMode",
+      "Katakana",
+      "KeyA",
+      "KeyB",
+      "KeyC",
+      "KeyD",
+      "KeyE",
+      "KeyF",
+      "KeyG",
+      "KeyH",
+      "KeyI",
+      "KeyJ",
+      "KeyK",
+      "KeyL",
+      "KeyM",
+      "KeyN",
+      "KeyO",
+      "KeyP",
+      "KeyQ",
+      "KeyR",
+      "KeyS",
+      "KeyT",
+      "KeyU",
+      "KeyV",
+      "KeyW",
+      "KeyX",
+      "KeyY",
+      "KeyZ",
+      "KeyboardLayoutSelect",
+      "Lang1",
+      "Lang2",
+      "Lang3",
+      "Lang4",
+      "Lang5",
+      "LaunchApp1",
+      "LaunchApp2",
+      "LaunchApplication1",
+      "LaunchApplication2",
+      "LaunchAssistant",
+      "LaunchCalendar",
+      "LaunchContacts",
+      "LaunchControlPanel",
+      "LaunchMail",
+      "LaunchMediaPlayer",
+      "LaunchMusicPlayer",
+      "LaunchPhone",
+      "LaunchScreenSaver",
+      "LaunchSpreadsheet",
+      "LaunchWebBrowser",
+      "LogOff",
+      "MailForward",
+      "MailReply",
+      "MailSend",
+      "MediaFastForward",
+      "MediaLast",
+      "MediaPause",
+      "MediaPlay",
+      "MediaPlayPause",
+      "MediaRecord",
+      "MediaRewind",
+      "MediaSelect",
+      "MediaStop",
+      "MediaTrackNext",
+      "MediaTrackPrevious",
+      "Meta",
+      "MetaLeft",
+      "Minus",
+      "ModeChange",
+      "New",
+      "NonConvert",
+      "NumLock",
+      "NumpadClear",
+      "Open",
+      "PageDown",
+      "PageUp",
+      "Paste",
+      "Pause",
+      "Period",
+      "Power",
+      "Print",
+      "PrintScreen",
+      "Props",
+      "Quote",
+      "Redo",
+      "Save",
+      "ScrollLock",
+      "Select",
+      "SelectTask",
+      "Semicolon",
+      "Settings",
+      "Shift",
+      "ShiftLeft",
+      "Slash",
+      "Space",
+      "SpeechInputToggle",
+      "SpellCheck",
+      "Super",
+      "Tab",
+      "Undo",
+      "WakeUp",
+      "ZenkakuHankaku",
+      "ZoomIn",
+      "ZoomOut",
+      "ZoomToggle",
+      "¥"
+    ],
+    "modifiers": [
+      "Alt",
+      "Control",
+      "Meta",
+      "Shift"
+    ],
+    "examples": [
+      "Enter",
+      "Escape",
+      "Tab",
+      "ArrowDown",
+      "Control+a",
+      "Shift+Tab",
+      "Meta+Enter",
+      "F5"
+    ]
+  },
+  "resourceTypes": [
+    "Document",
+    "Stylesheet",
+    "Image",
+    "Media",
+    "Font",
+    "Script",
+    "TextTrack",
+    "XHR",
+    "Fetch",
+    "Prefetch",
+    "EventSource",
+    "WebSocket",
+    "Manifest",
+    "SignedExchange",
+    "Ping",
+    "CSPViolationReport",
+    "Preflight",
+    "FedCM",
+    "Other"
+  ],
+  "errorReasons": [
+    "Failed",
+    "Aborted",
+    "TimedOut",
+    "AccessDenied",
+    "ConnectionClosed",
+    "ConnectionReset",
+    "ConnectionRefused",
+    "ConnectionAborted",
+    "ConnectionFailed",
+    "NameNotResolved",
+    "InternetDisconnected",
+    "AddressUnreachable",
+    "BlockedByClient",
+    "BlockedByResponse"
+  ],
+  "paperFormats": [
+    {
+      "name": "Letter",
+      "widthInches": 8.5,
+      "heightInches": 11,
+      "widthMm": 215.9,
+      "heightMm": 279.4
+    },
+    {
+      "name": "Legal",
+      "widthInches": 8.5,
+      "heightInches": 14,
+      "widthMm": 215.9,
+      "heightMm": 355.6
+    },
+    {
+      "name": "Tabloid",
+      "widthInches": 11,
+      "heightInches": 17,
+      "widthMm": 279.4,
+      "heightMm": 431.8
+    },
+    {
+      "name": "Ledger",
+      "widthInches": 17,
+      "heightInches": 11,
+      "widthMm": 431.8,
+      "heightMm": 279.4
+    },
+    {
+      "name": "A0",
+      "widthInches": 33.1,
+      "heightInches": 46.8,
+      "widthMm": 841,
+      "heightMm": 1189
+    },
+    {
+      "name": "A1",
+      "widthInches": 23.4,
+      "heightInches": 33.1,
+      "widthMm": 594,
+      "heightMm": 841
+    },
+    {
+      "name": "A2",
+      "widthInches": 16.54,
+      "heightInches": 23.4,
+      "widthMm": 420,
+      "heightMm": 594
+    },
+    {
+      "name": "A3",
+      "widthInches": 11.7,
+      "heightInches": 16.54,
+      "widthMm": 297,
+      "heightMm": 420
+    },
+    {
+      "name": "A4",
+      "widthInches": 8.27,
+      "heightInches": 11.7,
+      "widthMm": 210,
+      "heightMm": 297
+    },
+    {
+      "name": "A5",
+      "widthInches": 5.83,
+      "heightInches": 8.27,
+      "widthMm": 148,
+      "heightMm": 210
+    },
+    {
+      "name": "A6",
+      "widthInches": 4.13,
+      "heightInches": 5.83,
+      "widthMm": 105,
+      "heightMm": 148
+    }
+  ],
+  "waitUntil": [
+    "load",
+    "domcontentloaded",
+    "networkidle",
+    "networkalmostidle",
+    "commit",
+    "none"
+  ],
+  "actions": [
+    {
+      "type": "accessibility",
+      "description": "Return the accessibility tree.",
+      "paramsSchema": "StepAccessibilityParams",
+      "returns": "array"
+    },
+    {
+      "type": "assert",
+      "description": "Fail unless an expression is truthy.",
+      "paramsSchema": "StepAssertParams",
+      "returns": "EvaluateResult"
+    },
+    {
+      "type": "back",
+      "description": "Go back in history.",
+      "paramsSchema": "StepBackParams",
+      "returns": "NavigateResult"
+    },
+    {
+      "type": "blockUrls",
+      "description": "Block URL patterns.",
+      "paramsSchema": "StepBlockUrlsParams",
+      "returns": "OKResult"
+    },
+    {
+      "type": "blur",
+      "description": "Remove focus from an element.",
+      "paramsSchema": "StepBlurParams",
+      "returns": "ActionResult"
+    },
+    {
+      "type": "cdp",
+      "description": "Send a raw DevTools protocol command.",
+      "paramsSchema": "RawCommand",
+      "returns": "RawResult"
+    },
+    {
+      "type": "check",
+      "description": "Check a checkbox or radio.",
+      "paramsSchema": "StepCheckParams",
+      "returns": "ActionResult"
+    },
+    {
+      "type": "clear",
+      "description": "Clear an input.",
+      "paramsSchema": "StepClearParams",
+      "returns": "ActionResult"
+    },
+    {
+      "type": "clearCookies",
+      "description": "Delete every cookie.",
+      "returns": "OKResult"
+    },
+    {
+      "type": "clearIntercept",
+      "description": "Remove every interception rule.",
+      "returns": "CountResult"
+    },
+    {
+      "type": "click",
+      "description": "Click an element or point.",
+      "paramsSchema": "ClickOptions",
+      "returns": "ActionResult"
+    },
+    {
+      "type": "content",
+      "description": "Return the document HTML.",
+      "paramsSchema": "StepContentParams",
+      "returns": "string"
+    },
+    {
+      "type": "cookies",
+      "description": "Return the cookies.",
+      "returns": "array of Cookie"
+    },
+    {
+      "type": "credentials",
+      "description": "Set HTTP authentication credentials.",
+      "paramsSchema": "Credentials",
+      "returns": "OKResult"
+    },
+    {
+      "type": "dblclick",
+      "description": "Double click an element or point.",
+      "paramsSchema": "ClickOptions",
+      "returns": "ActionResult"
+    },
+    {
+      "type": "deleteCookies",
+      "description": "Delete cookies by name.",
+      "paramsSchema": "StepDeleteCookiesParams",
+      "returns": "OKResult"
+    },
+    {
+      "type": "dialogs",
+      "description": "Set the dialog policy.",
+      "paramsSchema": "DialogPolicy",
+      "returns": "OKResult"
+    },
+    {
+      "type": "drag",
+      "description": "Drag and drop.",
+      "paramsSchema": "DragOptions",
+      "returns": "ActionResult"
+    },
+    {
+      "type": "emulate",
+      "description": "Apply emulation options.",
+      "paramsSchema": "EmulationOptions",
+      "returns": "OKResult"
+    },
+    {
+      "type": "evaluate",
+      "description": "Run JavaScript and return the result.",
+      "paramsSchema": "EvaluateOptions",
+      "returns": "EvaluateResult"
+    },
+    {
+      "type": "extract",
+      "description": "Scrape structured records.",
+      "paramsSchema": "ExtractSpec",
+      "returns": "ExtractResult"
+    },
+    {
+      "type": "fill",
+      "description": "Set a form control value directly.",
+      "paramsSchema": "FillOptions",
+      "returns": "ActionResult"
+    },
+    {
+      "type": "find",
+      "description": "Search visible text.",
+      "paramsSchema": "StepFindParams",
+      "returns": "object"
+    },
+    {
+      "type": "focus",
+      "description": "Focus an element.",
+      "paramsSchema": "StepFocusParams",
+      "returns": "ActionResult"
+    },
+    {
+      "type": "forms",
+      "description": "Describe forms and fields.",
+      "returns": "object"
+    },
+    {
+      "type": "forward",
+      "description": "Go forward in history.",
+      "paramsSchema": "StepForwardParams",
+      "returns": "NavigateResult"
+    },
+    {
+      "type": "har",
+      "description": "Export the network log as HAR.",
+      "paramsSchema": "StepHarParams",
+      "returns": "HAR"
+    },
+    {
+      "type": "headers",
+      "description": "Set extra request headers.",
+      "paramsSchema": "StepHeadersParams",
+      "returns": "OKResult"
+    },
+    {
+      "type": "headings",
+      "description": "List headings.",
+      "returns": "array"
+    },
+    {
+      "type": "hide",
+      "description": "Hide elements.",
+      "paramsSchema": "StepHideParams",
+      "returns": "CountResult"
+    },
+    {
+      "type": "highlight",
+      "description": "Outline elements.",
+      "paramsSchema": "StepHighlightParams",
+      "returns": "CountResult"
+    },
+    {
+      "type": "hover",
+      "description": "Move the mouse over an element or point.",
+      "paramsSchema": "StepHoverParams",
+      "returns": "ActionResult"
+    },
+    {
+      "type": "images",
+      "description": "List images.",
+      "paramsSchema": "StepImagesParams",
+      "returns": "object"
+    },
+    {
+      "type": "info",
+      "description": "Return a summary of the document.",
+      "returns": "PageInfo"
+    },
+    {
+      "type": "initScript",
+      "description": "Register a script for every new document.",
+      "paramsSchema": "StepInitScriptParams",
+      "returns": "object with id"
+    },
+    {
+      "type": "injectStyle",
+      "description": "Append a style element.",
+      "paramsSchema": "StepInjectStyleParams",
+      "returns": "OKResult"
+    },
+    {
+      "type": "intercept",
+      "description": "Add interception rules.",
+      "paramsSchema": "StepInterceptParams",
+      "returns": "array of InterceptRule"
+    },
+    {
+      "type": "keyboard",
+      "description": "Dispatch a raw keyboard event.",
+      "paramsSchema": "KeyboardOptions",
+      "returns": "ActionResult"
+    },
+    {
+      "type": "links",
+      "description": "List links.",
+      "paramsSchema": "StepLinksParams",
+      "returns": "object"
+    },
+    {
+      "type": "metadata",
+      "description": "Return title, meta tags, Open Graph and JSON-LD.",
+      "returns": "object"
+    },
+    {
+      "type": "mhtml",
+      "description": "Capture an MHTML archive (base64 in the result).",
+      "returns": "CaptureEnvelope"
+    },
+    {
+      "type": "mouse",
+      "description": "Dispatch a raw mouse event.",
+      "paramsSchema": "MouseOptions",
+      "returns": "ActionResult"
+    },
+    {
+      "type": "navigate",
+      "description": "Load a URL or HTML.",
+      "paramsSchema": "NavigateOptions",
+      "returns": "NavigateResult"
+    },
+    {
+      "type": "network",
+      "description": "Throttle the network.",
+      "paramsSchema": "NetworkConditions",
+      "returns": "OKResult"
+    },
+    {
+      "type": "pdf",
+      "description": "Print to PDF (base64 in the result).",
+      "paramsSchema": "PDFOptions",
+      "returns": "CaptureEnvelope"
+    },
+    {
+      "type": "performance",
+      "description": "Collect performance metrics.",
+      "returns": "PerformanceMetrics"
+    },
+    {
+      "type": "permissions",
+      "description": "Grant permissions.",
+      "paramsSchema": "StepPermissionsParams",
+      "returns": "OKResult"
+    },
+    {
+      "type": "press",
+      "description": "Press a key or shortcut.",
+      "paramsSchema": "PressOptions",
+      "returns": "ActionResult"
+    },
+    {
+      "type": "query",
+      "description": "Query elements.",
+      "paramsSchema": "ElementQuery",
+      "returns": "QueryResult"
+    },
+    {
+      "type": "reload",
+      "description": "Reload the current document.",
+      "paramsSchema": "StepReloadParams",
+      "returns": "NavigateResult"
+    },
+    {
+      "type": "remove",
+      "description": "Remove elements.",
+      "paramsSchema": "StepRemoveParams",
+      "returns": "CountResult"
+    },
+    {
+      "type": "screenshot",
+      "description": "Capture a screenshot (base64 in the result).",
+      "paramsSchema": "ScreenshotOptions",
+      "returns": "CaptureEnvelope"
+    },
+    {
+      "type": "scroll",
+      "description": "Scroll the page or an element.",
+      "paramsSchema": "ScrollOptions",
+      "returns": "ActionResult"
+    },
+    {
+      "type": "scrollIntoView",
+      "description": "Scroll an element into view.",
+      "paramsSchema": "StepScrollIntoViewParams",
+      "returns": "ActionResult"
+    },
+    {
+      "type": "scrollToBottom",
+      "description": "Scroll through the whole page to trigger lazy loading.",
+      "paramsSchema": "StepScrollToBottomParams",
+      "returns": "OKResult"
+    },
+    {
+      "type": "select",
+      "description": "Choose options of a select element.",
+      "paramsSchema": "SelectOptions",
+      "returns": "ActionResult"
+    },
+    {
+      "type": "seo",
+      "description": "Run the SEO audit.",
+      "returns": "object"
+    },
+    {
+      "type": "setContent",
+      "description": "Replace the document HTML.",
+      "paramsSchema": "StepSetContentParams",
+      "returns": "OKResult"
+    },
+    {
+      "type": "setCookies",
+      "description": "Set cookies.",
+      "paramsSchema": "StepSetCookiesParams",
+      "returns": "OKResult"
+    },
+    {
+      "type": "sleep",
+      "description": "Pause for a fixed time.",
+      "paramsSchema": "StepSleepParams",
+      "returns": "OKResult"
+    },
+    {
+      "type": "storage",
+      "description": "Read or write localStorage/sessionStorage.",
+      "paramsSchema": "StepStorageParams",
+      "returns": "depends on op"
+    },
+    {
+      "type": "structuredData",
+      "description": "Extract JSON-LD, microdata and RDFa.",
+      "returns": "object"
+    },
+    {
+      "type": "submit",
+      "description": "Submit the form containing an element.",
+      "paramsSchema": "StepSubmitParams",
+      "returns": "ActionResult"
+    },
+    {
+      "type": "tables",
+      "description": "Extract tables.",
+      "paramsSchema": "StepTablesParams",
+      "returns": "object"
+    },
+    {
+      "type": "tap",
+      "description": "Touch tap.",
+      "paramsSchema": "TapOptions",
+      "returns": "ActionResult"
+    },
+    {
+      "type": "text",
+      "description": "Return the visible text.",
+      "paramsSchema": "StepTextParams",
+      "returns": "string"
+    },
+    {
+      "type": "type",
+      "description": "Type text with key events.",
+      "paramsSchema": "TypeOptions",
+      "returns": "ActionResult"
+    },
+    {
+      "type": "uncheck",
+      "description": "Uncheck a checkbox.",
+      "paramsSchema": "StepUncheckParams",
+      "returns": "ActionResult"
+    },
+    {
+      "type": "upload",
+      "description": "Set files on a file input.",
+      "paramsSchema": "UploadOptions",
+      "returns": "ActionResult"
+    },
+    {
+      "type": "userAgent",
+      "description": "Override the user agent.",
+      "paramsSchema": "StepUserAgentParams",
+      "returns": "OKResult"
+    },
+    {
+      "type": "viewport",
+      "description": "Set the viewport.",
+      "paramsSchema": "Viewport",
+      "returns": "OKResult"
+    },
+    {
+      "type": "wait",
+      "description": "Wait for a condition.",
+      "paramsSchema": "WaitOptions",
+      "returns": "WaitResult"
+    },
+    {
+      "type": "waitForNavigation",
+      "description": "Wait for the next navigation to finish.",
+      "paramsSchema": "StepWaitForNavigationParams",
+      "returns": "NavigateResult"
+    }
+  ],
+  "cdpDenied": {
+    "Browser.close": "closing the browser would terminate every session",
+    "Browser.crash": "crashing the browser is not allowed",
+    "Browser.crashGpuProcess": "crashing the GPU process is not allowed",
+    "Browser.setDownloadBehavior": "downloads are managed by the server",
+    "Fetch.disable": "interception is managed by the server; use the intercept endpoints",
+    "Fetch.enable": "interception is managed by the server; use the intercept endpoints",
+    "Page.close": "use the page delete endpoint instead",
+    "Page.crash": "crashing the page is not allowed",
+    "Target.closeTarget": "use the page delete endpoint instead",
+    "Target.createBrowserContext": "use the session create endpoint instead",
+    "Target.disposeBrowserContext": "use the session delete endpoint instead"
+  },
+  "errorCodes": [
+    {
+      "code": "invalid_argument",
+      "status": 400,
+      "description": "The request is malformed or a parameter is out of range."
+    },
+    {
+      "code": "unauthorized",
+      "status": 401,
+      "description": "The API key is missing or invalid."
+    },
+    {
+      "code": "forbidden",
+      "status": 403,
+      "description": "The key lacks admin rights."
+    },
+    {
+      "code": "url_denied",
+      "status": 403,
+      "description": "The URL policy refused the URL (scheme, host or private network)."
+    },
+    {
+      "code": "not_found",
+      "status": 404,
+      "description": "The session, page, job, rule or download does not exist."
+    },
+    {
+      "code": "element_not_found",
+      "status": 404,
+      "description": "No element matched the selector."
+    },
+    {
+      "code": "conflict",
+      "status": 409,
+      "description": "The resource is in a conflicting state."
+    },
+    {
+      "code": "session_closed",
+      "status": 409,
+      "description": "The page or session was closed."
+    },
+    {
+      "code": "payload_too_large",
+      "status": 413,
+      "description": "The request body exceeds server.maxBodyBytes."
+    },
+    {
+      "code": "javascript_exception",
+      "status": 422,
+      "description": "Client supplied JavaScript threw."
+    },
+    {
+      "code": "assertion_failed",
+      "status": 422,
+      "description": "An assert step evaluated to false."
+    },
+    {
+      "code": "step_failed",
+      "status": 422,
+      "description": "An automation step failed."
+    },
+    {
+      "code": "rate_limited",
+      "status": 429,
+      "description": "The client exceeded the rate limit."
+    },
+    {
+      "code": "limit_exceeded",
+      "status": 429,
+      "description": "A capacity limit (sessions, pages, rules, queue) was reached."
+    },
+    {
+      "code": "internal_error",
+      "status": 500,
+      "description": "Unexpected failure."
+    },
+    {
+      "code": "unsupported",
+      "status": 501,
+      "description": "The feature is disabled or unsupported by the browser."
+    },
+    {
+      "code": "evaluate_disabled",
+      "status": 501,
+      "description": "security.disableEvaluate is set."
+    },
+    {
+      "code": "cdp_disabled",
+      "status": 501,
+      "description": "security.disableRawCdp is set."
+    },
+    {
+      "code": "navigation_failed",
+      "status": 502,
+      "description": "The browser could not load the page (DNS, TLS, connection errors)."
+    },
+    {
+      "code": "http_error",
+      "status": 502,
+      "description": "The document responded with an HTTP error and failOnHttpError was set."
+    },
+    {
+      "code": "browser_unavailable",
+      "status": 503,
+      "description": "No browser process or slot is available."
+    },
+    {
+      "code": "timeout",
+      "status": 504,
+      "description": "The operation exceeded its timeout."
+    },
+    {
+      "code": "protocol_error",
+      "status": 500,
+      "description": "The DevTools protocol returned an error."
+    },
+    {
+      "code": "canceled",
+      "status": 499,
+      "description": "The client went away."
+    }
+  ],
+  "permissions": [
+    "accessibility-events",
+    "audio-capture",
+    "background-sync",
+    "camera",
+    "clipboard-read",
+    "clipboard-write",
+    "display-capture",
+    "geolocation",
+    "idle-detection",
+    "local-fonts",
+    "microphone",
+    "midi",
+    "midi-sysex",
+    "nfc",
+    "notifications",
+    "payment-handler",
+    "periodic-background-sync",
+    "push",
+    "sensors",
+    "storage-access",
+    "window-management"
+  ],
+  "config": [
+    {
+      "path": "server.host",
+      "env": "SURFMONKEY_SERVER_HOST",
+      "flag": "server.host",
+      "doc": "Interface to bind. Use 0.0.0.0 to listen on all interfaces.",
+      "type": "string",
+      "default": "127.0.0.1"
+    },
+    {
+      "path": "server.port",
+      "env": "SURFMONKEY_SERVER_PORT",
+      "flag": "server.port",
+      "doc": "TCP port to listen on.",
+      "type": "int",
+      "default": "9876"
+    },
+    {
+      "path": "server.publicUrl",
+      "env": "SURFMONKEY_SERVER_PUBLIC_URL",
+      "flag": "server.public-url",
+      "doc": "Externally reachable base URL, used in the OpenAPI document and job callbacks.",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "server.readTimeout",
+      "env": "SURFMONKEY_SERVER_READ_TIMEOUT",
+      "flag": "server.read-timeout",
+      "doc": "Maximum duration for reading the entire request.",
+      "type": "duration",
+      "default": "30s"
+    },
+    {
+      "path": "server.writeTimeout",
+      "env": "SURFMONKEY_SERVER_WRITE_TIMEOUT",
+      "flag": "server.write-timeout",
+      "doc": "Maximum duration before timing out writes of the response. Zero disables it (recommended for long-running operations and SSE).",
+      "type": "duration",
+      "default": "0s"
+    },
+    {
+      "path": "server.idleTimeout",
+      "env": "SURFMONKEY_SERVER_IDLE_TIMEOUT",
+      "flag": "server.idle-timeout",
+      "doc": "Maximum time to wait for the next request on a keep-alive connection.",
+      "type": "duration",
+      "default": "2m0s"
+    },
+    {
+      "path": "server.shutdownTimeout",
+      "env": "SURFMONKEY_SERVER_SHUTDOWN_TIMEOUT",
+      "flag": "server.shutdown-timeout",
+      "doc": "Grace period for in-flight requests during shutdown.",
+      "type": "duration",
+      "default": "20s"
+    },
+    {
+      "path": "server.requestTimeout",
+      "env": "SURFMONKEY_SERVER_REQUEST_TIMEOUT",
+      "flag": "server.request-timeout",
+      "doc": "Default time budget for a browser operation when the request does not specify one.",
+      "type": "duration",
+      "default": "1m0s"
+    },
+    {
+      "path": "server.maxBodyBytes",
+      "env": "SURFMONKEY_SERVER_MAX_BODY_BYTES",
+      "flag": "server.max-body-bytes",
+      "doc": "Maximum accepted request body size in bytes.",
+      "type": "int",
+      "default": "33554432"
+    },
+    {
+      "path": "server.trustedProxies",
+      "env": "SURFMONKEY_SERVER_TRUSTED_PROXIES",
+      "flag": "server.trusted-proxies",
+      "doc": "CIDR ranges of reverse proxies whose X-Forwarded-For header is trusted.",
+      "type": "list",
+      "default": ""
+    },
+    {
+      "path": "server.tls.enabled",
+      "env": "SURFMONKEY_SERVER_TLS_ENABLED",
+      "flag": "server.tls.enabled",
+      "doc": "Serve HTTPS instead of HTTP.",
+      "type": "bool",
+      "default": "false"
+    },
+    {
+      "path": "server.tls.certFile",
+      "env": "SURFMONKEY_SERVER_TLS_CERT_FILE",
+      "flag": "server.tls.cert-file",
+      "doc": "Path to the PEM encoded certificate chain.",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "server.tls.keyFile",
+      "env": "SURFMONKEY_SERVER_TLS_KEY_FILE",
+      "flag": "server.tls.key-file",
+      "doc": "Path to the PEM encoded private key.",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "server.cors.enabled",
+      "env": "SURFMONKEY_SERVER_CORS_ENABLED",
+      "flag": "server.cors.enabled",
+      "doc": "Enable CORS headers.",
+      "type": "bool",
+      "default": "false"
+    },
+    {
+      "path": "server.cors.allowedOrigins",
+      "env": "SURFMONKEY_SERVER_CORS_ALLOWED_ORIGINS",
+      "flag": "server.cors.allowed-origins",
+      "doc": "Origins allowed to call the API. Use * for any origin.",
+      "type": "list",
+      "default": "*"
+    },
+    {
+      "path": "server.cors.allowedMethods",
+      "env": "SURFMONKEY_SERVER_CORS_ALLOWED_METHODS",
+      "flag": "server.cors.allowed-methods",
+      "doc": "HTTP methods allowed for cross-origin requests.",
+      "type": "list",
+      "default": "GET,POST,PUT,PATCH,DELETE,OPTIONS"
+    },
+    {
+      "path": "server.cors.allowedHeaders",
+      "env": "SURFMONKEY_SERVER_CORS_ALLOWED_HEADERS",
+      "flag": "server.cors.allowed-headers",
+      "doc": "Request headers allowed for cross-origin requests.",
+      "type": "list",
+      "default": "Authorization,Content-Type,X-API-Key,X-Request-ID"
+    },
+    {
+      "path": "server.cors.exposedHeaders",
+      "env": "SURFMONKEY_SERVER_CORS_EXPOSED_HEADERS",
+      "flag": "server.cors.exposed-headers",
+      "doc": "Response headers exposed to browsers.",
+      "type": "list",
+      "default": "X-Request-ID,X-Surfmonkey-Duration,X-Surfmonkey-Final-URL,X-Surfmonkey-Status"
+    },
+    {
+      "path": "server.cors.allowCredentials",
+      "env": "SURFMONKEY_SERVER_CORS_ALLOW_CREDENTIALS",
+      "flag": "server.cors.allow-credentials",
+      "doc": "Allow credentials on cross-origin requests.",
+      "type": "bool",
+      "default": "false"
+    },
+    {
+      "path": "server.cors.maxAge",
+      "env": "SURFMONKEY_SERVER_CORS_MAX_AGE",
+      "flag": "server.cors.max-age",
+      "doc": "How long browsers may cache preflight responses.",
+      "type": "duration",
+      "default": "10m0s"
+    },
+    {
+      "path": "browser.path",
+      "env": "SURFMONKEY_BROWSER_PATH",
+      "flag": "browser.path",
+      "doc": "Path to the Chromium/Chrome executable. Auto-detected when empty.",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "browser.headless",
+      "env": "SURFMONKEY_BROWSER_HEADLESS",
+      "flag": "browser.headless",
+      "doc": "Run the browser without a visible window.",
+      "type": "bool",
+      "default": "true"
+    },
+    {
+      "path": "browser.noSandbox",
+      "env": "SURFMONKEY_BROWSER_NO_SANDBOX",
+      "flag": "browser.no-sandbox",
+      "doc": "Disable the Chromium sandbox (required when running as root, e.g. in containers).",
+      "type": "bool",
+      "default": "false"
+    },
+    {
+      "path": "browser.disableGpu",
+      "env": "SURFMONKEY_BROWSER_DISABLE_GPU",
+      "flag": "browser.disable-gpu",
+      "doc": "Disable GPU hardware acceleration.",
+      "type": "bool",
+      "default": "true"
+    },
+    {
+      "path": "browser.ignoreCertificateErrors",
+      "env": "SURFMONKEY_BROWSER_IGNORE_CERTIFICATE_ERRORS",
+      "flag": "browser.ignore-certificate-errors",
+      "doc": "Ignore TLS certificate errors for all pages.",
+      "type": "bool",
+      "default": "false"
+    },
+    {
+      "path": "browser.args",
+      "env": "SURFMONKEY_BROWSER_ARGS",
+      "flag": "browser.args",
+      "doc": "Additional command line switches passed to Chromium (e.g. --lang=en-US).",
+      "type": "list",
+      "default": ""
+    },
+    {
+      "path": "browser.env",
+      "env": "SURFMONKEY_BROWSER_ENV",
+      "flag": "browser.env",
+      "doc": "Additional environment variables for the Chromium process (KEY=VALUE).",
+      "type": "list",
+      "default": ""
+    },
+    {
+      "path": "browser.userDataDir",
+      "env": "SURFMONKEY_BROWSER_USER_DATA_DIR",
+      "flag": "browser.user-data-dir",
+      "doc": "Profile directory. A temporary directory is used when empty.",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "browser.downloadDir",
+      "env": "SURFMONKEY_BROWSER_DOWNLOAD_DIR",
+      "flag": "browser.download-dir",
+      "doc": "Directory where page downloads are stored. A temporary directory is used when empty.",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "browser.proxy",
+      "env": "SURFMONKEY_BROWSER_PROXY",
+      "flag": "browser.proxy",
+      "doc": "Default proxy server (e.g. http://proxy:3128 or socks5://proxy:1080).",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "browser.proxyBypass",
+      "env": "SURFMONKEY_BROWSER_PROXY_BYPASS",
+      "flag": "browser.proxy-bypass",
+      "doc": "Comma separated hosts that bypass the proxy.",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "browser.language",
+      "env": "SURFMONKEY_BROWSER_LANGUAGE",
+      "flag": "browser.language",
+      "doc": "Default Accept-Language value.",
+      "type": "string",
+      "default": "en-US,en"
+    },
+    {
+      "path": "browser.userAgent",
+      "env": "SURFMONKEY_BROWSER_USER_AGENT",
+      "flag": "browser.user-agent",
+      "doc": "Default User-Agent override. The browser default is used when empty.",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "browser.poolSize",
+      "env": "SURFMONKEY_BROWSER_POOL_SIZE",
+      "flag": "browser.pool-size",
+      "doc": "Number of Chromium processes to run.",
+      "type": "int",
+      "default": "1"
+    },
+    {
+      "path": "browser.recycleAfterPages",
+      "env": "SURFMONKEY_BROWSER_RECYCLE_AFTER_PAGES",
+      "flag": "browser.recycle-after-pages",
+      "doc": "Restart a browser process after it opened this many pages. Zero disables recycling.",
+      "type": "int",
+      "default": "0"
+    },
+    {
+      "path": "browser.startupTimeout",
+      "env": "SURFMONKEY_BROWSER_STARTUP_TIMEOUT",
+      "flag": "browser.startup-timeout",
+      "doc": "Maximum time to wait for a browser process to become ready.",
+      "type": "duration",
+      "default": "45s"
+    },
+    {
+      "path": "browser.restartBackoff",
+      "env": "SURFMONKEY_BROWSER_RESTART_BACKOFF",
+      "flag": "browser.restart-backoff",
+      "doc": "Delay before restarting a crashed browser process.",
+      "type": "duration",
+      "default": "2s"
+    },
+    {
+      "path": "browser.defaultViewport.width",
+      "env": "SURFMONKEY_BROWSER_DEFAULT_VIEWPORT_WIDTH",
+      "flag": "browser.default-viewport.width",
+      "doc": "Viewport width in CSS pixels.",
+      "type": "int",
+      "default": "1280"
+    },
+    {
+      "path": "browser.defaultViewport.height",
+      "env": "SURFMONKEY_BROWSER_DEFAULT_VIEWPORT_HEIGHT",
+      "flag": "browser.default-viewport.height",
+      "doc": "Viewport height in CSS pixels.",
+      "type": "int",
+      "default": "800"
+    },
+    {
+      "path": "browser.defaultViewport.deviceScaleFactor",
+      "env": "SURFMONKEY_BROWSER_DEFAULT_VIEWPORT_DEVICE_SCALE_FACTOR",
+      "flag": "browser.default-viewport.device-scale-factor",
+      "doc": "Device pixel ratio.",
+      "type": "float",
+      "default": "1"
+    },
+    {
+      "path": "browser.defaultViewport.mobile",
+      "env": "SURFMONKEY_BROWSER_DEFAULT_VIEWPORT_MOBILE",
+      "flag": "browser.default-viewport.mobile",
+      "doc": "Emulate a mobile viewport (meta viewport, overlay scrollbars).",
+      "type": "bool",
+      "default": "false"
+    },
+    {
+      "path": "browser.defaultTimezone",
+      "env": "SURFMONKEY_BROWSER_DEFAULT_TIMEZONE",
+      "flag": "browser.default-timezone",
+      "doc": "IANA timezone applied to new pages. Browser default when empty.",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "browser.defaultLocale",
+      "env": "SURFMONKEY_BROWSER_DEFAULT_LOCALE",
+      "flag": "browser.default-locale",
+      "doc": "Locale applied to new pages. Browser default when empty.",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "browser.blockedUrls",
+      "env": "SURFMONKEY_BROWSER_BLOCKED_URLS",
+      "flag": "browser.blocked-urls",
+      "doc": "URL patterns blocked on every page (Chromium wildcard syntax).",
+      "type": "list",
+      "default": ""
+    },
+    {
+      "path": "browser.maxPagesPerBrowser",
+      "env": "SURFMONKEY_BROWSER_MAX_PAGES_PER_BROWSER",
+      "flag": "browser.max-pages-per-browser",
+      "doc": "Maximum simultaneously open pages per browser process.",
+      "type": "int",
+      "default": "64"
+    },
+    {
+      "path": "sessions.max",
+      "env": "SURFMONKEY_SESSIONS_MAX",
+      "flag": "sessions.max",
+      "doc": "Maximum number of concurrently alive sessions.",
+      "type": "int",
+      "default": "32"
+    },
+    {
+      "path": "sessions.defaultTtl",
+      "env": "SURFMONKEY_SESSIONS_DEFAULT_TTL",
+      "flag": "sessions.default-ttl",
+      "doc": "Idle time after which a session is reaped unless the client specifies a TTL.",
+      "type": "duration",
+      "default": "10m0s"
+    },
+    {
+      "path": "sessions.maxTtl",
+      "env": "SURFMONKEY_SESSIONS_MAX_TTL",
+      "flag": "sessions.max-ttl",
+      "doc": "Upper bound for client requested TTLs.",
+      "type": "duration",
+      "default": "2h0m0s"
+    },
+    {
+      "path": "sessions.maxPagesPerSession",
+      "env": "SURFMONKEY_SESSIONS_MAX_PAGES_PER_SESSION",
+      "flag": "sessions.max-pages-per-session",
+      "doc": "Maximum pages (tabs) per session.",
+      "type": "int",
+      "default": "16"
+    },
+    {
+      "path": "sessions.reapInterval",
+      "env": "SURFMONKEY_SESSIONS_REAP_INTERVAL",
+      "flag": "sessions.reap-interval",
+      "doc": "How often expired sessions are collected.",
+      "type": "duration",
+      "default": "30s"
+    },
+    {
+      "path": "sessions.maxConsoleEntries",
+      "env": "SURFMONKEY_SESSIONS_MAX_CONSOLE_ENTRIES",
+      "flag": "sessions.max-console-entries",
+      "doc": "Console messages buffered per page.",
+      "type": "int",
+      "default": "500"
+    },
+    {
+      "path": "sessions.maxNetworkEntries",
+      "env": "SURFMONKEY_SESSIONS_MAX_NETWORK_ENTRIES",
+      "flag": "sessions.max-network-entries",
+      "doc": "Network requests buffered per page.",
+      "type": "int",
+      "default": "1000"
+    },
+    {
+      "path": "sessions.maxDialogEntries",
+      "env": "SURFMONKEY_SESSIONS_MAX_DIALOG_ENTRIES",
+      "flag": "sessions.max-dialog-entries",
+      "doc": "Dialog records buffered per page.",
+      "type": "int",
+      "default": "100"
+    },
+    {
+      "path": "sessions.maxEventSubscribers",
+      "env": "SURFMONKEY_SESSIONS_MAX_EVENT_SUBSCRIBERS",
+      "flag": "sessions.max-event-subscribers",
+      "doc": "Maximum concurrent SSE subscribers per page.",
+      "type": "int",
+      "default": "8"
+    },
+    {
+      "path": "sessions.eventBufferSize",
+      "env": "SURFMONKEY_SESSIONS_EVENT_BUFFER_SIZE",
+      "flag": "sessions.event-buffer-size",
+      "doc": "Buffered events per SSE subscriber before slow clients drop events.",
+      "type": "int",
+      "default": "256"
+    },
+    {
+      "path": "security.apiKeys",
+      "env": "SURFMONKEY_SECURITY_API_KEYS",
+      "flag": "security.api-keys",
+      "doc": "API keys accepted for regular endpoints. Anonymous access is allowed when empty.",
+      "type": "list",
+      "default": ""
+    },
+    {
+      "path": "security.adminKeys",
+      "env": "SURFMONKEY_SECURITY_ADMIN_KEYS",
+      "flag": "security.admin-keys",
+      "doc": "API keys accepted for admin endpoints. Falls back to apiKeys when empty.",
+      "type": "list",
+      "default": ""
+    },
+    {
+      "path": "security.apiKeyHeader",
+      "env": "SURFMONKEY_SECURITY_API_KEY_HEADER",
+      "flag": "security.api-key-header",
+      "doc": "Header carrying the API key. Authorization: Bearer is always accepted too.",
+      "type": "string",
+      "default": "X-API-Key"
+    },
+    {
+      "path": "security.allowQueryKey",
+      "env": "SURFMONKEY_SECURITY_ALLOW_QUERY_KEY",
+      "flag": "security.allow-query-key",
+      "doc": "Also accept the API key as the api_key query parameter (useful for EventSource clients).",
+      "type": "bool",
+      "default": "false"
+    },
+    {
+      "path": "security.disableAdminApi",
+      "env": "SURFMONKEY_SECURITY_DISABLE_ADMIN_API",
+      "flag": "security.disable-admin-api",
+      "doc": "Do not register the /api/v1/admin endpoints.",
+      "type": "bool",
+      "default": "false"
+    },
+    {
+      "path": "security.disableRawCdp",
+      "env": "SURFMONKEY_SECURITY_DISABLE_RAW_CDP",
+      "flag": "security.disable-raw-cdp",
+      "doc": "Do not register the raw Chrome DevTools Protocol passthrough endpoints.",
+      "type": "bool",
+      "default": "false"
+    },
+    {
+      "path": "security.disableEvaluate",
+      "env": "SURFMONKEY_SECURITY_DISABLE_EVALUATE",
+      "flag": "security.disable-evaluate",
+      "doc": "Reject requests that execute client supplied JavaScript.",
+      "type": "bool",
+      "default": "false"
+    },
+    {
+      "path": "security.secureHeaders",
+      "env": "SURFMONKEY_SECURITY_SECURE_HEADERS",
+      "flag": "security.secure-headers",
+      "doc": "Add defensive HTTP response headers.",
+      "type": "bool",
+      "default": "true"
+    },
+    {
+      "path": "security.maxConcurrentRequests",
+      "env": "SURFMONKEY_SECURITY_MAX_CONCURRENT_REQUESTS",
+      "flag": "security.max-concurrent-requests",
+      "doc": "Maximum browser operations executed at the same time.",
+      "type": "int",
+      "default": "8"
+    },
+    {
+      "path": "security.queueTimeout",
+      "env": "SURFMONKEY_SECURITY_QUEUE_TIMEOUT",
+      "flag": "security.queue-timeout",
+      "doc": "How long a request may wait for a free browser slot before 503.",
+      "type": "duration",
+      "default": "30s"
+    },
+    {
+      "path": "security.urlPolicy.allowedSchemes",
+      "env": "SURFMONKEY_SECURITY_URL_POLICY_ALLOWED_SCHEMES",
+      "flag": "security.url-policy.allowed-schemes",
+      "doc": "URL schemes that may be navigated to.",
+      "type": "list",
+      "default": "http,https"
+    },
+    {
+      "path": "security.urlPolicy.allowedHosts",
+      "env": "SURFMONKEY_SECURITY_URL_POLICY_ALLOWED_HOSTS",
+      "flag": "security.url-policy.allowed-hosts",
+      "doc": "Glob patterns of hosts that may be navigated to. Any host when empty.",
+      "type": "list",
+      "default": ""
+    },
+    {
+      "path": "security.urlPolicy.deniedHosts",
+      "env": "SURFMONKEY_SECURITY_URL_POLICY_DENIED_HOSTS",
+      "flag": "security.url-policy.denied-hosts",
+      "doc": "Glob patterns of hosts that must never be navigated to.",
+      "type": "list",
+      "default": ""
+    },
+    {
+      "path": "security.urlPolicy.blockPrivateNetworks",
+      "env": "SURFMONKEY_SECURITY_URL_POLICY_BLOCK_PRIVATE_NETWORKS",
+      "flag": "security.url-policy.block-private-networks",
+      "doc": "Refuse hosts that resolve to loopback, link-local or private addresses.",
+      "type": "bool",
+      "default": "true"
+    },
+    {
+      "path": "security.urlPolicy.allowLocalhost",
+      "env": "SURFMONKEY_SECURITY_URL_POLICY_ALLOW_LOCALHOST",
+      "flag": "security.url-policy.allow-localhost",
+      "doc": "Allow localhost even when private networks are blocked.",
+      "type": "bool",
+      "default": "false"
+    },
+    {
+      "path": "security.urlPolicy.allowFileUrls",
+      "env": "SURFMONKEY_SECURITY_URL_POLICY_ALLOW_FILE_URLS",
+      "flag": "security.url-policy.allow-file-urls",
+      "doc": "Allow file:// URLs.",
+      "type": "bool",
+      "default": "false"
+    },
+    {
+      "path": "security.urlPolicy.allowDataUrls",
+      "env": "SURFMONKEY_SECURITY_URL_POLICY_ALLOW_DATA_URLS",
+      "flag": "security.url-policy.allow-data-urls",
+      "doc": "Allow data: URLs.",
+      "type": "bool",
+      "default": "false"
+    },
+    {
+      "path": "security.urlPolicy.maxUrlLength",
+      "env": "SURFMONKEY_SECURITY_URL_POLICY_MAX_URL_LENGTH",
+      "flag": "security.url-policy.max-url-length",
+      "doc": "Maximum accepted URL length.",
+      "type": "int",
+      "default": "8192"
+    },
+    {
+      "path": "security.rateLimit.enabled",
+      "env": "SURFMONKEY_SECURITY_RATE_LIMIT_ENABLED",
+      "flag": "security.rate-limit.enabled",
+      "doc": "Enable rate limiting.",
+      "type": "bool",
+      "default": "false"
+    },
+    {
+      "path": "security.rateLimit.requestsPerSecond",
+      "env": "SURFMONKEY_SECURITY_RATE_LIMIT_REQUESTS_PER_SECOND",
+      "flag": "security.rate-limit.requests-per-second",
+      "doc": "Sustained requests per second per client.",
+      "type": "float",
+      "default": "20"
+    },
+    {
+      "path": "security.rateLimit.burst",
+      "env": "SURFMONKEY_SECURITY_RATE_LIMIT_BURST",
+      "flag": "security.rate-limit.burst",
+      "doc": "Burst capacity per client.",
+      "type": "int",
+      "default": "40"
+    },
+    {
+      "path": "security.rateLimit.perApiKey",
+      "env": "SURFMONKEY_SECURITY_RATE_LIMIT_PER_API_KEY",
+      "flag": "security.rate-limit.per-api-key",
+      "doc": "Key buckets by API key instead of client IP when a key is present.",
+      "type": "bool",
+      "default": "false"
+    },
+    {
+      "path": "security.rateLimit.maxClients",
+      "env": "SURFMONKEY_SECURITY_RATE_LIMIT_MAX_CLIENTS",
+      "flag": "security.rate-limit.max-clients",
+      "doc": "Maximum tracked clients before the oldest buckets are evicted.",
+      "type": "int",
+      "default": "10000"
+    },
+    {
+      "path": "limits.maxViewportWidth",
+      "env": "SURFMONKEY_LIMITS_MAX_VIEWPORT_WIDTH",
+      "flag": "limits.max-viewport-width",
+      "doc": "Largest accepted viewport width.",
+      "type": "int",
+      "default": "10000"
+    },
+    {
+      "path": "limits.maxViewportHeight",
+      "env": "SURFMONKEY_LIMITS_MAX_VIEWPORT_HEIGHT",
+      "flag": "limits.max-viewport-height",
+      "doc": "Largest accepted viewport height.",
+      "type": "int",
+      "default": "20000"
+    },
+    {
+      "path": "limits.maxDeviceScaleFactor",
+      "env": "SURFMONKEY_LIMITS_MAX_DEVICE_SCALE_FACTOR",
+      "flag": "limits.max-device-scale-factor",
+      "doc": "Largest accepted device scale factor.",
+      "type": "float",
+      "default": "4"
+    },
+    {
+      "path": "limits.maxOperationTimeout",
+      "env": "SURFMONKEY_LIMITS_MAX_OPERATION_TIMEOUT",
+      "flag": "limits.max-operation-timeout",
+      "doc": "Upper bound for client requested timeouts.",
+      "type": "duration",
+      "default": "5m0s"
+    },
+    {
+      "path": "limits.maxWaitTimeout",
+      "env": "SURFMONKEY_LIMITS_MAX_WAIT_TIMEOUT",
+      "flag": "limits.max-wait-timeout",
+      "doc": "Upper bound for wait steps (selectors, functions, delays).",
+      "type": "duration",
+      "default": "2m0s"
+    },
+    {
+      "path": "limits.maxBatchSize",
+      "env": "SURFMONKEY_LIMITS_MAX_BATCH_SIZE",
+      "flag": "limits.max-batch-size",
+      "doc": "Maximum operations in one batch request.",
+      "type": "int",
+      "default": "25"
+    },
+    {
+      "path": "limits.maxActionsPerRequest",
+      "env": "SURFMONKEY_LIMITS_MAX_ACTIONS_PER_REQUEST",
+      "flag": "limits.max-actions-per-request",
+      "doc": "Maximum steps in one automation script.",
+      "type": "int",
+      "default": "200"
+    },
+    {
+      "path": "limits.maxScriptLength",
+      "env": "SURFMONKEY_LIMITS_MAX_SCRIPT_LENGTH",
+      "flag": "limits.max-script-length",
+      "doc": "Maximum length of a client supplied JavaScript snippet.",
+      "type": "int",
+      "default": "262144"
+    },
+    {
+      "path": "limits.maxHtmlLength",
+      "env": "SURFMONKEY_LIMITS_MAX_HTML_LENGTH",
+      "flag": "limits.max-html-length",
+      "doc": "Maximum length of client supplied HTML to render.",
+      "type": "int",
+      "default": "8388608"
+    },
+    {
+      "path": "limits.maxResponseBodyBytes",
+      "env": "SURFMONKEY_LIMITS_MAX_RESPONSE_BODY_BYTES",
+      "flag": "limits.max-response-body-bytes",
+      "doc": "Maximum size of captured resource bodies returned to clients.",
+      "type": "int",
+      "default": "16777216"
+    },
+    {
+      "path": "limits.maxDownloadBytes",
+      "env": "SURFMONKEY_LIMITS_MAX_DOWNLOAD_BYTES",
+      "flag": "limits.max-download-bytes",
+      "doc": "Maximum size of a page download kept on disk.",
+      "type": "int",
+      "default": "268435456"
+    },
+    {
+      "path": "limits.maxUploadBytes",
+      "env": "SURFMONKEY_LIMITS_MAX_UPLOAD_BYTES",
+      "flag": "limits.max-upload-bytes",
+      "doc": "Maximum size of files uploaded into file inputs.",
+      "type": "int",
+      "default": "33554432"
+    },
+    {
+      "path": "limits.maxPdfPages",
+      "env": "SURFMONKEY_LIMITS_MAX_PDF_PAGES",
+      "flag": "limits.max-pdf-pages",
+      "doc": "Informational cap communicated to clients for PDF generation.",
+      "type": "int",
+      "default": "500"
+    },
+    {
+      "path": "limits.maxInterceptRules",
+      "env": "SURFMONKEY_LIMITS_MAX_INTERCEPT_RULES",
+      "flag": "limits.max-intercept-rules",
+      "doc": "Maximum network interception rules per page.",
+      "type": "int",
+      "default": "100"
+    },
+    {
+      "path": "limits.maxCookies",
+      "env": "SURFMONKEY_LIMITS_MAX_COOKIES",
+      "flag": "limits.max-cookies",
+      "doc": "Maximum cookies accepted in one request.",
+      "type": "int",
+      "default": "200"
+    },
+    {
+      "path": "limits.maxHeaders",
+      "env": "SURFMONKEY_LIMITS_MAX_HEADERS",
+      "flag": "limits.max-headers",
+      "doc": "Maximum custom headers accepted in one request.",
+      "type": "int",
+      "default": "100"
+    },
+    {
+      "path": "limits.maxTracingDuration",
+      "env": "SURFMONKEY_LIMITS_MAX_TRACING_DURATION",
+      "flag": "limits.max-tracing-duration",
+      "doc": "Maximum duration of a performance trace.",
+      "type": "duration",
+      "default": "1m0s"
+    },
+    {
+      "path": "limits.maxRecordingDuration",
+      "env": "SURFMONKEY_LIMITS_MAX_RECORDING_DURATION",
+      "flag": "limits.max-recording-duration",
+      "doc": "Maximum duration of a screen recording.",
+      "type": "duration",
+      "default": "1m0s"
+    },
+    {
+      "path": "limits.maxScrollSteps",
+      "env": "SURFMONKEY_LIMITS_MAX_SCROLL_STEPS",
+      "flag": "limits.max-scroll-steps",
+      "doc": "Maximum steps when auto-scrolling to trigger lazy content.",
+      "type": "int",
+      "default": "200"
+    },
+    {
+      "path": "limits.maxImageDiffPixels",
+      "env": "SURFMONKEY_LIMITS_MAX_IMAGE_DIFF_PIXELS",
+      "flag": "limits.max-image-diff-pixels",
+      "doc": "Maximum pixel count accepted by the visual comparison endpoint.",
+      "type": "int",
+      "default": "50000000"
+    },
+    {
+      "path": "limits.maxConcurrentBatchOps",
+      "env": "SURFMONKEY_LIMITS_MAX_CONCURRENT_BATCH_OPS",
+      "flag": "limits.max-concurrent-batch-ops",
+      "doc": "Operations of one batch executed in parallel.",
+      "type": "int",
+      "default": "4"
+    },
+    {
+      "path": "jobs.enabled",
+      "env": "SURFMONKEY_JOBS_ENABLED",
+      "flag": "jobs.enabled",
+      "doc": "Enable the asynchronous jobs API.",
+      "type": "bool",
+      "default": "true"
+    },
+    {
+      "path": "jobs.workers",
+      "env": "SURFMONKEY_JOBS_WORKERS",
+      "flag": "jobs.workers",
+      "doc": "Number of concurrent job workers.",
+      "type": "int",
+      "default": "2"
+    },
+    {
+      "path": "jobs.queueSize",
+      "env": "SURFMONKEY_JOBS_QUEUE_SIZE",
+      "flag": "jobs.queue-size",
+      "doc": "Maximum queued jobs before 429.",
+      "type": "int",
+      "default": "256"
+    },
+    {
+      "path": "jobs.retention",
+      "env": "SURFMONKEY_JOBS_RETENTION",
+      "flag": "jobs.retention",
+      "doc": "How long finished jobs and their results are kept.",
+      "type": "duration",
+      "default": "30m0s"
+    },
+    {
+      "path": "jobs.maxResultBytes",
+      "env": "SURFMONKEY_JOBS_MAX_RESULT_BYTES",
+      "flag": "jobs.max-result-bytes",
+      "doc": "Maximum stored result size per job.",
+      "type": "int",
+      "default": "67108864"
+    },
+    {
+      "path": "jobs.callbackTimeout",
+      "env": "SURFMONKEY_JOBS_CALLBACK_TIMEOUT",
+      "flag": "jobs.callback-timeout",
+      "doc": "Timeout for webhook callbacks.",
+      "type": "duration",
+      "default": "15s"
+    },
+    {
+      "path": "jobs.callbackRetries",
+      "env": "SURFMONKEY_JOBS_CALLBACK_RETRIES",
+      "flag": "jobs.callback-retries",
+      "doc": "Retries for failed webhook callbacks.",
+      "type": "int",
+      "default": "3"
+    },
+    {
+      "path": "jobs.allowedCallbacks",
+      "env": "SURFMONKEY_JOBS_ALLOWED_CALLBACKS",
+      "flag": "jobs.allowed-callbacks",
+      "doc": "Glob patterns of hosts allowed as webhook targets. Falls back to the URL policy when empty.",
+      "type": "list",
+      "default": ""
+    },
+    {
+      "path": "logging.level",
+      "env": "SURFMONKEY_LOGGING_LEVEL",
+      "flag": "logging.level",
+      "doc": "Minimum level: debug, info, warn or error.",
+      "type": "string",
+      "default": "info"
+    },
+    {
+      "path": "logging.format",
+      "env": "SURFMONKEY_LOGGING_FORMAT",
+      "flag": "logging.format",
+      "doc": "Output format: text or json.",
+      "type": "string",
+      "default": "text"
+    },
+    {
+      "path": "logging.requestLogging",
+      "env": "SURFMONKEY_LOGGING_REQUEST_LOGGING",
+      "flag": "logging.request-logging",
+      "doc": "Log one line per HTTP request.",
+      "type": "bool",
+      "default": "true"
+    },
+    {
+      "path": "logging.browserLogging",
+      "env": "SURFMONKEY_LOGGING_BROWSER_LOGGING",
+      "flag": "logging.browser-logging",
+      "doc": "Forward Chromium process output to the log.",
+      "type": "bool",
+      "default": "false"
+    },
+    {
+      "path": "logging.addSource",
+      "env": "SURFMONKEY_LOGGING_ADD_SOURCE",
+      "flag": "logging.add-source",
+      "doc": "Include source file and line in log records.",
+      "type": "bool",
+      "default": "false"
+    },
+    {
+      "path": "metrics.enabled",
+      "env": "SURFMONKEY_METRICS_ENABLED",
+      "flag": "metrics.enabled",
+      "doc": "Expose Prometheus metrics.",
+      "type": "bool",
+      "default": "true"
+    },
+    {
+      "path": "metrics.path",
+      "env": "SURFMONKEY_METRICS_PATH",
+      "flag": "metrics.path",
+      "doc": "Path of the metrics endpoint.",
+      "type": "string",
+      "default": "/metrics"
+    },
+    {
+      "path": "metrics.requireAuth",
+      "env": "SURFMONKEY_METRICS_REQUIRE_AUTH",
+      "flag": "metrics.require-auth",
+      "doc": "Protect the metrics endpoint with the API keys.",
+      "type": "bool",
+      "default": "false"
+    },
+    {
+      "path": "docs.enabled",
+      "env": "SURFMONKEY_DOCS_ENABLED",
+      "flag": "docs.enabled",
+      "doc": "Serve the interactive API reference at /docs.",
+      "type": "bool",
+      "default": "true"
+    },
+    {
+      "path": "docs.openapi",
+      "env": "SURFMONKEY_DOCS_OPENAPI",
+      "flag": "docs.openapi",
+      "doc": "Serve /openapi.json and /openapi.yaml.",
+      "type": "bool",
+      "default": "true"
+    },
+    {
+      "path": "docs.title",
+      "env": "SURFMONKEY_DOCS_TITLE",
+      "flag": "docs.title",
+      "doc": "Title shown in the OpenAPI document.",
+      "type": "string",
+      "default": "Surfmonkey API"
+    },
+    {
+      "path": "docs.description",
+      "env": "SURFMONKEY_DOCS_DESCRIPTION",
+      "flag": "docs.description",
+      "doc": "Description shown in the OpenAPI document.",
+      "type": "string",
+      "default": "HTTP API for driving headless Chromium: screenshots, PDFs, scraping, emulation, sessions and automation."
+    },
+    {
+      "path": "docs.contactName",
+      "env": "SURFMONKEY_DOCS_CONTACT_NAME",
+      "flag": "docs.contact-name",
+      "doc": "Contact name in the OpenAPI document.",
+      "type": "string",
+      "default": "Surfmonkey"
+    },
+    {
+      "path": "docs.contactUrl",
+      "env": "SURFMONKEY_DOCS_CONTACT_URL",
+      "flag": "docs.contact-url",
+      "doc": "Contact URL in the OpenAPI document.",
+      "type": "string",
+      "default": "https://github.com/newfoundcodes/surfmonkey"
+    },
+    {
+      "path": "docs.licenseName",
+      "env": "SURFMONKEY_DOCS_LICENSE_NAME",
+      "flag": "docs.license-name",
+      "doc": "License name in the OpenAPI document.",
+      "type": "string",
+      "default": "MIT"
+    },
+    {
+      "path": "docs.licenseUrl",
+      "env": "SURFMONKEY_DOCS_LICENSE_URL",
+      "flag": "docs.license-url",
+      "doc": "License URL in the OpenAPI document.",
+      "type": "string",
+      "default": "https://opensource.org/licenses/MIT"
+    },
+    {
+      "path": "docs.externalUrl",
+      "env": "SURFMONKEY_DOCS_EXTERNAL_URL",
+      "flag": "docs.external-url",
+      "doc": "URL of the full documentation site.",
+      "type": "string",
+      "default": "https://newfoundcodes.github.io/surfmonkey"
+    }
+  ],
+  "tags": [
+    {
+      "name": "System",
+      "description": "Health, readiness, version, metrics and the OpenAPI document."
+    },
+    {
+      "name": "Capture",
+      "description": "One-shot screenshots, PDFs, MHTML archives and recordings of a URL or HTML snippet."
+    },
+    {
+      "name": "Extract",
+      "description": "One-shot content, text, metadata, links, structured data, SEO and scraping operations."
+    },
+    {
+      "name": "Analyze",
+      "description": "One-shot performance, accessibility, network (HAR), console and visual comparison operations."
+    },
+    {
+      "name": "Automate",
+      "description": "Run multi-step scripts and batches against fresh pages."
+    },
+    {
+      "name": "Sessions",
+      "description": "Create and manage long-lived isolated browser contexts."
+    },
+    {
+      "name": "Pages",
+      "description": "Create and manage tabs inside a session."
+    },
+    {
+      "name": "Navigation",
+      "description": "Load URLs, move through history and wait for conditions on a page."
+    },
+    {
+      "name": "Page Capture",
+      "description": "Screenshots, PDFs and archives of an existing page."
+    },
+    {
+      "name": "DOM",
+      "description": "Query, extract and inspect the document of a page."
+    },
+    {
+      "name": "Input",
+      "description": "Mouse, keyboard, touch, forms and file uploads."
+    },
+    {
+      "name": "Emulation",
+      "description": "Devices, viewport, user agent, locale, timezone, geolocation, media, network and CPU conditions."
+    },
+    {
+      "name": "Network",
+      "description": "Request log, response bodies, interception rules, HAR export and cache."
+    },
+    {
+      "name": "Cookies \u0026 Storage",
+      "description": "Cookies, localStorage and sessionStorage."
+    },
+    {
+      "name": "Console \u0026 Dialogs",
+      "description": "Console messages, exceptions and JavaScript dialogs."
+    },
+    {
+      "name": "Downloads",
+      "description": "Files downloaded by pages."
+    },
+    {
+      "name": "Scripting",
+      "description": "Evaluate JavaScript, inject init scripts and styles, raw DevTools protocol access."
+    },
+    {
+      "name": "Events",
+      "description": "Server-Sent Events stream of page activity."
+    },
+    {
+      "name": "Diagnostics",
+      "description": "Performance metrics, tracing, accessibility tree and screen recording of a page."
+    },
+    {
+      "name": "Jobs",
+      "description": "Asynchronous execution with polling and webhooks."
+    },
+    {
+      "name": "Reference",
+      "description": "Device presets, network presets, key names and other catalogues."
+    },
+    {
+      "name": "Admin",
+      "description": "Operational endpoints protected by the admin key."
+    }
+  ],
+  "metrics": [
+    {
+      "name": "surfmonkey_http_requests_total",
+      "type": "counter",
+      "help": "HTTP requests by operation and status class.",
+      "labels": [
+        "operation",
+        "status"
+      ]
+    },
+    {
+      "name": "surfmonkey_http_request_duration_seconds",
+      "type": "histogram",
+      "help": "HTTP request latency.",
+      "labels": [
+        "operation"
+      ]
+    },
+    {
+      "name": "surfmonkey_http_requests_in_flight",
+      "type": "gauge",
+      "help": "HTTP requests currently being served."
+    },
+    {
+      "name": "surfmonkey_rate_limited_total",
+      "type": "counter",
+      "help": "Requests rejected by the rate limiter."
+    },
+    {
+      "name": "surfmonkey_auth_failures_total",
+      "type": "counter",
+      "help": "Requests rejected for missing or invalid API keys."
+    },
+    {
+      "name": "surfmonkey_browser_slot_wait_seconds",
+      "type": "histogram",
+      "help": "Time requests waited for a browser slot."
+    },
+    {
+      "name": "surfmonkey_browser_operations_total",
+      "type": "counter",
+      "help": "Browser operations by kind.",
+      "labels": [
+        "kind"
+      ]
+    },
+    {
+      "name": "surfmonkey_sessions_active",
+      "type": "gauge",
+      "help": "Live browser sessions."
+    },
+    {
+      "name": "surfmonkey_browser_instances_healthy",
+      "type": "gauge",
+      "help": "Healthy browser processes."
+    },
+    {
+      "name": "surfmonkey_browser_pages_open",
+      "type": "gauge",
+      "help": "Open pages across the pool."
+    },
+    {
+      "name": "surfmonkey_browser_slots_in_use",
+      "type": "gauge",
+      "help": "Browser slots currently in use."
+    },
+    {
+      "name": "surfmonkey_browser_pages_opened_total",
+      "type": "gauge",
+      "help": "Pages opened since start."
+    },
+    {
+      "name": "surfmonkey_browser_navigations_total",
+      "type": "gauge",
+      "help": "Navigations since start."
+    },
+    {
+      "name": "surfmonkey_browser_screenshots_total",
+      "type": "gauge",
+      "help": "Screenshots since start."
+    },
+    {
+      "name": "surfmonkey_browser_pdfs_total",
+      "type": "gauge",
+      "help": "PDFs since start."
+    },
+    {
+      "name": "surfmonkey_browser_errors_total",
+      "type": "gauge",
+      "help": "Failed browser operations since start."
+    },
+    {
+      "name": "surfmonkey_browser_restarts_total",
+      "type": "gauge",
+      "help": "Browser process restarts since start."
+    },
+    {
+      "name": "surfmonkey_uptime_seconds",
+      "type": "gauge",
+      "help": "Server uptime."
+    },
+    {
+      "name": "surfmonkey_jobs_queued",
+      "type": "gauge",
+      "help": "Queued jobs."
+    },
+    {
+      "name": "surfmonkey_jobs_running",
+      "type": "gauge",
+      "help": "Running jobs."
+    }
+  ],
+  "headers": [
+    {
+      "name": "X-Request-ID",
+      "description": "Unique id of the request; echoed when supplied by the client. Appears in logs and problem documents."
+    },
+    {
+      "name": "X-Surfmonkey-Duration",
+      "description": "Server side processing time in milliseconds."
+    },
+    {
+      "name": "X-Surfmonkey-Final-URL",
+      "description": "URL of the document after redirects (capture endpoints)."
+    },
+    {
+      "name": "X-Surfmonkey-Status",
+      "description": "HTTP status of the document response (capture endpoints)."
+    },
+    {
+      "name": "X-Surfmonkey-Width",
+      "description": "Width in pixels of the returned image."
+    },
+    {
+      "name": "X-Surfmonkey-Height",
+      "description": "Height in pixels of the returned image."
+    },
+    {
+      "name": "X-Surfmonkey-Session",
+      "description": "Id of the ephemeral session used by a one-shot request when keepPage was set."
+    },
+    {
+      "name": "X-Surfmonkey-Page",
+      "description": "Id of the page kept open when keepPage was set."
+    },
+    {
+      "name": "X-RateLimit-Limit",
+      "description": "Requests per second allowed for the client."
+    },
+    {
+      "name": "X-RateLimit-Remaining",
+      "description": "Approximate remaining burst capacity."
+    },
+    {
+      "name": "Retry-After",
+      "description": "Seconds to wait before retrying (429 and 503 responses)."
+    },
+    {
+      "name": "Location",
+      "description": "URL of the created session, page or job."
+    },
+    {
+      "name": "Content-Disposition",
+      "description": "Suggested file name for binary responses."
+    }
+  ]
+}

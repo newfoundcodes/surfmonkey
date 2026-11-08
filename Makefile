@@ -64,16 +64,19 @@ lint:
 vuln:
 	go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 
-## openapi: Regenerate docs/public/openapi.json and openapi.yaml.
+## openapi: Regenerate docs/public/openapi.json, openapi.yaml and reference.json.
 openapi:
 	go run ./cmd/$(BINARY) openapi -o docs/public/openapi.json
 	go run ./cmd/$(BINARY) openapi --yaml -o docs/public/openapi.yaml
+	go run ./cmd/$(BINARY) reference -o docs/public/reference.json
 
 ## openapi-check: Fail when the committed OpenAPI document is stale.
 openapi-check:
 	@go run ./cmd/$(BINARY) openapi > /tmp/openapi.json
 	@diff -q /tmp/openapi.json docs/public/openapi.json >/dev/null || (echo "docs/public/openapi.json is stale; run make openapi" && exit 1)
-	@echo "openapi document is up to date"
+	@go run ./cmd/$(BINARY) reference --json > /tmp/reference.json
+	@diff -q /tmp/reference.json docs/public/reference.json >/dev/null || (echo "docs/public/reference.json is stale; run make openapi" && exit 1)
+	@echo "openapi document and reference catalogue are up to date"
 
 ## deb: Build the Debian package for ARCH (default amd64) with nfpm.
 deb: ARCH ?= amd64

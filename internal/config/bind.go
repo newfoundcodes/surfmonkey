@@ -12,17 +12,17 @@ import (
 // Field describes one configurable leaf value.
 type Field struct {
 	// Path is the dotted YAML path, e.g. "server.port".
-	Path string
+	Path string `json:"path"`
 	// Env is the environment variable name, e.g. "SURFMONKEY_SERVER_PORT".
-	Env string
+	Env string `json:"env"`
 	// Flag is the command line flag name, e.g. "server.port".
-	Flag string
+	Flag string `json:"flag"`
 	// Doc is the human readable description.
-	Doc string
+	Doc string `json:"doc"`
 	// Type is the Go kind rendered for documentation ("string", "int", "bool", "duration", "list").
-	Type string
+	Type string `json:"type"`
 	// Default is the default value rendered as a string.
-	Default string
+	Default string `json:"default"`
 
 	value reflect.Value
 }

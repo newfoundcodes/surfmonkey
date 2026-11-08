@@ -322,3 +322,32 @@ func formatFloat(f float64) string {
 	}
 	return fmt.Sprintf("%g", f)
 }
+
+// Description documents a registered metric.
+type Description struct {
+	Name   string   `json:"name"`
+	Type   string   `json:"type"`
+	Help   string   `json:"help"`
+	Labels []string `json:"labels,omitempty"`
+}
+
+// Describe lists every registered metric in registration order.
+func (r *Registry) Describe() []Description {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	out := make([]Description, 0, len(r.order))
+	for _, name := range r.order {
+		switch {
+		case r.counters[name] != nil:
+			c := r.counters[name]
+			out = append(out, Description{Name: name, Type: "counter", Help: c.help, Labels: append([]string{}, c.labels...)})
+		case r.gauges[name] != nil:
+			g := r.gauges[name]
+			out = append(out, Description{Name: name, Type: "gauge", Help: g.help, Labels: append([]string{}, g.labels...)})
+		case r.histograms[name] != nil:
+			h := r.histograms[name]
+			out = append(out, Description{Name: name, Type: "histogram", Help: h.help, Labels: append([]string{}, h.labels...)})
+		}
+	}
+	return out
+}

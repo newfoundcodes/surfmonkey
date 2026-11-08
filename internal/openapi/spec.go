@@ -129,6 +129,15 @@ type Spec struct {
 	Components   *Components            `json:"components,omitempty"`
 	Security     []SecurityRequirement  `json:"security,omitempty"`
 	ExternalDocs *ExternalDocs          `json:"externalDocs,omitempty"`
+	// Extensions holds document level x- vendor extensions such as the
+	// automation step catalogue.
+	Extensions map[string]any `json:"-"`
+}
+
+// MarshalJSON includes document level extensions.
+func (s Spec) MarshalJSON() ([]byte, error) {
+	type plain Spec
+	return marshalWithExtensions(plain(s), s.Extensions)
 }
 
 // Info describes the API.

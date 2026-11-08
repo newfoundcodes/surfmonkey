@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -39,6 +40,8 @@ Usage:
   surfmonkey config validate        Validate the configuration and exit
   surfmonkey config env             List environment variables and flags
   surfmonkey devices [query]        List device presets
+  surfmonkey reference [--json] [-o file]
+                                    Print every catalogue (devices, actions, error codes, config, ...)
   surfmonkey doctor                 Check the environment (browser, config)
   surfmonkey health [--url URL]     Probe a running server (exit code 0 when healthy)
   surfmonkey shot <url> [-o file]   Take a screenshot without starting the server
@@ -78,6 +81,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return cmdConfig(args, stdout, stderr)
 	case "devices":
 		return cmdDevices(args, stdout)
+	case "reference", "ref":
+		return cmdReference(args, stdout, stderr)
 	case "doctor", "check":
 		return cmdDoctor(args, stdout, stderr)
 	case "health", "healthcheck":
@@ -373,6 +378,70 @@ func cmdDevices(args []string, stdout io.Writer) int {
 		fmt.Fprintf(tw, "%s\t%s\t%dx%d\t%g\t%v\n", d.Name, d.Category, d.Width, d.Height, d.DeviceScaleFactor, d.HasTouch)
 	}
 	_ = tw.Flush()
+	return 0
+}
+
+func cmdReference(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("reference", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	var out string
+	var asJSON bool
+	fs.StringVar(&out, "o", "", "write the catalogue to this file instead of stdout")
+	fs.BoolVar(&asJSON, "json", false, "print JSON instead of a summary")
+	cfg, _, err := loadConfig(fs, args)
+	if err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		fmt.Fprintf(stderr, "configuration error: %v\n", err)
+		return 2
+	}
+	srv, err := offlineServer(cfg)
+	if err != nil {
+		fmt.Fprintf(stderr, "error: %v\n", err)
+		return 1
+	}
+	ref := srv.Reference()
+	if out != "" || asJSON {
+		data, err := json.MarshalIndent(ref, "", "  ")
+		if err != nil {
+			fmt.Fprintf(stderr, "error: %v\n", err)
+			return 1
+		}
+		data = append(data, '\n')
+		if out == "" {
+			_, _ = stdout.Write(data)
+			return 0
+		}
+		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+			fmt.Fprintf(stderr, "error: %v\n", err)
+			return 1
+		}
+		if err := os.WriteFile(out, data, 0o644); err != nil {
+			fmt.Fprintf(stderr, "error: %v\n", err)
+			return 1
+		}
+		fmt.Fprintf(stdout, "wrote %s (%d devices, %d actions, %d error codes, %d config fields)\n", out, len(ref.Devices), len(ref.Actions), len(ref.ErrorCodes), len(ref.Config))
+		return 0
+	}
+	tw := tabwriter.NewWriter(stdout, 0, 4, 2, ' ', 0)
+	fmt.Fprintf(tw, "CATALOGUE\tENTRIES\tENDPOINT\n")
+	fmt.Fprintf(tw, "devices\t%d\tGET /api/v1/reference/devices\n", len(ref.Devices))
+	fmt.Fprintf(tw, "network presets\t%d\tGET /api/v1/reference/network-presets\n", len(ref.NetworkPresets))
+	fmt.Fprintf(tw, "keys\t%d\tGET /api/v1/reference/keys\n", len(ref.Keys.Keys))
+	fmt.Fprintf(tw, "resource types\t%d\tGET /api/v1/reference/resource-types\n", len(ref.ResourceTypes))
+	fmt.Fprintf(tw, "error reasons\t%d\tGET /api/v1/reference/error-reasons\n", len(ref.ErrorReasons))
+	fmt.Fprintf(tw, "paper formats\t%d\tGET /api/v1/reference/paper-formats\n", len(ref.PaperFormats))
+	fmt.Fprintf(tw, "wait strategies\t%d\tGET /api/v1/reference/wait-until\n", len(ref.WaitUntil))
+	fmt.Fprintf(tw, "actions\t%d\tGET /api/v1/reference/actions\n", len(ref.Actions))
+	fmt.Fprintf(tw, "denied cdp methods\t%d\tGET /api/v1/reference/cdp-denied\n", len(ref.DeniedCDP))
+	fmt.Fprintf(tw, "error codes\t%d\tGET /api/v1/reference/error-codes\n", len(ref.ErrorCodes))
+	fmt.Fprintf(tw, "permissions\t%d\tGET /api/v1/reference/permissions\n", len(ref.Permissions))
+	fmt.Fprintf(tw, "config fields\t%d\tsurfmonkey config env\n", len(ref.Config))
+	fmt.Fprintf(tw, "metrics\t%d\tGET /metrics\n", len(ref.Metrics))
+	fmt.Fprintf(tw, "api tags\t%d\tGET /openapi.json\n", len(ref.Tags))
+	_ = tw.Flush()
+	fmt.Fprintln(stdout, "\nUse --json for the full catalogue.")
 	return 0
 }
 

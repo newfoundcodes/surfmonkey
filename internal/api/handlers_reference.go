@@ -4,8 +4,11 @@ import (
 	"sort"
 
 	"github.com/newfoundcodes/surfmonkey/internal/browser"
+	"github.com/newfoundcodes/surfmonkey/internal/config"
 	"github.com/newfoundcodes/surfmonkey/internal/devices"
+	"github.com/newfoundcodes/surfmonkey/internal/metrics"
 	"github.com/newfoundcodes/surfmonkey/internal/openapi"
+	"github.com/newfoundcodes/surfmonkey/internal/version"
 )
 
 // DeviceListResponse lists device presets.
@@ -112,7 +115,7 @@ func (s *Server) registerReferenceRoutes(r *Router) {
 	r.Handle("GET", "/api/v1/reference/error-reasons", func(c *Ctx) error { return c.OK(NamesResponse{Values: browser.ErrorReasons()}) }, openapi.Op{ID: "listErrorReasons", Summary: "List network error reasons", Description: "Error reasons usable by block interception rules.", Tags: tag, Responses: []openapi.Resp{{Status: 200, Description: "Error reasons.", Body: NamesResponse{}}}})
 	r.Handle("GET", "/api/v1/reference/paper-formats", func(c *Ctx) error { return c.OK(PaperFormatsResponse{Formats: paperFormats}) }, openapi.Op{ID: "listPaperFormats", Summary: "List paper formats", Tags: tag, Responses: []openapi.Resp{{Status: 200, Description: "Paper formats.", Body: PaperFormatsResponse{}}}})
 	r.Handle("GET", "/api/v1/reference/wait-until", func(c *Ctx) error {
-		return c.OK(NamesResponse{Values: []string{"load", "domcontentloaded", "networkidle", "networkalmostidle", "commit", "none"}})
+		return c.OK(NamesResponse{Values: waitUntilValues})
 	}, openapi.Op{ID: "listWaitUntil", Summary: "List navigation wait strategies", Tags: tag, Responses: []openapi.Resp{{Status: 200, Description: "Strategies.", Body: NamesResponse{}}}})
 	r.Handle("GET", "/api/v1/reference/actions", func(c *Ctx) error {
 		acts := s.actionCatalogue()
@@ -121,7 +124,7 @@ func (s *Server) registerReferenceRoutes(r *Router) {
 	r.Handle("GET", "/api/v1/reference/cdp-denied", func(c *Ctx) error { return c.OK(DeniedMethodsResponse{Methods: browser.DeniedRawMethods()}) }, openapi.Op{ID: "listDeniedCdp", Summary: "List refused DevTools methods", Tags: tag, Responses: []openapi.Resp{{Status: 200, Description: "Methods.", Body: DeniedMethodsResponse{}}}})
 	r.Handle("GET", "/api/v1/reference/error-codes", func(c *Ctx) error { return c.OK(ErrorCodesResponse{Codes: errorCodes}) }, openapi.Op{ID: "listErrorCodes", Summary: "List error codes", Tags: tag, Responses: []openapi.Resp{{Status: 200, Description: "Error codes.", Body: ErrorCodesResponse{}}}})
 	r.Handle("GET", "/api/v1/reference/permissions", func(c *Ctx) error {
-		return c.OK(NamesResponse{Values: []string{"accessibility-events", "audio-capture", "background-sync", "camera", "clipboard-read", "clipboard-write", "display-capture", "geolocation", "idle-detection", "local-fonts", "microphone", "midi", "midi-sysex", "nfc", "notifications", "payment-handler", "periodic-background-sync", "push", "sensors", "storage-access", "window-management"}})
+		return c.OK(NamesResponse{Values: permissionValues})
 	}, openapi.Op{ID: "listPermissions", Summary: "List grantable permissions", Tags: tag, Responses: []openapi.Resp{{Status: 200, Description: "Permissions.", Body: NamesResponse{}}}})
 }
 
@@ -154,4 +157,76 @@ func (s *Server) handleKeys(c *Ctx) error {
 	keys := browser.KeyNames()
 	sort.Strings(keys)
 	return c.OK(KeysResponse{Keys: keys, Modifiers: []string{"Alt", "Control", "Meta", "Shift"}, Examples: []string{"Enter", "Escape", "Tab", "ArrowDown", "Control+a", "Shift+Tab", "Meta+Enter", "F5"}})
+}
+
+// ReferenceCatalogue bundles every catalogue served under /api/v1/reference
+// together with the configuration fields. It backs "surfmonkey reference" and
+// the documentation generator.
+type ReferenceCatalogue struct {
+	Version        string                  `json:"version" doc:"Server version."`
+	Devices        []devices.Device        `json:"devices" doc:"Device presets."`
+	NetworkPresets []devices.NetworkPreset `json:"networkPresets" doc:"Network throttling presets."`
+	Keys           KeysResponse            `json:"keys" doc:"Key names."`
+	ResourceTypes  []string                `json:"resourceTypes" doc:"Resource types."`
+	ErrorReasons   []string                `json:"errorReasons" doc:"Network error reasons."`
+	PaperFormats   []PaperFormat           `json:"paperFormats" doc:"Paper formats."`
+	WaitUntil      []string                `json:"waitUntil" doc:"Navigation wait strategies."`
+	Actions        []ActionInfo            `json:"actions" doc:"Automation step types."`
+	DeniedCDP      map[string]string       `json:"cdpDenied" doc:"Refused DevTools methods."`
+	ErrorCodes     []ErrorCodeInfo         `json:"errorCodes" doc:"Error codes."`
+	Permissions    []string                `json:"permissions" doc:"Grantable permissions."`
+	Config         []config.Field          `json:"config" doc:"Configuration fields."`
+	Tags           []openapi.Tag           `json:"tags" doc:"API tags."`
+	Metrics        []metrics.Description   `json:"metrics" doc:"Prometheus metrics."`
+	Headers        []HeaderInfo            `json:"headers" doc:"Response headers."`
+}
+
+// HeaderInfo documents a response header.
+type HeaderInfo struct {
+	Name        string `json:"name" doc:"Header name."`
+	Description string `json:"description" doc:"Meaning."`
+}
+
+var waitUntilValues = []string{"load", "domcontentloaded", "networkidle", "networkalmostidle", "commit", "none"}
+
+var permissionValues = []string{"accessibility-events", "audio-capture", "background-sync", "camera", "clipboard-read", "clipboard-write", "display-capture", "geolocation", "idle-detection", "local-fonts", "microphone", "midi", "midi-sysex", "nfc", "notifications", "payment-handler", "periodic-background-sync", "push", "sensors", "storage-access", "window-management"}
+
+var responseHeaders = []HeaderInfo{
+	{"X-Request-ID", "Unique id of the request; echoed when supplied by the client. Appears in logs and problem documents."},
+	{"X-Surfmonkey-Duration", "Server side processing time in milliseconds."},
+	{"X-Surfmonkey-Final-URL", "URL of the document after redirects (capture endpoints)."},
+	{"X-Surfmonkey-Status", "HTTP status of the document response (capture endpoints)."},
+	{"X-Surfmonkey-Width", "Width in pixels of the returned image."},
+	{"X-Surfmonkey-Height", "Height in pixels of the returned image."},
+	{"X-Surfmonkey-Session", "Id of the ephemeral session used by a one-shot request when keepPage was set."},
+	{"X-Surfmonkey-Page", "Id of the page kept open when keepPage was set."},
+	{"X-RateLimit-Limit", "Requests per second allowed for the client."},
+	{"X-RateLimit-Remaining", "Approximate remaining burst capacity."},
+	{"Retry-After", "Seconds to wait before retrying (429 and 503 responses)."},
+	{"Location", "URL of the created session, page or job."},
+	{"Content-Disposition", "Suggested file name for binary responses."},
+}
+
+// Reference returns every catalogue.
+func (s *Server) Reference() ReferenceCatalogue {
+	keys := browser.KeyNames()
+	sort.Strings(keys)
+	return ReferenceCatalogue{
+		Version:        version.Version,
+		Devices:        devices.All(),
+		NetworkPresets: devices.NetworkPresets(),
+		Keys:           KeysResponse{Keys: keys, Modifiers: []string{"Alt", "Control", "Meta", "Shift"}, Examples: []string{"Enter", "Escape", "Tab", "ArrowDown", "Control+a", "Shift+Tab", "Meta+Enter", "F5"}},
+		ResourceTypes:  browser.ResourceTypes(),
+		ErrorReasons:   browser.ErrorReasons(),
+		PaperFormats:   paperFormats,
+		WaitUntil:      waitUntilValues,
+		Actions:        s.actionCatalogue(),
+		DeniedCDP:      browser.DeniedRawMethods(),
+		ErrorCodes:     errorCodes,
+		Permissions:    permissionValues,
+		Config:         config.Fields(config.Default()),
+		Tags:           s.spec.Tags,
+		Metrics:        s.metrics.Describe(),
+		Headers:        responseHeaders,
+	}
 }
