@@ -1,1 +1,494 @@
-# Surfmonkey
+<div align="center">
+
+# 🐒 Surfmonkey
+
+**Headless Chromium as a production-grade HTTP API.**
+
+Screenshots, PDFs, scraping, device emulation, stateful browser sessions, network interception and scripted automation — more than 200 documented endpoints, one static Go binary.
+
+[![CI](https://github.com/newfoundcodes/surfmonkey/actions/workflows/ci.yml/badge.svg)](https://github.com/newfoundcodes/surfmonkey/actions/workflows/ci.yml)
+[![Build installers](https://github.com/newfoundcodes/surfmonkey/actions/workflows/build.yml/badge.svg)](https://github.com/newfoundcodes/surfmonkey/actions/workflows/build.yml)
+[![Fuzz](https://github.com/newfoundcodes/surfmonkey/actions/workflows/fuzz.yml/badge.svg)](https://github.com/newfoundcodes/surfmonkey/actions/workflows/fuzz.yml)
+[![CodeQL](https://github.com/newfoundcodes/surfmonkey/actions/workflows/codeql.yml/badge.svg)](https://github.com/newfoundcodes/surfmonkey/actions/workflows/codeql.yml)
+[![Docs](https://github.com/newfoundcodes/surfmonkey/actions/workflows/docs.yml/badge.svg)](https://newfoundcodes.github.io/surfmonkey)
+[![Go Reference](https://pkg.go.dev/badge/github.com/newfoundcodes/surfmonkey.svg)](https://pkg.go.dev/github.com/newfoundcodes/surfmonkey)
+[![Go Report Card](https://goreportcard.com/badge/github.com/newfoundcodes/surfmonkey)](https://goreportcard.com/report/github.com/newfoundcodes/surfmonkey)
+[![License: MIT](https://img.shields.io/badge/License-MIT-5e6ad2.svg)](LICENSE)
+
+[Documentation](https://newfoundcodes.github.io/surfmonkey) · [API reference](https://newfoundcodes.github.io/surfmonkey/api/overview/) · [OpenAPI document](https://newfoundcodes.github.io/surfmonkey/openapi.json) · [Changelog](CHANGELOG.md)
+
+</div>
+
+---
+
+## Table of contents
+
+- [Why Surfmonkey](#why-surfmonkey)
+- [Features](#features)
+- [Quick start](#quick-start)
+- [Installation](#installation)
+- [Usage examples](#usage-examples)
+- [API overview](#api-overview)
+- [Architecture](#architecture)
+- [Configuration](#configuration)
+- [Security](#security)
+- [Deployment](#deployment)
+- [Observability](#observability)
+- [CLI](#cli)
+- [Development](#development)
+- [Project layout](#project-layout)
+- [Contributing](#contributing)
+- [License](#license)
+
+## Why Surfmonkey
+
+Browser automation libraries make you write code in one language and ship a browser with it. Surfmonkey turns the browser into a service: you run one binary next to a Chromium install and every language that can speak HTTP can render pages, capture screenshots, print PDFs, scrape structured data, emulate devices and drive multi-step flows. The API is documented by a generated **OpenAPI 3.1** document, errors follow **RFC 9457 problem details**, and the server is built for production from the start: connection pooling, isolated browser contexts, SSRF protection, rate limiting, authentication, metrics, graceful shutdown, native installers and a container image.
+
+## Features
+
+- **Capture** — PNG/JPEG/WebP screenshots (viewport, full page, element or clip), PDFs with paper formats, margins, headers/footers and page ranges, MHTML archives and WebM screen recordings.
+- **Render from anything** — load a URL *or* raw HTML (with an optional base URL), use custom HTTP methods, bodies and headers for the document request, inject cookies, scripts and styles before the page loads.
+- **Extract** — rendered HTML, visible text, metadata (meta tags, Open Graph, Twitter cards, JSON-LD), links, images, tables, forms, headings, fonts, structured data (JSON-LD, microdata, RDFa), an SEO audit and a declarative scraper that turns repeated DOM structures into JSON records.
+- **Analyze** — navigation and paint timing, runtime metrics, accessibility tree, console/exception capture, request log with response bodies, HAR 1.2 export, performance traces and pixel-level visual comparison with diff images.
+- **Emulate** — 120+ device presets (landscape variants included), custom viewports and scale factors, user agent and client hints, locale, timezone, geolocation, color scheme / reduced motion / forced colors, touch, network throttling presets (offline, 3G, 4G, …), CPU throttling, vision deficiencies, permissions and JavaScript on/off.
+- **Sessions** — long-lived isolated browser contexts (own cookies, storage, cache, optional proxy) with multiple pages, idle TTLs and a full page-level API: navigation and history, input (click, type, fill, press, hover, select, scroll, drag, upload, tap, raw mouse/keyboard), waits, DOM queries, cookies, local/session storage, console, dialogs, downloads, interception rules, init scripts, raw DevTools protocol passthrough and a **Server-Sent Events** stream of everything the page does.
+- **Automate** — a JSON step language (73 step types) that runs against a fresh page or an existing one, batches that execute many operations in one request, and an asynchronous job queue with polling and webhooks.
+- **Production ready** — API keys and admin keys, token-bucket rate limiting, strict request validation, URL policy with private-network blocking enforced on redirects and frames, browser slot limits, body limits, request IDs, structured logging, Prometheus metrics, health/readiness probes, graceful shutdown, crash recovery with automatic browser restarts, TLS, CORS and trusted-proxy support.
+- **Ships everywhere** — `.deb`/`.rpm` with a systemd unit, `.msi` with a Windows service, `.pkg` for Intel, Apple Silicon and Universal macOS with a launchd daemon, a multi-arch Docker image, a Homebrew formula template and static binaries for Linux, macOS and Windows.
+
+## Quick start
+
+```sh
+# 1. install (see Installation for packages) or build from source
+go install github.com/newfoundcodes/surfmonkey/cmd/surfmonkey@latest
+
+# 2. make sure a Chromium based browser is installed, then start the server
+surfmonkey serve
+# surfmonkey listening url=http://127.0.0.1:9876 operations=212
+
+# 3. take a screenshot
+curl -o example.png 'http://localhost:9876/api/v1/screenshot?url=https://example.com&fullPage=true'
+
+# 4. explore the API
+open http://localhost:9876/docs          # interactive reference
+curl http://localhost:9876/openapi.json  # machine readable
+```
+
+`surfmonkey doctor` checks that a browser can be launched and renders a test page.
+
+## Installation
+
+### Packages
+
+Every release on the [releases page](https://github.com/newfoundcodes/surfmonkey/releases) ships:
+
+| Platform | Artifact | Notes |
+| --- | --- | --- |
+| Debian / Ubuntu | `surfmonkey_<version>-1_{amd64,arm64}.deb` | Installs a `surfmonkey` system user, `/etc/surfmonkey/config.yaml` and a hardened systemd unit (`systemctl start surfmonkey`). |
+| Fedora / RHEL / openSUSE | `surfmonkey-<version>-1.{x86_64,aarch64}.rpm` | Same layout as the Debian package. |
+| Windows | `Surfmonkey-<version>-windows-{amd64,arm64}.msi` | Installs to `C:\Program Files\Surfmonkey`, adds it to `PATH`, registers the **Surfmonkey** Windows service and `C:\ProgramData\Surfmonkey\config.yaml`. |
+| macOS | `Surfmonkey-<version>-macos-{intel,apple-silicon,universal}.pkg` | Installs `/usr/local/bin/surfmonkey`, `/usr/local/etc/surfmonkey/config.yaml` and the `io.github.newfoundcodes.surfmonkey` launch daemon. |
+| Any | `surfmonkey-<version>-{linux,darwin,windows}-{amd64,arm64}.{tar.gz,zip}` | Static binaries. |
+| Docker | `ghcr.io/newfoundcodes/surfmonkey:<version>` | Debian based image with Chromium and fonts, runs unprivileged. |
+
+```sh
+# Debian / Ubuntu
+sudo dpkg -i surfmonkey_1.0.0-1_amd64.deb && sudo systemctl enable --now surfmonkey
+
+# Fedora / RHEL
+sudo rpm -i surfmonkey-1.0.0-1.x86_64.rpm && sudo systemctl enable --now surfmonkey
+
+# macOS
+sudo installer -pkg Surfmonkey-1.0.0-macos-universal.pkg -target /
+
+# Windows (elevated PowerShell)
+msiexec /i Surfmonkey-1.0.0-windows-amd64.msi /qn
+sc start Surfmonkey
+
+# Docker
+docker run -d --name surfmonkey -p 9876:9876 --shm-size=1g \
+  -e SURFMONKEY_SECURITY_API_KEYS=change-me-please \
+  ghcr.io/newfoundcodes/surfmonkey:latest
+```
+
+### From source
+
+Requires Go 1.26+ and a Chromium based browser (Chromium, Google Chrome, Brave, Microsoft Edge or `chromedp/headless-shell`).
+
+```sh
+git clone https://github.com/newfoundcodes/surfmonkey.git
+cd surfmonkey
+make build            # bin/surfmonkey
+make test             # unit + integration tests (needs a browser)
+make cross            # dist/ for every platform
+make deb rpm          # Linux packages (nfpm)
+```
+
+### Browser detection
+
+Surfmonkey looks for a browser in this order: `browser.path` from the configuration, the `SURFMONKEY_BROWSER_PATH`, `CHROME_PATH`, `CHROMIUM_PATH`, `CHROME_BIN` or `PUPPETEER_EXECUTABLE_PATH` environment variables, well known executable names on `PATH`, then the usual install locations of each operating system.
+
+## Usage examples
+
+All examples assume `http://localhost:9876` and no API key. Add `-H 'X-API-Key: …'` when `security.apiKeys` is configured.
+
+### Screenshots
+
+```sh
+# full page JPEG with a mobile device profile, dark mode and a German locale
+curl -X POST localhost:9876/api/v1/screenshot \
+  -H 'Content-Type: application/json' \
+  -d '{
+        "url": "https://example.com",
+        "device": "iPhone 14 Pro",
+        "colorScheme": "dark",
+        "locale": "de-DE",
+        "fullPage": true,
+        "format": "jpeg",
+        "quality": 85,
+        "waitUntil": "networkidle",
+        "hideSelectors": [".cookie-banner"]
+      }' -o example.jpg
+
+# element screenshot as a JSON envelope (base64 data + navigation details)
+curl -X POST localhost:9876/api/v1/screenshot -H 'Content-Type: application/json' \
+  -d '{"url":"https://example.com","selector":"h1","encoding":"json"}'
+
+# GET variant, handy in <img src="…">
+<img src="http://localhost:9876/api/v1/screenshot?url=https://example.com&viewport.width=1440&viewport.height=900">
+```
+
+### PDFs
+
+```sh
+curl -X POST localhost:9876/api/v1/pdf -H 'Content-Type: application/json' \
+  -d '{
+        "url": "https://example.com",
+        "format": "A4",
+        "margin": "15mm",
+        "printBackground": true,
+        "displayHeaderFooter": true,
+        "footerTemplate": "<div style=\"font-size:8px;text-align:center;width:100%\"><span class=\"pageNumber\"></span> / <span class=\"totalPages\"></span></div>"
+      }' -o example.pdf
+
+# render raw HTML instead of a URL
+curl -X POST localhost:9876/api/v1/pdf -H 'Content-Type: application/json' \
+  -d '{"html":"<h1>Invoice #42</h1><p>Thanks!</p>","format":"Letter"}' -o invoice.pdf
+```
+
+### Scraping
+
+```sh
+# declarative extraction: a root selector per record, fields relative to it
+curl -X POST localhost:9876/api/v1/extract -H 'Content-Type: application/json' \
+  -d '{
+        "url": "https://news.ycombinator.com",
+        "root": ".athing",
+        "fields": [
+          {"name": "title", "selector": ".titleline a"},
+          {"name": "url", "selector": ".titleline a", "attribute": "href"},
+          {"name": "rank", "selector": ".rank", "regex": "(\\d+)"}
+        ],
+        "limit": 10
+      }'
+
+# everything at once
+curl -X POST localhost:9876/api/v1/render -H 'Content-Type: application/json' \
+  -d '{"url":"https://example.com","include":["screenshot","metadata","text","links","seo"]}'
+```
+
+### Browser-driven fetch with POST body and headers
+
+```sh
+curl -X POST localhost:9876/api/v1/fetch -H 'Content-Type: application/json' \
+  -d '{
+        "url": "https://httpbin.org/post",
+        "method": "POST",
+        "body": "{\"hello\":\"world\"}",
+        "headers": {"Content-Type": "application/json", "Authorization": "Bearer token"},
+        "cookies": [{"name": "session", "value": "abc", "domain": "httpbin.org"}],
+        "includeBody": true
+      }'
+```
+
+### Automation script
+
+```sh
+curl -X POST localhost:9876/api/v1/automate -H 'Content-Type: application/json' \
+  -d '{
+        "url": "https://example.com/login",
+        "steps": [
+          {"type": "fill", "selector": "#email", "value": "demo@example.com"},
+          {"type": "fill", "selector": "#password", "value": "secret"},
+          {"type": "click", "selector": "button[type=submit]", "waitForNavigation": true},
+          {"type": "wait", "selector": ".dashboard", "state": "visible", "timeout": 10000},
+          {"type": "assert", "expression": "document.title.includes(\"Dashboard\")"},
+          {"type": "extract", "root": ".order", "fields": [{"name": "id", "selector": ".id"}]},
+          {"type": "screenshot", "fullPage": true}
+        ]
+      }'
+```
+
+### Stateful session
+
+```sh
+# create a session with an isolated browser context and open a page
+SESSION=$(curl -s -X POST localhost:9876/api/v1/sessions -H 'Content-Type: application/json' \
+  -d '{"name":"checkout","ttl":600000,"url":"https://shop.example.com"}')
+SID=$(echo "$SESSION" | jq -r .session.id)
+PID=$(echo "$SESSION" | jq -r .page.id)
+P=localhost:9876/api/v1/sessions/$SID/pages/$PID
+
+curl -X POST $P/click  -H 'Content-Type: application/json' -d '{"selector":".add-to-cart"}'
+curl -X POST $P/wait   -H 'Content-Type: application/json' -d '{"selector":".cart-count","text":"1"}'
+curl -X PUT  $P/device -H 'Content-Type: application/json' -d '{"device":"Pixel 7"}'
+curl $P/cookies
+curl $P/network/requests?type=XHR
+curl -N $P/events?types=request,response,console      # Server-Sent Events
+curl -o cart.png "$P/screenshot?fullPage=true"
+curl -X DELETE localhost:9876/api/v1/sessions/$SID
+```
+
+### Network interception
+
+```sh
+curl -X POST $P/network/intercept -H 'Content-Type: application/json' \
+  -d '{"rules":[
+        {"urlPattern":"*://*.googletagmanager.com/*","action":"block"},
+        {"resourceTypes":["Image","Font"],"action":"block"},
+        {"urlPattern":"*/api/feature-flags","action":"fulfill","status":200,"contentType":"application/json","body":"{\"beta\":true}"},
+        {"urlPattern":"*/api/*","action":"modify","headers":{"X-Test":"1"}}
+      ]}'
+```
+
+### Asynchronous jobs
+
+```sh
+JOB=$(curl -s -X POST localhost:9876/api/v1/jobs -H 'Content-Type: application/json' \
+  -d '{"type":"pdf","request":{"url":"https://example.com","format":"A4"},"callbackUrl":"https://hooks.example.com/surfmonkey"}')
+JID=$(echo "$JOB" | jq -r .id)
+curl localhost:9876/api/v1/jobs/$JID            # status, timings, errors
+curl -o out.pdf localhost:9876/api/v1/jobs/$JID/result
+```
+
+### Visual comparison
+
+```sh
+curl -X POST localhost:9876/api/v1/compare -H 'Content-Type: application/json' \
+  -d '{"before":{"url":"https://example.com"},"after":{"url":"https://staging.example.com"},"threshold":0.1,"includeDiffImage":true}'
+# → {"diffPixels":1532,"diffPercent":0.42,"match":false,"boundingBox":{...},"diffImage":"iVBORw0..."}
+```
+
+## API overview
+
+212 operations across 178 paths, grouped by tag. The complete, always current reference is generated from the code and served at `/openapi.json`, `/openapi.yaml` and `/docs`.
+
+| Tag | Ops | What it covers |
+| --- | ---: | --- |
+| System | 16 | `/health`, `/readyz`, `/livez`, `/version`, `/metrics`, `/openapi.json`, `/docs`, capabilities, limits, routes |
+| Capture | 6 | `POST/GET /api/v1/screenshot`, `/pdf`, `/mhtml`, `/record` |
+| Extract | 21 | `/content`, `/text`, `/evaluate`, `/extract`, `/query`, `/links`, `/images`, `/metadata`, `/tables`, `/forms`, `/structured-data`, `/seo`, `/headings`, `/find`, `/info`, `/fetch`, `/cookies`, `/render` |
+| Analyze | 5 | `/performance`, `/accessibility`, `/har`, `/console`, `/compare` |
+| Automate | 2 | `/automate` (step scripts), `/batch` |
+| Sessions | 9 | create / list / get / patch / delete / touch sessions, session cookies, browser-level CDP |
+| Pages | 5 | open / list / get / close pages, bring to front |
+| Navigation | 13 | navigate, reload, back, forward, history, stop, wait, wait-for-navigation, url, title, info, frames |
+| Page Capture | 8 | screenshot, pdf, mhtml, content, text, set content |
+| DOM | 15 | query, extract, find, rect, hide/remove/highlight, inject CSS, metadata, links, images, tables, forms, structured data, SEO, headings, fonts |
+| Input | 20 | click, type, fill, press, hover, focus, blur, clear, scroll, scroll-into-view, check, uncheck, submit, select, upload, drag, tap, mouse, keyboard, actions |
+| Emulation | 19 | emulation state/apply/reset, viewport, device, user agent, headers, geolocation, timezone, locale, media, network conditions, CPU, JavaScript, credentials, permissions, blocked URLs |
+| Network | 10 | request log, single request, response body, HAR, interception rules, cache |
+| Cookies & Storage | 9 | cookies, localStorage / sessionStorage items, clear origin |
+| Console & Dialogs | 5 | console log, dialogs and dialog policy |
+| Downloads | 4 | list, get, fetch file, delete |
+| Scripting | 6 | evaluate, init scripts, raw DevTools protocol (page and browser level) |
+| Events | 1 | `GET …/events` Server-Sent Events stream |
+| Diagnostics | 8 | performance metrics, accessibility tree, tracing, screen recording |
+| Jobs | 7 | submit, list, get, result, cancel/delete, types, stats |
+| Reference | 13 | devices, network presets, keys, resource types, error reasons, paper formats, wait strategies, actions, denied CDP methods, error codes, permissions |
+| Admin | 10 | config, all sessions, reap, browser pool, restart, targets, purge jobs, GC, metrics |
+
+Conventions:
+
+- JSON in, JSON out. Binary endpoints return raw bytes by default; `encoding=base64` or `encoding=json` (body field or query parameter) switches to text or a JSON envelope.
+- Errors are `application/problem+json` with a stable `code` (`invalid_argument`, `url_denied`, `navigation_failed`, `timeout`, `javascript_exception`, …) and the `X-Request-ID` for correlation.
+- Durations in request bodies are milliseconds.
+- GET variants of the common one-shot endpoints accept every field as a query parameter, with dots for nested objects (`viewport.width=800`).
+- Every response carries `X-Request-ID` and `X-Surfmonkey-Duration`; captures add `X-Surfmonkey-Final-URL`, `X-Surfmonkey-Status`, `X-Surfmonkey-Width` and `X-Surfmonkey-Height`.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Client["HTTP client"] -->|JSON / query| MW["Middleware<br/>request id · logging · CORS · body limit"]
+    MW --> Route["Route handler<br/>auth · rate limit · browser slot"]
+    Route --> OneShot["One-shot ops<br/>ephemeral session + page"]
+    Route --> Sessions["Session & page API"]
+    Route --> Jobs["Job queue<br/>workers · webhooks"]
+    Jobs --> OneShot
+    OneShot --> Engine
+    Sessions --> Engine
+    subgraph Engine["Browser engine"]
+        Pool["Instance pool<br/>N Chromium processes"]
+        Pool --> Ctx1["Browser context<br/>(session) cookies · storage"]
+        Ctx1 --> Page1["Page (tab)<br/>listener · buffers · interception"]
+        Ctx1 --> Page2["Page (tab)"]
+    end
+    Page1 <-->|DevTools Protocol| Chromium["Chromium"]
+    Policy["URL policy<br/>SSRF protection"] -.-> Page1
+    Page1 -->|SSE| Client
+```
+
+**Request lifecycle of a one-shot operation.** The route handler validates the body, checks the URL policy, acquires a browser slot (`security.maxConcurrentRequests`), creates an *ephemeral* session — a fresh Chromium browser context with its own cookie jar, storage and cache — opens a page, applies emulation, navigates while waiting for the requested lifecycle event (`load`, `domcontentloaded`, `networkidle`, …), runs optional actions, performs the operation and disposes the context. Nothing leaks between requests.
+
+**Pages** attach a DevTools listener before the first command, so every console message, exception, request, response, lifecycle event, dialog and download is captured in bounded ring buffers and fanned out to SSE subscribers. Request interception (`Fetch` domain) powers blocking, mocking and header rewriting rules, HTTP authentication, document-request overrides (method/body/headers) and the URL policy enforcement on redirects and frames.
+
+**Resilience.** Each Chromium process is watched; if it crashes, its pages are marked dead, clients receive `409 session_closed`, and the process is relaunched with exponential backoff. Processes can also be recycled after N pages. Sessions expire after an idle TTL. Every operation runs under a context deadline derived from the request timeout, bounded by `limits.maxOperationTimeout`.
+
+Read the full [architecture documentation](https://newfoundcodes.github.io/surfmonkey/concepts/architecture/) for sequence diagrams of navigation, interception and the session lifecycle.
+
+## Configuration
+
+Configuration is layered: built-in defaults → a YAML/JSON file → environment variables (`SURFMONKEY_<SECTION>_<KEY>`) → command line flags (`--<section>.<key>`). The file is discovered at `./surfmonkey.yaml`, `$XDG_CONFIG_HOME/surfmonkey/config.yaml`, `~/.config/surfmonkey/config.yaml` or `/etc/surfmonkey/config.yaml`, or given with `--config` / `SURFMONKEY_CONFIG`.
+
+```sh
+surfmonkey config init -o surfmonkey.yaml   # fully commented defaults
+surfmonkey config env                       # every flag, variable, type, default and description
+surfmonkey config show                      # effective configuration (secrets masked)
+surfmonkey config validate
+```
+
+The most important settings:
+
+| Key | Env | Default | Description |
+| --- | --- | --- | --- |
+| `server.host` / `server.port` | `SURFMONKEY_SERVER_HOST` / `_PORT` | `127.0.0.1` / `9876` | Listen address. Bind `0.0.0.0` only together with API keys. |
+| `server.requestTimeout` | `SURFMONKEY_SERVER_REQUEST_TIMEOUT` | `60s` | Default time budget of a browser operation. |
+| `server.tls.*` | `SURFMONKEY_SERVER_TLS_*` | off | Serve HTTPS with a certificate and key. |
+| `server.cors.*` | `SURFMONKEY_SERVER_CORS_*` | off | Allowed origins, methods, headers. |
+| `browser.path` | `SURFMONKEY_BROWSER_PATH` | auto | Browser executable. |
+| `browser.headless` / `noSandbox` / `disableGpu` | `SURFMONKEY_BROWSER_*` | `true` / `false` / `true` | Process flags. Containers running as root need `noSandbox`. |
+| `browser.poolSize` | `SURFMONKEY_BROWSER_POOL_SIZE` | `1` | Number of Chromium processes. |
+| `browser.recycleAfterPages` | `SURFMONKEY_BROWSER_RECYCLE_AFTER_PAGES` | `0` | Restart a process after N pages. |
+| `browser.defaultViewport.*` | `SURFMONKEY_BROWSER_DEFAULT_VIEWPORT_*` | `1280×800@1` | Viewport of new pages. |
+| `browser.proxy` | `SURFMONKEY_BROWSER_PROXY` | — | Default proxy for all processes (sessions can set their own). |
+| `sessions.max` / `defaultTtl` / `maxTtl` | `SURFMONKEY_SESSIONS_*` | `32` / `10m` / `2h` | Session limits. |
+| `security.apiKeys` / `adminKeys` | `SURFMONKEY_SECURITY_API_KEYS` / `_ADMIN_KEYS` | — | Comma separated keys. Without keys the API is open and admin endpoints only answer on loopback. |
+| `security.maxConcurrentRequests` | `SURFMONKEY_SECURITY_MAX_CONCURRENT_REQUESTS` | `8` | Browser slots. |
+| `security.rateLimit.*` | `SURFMONKEY_SECURITY_RATE_LIMIT_*` | off | Token bucket per client IP or API key. |
+| `security.urlPolicy.*` | `SURFMONKEY_SECURITY_URL_POLICY_*` | block private | Allowed schemes, host allow/deny globs, private network blocking, file/data URLs. |
+| `security.disableEvaluate` / `disableRawCdp` / `disableAdminApi` | `SURFMONKEY_SECURITY_DISABLE_*` | `false` | Turn off client supplied JavaScript, raw protocol access or admin routes. |
+| `limits.*` | `SURFMONKEY_LIMITS_*` | sensible | Viewport, timeout, batch, script, HTML, body, upload and download caps. |
+| `jobs.*` | `SURFMONKEY_JOBS_*` | on, 2 workers | Queue size, retention, webhook retries. |
+| `logging.level` / `format` | `SURFMONKEY_LOGGING_LEVEL` / `_FORMAT` | `info` / `text` | Also `json`. |
+| `metrics.enabled` / `path` | `SURFMONKEY_METRICS_*` | on, `/metrics` | Prometheus exposition. |
+
+The [configuration reference](https://newfoundcodes.github.io/surfmonkey/configuration/reference/) documents every key.
+
+## Security
+
+- **Authentication.** Set `security.apiKeys`; clients send `X-API-Key: <key>` (header name configurable) or `Authorization: Bearer <key>`. `security.adminKeys` protect the `/api/v1/admin` routes. Comparison is constant time.
+- **SSRF protection.** The URL policy rejects non-HTTP(S) schemes, credentials in URLs, denied hosts and any host that resolves to loopback, link-local, private, carrier-NAT, multicast or reserved ranges — on the initial request *and* on every redirect and frame, because Surfmonkey intercepts document requests inside the browser. Allow-lists, deny-lists and localhost exceptions are configurable.
+- **Isolation.** Every request or session runs in its own browser context. Raw DevTools access refuses methods that could close the browser, escape the context or alter download behaviour. Chromium's sandbox stays on unless `browser.noSandbox` is set.
+- **Resource limits.** Browser slots, session and page caps, body size, script and HTML length, viewport size, timeouts, buffer sizes, job queue size and download size are all bounded and reported by `GET /api/v1/limits`.
+- **Hardened responses.** `nosniff`, `DENY` framing, `no-referrer`, `no-store` and a locked down CSP on every response; RFC 9457 error documents never leak stack traces.
+- **Deployment.** The systemd unit runs as an unprivileged user with `ProtectSystem=strict`, `NoNewPrivileges` and a minimal writable set; the container runs as UID 10001. See [SECURITY.md](SECURITY.md) for reporting vulnerabilities.
+
+## Deployment
+
+### systemd (Debian/Ubuntu/RHEL packages)
+
+```sh
+sudo editor /etc/surfmonkey/config.yaml        # set security.apiKeys, server.host
+sudo systemctl enable --now surfmonkey
+sudo journalctl -u surfmonkey -f
+```
+
+### Docker / Compose
+
+```sh
+docker compose up -d                            # uses docker-compose.yml
+docker run -d -p 9876:9876 --shm-size=1g \
+  -e SURFMONKEY_SECURITY_API_KEYS=$(openssl rand -hex 24) \
+  -e SURFMONKEY_SECURITY_MAX_CONCURRENT_REQUESTS=8 \
+  ghcr.io/newfoundcodes/surfmonkey:latest
+```
+
+Give the container at least 1 GiB of `/dev/shm` or keep the default `--disable-dev-shm-usage` flag, 2 GiB of memory and two CPUs for comfortable concurrency.
+
+### Kubernetes
+
+A Deployment with one replica per browser pool, a readiness probe on `/readyz`, a liveness probe on `/livez`, the API key in a Secret and resource requests of roughly 1 CPU / 1.5 GiB per 4 concurrent browser slots works well. Example manifests are in the [deployment guide](https://newfoundcodes.github.io/surfmonkey/deployment/kubernetes/).
+
+### Behind a reverse proxy
+
+Set `server.publicUrl` so the OpenAPI document and job `Location` headers advertise the right address, `server.trustedProxies` so rate limiting and logs see the real client IP, and disable response buffering for the SSE endpoint (`X-Accel-Buffering: no` is already sent).
+
+## Observability
+
+- `GET /health` (503 when no browser answers), `GET /readyz`, `GET /livez`.
+- `GET /metrics` — Prometheus text format: request counts and latencies per operation, in-flight requests, auth failures, rate limited requests, browser slot wait time, sessions, open pages, browser restarts, screenshots/PDFs/navigations, job queue depth.
+- `GET /api/v1/system/info` and `/api/v1/system/stats` — versions, memory, pool state, counters.
+- Structured logs (`text` or `json`) with request ids; `logging.level=debug` forwards Chromium's own output.
+- `X-Request-ID` is accepted from clients and echoed on every response.
+
+## CLI
+
+```text
+surfmonkey [serve] [flags]          start the server (default)
+surfmonkey version                  build information
+surfmonkey openapi [-o file] [--yaml]
+surfmonkey config init|show|validate|env
+surfmonkey devices [query]          device presets
+surfmonkey doctor                   check browser, config and a test render
+surfmonkey health [--url URL]       probe a running server (used by the Docker healthcheck)
+surfmonkey shot <url> [-o file] [--full] [--device NAME] [--width W --height H]
+surfmonkey pdf <url> [-o file] [--format A4]
+```
+
+`shot` and `pdf` start a private browser, capture and exit — no server required.
+
+## Development
+
+```sh
+make help            # list targets
+make build           # bin/surfmonkey
+make run             # debug server allowing localhost URLs
+make test            # go test -race ./... (integration tests skip without a browser)
+make test-short      # fast tests only
+make fuzz FUZZTIME=1m
+make lint            # gofmt, go vet, golangci-lint
+make openapi         # regenerate docs/public/openapi.{json,yaml}
+make docs-dev        # documentation site with live reload
+```
+
+Tests cover configuration loading, the OpenAPI generator, URL policy, rate limiting, metrics, image diffing, the job queue, the HTTP layer (with and without a browser) and the browser engine against a real Chromium. Fuzz targets exercise the configuration parsers, URL policy, query decoder, step parser, glob matcher, image header parser and more; CI runs them on every pull request and nightly.
+
+## Project layout
+
+```text
+cmd/surfmonkey/        CLI entry point, Windows service wrapper
+internal/api/          HTTP server, middleware, routes, handlers, automation steps
+internal/browser/      browser engine: pool, sessions, pages, navigation, capture, input, emulation, interception
+internal/browser/js/   JavaScript helpers evaluated inside pages
+internal/config/       configuration model and layered loading
+internal/devices/      device and network presets
+internal/openapi/      OpenAPI 3.1 builder and reflection based schema generator
+internal/urlpolicy/    SSRF protection
+internal/jobs/         asynchronous job queue
+internal/metrics/      Prometheus exposition
+internal/imagediff/    visual comparison
+internal/ratelimit/    token buckets
+packaging/             nfpm, systemd, WiX, launchd, Homebrew, Docker assets
+scripts/               cross compilation
+docs/                  Astro/Starlight documentation site
+.github/workflows/     CI, builds, releases, fuzzing, security scanning, docs deployment
+```
+
+## Contributing
+
+Bug reports, feature requests and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow, commit conventions (`feat:`, `fix:`, `docs:`, … one line each) and the testing checklist.
+
+## License
+
+Surfmonkey is released under the [MIT License](LICENSE). Copyright © 2026 Nathanne Isip.
