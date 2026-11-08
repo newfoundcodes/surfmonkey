@@ -468,6 +468,9 @@ func (s *Server) handleNavigate(c *Ctx) error {
 	if err := c.Bind(&o, false); err != nil {
 		return err
 	}
+	if err := s.checkClientJS(o.WaitForFunction != ""); err != nil {
+		return err
+	}
 	return s.pageOp(c, o.Timeout, func(ctx context.Context, pg *browser.Page) (any, error) {
 		d, _ := c.Timeout(o.Timeout)
 		o.Timeout = browser.Millis(d.Milliseconds())
@@ -542,6 +545,9 @@ func (s *Server) handleStop(c *Ctx) error {
 func (s *Server) handleWait(c *Ctx) error {
 	var o browser.WaitOptions
 	if err := c.Bind(&o, false); err != nil {
+		return err
+	}
+	if err := s.checkClientJS(o.Function != ""); err != nil {
 		return err
 	}
 	return s.pageOp(c, o.Timeout, func(ctx context.Context, pg *browser.Page) (any, error) { return pg.WaitFor(ctx, o) })

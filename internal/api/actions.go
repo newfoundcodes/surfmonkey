@@ -257,6 +257,9 @@ func (s *Server) stepDefs() map[string]*stepDef {
 			if err != nil {
 				return nil, err
 			}
+			if err := s.checkClientJS(o.WaitForFunction != ""); err != nil {
+				return nil, err
+			}
 			if o.Timeout == 0 {
 				o.Timeout = browser.Millis(timeout.Milliseconds())
 			}
@@ -409,6 +412,9 @@ func (s *Server) stepDefs() map[string]*stepDef {
 		{Name: "wait", Description: "Wait for a condition.", Params: browser.WaitOptions{}, Returns: "WaitResult", run: func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
 			o, err := decodeStep[browser.WaitOptions](raw)
 			if err != nil {
+				return nil, err
+			}
+			if err := s.checkClientJS(o.Function != ""); err != nil {
 				return nil, err
 			}
 			return p.WaitFor(ctx, o)
@@ -602,6 +608,9 @@ func (s *Server) stepDefs() map[string]*stepDef {
 		{Name: "emulate", Description: "Apply emulation options.", Params: browser.EmulationOptions{}, Returns: "OKResult", run: func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
 			o, err := decodeStep[browser.EmulationOptions](raw)
 			if err != nil {
+				return nil, err
+			}
+			if err := s.checkClientJS(len(o.InjectScripts) > 0); err != nil {
 				return nil, err
 			}
 			return OKResult{OK: true}, p.ApplyEmulation(ctx, o)

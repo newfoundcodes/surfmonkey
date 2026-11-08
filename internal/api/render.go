@@ -43,8 +43,8 @@ func (s *Server) withPage(c *Ctx, req *RenderRequest, fn func(rc *renderContext)
 	if err != nil {
 		return err
 	}
-	if req.EmulationOptions.InjectScripts != nil && s.cfg.Security.DisableEvaluate {
-		return Errorf(501, "evaluate_disabled", "client supplied JavaScript is disabled on this server")
+	if err := s.checkClientJS(len(req.EmulationOptions.InjectScripts) > 0 || req.WaitForFunction != ""); err != nil {
+		return err
 	}
 	needsNavigation := req.URL != "" || req.HTML != ""
 	if needsNavigation {
@@ -182,4 +182,17 @@ func indexAfterScheme(u string) int {
 		}
 	}
 	return -1
+}
+
+// errEvaluateDisabled is returned for any request that would execute client
+// supplied JavaScript while security.disableEvaluate is set.
+var errEvaluateDisabled = Errorf(501, "evaluate_disabled", "client supplied JavaScript is disabled on this server")
+
+// checkClientJS rejects requests that carry client supplied JavaScript when
+// evaluation is disabled.
+func (s *Server) checkClientJS(hasJS bool) error {
+	if hasJS && s.cfg.Security.DisableEvaluate {
+		return errEvaluateDisabled
+	}
+	return nil
 }

@@ -407,6 +407,20 @@ func TestDisabledFeatures(t *testing.T) {
 	if p := decodeProblem(t, rec); p.Status != 501 || p.Code != "evaluate_disabled" {
 		t.Fatalf("evaluate should be disabled: %+v", p)
 	}
+	// Every other entry point for client supplied JavaScript is closed too.
+	for _, body := range []string{
+		`{"url":"https://example.com","waitForFunction":"true"}`,
+		`{"url":"https://example.com","injectScripts":["1"]}`,
+	} {
+		rec := do(t, h, "POST", "/api/v1/text", body, nil)
+		if p := decodeProblem(t, rec); p.Status != 501 || p.Code != "evaluate_disabled" {
+			t.Fatalf("%s should be rejected: %+v", body, p)
+		}
+	}
+	rec = do(t, h, "POST", "/api/v1/sessions", `{"emulation":{"injectScripts":["1"]}}`, nil)
+	if p := decodeProblem(t, rec); p.Status != 501 || p.Code != "evaluate_disabled" {
+		t.Fatalf("session inject scripts should be rejected: %+v", p)
+	}
 	if rec := do(t, h, "GET", "/api/v1/admin/config", "", nil); rec.Code != 404 {
 		t.Fatalf("admin routes should not exist: %d", rec.Code)
 	}

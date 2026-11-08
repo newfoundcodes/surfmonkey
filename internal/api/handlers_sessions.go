@@ -97,6 +97,11 @@ func (s *Server) handleCreateSession(c *Ctx) error {
 	if err := c.Bind(&opts, true); err != nil {
 		return err
 	}
+	if opts.Emulation != nil {
+		if err := s.checkClientJS(len(opts.Emulation.InjectScripts) > 0); err != nil {
+			return err
+		}
+	}
 	if opts.Proxy != "" {
 		if err := s.policy.Check(c.R.Context(), opts.Proxy); err != nil && !s.cfg.Security.URLPolicy.AllowLocalhost {
 			// Proxies commonly live on private networks; only reject malformed values.
@@ -291,6 +296,10 @@ func (s *Server) handleCreatePage(c *Ctx) error {
 	}
 	var opts browser.PageOptions
 	if err := c.Bind(&opts, true); err != nil {
+		return err
+	}
+	hasJS := (opts.Emulation != nil && len(opts.Emulation.InjectScripts) > 0) || (opts.Navigate != nil && opts.Navigate.WaitForFunction != "")
+	if err := s.checkClientJS(hasJS); err != nil {
 		return err
 	}
 	timeout, err := c.Timeout(0)

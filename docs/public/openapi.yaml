@@ -651,6 +651,10 @@ paths:
                             description: Server side processing time in milliseconds.
                             schema:
                                 type: integer
+                        X-Surfmonkey-Final-URL:
+                            description: Final URL after redirects.
+                            schema:
+                                type: string
                         X-Surfmonkey-Status:
                             description: HTTP status of the document.
                             schema:
@@ -661,10 +665,6 @@ paths:
                                 type: string
                         X-Surfmonkey-Height:
                             description: Image height.
-                            schema:
-                                type: string
-                        X-Surfmonkey-Final-URL:
-                            description: Final URL after redirects.
                             schema:
                                 type: string
                     content:
@@ -746,6 +746,10 @@ paths:
                             description: Server side processing time in milliseconds.
                             schema:
                                 type: integer
+                        X-Surfmonkey-Height:
+                            description: Image height.
+                            schema:
+                                type: string
                         X-Surfmonkey-Final-URL:
                             description: Final URL after redirects.
                             schema:
@@ -756,10 +760,6 @@ paths:
                                 type: string
                         X-Surfmonkey-Width:
                             description: Image width.
-                            schema:
-                                type: string
-                        X-Surfmonkey-Height:
-                            description: Image height.
                             schema:
                                 type: string
                     content:
@@ -21932,6 +21932,30 @@ components:
                 - heapBeforeBytes
                 - heapAfterBytes
                 - durationMs
+        StepHeadersParams:
+            type: object
+            properties:
+                headers:
+                    type: object
+                    description: Extra headers sent with every request.
+                    additionalProperties:
+                        type: string
+        StepPermissionsParams:
+            type: object
+            properties:
+                permissions:
+                    type: array
+                    description: Permissions to grant.
+                    items:
+                        type: string
+        StepBlockUrlsParams:
+            type: object
+            properties:
+                patterns:
+                    type: array
+                    description: URL patterns.
+                    items:
+                        type: string
         StepReloadParams:
             type: object
             properties:
@@ -21947,14 +21971,153 @@ components:
                 waitUntil:
                     type: string
                     description: Lifecycle event to wait for.
-        StepPermissionsParams:
+        StepSleepParams:
             type: object
             properties:
-                permissions:
+                ms:
+                    type: integer
+                    description: Milliseconds to wait.
+                    example: 500
+            required:
+                - ms
+        StepAssertParams:
+            type: object
+            properties:
+                expression:
+                    type: string
+                    description: JavaScript expression that must be truthy.
+                    example: document.querySelector('#ok') !== null
+                message:
+                    type: string
+                    description: Failure message.
+            required:
+                - expression
+        StepRemoveParams:
+            type: object
+            properties:
+                selectors:
                     type: array
-                    description: Permissions to grant.
+                    description: CSS selectors.
                     items:
                         type: string
+        StepForwardParams:
+            type: object
+            properties:
+                waitUntil:
+                    type: string
+                    description: Lifecycle event to wait for.
+        StepImagesParams:
+            type: object
+            properties:
+                limit:
+                    type: integer
+                    description: Maximum items.
+        StepHideParams:
+            type: object
+            properties:
+                selectors:
+                    type: array
+                    description: CSS selectors.
+                    items:
+                        type: string
+        StepInterceptParams:
+            type: object
+            properties:
+                rules:
+                    type: array
+                    description: Interception rules.
+                    items:
+                        $ref: '#/components/schemas/InterceptRule'
+        StepUncheckParams:
+            type: object
+            properties:
+                selector:
+                    type: string
+                    description: Checkbox or radio selector.
+            required:
+                - selector
+        StepLinksParams:
+            type: object
+            properties:
+                unique:
+                    type: boolean
+                    description: Deduplicate by href.
+                limit:
+                    type: integer
+                    description: Maximum links.
+        StepUserAgentParams:
+            type: object
+            properties:
+                userAgent:
+                    type: string
+                    description: User-Agent string.
+                acceptLanguage:
+                    type: string
+                    description: Accept-Language value.
+                platform:
+                    type: string
+                    description: navigator.platform value.
+            required:
+                - userAgent
+        StepHighlightParams:
+            type: object
+            properties:
+                selectors:
+                    type: array
+                    description: CSS selectors.
+                    items:
+                        type: string
+        StepFocusParams:
+            type: object
+            properties:
+                selector:
+                    type: string
+                    description: CSS selector of the element.
+            required:
+                - selector
+        StepClearParams:
+            type: object
+            properties:
+                selector:
+                    type: string
+                    description: CSS selector of the element.
+            required:
+                - selector
+        StepInjectStyleParams:
+            type: object
+            properties:
+                css:
+                    type: string
+                    description: CSS source.
+                id:
+                    type: string
+                    description: Id of the style element.
+            required:
+                - css
+        StepBackParams:
+            type: object
+            properties:
+                waitUntil:
+                    type: string
+                    description: Lifecycle event to wait for.
+        StepScrollToBottomParams:
+            type: object
+            properties:
+                delayMs:
+                    type: integer
+                    description: Delay between scroll steps.
+        StepAccessibilityParams:
+            type: object
+            properties:
+                depth:
+                    type: integer
+                    description: Maximum depth.
+                interestingOnly:
+                    type: boolean
+                    description: Skip ignored and anonymous nodes.
+                nested:
+                    type: boolean
+                    description: Return a nested tree instead of a flat list.
         StepStorageParams:
             type: object
             properties:
@@ -21986,6 +22149,63 @@ components:
                         type: string
             required:
                 - op
+        StepTablesParams:
+            type: object
+            properties:
+                selector:
+                    type: string
+                    description: Table selector (default table).
+                limit:
+                    type: integer
+                    description: Maximum tables.
+                maxRows:
+                    type: integer
+                    description: Maximum rows per table.
+        StepHoverParams:
+            type: object
+            properties:
+                selector:
+                    type: string
+                    description: Element to hover.
+                x:
+                    type: number
+                    description: Viewport X when no selector.
+                y:
+                    type: number
+                    description: Viewport Y when no selector.
+        StepTextParams:
+            type: object
+            properties:
+                selector:
+                    type: string
+                    description: Limit to this element.
+                textContent:
+                    type: boolean
+                    description: Use textContent instead of innerText (text step).
+        StepInitScriptParams:
+            type: object
+            properties:
+                source:
+                    type: string
+                    description: JavaScript source evaluated in every new document.
+            required:
+                - source
+        StepBlurParams:
+            type: object
+            properties:
+                selector:
+                    type: string
+                    description: CSS selector of the element.
+            required:
+                - selector
+        StepScrollIntoViewParams:
+            type: object
+            properties:
+                selector:
+                    type: string
+                    description: CSS selector of the element.
+            required:
+                - selector
         StepSubmitParams:
             type: object
             properties:
@@ -22000,134 +22220,6 @@ components:
                     description: Lifecycle event for waitForNavigation.
             required:
                 - selector
-        StepCheckParams:
-            type: object
-            properties:
-                selector:
-                    type: string
-                    description: Checkbox or radio selector.
-            required:
-                - selector
-        StepInterceptParams:
-            type: object
-            properties:
-                rules:
-                    type: array
-                    description: Interception rules.
-                    items:
-                        $ref: '#/components/schemas/InterceptRule'
-        StepUserAgentParams:
-            type: object
-            properties:
-                userAgent:
-                    type: string
-                    description: User-Agent string.
-                acceptLanguage:
-                    type: string
-                    description: Accept-Language value.
-                platform:
-                    type: string
-                    description: navigator.platform value.
-            required:
-                - userAgent
-        StepSetContentParams:
-            type: object
-            properties:
-                html:
-                    type: string
-                    description: Document HTML.
-            required:
-                - html
-        StepHoverParams:
-            type: object
-            properties:
-                selector:
-                    type: string
-                    description: Element to hover.
-                x:
-                    type: number
-                    description: Viewport X when no selector.
-                y:
-                    type: number
-                    description: Viewport Y when no selector.
-        StepAssertParams:
-            type: object
-            properties:
-                expression:
-                    type: string
-                    description: JavaScript expression that must be truthy.
-                    example: document.querySelector('#ok') !== null
-                message:
-                    type: string
-                    description: Failure message.
-            required:
-                - expression
-        StepTextParams:
-            type: object
-            properties:
-                selector:
-                    type: string
-                    description: Limit to this element.
-                textContent:
-                    type: boolean
-                    description: Use textContent instead of innerText (text step).
-        StepAccessibilityParams:
-            type: object
-            properties:
-                depth:
-                    type: integer
-                    description: Maximum depth.
-                interestingOnly:
-                    type: boolean
-                    description: Skip ignored and anonymous nodes.
-                nested:
-                    type: boolean
-                    description: Return a nested tree instead of a flat list.
-        StepHeadersParams:
-            type: object
-            properties:
-                headers:
-                    type: object
-                    description: Extra headers sent with every request.
-                    additionalProperties:
-                        type: string
-        StepBackParams:
-            type: object
-            properties:
-                waitUntil:
-                    type: string
-                    description: Lifecycle event to wait for.
-        StepUncheckParams:
-            type: object
-            properties:
-                selector:
-                    type: string
-                    description: Checkbox or radio selector.
-            required:
-                - selector
-        StepImagesParams:
-            type: object
-            properties:
-                limit:
-                    type: integer
-                    description: Maximum items.
-        StepBlockUrlsParams:
-            type: object
-            properties:
-                patterns:
-                    type: array
-                    description: URL patterns.
-                    items:
-                        type: string
-        StepLinksParams:
-            type: object
-            properties:
-                unique:
-                    type: boolean
-                    description: Deduplicate by href.
-                limit:
-                    type: integer
-                    description: Maximum links.
         StepFindParams:
             type: object
             properties:
@@ -22145,53 +22237,21 @@ components:
                     description: Maximum matches returned.
             required:
                 - text
-        StepClearParams:
+        StepContentParams:
             type: object
             properties:
                 selector:
                     type: string
-                    description: CSS selector of the element.
-            required:
-                - selector
+                    description: Limit to this element.
+                textContent:
+                    type: boolean
+                    description: Use textContent instead of innerText (text step).
         StepHarParams:
             type: object
             properties:
                 includeBodies:
                     type: boolean
                     description: Include response bodies.
-        StepSetCookiesParams:
-            type: object
-            properties:
-                cookies:
-                    type: array
-                    description: Cookies to set.
-                    items:
-                        $ref: '#/components/schemas/Cookie'
-        StepHideParams:
-            type: object
-            properties:
-                selectors:
-                    type: array
-                    description: CSS selectors.
-                    items:
-                        type: string
-        StepBlurParams:
-            type: object
-            properties:
-                selector:
-                    type: string
-                    description: CSS selector of the element.
-            required:
-                - selector
-        StepSleepParams:
-            type: object
-            properties:
-                ms:
-                    type: integer
-                    description: Milliseconds to wait.
-                    example: 500
-            required:
-                - ms
         StepDeleteCookiesParams:
             type: object
             properties:
@@ -22209,90 +22269,30 @@ components:
                     description: URL to match.
             required:
                 - name
-        StepForwardParams:
-            type: object
-            properties:
-                waitUntil:
-                    type: string
-                    description: Lifecycle event to wait for.
-        StepFocusParams:
+        StepCheckParams:
             type: object
             properties:
                 selector:
                     type: string
-                    description: CSS selector of the element.
+                    description: Checkbox or radio selector.
             required:
                 - selector
-        StepInjectStyleParams:
+        StepSetCookiesParams:
             type: object
             properties:
-                css:
-                    type: string
-                    description: CSS source.
-                id:
-                    type: string
-                    description: Id of the style element.
-            required:
-                - css
-        StepRemoveParams:
-            type: object
-            properties:
-                selectors:
+                cookies:
                     type: array
-                    description: CSS selectors.
+                    description: Cookies to set.
                     items:
-                        type: string
-        StepTablesParams:
+                        $ref: '#/components/schemas/Cookie'
+        StepSetContentParams:
             type: object
             properties:
-                selector:
+                html:
                     type: string
-                    description: Table selector (default table).
-                limit:
-                    type: integer
-                    description: Maximum tables.
-                maxRows:
-                    type: integer
-                    description: Maximum rows per table.
-        StepScrollToBottomParams:
-            type: object
-            properties:
-                delayMs:
-                    type: integer
-                    description: Delay between scroll steps.
-        StepContentParams:
-            type: object
-            properties:
-                selector:
-                    type: string
-                    description: Limit to this element.
-                textContent:
-                    type: boolean
-                    description: Use textContent instead of innerText (text step).
-        StepScrollIntoViewParams:
-            type: object
-            properties:
-                selector:
-                    type: string
-                    description: CSS selector of the element.
+                    description: Document HTML.
             required:
-                - selector
-        StepInitScriptParams:
-            type: object
-            properties:
-                source:
-                    type: string
-                    description: JavaScript source evaluated in every new document.
-            required:
-                - source
-        StepHighlightParams:
-            type: object
-            properties:
-                selectors:
-                    type: array
-                    description: CSS selectors.
-                    items:
-                        type: string
+                - html
     responses:
         "400":
             description: Bad Request. The request body or parameters are invalid.
