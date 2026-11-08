@@ -15,7 +15,6 @@ Environment=XDG_CONFIG_HOME=/var/lib/surfmonkey/.config
 Environment=XDG_CACHE_HOME=/var/lib/surfmonkey/.cache
 WorkingDirectory=/var/lib/surfmonkey
 ExecStart=/usr/bin/surfmonkey serve
-ExecReload=/bin/kill -HUP $MAINPID
 Restart=on-failure
 RestartSec=3s
 TimeoutStopSec=30s
