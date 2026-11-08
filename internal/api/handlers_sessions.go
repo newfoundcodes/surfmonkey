@@ -136,6 +136,7 @@ func (s *Server) handleCreateSession(c *Ctx) error {
 		resp.Session = sess.Info()
 	}
 	s.mOps.Inc("session.create")
+	c.W.Header().Set("Location", s.PublicURL()+"/api/v1/sessions/"+sess.ID)
 	return c.Created(resp)
 }
 
@@ -333,6 +334,7 @@ func (s *Server) handleCreatePage(c *Ctx) error {
 	}
 	resp.Page = pg.Summary()
 	s.mOps.Inc("page.create")
+	c.W.Header().Set("Location", s.PublicURL()+"/api/v1/sessions/"+sess.ID+"/pages/"+pg.ID)
 	return c.Created(resp)
 }
 
