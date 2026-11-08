@@ -1,0 +1,77 @@
+# Contributing to Surfmonkey
+
+Thanks for taking the time to contribute. This document explains how the project is organised, how to get a development environment running and what a good pull request looks like.
+
+## Development environment
+
+- Go 1.26 or newer (`go version`).
+- A Chromium based browser for the integration tests (Chromium, Chrome, Brave, Edge or `chromedp/headless-shell`). Set `SURFMONKEY_BROWSER_PATH` if it is not on `PATH`.
+- Node.js 22 for the documentation site in `docs/`.
+- Optional: [`golangci-lint`](https://golangci-lint.run), [`nfpm`](https://nfpm.goreleaser.com) for Linux packages, WiX 5 for the Windows installer.
+
+```sh
+git clone https://github.com/newfoundcodes/surfmonkey.git
+cd surfmonkey
+make build && ./bin/surfmonkey doctor
+make test
+```
+
+`make help` lists every target.
+
+## Workflow
+
+1. Open an issue first for anything larger than a small fix so the design can be discussed.
+2. Fork and create a branch from `main`.
+3. Make focused commits (see below) with tests.
+4. Run `make lint test` and, if endpoints or request/response types changed, `make openapi` and commit the regenerated `docs/public/openapi.json` and `openapi.yaml`.
+5. Update `docs/` when behaviour, configuration or deployment changes, and add a line under *Unreleased* in `CHANGELOG.md`.
+6. Open a pull request. CI runs linting, unit and integration tests on Linux, macOS and Windows, fuzzing, CodeQL, vulnerability scanning, OpenAPI linting, package builds and the documentation build.
+
+## Commit messages
+
+Commits use a single line in [Conventional Commits](https://www.conventionalcommits.org) form, without a body:
+
+```text
+feat: add tap input endpoint
+fix: honour timeout when waiting for navigation
+docs: describe interception rules
+test: cover har export
+ci: run fuzz targets nightly
+build: bump base image
+chore: update dependencies
+refactor: split page listener
+perf: avoid allocation in glob matcher
+lint: satisfy errcheck
+```
+
+Allowed types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`, `lint`. Keep the subject under 100 characters, lower case, no trailing period. Do not add trailers such as `Co-authored-by`. The `commitlint` workflow checks every commit in a pull request, and `pr-title` checks the title.
+
+## Code guidelines
+
+- Run `gofmt`; CI fails on unformatted code.
+- Keep the public HTTP surface documented: every request and response type carries `json`, `doc`, `example` and (where useful) `enum`, `min`, `max`, `default` and `format` struct tags. The OpenAPI document is generated from them.
+- Errors returned to clients are `*browser.Error` or `api.Problem` values with a stable `code`; never leak raw Go errors into responses.
+- Everything that talks to the browser goes through `Page.Do` so operations are serialised per page and bounded by a deadline.
+- Add a reference entry (`/api/v1/reference/...`) when introducing a new enumeration that clients need to discover.
+- Prefer table driven tests. Integration tests must call `requireBrowser(t)` so they skip cleanly when no browser is installed.
+- New parsers or matchers should come with a fuzz target.
+
+## Adding an endpoint
+
+1. Add request/response types to `internal/api` (or reuse `internal/browser/types.go`).
+2. Implement the browser side in `internal/browser` as a `Page` method.
+3. Register the route in the relevant `register*` function with an `openapi.Op` (summary, description, tags, request, responses, `Heavy` when it uses a browser slot).
+4. If it makes sense as an automation step, add it to `actions.go`.
+5. Write tests, run `make openapi`, and document it in `docs/`.
+
+## Documentation
+
+The site lives in `docs/` (Astro + Starlight). `make docs-dev` starts a live server, `make docs-build` builds it. API reference pages are generated from `docs/public/openapi.json` during the build. Mermaid code blocks render on the client.
+
+## Reporting bugs
+
+Use the bug report template and include `surfmonkey version`, the request that fails, the `application/problem+json` response and relevant log lines (`logging.level=debug` is verbose but helpful). Security issues are handled privately, see [SECURITY.md](SECURITY.md).
+
+## License
+
+By contributing you agree that your contributions are licensed under the [MIT License](LICENSE).
