@@ -345,9 +345,13 @@ func isLoopback(ip string) bool {
 // writeError renders an error as a problem document.
 func (s *Server) writeError(c *Ctx, err error) {
 	p := toProblem(err, c.R.URL.Path, c.RequestID)
-	if p.Status >= 500 {
+	switch {
+	case p.Status == http.StatusBadGateway || p.Status == http.StatusGatewayTimeout:
+		// Upstream pages failing or timing out is routine, not a server fault.
+		s.log.Warn("upstream failure", "operation", c.op, "code", p.Code, "detail", p.Detail, "requestId", c.RequestID)
+	case p.Status >= 500:
 		s.log.Error("request failed", "operation", c.op, "code", p.Code, "error", err, "requestId", c.RequestID)
-	} else {
+	default:
 		s.log.Debug("request rejected", "operation", c.op, "status", p.Status, "code", p.Code, "detail", p.Detail, "requestId", c.RequestID)
 	}
 	writeProblem(c.W, p)

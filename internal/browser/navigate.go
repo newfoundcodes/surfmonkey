@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/newfoundcodes/surfmonkey/internal/config"
+
 	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/cdproto/page"
@@ -39,6 +41,11 @@ func normaliseWaitUntil(w string) (string, error) {
 
 // ValidateNavigateOptions checks user supplied navigation options.
 func (p *Page) ValidateNavigateOptions(o *NavigateOptions) error {
+	return ValidateNavigateOptions(p.engine.limits, o)
+}
+
+// ValidateNavigateOptions checks navigation options against limits without a page.
+func ValidateNavigateOptions(limits config.LimitsConfig, o *NavigateOptions) error {
 	if o.URL == "" && o.HTML == "" {
 		return NewError(CodeInvalidArgument, "url or html is required")
 	}
@@ -48,7 +55,6 @@ func (p *Page) ValidateNavigateOptions(o *NavigateOptions) error {
 	if _, err := normaliseWaitUntil(o.WaitUntil); err != nil {
 		return err
 	}
-	limits := p.engine.limits
 	if o.HTML != "" && limits.MaxHTMLLength > 0 && len(o.HTML) > limits.MaxHTMLLength {
 		return NewError(CodeInvalidArgument, "html exceeds %d bytes", limits.MaxHTMLLength)
 	}

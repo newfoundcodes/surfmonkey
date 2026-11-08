@@ -46,6 +46,19 @@ func (s *Server) withPage(c *Ctx, req *RenderRequest, fn func(rc *renderContext)
 	if req.EmulationOptions.InjectScripts != nil && s.cfg.Security.DisableEvaluate {
 		return Errorf(501, "evaluate_disabled", "client supplied JavaScript is disabled on this server")
 	}
+	needsNavigation := req.URL != "" || req.HTML != ""
+	if needsNavigation {
+		if err := browser.ValidateNavigateOptions(s.cfg.Limits, &req.NavigateOptions); err != nil {
+			return err
+		}
+		if req.URL != "" {
+			if err := s.policy.Check(c.R.Context(), req.URL); err != nil {
+				return err
+			}
+		}
+	} else if req.PageID == "" {
+		return BadRequest("url or html is required")
+	}
 	ctx, cancel := context.WithTimeout(c.R.Context(), timeout+5*time.Second)
 	defer cancel()
 
@@ -87,9 +100,6 @@ func (s *Server) withPage(c *Ctx, req *RenderRequest, fn func(rc *renderContext)
 			rc.kept = true
 		} else {
 			defer func() { _ = rc.session.ClosePage(pg.ID) }()
-		}
-		if req.URL == "" && req.HTML == "" {
-			return BadRequest("url or html is required")
 		}
 	} else if !isZeroEmulation(req.EmulationOptions) {
 		if err := rc.page.ApplyEmulation(ctx, req.EmulationOptions); err != nil {

@@ -140,13 +140,14 @@ func seriesKey(labels, values []string) string {
 		if i < len(values) {
 			v = values[i]
 		}
-		parts = append(parts, fmt.Sprintf("%s=%q", l, escapeLabel(v)))
+		parts = append(parts, fmt.Sprintf("%s=\"%s\"", l, escapeLabel(v)))
 	}
 	return strings.Join(parts, ",")
 }
 
 func escapeLabel(v string) string {
 	v = strings.ReplaceAll(v, `\`, `\\`)
+	v = strings.ReplaceAll(v, `"`, `\"`)
 	v = strings.ReplaceAll(v, "\n", `\n`)
 	return v
 }
@@ -276,7 +277,7 @@ func (r *Registry) WriteTo(w io.Writer) (int64, error) {
 			for _, key := range sortedKeys(h.series) {
 				s := h.series[key]
 				for i, bucket := range h.buckets {
-					fmt.Fprintf(&b, "%s_bucket%s %d\n", name, wrapLabels(joinLabels(key, fmt.Sprintf("le=%q", formatFloat(bucket)))), s.counts[i].Load())
+					fmt.Fprintf(&b, "%s_bucket%s %d\n", name, wrapLabels(joinLabels(key, fmt.Sprintf("le=\"%s\"", formatFloat(bucket)))), s.counts[i].Load())
 				}
 				fmt.Fprintf(&b, "%s_bucket%s %d\n", name, wrapLabels(joinLabels(key, `le="+Inf"`)), s.count.Load())
 				fmt.Fprintf(&b, "%s_sum%s %s\n", name, wrapLabels(key), formatFloat(s.sum.Load()))

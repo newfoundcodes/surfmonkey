@@ -454,6 +454,9 @@ func globMatch(pattern, s string) bool {
 	if pattern == "" || pattern == "*" {
 		return true
 	}
+	if len(pattern) > 4096 || len(s) > 65536 {
+		return false
+	}
 	// Fast path for patterns that are plain prefixes/suffixes.
 	if !strings.ContainsAny(pattern, "*?[\\") {
 		return pattern == s

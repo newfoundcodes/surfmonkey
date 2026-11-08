@@ -1126,7 +1126,8 @@ func (s *Server) registerJobRunners() {
 			}
 			defer release()
 			if err := h(c); err != nil {
-				return nil, err
+				p := toProblem(err, "/api/v1/jobs/"+job.ID, job.ID)
+				return nil, Errorf(p.Status, p.Code, "%s", p.Detail).WithDetails(p.Details)
 			}
 			if rec.status >= 400 {
 				var p Problem

@@ -89,33 +89,38 @@ func run(args []string, stdout, stderr io.Writer) int {
 	return 2
 }
 
-// loadConfig builds the configuration from file, environment and flags.
+// loadConfig builds the configuration from file, environment and flags. The
+// --config flag is read first so that the remaining flags override the file.
 func loadConfig(fs *flag.FlagSet, args []string) (*config.Config, string, error) {
-	var path string
-	fs.StringVar(&path, "config", "", "configuration file (YAML or JSON)")
-	cfg := config.Default()
-	config.RegisterFlags(cfg, fs)
-	if err := fs.Parse(args); err != nil {
-		return nil, "", err
-	}
-	loaded, usedPath, err := config.Load(path, true)
+	path := scanConfigFlag(args)
+	cfg, usedPath, err := config.Load(path, true)
 	if err != nil {
 		return nil, usedPath, err
 	}
-	// Apply the explicitly set flags on top of the loaded configuration.
-	set := map[string]bool{}
-	fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
-	if len(set) > 0 {
-		fs2 := flag.NewFlagSet(fs.Name(), flag.ContinueOnError)
-		fs2.SetOutput(io.Discard)
-		var ignore string
-		fs2.StringVar(&ignore, "config", "", "")
-		config.RegisterFlags(loaded, fs2)
-		if err := fs2.Parse(args); err != nil {
-			return nil, usedPath, err
+	var ignore string
+	fs.StringVar(&ignore, "config", "", "configuration file (YAML or JSON)")
+	config.RegisterFlags(cfg, fs)
+	if err := fs.Parse(args); err != nil {
+		return nil, usedPath, err
+	}
+	return cfg, usedPath, nil
+}
+
+// scanConfigFlag extracts the value of --config from the raw arguments.
+func scanConfigFlag(args []string) string {
+	for i, a := range args {
+		switch {
+		case a == "--config" || a == "-config":
+			if i+1 < len(args) {
+				return args[i+1]
+			}
+		case strings.HasPrefix(a, "--config="):
+			return strings.TrimPrefix(a, "--config=")
+		case strings.HasPrefix(a, "-config="):
+			return strings.TrimPrefix(a, "-config=")
 		}
 	}
-	return loaded, usedPath, nil
+	return ""
 }
 
 func newLogger(cfg config.LoggingConfig, w io.Writer) *slog.Logger {

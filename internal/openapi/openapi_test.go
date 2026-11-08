@@ -1,0 +1,261 @@
+package openapi
+
+import (
+	"encoding/json"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+)
+
+type nested struct {
+	Width  int     `json:"width" doc:"Width." min:"1" max:"100"`
+	Height *int    `json:"height,omitempty" doc:"Height."`
+	Ratio  float64 `json:"ratio,omitempty" example:"1.5"`
+}
+
+type embedded struct {
+	Common string `json:"common" doc:"Common field."`
+}
+
+type sample struct {
+	embedded
+	Name     string            `json:"name" doc:"The name." example:"demo"`
+	Mode     string            `json:"mode,omitempty" enum:"a,b,c" default:"a"`
+	Tags     []string          `json:"tags,omitempty" doc:"Tags."`
+	Nested   *nested           `json:"nested,omitempty" doc:"Nested object."`
+	Items    []nested          `json:"items,omitempty"`
+	Meta     map[string]string `json:"meta,omitempty"`
+	Raw      json.RawMessage   `json:"raw,omitempty"`
+	When     time.Time         `json:"when"`
+	Data     []byte            `json:"data,omitempty"`
+	Any      any               `json:"any,omitempty"`
+	Hidden   string            `json:"-"`
+	internal int
+	Levels   []string `json:"levels,omitempty" enum:"low,high"`
+}
+
+func TestOrderedMapKeepsOrder(t *testing.T) {
+	m := NewOrderedMap[int]()
+	m.Set("zeta", 1)
+	m.Set("alpha", 2)
+	m.Set("zeta", 3)
+	b, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(b) != `{"zeta":3,"alpha":2}` {
+		t.Fatalf("unexpected json %s", b)
+	}
+	var back OrderedMap[int]
+	if err := json.Unmarshal(b, &back); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(back.Keys(), []string{"zeta", "alpha"}) {
+		t.Fatalf("round trip keys %v", back.Keys())
+	}
+	empty := NewOrderedMap[int]()
+	if b, _ := json.Marshal(empty); string(b) != "{}" {
+		t.Fatalf("empty map should marshal to {} got %s", b)
+	}
+}
+
+func TestSchemaGeneration(t *testing.T) {
+	g := NewGenerator()
+	ref := g.SchemaOf(sample{})
+	if ref.Ref != "#/components/schemas/sample" {
+		t.Fatalf("expected a reference, got %+v", ref)
+	}
+	s, ok := g.Components.Get("sample")
+	if !ok || s == nil {
+		t.Fatal("component not registered")
+	}
+	keys := s.Properties.Keys()
+	want := []string{"common", "name", "mode", "tags", "nested", "items", "meta", "raw", "when", "data", "any", "levels"}
+	if !reflect.DeepEqual(keys, want) {
+		t.Fatalf("property order %v, want %v", keys, want)
+	}
+	if !reflect.DeepEqual(s.Required, []string{"common", "name", "when"}) {
+		t.Fatalf("required %v", s.Required)
+	}
+	name, _ := s.Properties.Get("name")
+	if name.Type != "string" || name.Description != "The name." || name.Example != "demo" {
+		t.Fatalf("name schema %+v", name)
+	}
+	mode, _ := s.Properties.Get("mode")
+	if len(mode.Enum) != 3 || mode.Default != "a" {
+		t.Fatalf("mode schema %+v", mode)
+	}
+	levels, _ := s.Properties.Get("levels")
+	if levels.Type != "array" || levels.Items == nil || len(levels.Items.Enum) != 2 {
+		t.Fatalf("levels schema %+v", levels)
+	}
+	nestedProp, _ := s.Properties.Get("nested")
+	if len(nestedProp.AllOf) != 1 || nestedProp.AllOf[0].Ref != "#/components/schemas/nested" || nestedProp.Description != "Nested object." {
+		t.Fatalf("nested schema %+v", nestedProp)
+	}
+	n, _ := g.Components.Get("nested")
+	w, _ := n.Properties.Get("width")
+	if w.Minimum == nil || *w.Minimum != 1 || w.Maximum == nil || *w.Maximum != 100 {
+		t.Fatalf("width bounds %+v", w)
+	}
+	when, _ := s.Properties.Get("when")
+	if when.Format != "date-time" {
+		t.Fatalf("time schema %+v", when)
+	}
+	data, _ := s.Properties.Get("data")
+	if data.ContentEncoding != "base64" {
+		t.Fatalf("bytes schema %+v", data)
+	}
+	meta, _ := s.Properties.Get("meta")
+	if meta.Type != "object" {
+		t.Fatalf("map schema %+v", meta)
+	}
+	if _, hidden := s.Properties.Get("Hidden"); hidden {
+		t.Fatal("ignored field leaked")
+	}
+}
+
+func TestSchemaRecursion(t *testing.T) {
+	type node struct {
+		Name     string  `json:"name"`
+		Children []*node `json:"children,omitempty"`
+	}
+	g := NewGenerator()
+	ref := g.SchemaOf(node{})
+	if ref.Ref == "" {
+		t.Fatal("expected ref")
+	}
+	s, _ := g.Components.Get("node")
+	children, _ := s.Properties.Get("children")
+	if children.Items == nil || children.Items.Ref != "#/components/schemas/node" {
+		t.Fatalf("recursive items %+v", children)
+	}
+}
+
+func TestRegister(t *testing.T) {
+	g := NewGenerator()
+	type params struct {
+		Selector string `json:"selector"`
+	}
+	ref := g.Register("StepFocusParams", params{})
+	if ref.Ref != "#/components/schemas/StepFocusParams" {
+		t.Fatalf("ref %+v", ref)
+	}
+	if _, ok := g.Components.Get("StepFocusParams"); !ok {
+		t.Fatal("not registered")
+	}
+}
+
+type problem struct {
+	Code   string `json:"code"`
+	Status int    `json:"status"`
+}
+
+type body struct {
+	URL string `json:"url" doc:"Target."`
+}
+
+type result struct {
+	OK bool `json:"ok"`
+}
+
+func TestBuilder(t *testing.T) {
+	b := NewBuilder(Info{Title: "T", Version: "1"}, problem{})
+	b.Tag("Things", "Things.")
+	err := b.Add("POST", "/api/v1/things/{id}", Op{ID: "createThing", Summary: "Create", Tags: []string{"Things"}, Request: body{}, Heavy: true,
+		Params:    []Param{{Name: "verbose", Type: "boolean", Description: "More output."}, {Name: "id", In: "path", Description: "Thing id."}},
+		Responses: []Resp{{Status: 201, Description: "Created.", Body: result{}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Add("GET", "/api/v1/things/{id}", Op{ID: "getThing", Tags: []string{"Things"}, NoAuth: true, Responses: []Resp{{Status: 200, Description: "Thing.", Body: result{}}}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Add("GET", "/binary", Op{ID: "bin", SSE: false, Responses: []Resp{{Status: 200, Binary: true, BinaryTypes: []string{"image/png"}, Body: result{}}}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Add("GET", "/events", Op{ID: "events", SSE: true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Add("GET", "/dup", Op{ID: "getThing"}); err == nil {
+		t.Fatal("duplicate operation id must fail")
+	}
+	spec := b.Finish()
+	js, err := spec.JSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]any
+	if err := json.Unmarshal(js, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc["openapi"] != "3.1.0" {
+		t.Fatal("version")
+	}
+	paths := doc["paths"].(map[string]any)
+	item := paths["/api/v1/things/{id}"].(map[string]any)
+	post := item["post"].(map[string]any)
+	params := post["parameters"].([]any)
+	if len(params) != 2 {
+		t.Fatalf("expected path + query params, got %d", len(params))
+	}
+	first := params[0].(map[string]any)
+	if first["name"] != "id" || first["in"] != "path" || first["required"] != true || first["description"] != "Thing id." {
+		t.Fatalf("path param %+v", first)
+	}
+	responses := post["responses"].(map[string]any)
+	for _, code := range []string{"201", "400", "401", "404", "409", "413", "422", "429", "500", "502", "503", "504"} {
+		if _, ok := responses[code]; !ok {
+			t.Errorf("missing response %s", code)
+		}
+	}
+	if ext := post["x-surfmonkey-browser-slot"]; ext != true {
+		t.Fatalf("extension missing: %v", ext)
+	}
+	get := item["get"].(map[string]any)
+	sec := get["security"].([]any)
+	if len(sec) != 1 || len(sec[0].(map[string]any)) != 0 {
+		t.Fatalf("public security %v", sec)
+	}
+	bin := paths["/binary"].(map[string]any)["get"].(map[string]any)["responses"].(map[string]any)["200"].(map[string]any)["content"].(map[string]any)
+	for _, ct := range []string{"image/png", "text/plain", "application/json"} {
+		if _, ok := bin[ct]; !ok {
+			t.Errorf("binary content missing %s", ct)
+		}
+	}
+	ev := paths["/events"].(map[string]any)["get"].(map[string]any)["responses"].(map[string]any)["200"].(map[string]any)["content"].(map[string]any)
+	if _, ok := ev["text/event-stream"]; !ok {
+		t.Fatal("sse content type missing")
+	}
+	st := spec.Stats()
+	if st.Paths != 3 || st.Operations != 4 || st.Tags != 1 {
+		t.Fatalf("stats %+v", st)
+	}
+	yml, err := spec.YAML()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(string(yml), "openapi: 3.1.0") {
+		t.Fatalf("yaml should keep key order, got %q", string(yml)[:40])
+	}
+}
+
+func TestParseLiteral(t *testing.T) {
+	if v := parseLiteral("true", reflect.TypeOf(false)); v != true {
+		t.Fatal("bool")
+	}
+	if v := parseLiteral("42", reflect.TypeOf(0)); v != int64(42) {
+		t.Fatal("int")
+	}
+	if v := parseLiteral("1.5", reflect.TypeOf(0.0)); v != 1.5 {
+		t.Fatal("float")
+	}
+	if v := parseLiteral(`{"a":1}`, reflect.TypeOf(map[string]string{})); v.(map[string]any)["a"] != float64(1) {
+		t.Fatal("json")
+	}
+	if v := parseLiteral("x", reflect.TypeOf("")); v != "x" {
+		t.Fatal("string")
+	}
+}

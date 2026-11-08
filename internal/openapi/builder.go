@@ -375,7 +375,35 @@ func (s *Spec) YAML() ([]byte, error) {
 	if err := yaml.Unmarshal(js, &node); err != nil {
 		return nil, err
 	}
+	blockStyle(&node)
 	return yaml.Marshal(&node)
+}
+
+// blockStyle converts the flow style of a node tree parsed from JSON into
+// readable block style YAML.
+func blockStyle(n *yaml.Node) {
+	if n == nil {
+		return
+	}
+	switch n.Kind {
+	case yaml.MappingNode, yaml.SequenceNode, yaml.DocumentNode:
+		n.Style = 0
+	case yaml.ScalarNode:
+		if n.Tag == "!!str" {
+			n.Style = 0
+			if n.Value == "" || strings.ContainsAny(n.Value, "\n") {
+				n.Style = yaml.DoubleQuotedStyle
+				if strings.Contains(n.Value, "\n") {
+					n.Style = yaml.LiteralStyle
+				}
+			}
+		} else {
+			n.Style = 0
+		}
+	}
+	for _, c := range n.Content {
+		blockStyle(c)
+	}
 }
 
 // Stats summarises the document.
