@@ -3946,6 +3946,14 @@
       "default": "false"
     },
     {
+      "path": "logging.file",
+      "env": "SURFMONKEY_LOGGING_FILE",
+      "flag": "logging.file",
+      "doc": "Append logs to this file instead of standard error. Rotation is left to the platform (logrotate, newsyslog). Used by the Windows service.",
+      "type": "string",
+      "default": ""
+    },
+    {
       "path": "metrics.enabled",
       "env": "SURFMONKEY_METRICS_ENABLED",
       "flag": "metrics.enabled",

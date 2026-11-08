@@ -1154,6 +1154,12 @@
                   "type": "integer"
                 }
               },
+              "X-Surfmonkey-Final-URL": {
+                "description": "Final URL after redirects.",
+                "schema": {
+                  "type": "string"
+                }
+              },
               "X-Surfmonkey-Status": {
                 "description": "HTTP status of the document.",
                 "schema": {
@@ -1168,12 +1174,6 @@
               },
               "X-Surfmonkey-Height": {
                 "description": "Image height.",
-                "schema": {
-                  "type": "string"
-                }
-              },
-              "X-Surfmonkey-Final-URL": {
-                "description": "Final URL after redirects.",
                 "schema": {
                   "type": "string"
                 }
@@ -31958,6 +31958,10 @@
           "addSource": {
             "type": "boolean",
             "description": "Include source file and line in log records."
+          },
+          "file": {
+            "type": "string",
+            "description": "Append logs to this file instead of standard error. Rotation is left to the platform (logrotate, newsyslog). Used by the Windows service."
           }
         },
         "required": [
@@ -31965,7 +31969,8 @@
           "format",
           "requestLogging",
           "browserLogging",
-          "addSource"
+          "addSource",
+          "file"
         ]
       },
       "MetricsConfig": {
@@ -32174,204 +32179,37 @@
           "durationMs"
         ]
       },
-      "StepFindParams": {
+      "StepSetContentParams": {
         "type": "object",
         "properties": {
-          "text": {
+          "html": {
             "type": "string",
-            "description": "Text to search."
-          },
-          "selector": {
-            "type": "string",
-            "description": "Search inside this element."
-          },
-          "caseSensitive": {
-            "type": "boolean",
-            "description": "Case sensitive search."
-          },
-          "limit": {
-            "type": "integer",
-            "description": "Maximum matches returned."
+            "description": "Document HTML."
           }
         },
         "required": [
-          "text"
+          "html"
         ]
       },
-      "StepPermissionsParams": {
+      "StepReloadParams": {
         "type": "object",
         "properties": {
-          "permissions": {
-            "type": "array",
-            "description": "Permissions to grant.",
-            "items": {
-              "type": "string"
-            }
-          }
-        }
-      },
-      "StepBlockUrlsParams": {
-        "type": "object",
-        "properties": {
-          "patterns": {
-            "type": "array",
-            "description": "URL patterns.",
-            "items": {
-              "type": "string"
-            }
-          }
-        }
-      },
-      "StepHideParams": {
-        "type": "object",
-        "properties": {
-          "selectors": {
-            "type": "array",
-            "description": "CSS selectors.",
-            "items": {
-              "type": "string"
-            }
-          }
-        }
-      },
-      "StepScrollToBottomParams": {
-        "type": "object",
-        "properties": {
-          "delayMs": {
-            "type": "integer",
-            "description": "Delay between scroll steps."
-          }
-        }
-      },
-      "StepLinksParams": {
-        "type": "object",
-        "properties": {
-          "unique": {
+          "ignoreCache": {
             "type": "boolean",
-            "description": "Deduplicate by href."
+            "description": "Bypass the cache."
           },
-          "limit": {
-            "type": "integer",
-            "description": "Maximum links."
-          }
-        }
-      },
-      "StepInitScriptParams": {
-        "type": "object",
-        "properties": {
-          "source": {
-            "type": "string",
-            "description": "JavaScript source evaluated in every new document."
-          }
-        },
-        "required": [
-          "source"
-        ]
-      },
-      "StepRemoveParams": {
-        "type": "object",
-        "properties": {
-          "selectors": {
-            "type": "array",
-            "description": "CSS selectors.",
-            "items": {
-              "type": "string"
-            }
-          }
-        }
-      },
-      "StepSetCookiesParams": {
-        "type": "object",
-        "properties": {
-          "cookies": {
-            "type": "array",
-            "description": "Cookies to set.",
-            "items": {
-              "$ref": "#/components/schemas/Cookie"
-            }
-          }
-        }
-      },
-      "StepBackParams": {
-        "type": "object",
-        "properties": {
           "waitUntil": {
             "type": "string",
             "description": "Lifecycle event to wait for."
           }
         }
       },
-      "StepDeleteCookiesParams": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "description": "Cookie name."
-          },
-          "domain": {
-            "type": "string",
-            "description": "Cookie domain."
-          },
-          "path": {
-            "type": "string",
-            "description": "Cookie path."
-          },
-          "url": {
-            "type": "string",
-            "description": "URL to match."
-          }
-        },
-        "required": [
-          "name"
-        ]
-      },
-      "StepForwardParams": {
+      "StepWaitForNavigationParams": {
         "type": "object",
         "properties": {
           "waitUntil": {
             "type": "string",
             "description": "Lifecycle event to wait for."
-          }
-        }
-      },
-      "StepTablesParams": {
-        "type": "object",
-        "properties": {
-          "selector": {
-            "type": "string",
-            "description": "Table selector (default table)."
-          },
-          "limit": {
-            "type": "integer",
-            "description": "Maximum tables."
-          },
-          "maxRows": {
-            "type": "integer",
-            "description": "Maximum rows per table."
-          }
-        }
-      },
-      "StepHeadersParams": {
-        "type": "object",
-        "properties": {
-          "headers": {
-            "type": "object",
-            "description": "Extra headers sent with every request.",
-            "additionalProperties": {
-              "type": "string"
-            }
-          }
-        }
-      },
-      "StepHighlightParams": {
-        "type": "object",
-        "properties": {
-          "selectors": {
-            "type": "array",
-            "description": "CSS selectors.",
-            "items": {
-              "type": "string"
-            }
           }
         }
       },
@@ -32399,7 +32237,116 @@
           "selector"
         ]
       },
-      "StepTextParams": {
+      "StepHideParams": {
+        "type": "object",
+        "properties": {
+          "selectors": {
+            "type": "array",
+            "description": "CSS selectors.",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "StepInjectStyleParams": {
+        "type": "object",
+        "properties": {
+          "css": {
+            "type": "string",
+            "description": "CSS source."
+          },
+          "id": {
+            "type": "string",
+            "description": "Id of the style element."
+          }
+        },
+        "required": [
+          "css"
+        ]
+      },
+      "StepBlurParams": {
+        "type": "object",
+        "properties": {
+          "selector": {
+            "type": "string",
+            "description": "CSS selector of the element."
+          }
+        },
+        "required": [
+          "selector"
+        ]
+      },
+      "StepTablesParams": {
+        "type": "object",
+        "properties": {
+          "selector": {
+            "type": "string",
+            "description": "Table selector (default table)."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum tables."
+          },
+          "maxRows": {
+            "type": "integer",
+            "description": "Maximum rows per table."
+          }
+        }
+      },
+      "StepHarParams": {
+        "type": "object",
+        "properties": {
+          "includeBodies": {
+            "type": "boolean",
+            "description": "Include response bodies."
+          }
+        }
+      },
+      "StepLinksParams": {
+        "type": "object",
+        "properties": {
+          "unique": {
+            "type": "boolean",
+            "description": "Deduplicate by href."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum links."
+          }
+        }
+      },
+      "StepImagesParams": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "description": "Maximum items."
+          }
+        }
+      },
+      "StepBackParams": {
+        "type": "object",
+        "properties": {
+          "waitUntil": {
+            "type": "string",
+            "description": "Lifecycle event to wait for."
+          }
+        }
+      },
+      "StepFocusParams": {
+        "type": "object",
+        "properties": {
+          "selector": {
+            "type": "string",
+            "description": "CSS selector of the element."
+          }
+        },
+        "required": [
+          "selector"
+        ]
+      },
+      "StepContentParams": {
         "type": "object",
         "properties": {
           "selector": {
@@ -32412,58 +32359,32 @@
           }
         }
       },
-      "StepWaitForNavigationParams": {
+      "StepRemoveParams": {
         "type": "object",
         "properties": {
-          "waitUntil": {
-            "type": "string",
-            "description": "Lifecycle event to wait for."
+          "selectors": {
+            "type": "array",
+            "description": "CSS selectors.",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
-      "StepSubmitParams": {
+      "StepHoverParams": {
         "type": "object",
         "properties": {
           "selector": {
             "type": "string",
-            "description": "Element inside the form to submit."
+            "description": "Element to hover."
           },
-          "waitForNavigation": {
-            "type": "boolean",
-            "description": "Wait for the resulting navigation."
+          "x": {
+            "type": "number",
+            "description": "Viewport X when no selector."
           },
-          "waitUntil": {
-            "type": "string",
-            "description": "Lifecycle event for waitForNavigation."
-          }
-        },
-        "required": [
-          "selector"
-        ]
-      },
-      "StepAssertParams": {
-        "type": "object",
-        "properties": {
-          "expression": {
-            "type": "string",
-            "description": "JavaScript expression that must be truthy.",
-            "example": "document.querySelector('#ok') !== null"
-          },
-          "message": {
-            "type": "string",
-            "description": "Failure message."
-          }
-        },
-        "required": [
-          "expression"
-        ]
-      },
-      "StepImagesParams": {
-        "type": "object",
-        "properties": {
-          "limit": {
-            "type": "integer",
-            "description": "Maximum items."
+          "y": {
+            "type": "number",
+            "description": "Viewport Y when no selector."
           }
         }
       },
@@ -32486,123 +32407,6 @@
         "required": [
           "userAgent"
         ]
-      },
-      "StepSetContentParams": {
-        "type": "object",
-        "properties": {
-          "html": {
-            "type": "string",
-            "description": "Document HTML."
-          }
-        },
-        "required": [
-          "html"
-        ]
-      },
-      "StepHarParams": {
-        "type": "object",
-        "properties": {
-          "includeBodies": {
-            "type": "boolean",
-            "description": "Include response bodies."
-          }
-        }
-      },
-      "StepHoverParams": {
-        "type": "object",
-        "properties": {
-          "selector": {
-            "type": "string",
-            "description": "Element to hover."
-          },
-          "x": {
-            "type": "number",
-            "description": "Viewport X when no selector."
-          },
-          "y": {
-            "type": "number",
-            "description": "Viewport Y when no selector."
-          }
-        }
-      },
-      "StepClearParams": {
-        "type": "object",
-        "properties": {
-          "selector": {
-            "type": "string",
-            "description": "CSS selector of the element."
-          }
-        },
-        "required": [
-          "selector"
-        ]
-      },
-      "StepBlurParams": {
-        "type": "object",
-        "properties": {
-          "selector": {
-            "type": "string",
-            "description": "CSS selector of the element."
-          }
-        },
-        "required": [
-          "selector"
-        ]
-      },
-      "StepUncheckParams": {
-        "type": "object",
-        "properties": {
-          "selector": {
-            "type": "string",
-            "description": "Checkbox or radio selector."
-          }
-        },
-        "required": [
-          "selector"
-        ]
-      },
-      "StepSleepParams": {
-        "type": "object",
-        "properties": {
-          "ms": {
-            "type": "integer",
-            "description": "Milliseconds to wait.",
-            "example": 500
-          }
-        },
-        "required": [
-          "ms"
-        ]
-      },
-      "StepContentParams": {
-        "type": "object",
-        "properties": {
-          "selector": {
-            "type": "string",
-            "description": "Limit to this element."
-          },
-          "textContent": {
-            "type": "boolean",
-            "description": "Use textContent instead of innerText (text step)."
-          }
-        }
-      },
-      "StepAccessibilityParams": {
-        "type": "object",
-        "properties": {
-          "depth": {
-            "type": "integer",
-            "description": "Maximum depth."
-          },
-          "interestingOnly": {
-            "type": "boolean",
-            "description": "Skip ignored and anonymous nodes."
-          },
-          "nested": {
-            "type": "boolean",
-            "description": "Return a nested tree instead of a flat list."
-          }
-        }
       },
       "StepStorageParams": {
         "type": "object",
@@ -32646,20 +32450,186 @@
           "op"
         ]
       },
-      "StepInjectStyleParams": {
+      "StepForwardParams": {
         "type": "object",
         "properties": {
-          "css": {
+          "waitUntil": {
             "type": "string",
-            "description": "CSS source."
+            "description": "Lifecycle event to wait for."
+          }
+        }
+      },
+      "StepAccessibilityParams": {
+        "type": "object",
+        "properties": {
+          "depth": {
+            "type": "integer",
+            "description": "Maximum depth."
           },
-          "id": {
+          "interestingOnly": {
+            "type": "boolean",
+            "description": "Skip ignored and anonymous nodes."
+          },
+          "nested": {
+            "type": "boolean",
+            "description": "Return a nested tree instead of a flat list."
+          }
+        }
+      },
+      "StepDeleteCookiesParams": {
+        "type": "object",
+        "properties": {
+          "name": {
             "type": "string",
-            "description": "Id of the style element."
+            "description": "Cookie name."
+          },
+          "domain": {
+            "type": "string",
+            "description": "Cookie domain."
+          },
+          "path": {
+            "type": "string",
+            "description": "Cookie path."
+          },
+          "url": {
+            "type": "string",
+            "description": "URL to match."
           }
         },
         "required": [
-          "css"
+          "name"
+        ]
+      },
+      "StepHeadersParams": {
+        "type": "object",
+        "properties": {
+          "headers": {
+            "type": "object",
+            "description": "Extra headers sent with every request.",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "StepInitScriptParams": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "description": "JavaScript source evaluated in every new document."
+          }
+        },
+        "required": [
+          "source"
+        ]
+      },
+      "StepSubmitParams": {
+        "type": "object",
+        "properties": {
+          "selector": {
+            "type": "string",
+            "description": "Element inside the form to submit."
+          },
+          "waitForNavigation": {
+            "type": "boolean",
+            "description": "Wait for the resulting navigation."
+          },
+          "waitUntil": {
+            "type": "string",
+            "description": "Lifecycle event for waitForNavigation."
+          }
+        },
+        "required": [
+          "selector"
+        ]
+      },
+      "StepPermissionsParams": {
+        "type": "object",
+        "properties": {
+          "permissions": {
+            "type": "array",
+            "description": "Permissions to grant.",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "StepHighlightParams": {
+        "type": "object",
+        "properties": {
+          "selectors": {
+            "type": "array",
+            "description": "CSS selectors.",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "StepClearParams": {
+        "type": "object",
+        "properties": {
+          "selector": {
+            "type": "string",
+            "description": "CSS selector of the element."
+          }
+        },
+        "required": [
+          "selector"
+        ]
+      },
+      "StepTextParams": {
+        "type": "object",
+        "properties": {
+          "selector": {
+            "type": "string",
+            "description": "Limit to this element."
+          },
+          "textContent": {
+            "type": "boolean",
+            "description": "Use textContent instead of innerText (text step)."
+          }
+        }
+      },
+      "StepScrollToBottomParams": {
+        "type": "object",
+        "properties": {
+          "delayMs": {
+            "type": "integer",
+            "description": "Delay between scroll steps."
+          }
+        }
+      },
+      "StepSleepParams": {
+        "type": "object",
+        "properties": {
+          "ms": {
+            "type": "integer",
+            "description": "Milliseconds to wait.",
+            "example": 500
+          }
+        },
+        "required": [
+          "ms"
+        ]
+      },
+      "StepAssertParams": {
+        "type": "object",
+        "properties": {
+          "expression": {
+            "type": "string",
+            "description": "JavaScript expression that must be truthy.",
+            "example": "document.querySelector('#ok') !== null"
+          },
+          "message": {
+            "type": "string",
+            "description": "Failure message."
+          }
+        },
+        "required": [
+          "expression"
         ]
       },
       "StepInterceptParams": {
@@ -32674,30 +32644,65 @@
           }
         }
       },
-      "StepReloadParams": {
-        "type": "object",
-        "properties": {
-          "ignoreCache": {
-            "type": "boolean",
-            "description": "Bypass the cache."
-          },
-          "waitUntil": {
-            "type": "string",
-            "description": "Lifecycle event to wait for."
-          }
-        }
-      },
-      "StepFocusParams": {
+      "StepUncheckParams": {
         "type": "object",
         "properties": {
           "selector": {
             "type": "string",
-            "description": "CSS selector of the element."
+            "description": "Checkbox or radio selector."
           }
         },
         "required": [
           "selector"
         ]
+      },
+      "StepFindParams": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "Text to search."
+          },
+          "selector": {
+            "type": "string",
+            "description": "Search inside this element."
+          },
+          "caseSensitive": {
+            "type": "boolean",
+            "description": "Case sensitive search."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum matches returned."
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "StepSetCookiesParams": {
+        "type": "object",
+        "properties": {
+          "cookies": {
+            "type": "array",
+            "description": "Cookies to set.",
+            "items": {
+              "$ref": "#/components/schemas/Cookie"
+            }
+          }
+        }
+      },
+      "StepBlockUrlsParams": {
+        "type": "object",
+        "properties": {
+          "patterns": {
+            "type": "array",
+            "description": "URL patterns.",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
       }
     },
     "responses": {

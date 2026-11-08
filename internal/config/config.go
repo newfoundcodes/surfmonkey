@@ -251,6 +251,7 @@ type LoggingConfig struct {
 	RequestLogging bool   `yaml:"requestLogging" json:"requestLogging" env:"REQUEST_LOGGING" flag:"request-logging" doc:"Log one line per HTTP request."`
 	BrowserLogging bool   `yaml:"browserLogging" json:"browserLogging" env:"BROWSER_LOGGING" flag:"browser-logging" doc:"Forward Chromium process output to the log."`
 	AddSource      bool   `yaml:"addSource" json:"addSource" env:"ADD_SOURCE" flag:"add-source" doc:"Include source file and line in log records."`
+	File           string `yaml:"file" json:"file" env:"FILE" flag:"file" doc:"Append logs to this file instead of standard error. Rotation is left to the platform (logrotate, newsyslog). Used by the Windows service."`
 }
 
 // MetricsConfig configures Prometheus metrics.

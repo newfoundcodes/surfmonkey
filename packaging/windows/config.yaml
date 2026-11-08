@@ -18,3 +18,5 @@ security:
 logging:
   level: info
   format: text
+  # The Windows service has no console; logs are appended to this file.
+  file: C:\ProgramData\Surfmonkey\logs\surfmonkey.log

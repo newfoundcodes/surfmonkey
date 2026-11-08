@@ -134,6 +134,15 @@ func scanConfigFlag(args []string) string {
 }
 
 func newLogger(cfg config.LoggingConfig, w io.Writer) *slog.Logger {
+	if cfg.File != "" {
+		if err := os.MkdirAll(filepath.Dir(cfg.File), 0o755); err == nil {
+			if f, err := os.OpenFile(cfg.File, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644); err == nil {
+				w = f
+			} else {
+				fmt.Fprintf(w, "cannot open log file %s: %v; logging to stderr\n", cfg.File, err)
+			}
+		}
+	}
 	var level slog.Level
 	switch strings.ToLower(cfg.Level) {
 	case "debug":
