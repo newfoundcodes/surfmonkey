@@ -54,6 +54,10 @@ fuzz:
 	  done; \
 	done
 
+## bench: Run the benchmarks.
+bench:
+	SURFMONKEY_SKIP_BROWSER_TESTS=1 go test -run '^$$' -bench . -benchmem ./internal/openapi/ ./internal/urlpolicy/ ./internal/metrics/ ./internal/imagediff/ ./internal/api/ ./internal/browser/
+
 ## lint: Run gofmt, go vet and golangci-lint.
 lint:
 	@test -z "$$(gofmt -l . | grep -v '^docs/')" || (gofmt -l . && echo "run gofmt" && exit 1)
@@ -124,4 +128,4 @@ docs-dev:
 clean:
 	rm -rf bin dist coverage.txt coverage.html docs/dist docs/.astro
 
-.PHONY: help build install run cross test test-short cover fuzz lint vuln openapi openapi-check deb rpm pkg msi docker docs docs-dev clean
+.PHONY: help build install run cross test test-short cover fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docs docs-dev clean
