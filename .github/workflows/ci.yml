@@ -1,0 +1,151 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["docs/**", "**.md"]
+  pull_request:
+    paths-ignore: ["docs/**", "**.md"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GOTOOLCHAIN: auto
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: gofmt
+        run: test -z "$(gofmt -l . | tee /dev/stderr)"
+      - name: go vet
+        run: go vet ./...
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@v7
+        with:
+          version: latest
+          args: --timeout 10m
+
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Set up Chrome
+        uses: browser-actions/setup-chrome@v1
+        with:
+          chrome-version: stable
+        id: chrome
+      - name: Unit and integration tests (race)
+        if: runner.os != 'Windows'
+        env:
+          SURFMONKEY_BROWSER_PATH: ${{ steps.chrome.outputs.chrome-path }}
+        run: go test -race -count=1 -timeout 20m -coverprofile=coverage.txt -covermode=atomic ./...
+      - name: Unit tests
+        if: runner.os == 'Windows'
+        env:
+          SURFMONKEY_SKIP_BROWSER_TESTS: "1"
+        run: go test -count=1 -timeout 20m ./...
+      - name: Windows integration smoke test
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        env:
+          SURFMONKEY_BROWSER_PATH: ${{ steps.chrome.outputs.chrome-path }}
+        run: go test -count=1 -timeout 20m -run 'TestIntegrationNavigateAndCapture|TestAPIOneShot' ./internal/browser/ ./internal/api/
+      - name: Upload coverage
+        if: runner.os == 'Linux'
+        uses: codecov/codecov-action@v4
+        with:
+          files: coverage.txt
+          fail_ci_if_error: false
+
+  build:
+    name: Build (${{ matrix.goos }}/${{ matrix.goarch }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - { goos: linux, goarch: amd64 }
+          - { goos: linux, goarch: arm64 }
+          - { goos: darwin, goarch: amd64 }
+          - { goos: darwin, goarch: arm64 }
+          - { goos: windows, goarch: amd64 }
+          - { goos: windows, goarch: arm64 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Cross compile
+        run: scripts/build.sh "0.0.0-ci+${GITHUB_SHA::7}" ${{ matrix.goos }}/${{ matrix.goarch }}
+      - name: Vet for target
+        run: GOOS=${{ matrix.goos }} GOARCH=${{ matrix.goarch }} go vet ./...
+
+  openapi:
+    name: OpenAPI freshness
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Check committed document
+        run: make openapi-check
+
+  cli-smoke:
+    name: CLI smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: browser-actions/setup-chrome@v1
+        id: chrome
+      - name: Build
+        run: make build
+      - name: doctor
+        env:
+          SURFMONKEY_BROWSER_PATH: ${{ steps.chrome.outputs.chrome-path }}
+        run: ./bin/surfmonkey doctor --browser.no-sandbox=true
+      - name: config commands
+        run: |
+          ./bin/surfmonkey config init -o /tmp/config.yaml
+          ./bin/surfmonkey config validate --config /tmp/config.yaml
+          ./bin/surfmonkey config env | head -5
+          ./bin/surfmonkey devices iphone | head -5
+          ./bin/surfmonkey openapi | python3 -c 'import json,sys; d=json.load(sys.stdin); print(len(d["paths"]), "paths")'
+      - name: serve and probe
+        env:
+          SURFMONKEY_BROWSER_PATH: ${{ steps.chrome.outputs.chrome-path }}
+          SURFMONKEY_BROWSER_NO_SANDBOX: "true"
+        run: |
+          ./bin/surfmonkey serve --server.port 9876 &
+          for i in $(seq 1 30); do curl -sf localhost:9876/health && break || sleep 1; done
+          ./bin/surfmonkey health
+          curl -sf -o shot.png "localhost:9876/api/v1/screenshot?url=https://example.com&fullPage=true"
+          file shot.png
+          curl -sf -X POST localhost:9876/api/v1/metadata -H 'Content-Type: application/json' -d '{"url":"https://example.com"}' | python3 -m json.tool | head -20
+          kill %1

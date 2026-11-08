@@ -1,0 +1,89 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+  packages: write
+  id-token: write
+
+jobs:
+  version:
+    name: Version from tag
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - id: v
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+  installers:
+    name: Build installers
+    needs: version
+    uses: ./.github/workflows/build.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+
+  release:
+    name: Publish GitHub release
+    needs: [version, installers]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Collect assets
+        run: |
+          mkdir -p release
+          find artifacts -type f \( -name '*.tar.gz' -o -name '*.zip' -o -name '*.deb' -o -name '*.rpm' -o -name '*.msi' -o -name '*.pkg' \) -exec cp {} release/ \;
+          cd release && sha256sum * > SHA256SUMS && cat SHA256SUMS
+      - name: Changelog excerpt
+        id: notes
+        run: |
+          V="${{ needs.version.outputs.version }}"
+          awk -v ver="$V" '
+            /^## / { if (found) exit; if (index($0, "[" ver "]") || index($0, " " ver)) { found=1; next } }
+            found { print }
+          ' CHANGELOG.md > notes.md || true
+          if [ ! -s notes.md ]; then
+            echo "Release v$V. See CHANGELOG.md for details." > notes.md
+          fi
+          {
+            echo ""
+            echo "### Installation"
+            echo ""
+            echo '```sh'
+            echo "# Debian / Ubuntu"
+            echo "sudo dpkg -i surfmonkey_${V}-1_amd64.deb"
+            echo "# Fedora / RHEL"
+            echo "sudo rpm -i surfmonkey-${V}-1.x86_64.rpm"
+            echo "# macOS"
+            echo "sudo installer -pkg Surfmonkey-${V}-macos-universal.pkg -target /"
+            echo "# Windows (PowerShell, elevated)"
+            echo "msiexec /i Surfmonkey-${V}-windows-amd64.msi"
+            echo "# Docker"
+            echo "docker run -p 9876:9876 ghcr.io/${GITHUB_REPOSITORY,,}:${V}"
+            echo '```'
+          } >> notes.md
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Surfmonkey v${{ needs.version.outputs.version }}
+          body_path: notes.md
+          files: release/*
+          draft: false
+          prerelease: ${{ contains(needs.version.outputs.version, '-') }}
+          generate_release_notes: true
+
+  docker:
+    name: Publish container image
+    needs: version
+    uses: ./.github/workflows/docker.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+    secrets: inherit

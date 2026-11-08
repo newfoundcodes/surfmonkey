@@ -1,0 +1,20 @@
+# lychee link checker configuration
+exclude = [
+  "^http://localhost",
+  "^http://127\\.0\\.0\\.1",
+  "^https://newfoundcodes\\.github\\.io/surfmonkey",
+  "^https://github\\.com/newfoundcodes/surfmonkey",
+  "^https://ghcr\\.io",
+  "^https://codecov\\.io/gh/newfoundcodes",
+  "^https://goreportcard\\.com/.*newfoundcodes",
+  "^https://pkg\\.go\\.dev/github\\.com/newfoundcodes",
+  "^https://img\\.shields\\.io",
+  "^https://hooks\\.example\\.com",
+  "^https://example\\.(com|org)",
+  "^https://staging\\.example",
+  "^https://app\\.example",
+]
+exclude_path = ["docs/node_modules", "docs/dist"]
+accept = [200, 201, 202, 203, 204, 206, 301, 302, 307, 308, 403, 429]
+timeout = 20
+max_retries = 2

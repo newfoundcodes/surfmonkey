@@ -1,0 +1,43 @@
+name: OpenAPI
+
+on:
+  push:
+    branches: [main]
+    paths: ["internal/**", "cmd/**", "docs/public/openapi.*", ".github/workflows/openapi.yml"]
+  pull_request:
+    paths: ["internal/**", "cmd/**", "docs/public/openapi.*", ".github/workflows/openapi.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Generate, diff and lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Generate document
+        run: |
+          go run ./cmd/surfmonkey openapi -o /tmp/openapi.json
+          go run ./cmd/surfmonkey openapi --yaml -o /tmp/openapi.yaml
+      - name: Committed document is fresh
+        run: make openapi-check
+      - name: Lint with Redocly
+        run: npx --yes @redocly/cli@latest lint /tmp/openapi.json --format=stylish --skip-rule=no-unused-components --skip-rule=operation-4xx-response
+      - name: Statistics
+        run: npx --yes @redocly/cli@latest stats /tmp/openapi.json
+      - name: Validate with openapi-spec-validator
+        run: |
+          pip install --quiet openapi-spec-validator
+          openapi-spec-validator /tmp/openapi.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openapi
+          path: /tmp/openapi.*

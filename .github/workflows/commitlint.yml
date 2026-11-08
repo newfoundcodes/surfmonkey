@@ -1,0 +1,33 @@
+name: Commit messages
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Conventional one-line commits
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check commit subjects
+        run: |
+          base="${{ github.event.pull_request.base.sha }}"
+          head="${{ github.event.pull_request.head.sha }}"
+          fail=0
+          while IFS= read -r line; do
+            subject="${line#* }"
+            if ! echo "$subject" | grep -Eq '^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert|lint)(\([a-z0-9/_-]+\))?!?: [a-z].+'; then
+              echo "::error::commit subject does not follow conventional commits: $subject"
+              fail=1
+            fi
+            if [ "${#subject}" -gt 100 ]; then
+              echo "::error::commit subject longer than 100 characters: $subject"
+              fail=1
+            fi
+          done < <(git log --format='%H %s' "$base..$head")
+          exit $fail

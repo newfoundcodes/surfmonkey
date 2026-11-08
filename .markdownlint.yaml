@@ -1,0 +1,8 @@
+default: true
+MD013: false # line length
+MD033: false # inline html is used for badges and docs components
+MD041: false # first line heading (frontmatter)
+MD024:
+  siblings_only: true
+MD046: false # code block style (mixed for docs components)
+MD060: false

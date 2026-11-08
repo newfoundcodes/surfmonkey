@@ -1,0 +1,101 @@
+name: Nightly integration
+
+on:
+  schedule:
+    - cron: "7 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GOTOOLCHAIN: auto
+
+jobs:
+  chrome-channels:
+    name: Chrome ${{ matrix.channel }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        channel: [stable, beta, canary]
+        exclude:
+          - os: macos-latest
+            channel: canary
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: browser-actions/setup-chrome@v1
+        id: chrome
+        with:
+          chrome-version: ${{ matrix.channel }}
+      - name: Browser version
+        run: '"${{ steps.chrome.outputs.chrome-path }}" --version' 
+      - name: Integration tests
+        env:
+          SURFMONKEY_BROWSER_PATH: ${{ steps.chrome.outputs.chrome-path }}
+        run: go test -race -count=1 -timeout 25m -run 'TestIntegration|TestAPI' ./internal/browser/ ./internal/api/
+
+  headless-shell:
+    name: chromedp/headless-shell container
+    runs-on: ubuntu-latest
+    container:
+      image: chromedp/headless-shell:latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Integration tests
+        env:
+          SURFMONKEY_BROWSER_PATH: /headless-shell/headless-shell
+        run: go test -count=1 -timeout 25m -run 'TestIntegration|TestAPI' ./internal/browser/ ./internal/api/
+
+  load:
+    name: Concurrency soak
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: browser-actions/setup-chrome@v1
+        id: chrome
+      - name: Build
+        run: make build
+      - name: Serve
+        env:
+          SURFMONKEY_BROWSER_PATH: ${{ steps.chrome.outputs.chrome-path }}
+          SURFMONKEY_BROWSER_NO_SANDBOX: "true"
+          SURFMONKEY_SECURITY_MAX_CONCURRENT_REQUESTS: "6"
+          SURFMONKEY_LOGGING_LEVEL: warn
+        run: |
+          ./bin/surfmonkey serve &
+          for i in $(seq 1 30); do curl -sf localhost:9876/health && break || sleep 1; done
+      - name: Fire 200 concurrent requests
+        run: |
+          python3 - <<'PY'
+          import concurrent.futures, json, time, urllib.request
+          def shot(i):
+              body = json.dumps({"url": "https://example.com", "format": "jpeg", "quality": 50}).encode()
+              req = urllib.request.Request("http://localhost:9876/api/v1/screenshot", data=body, headers={"Content-Type": "application/json"})
+              t = time.time()
+              try:
+                  with urllib.request.urlopen(req, timeout=120) as r:
+                      return r.status, time.time() - t
+              except urllib.error.HTTPError as e:
+                  return e.code, time.time() - t
+          start = time.time()
+          with concurrent.futures.ThreadPoolExecutor(max_workers=20) as ex:
+              results = list(ex.map(shot, range(200)))
+          ok = sum(1 for s, _ in results if s == 200)
+          print(f"{ok}/200 succeeded in {time.time()-start:.1f}s, p95 {sorted(d for _, d in results)[int(0.95*len(results))]:.2f}s")
+          assert ok >= 190, results
+          PY
+      - name: Server stats
+        run: curl -s localhost:9876/api/v1/system/stats | python3 -m json.tool

@@ -1,0 +1,43 @@
+name: Bug report
+description: Something does not work as documented.
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Surfmonkey version
+      description: Output of `surfmonkey version`.
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser
+      description: Output of `GET /api/v1/system/info` → browser.product, or `chromium --version`.
+  - type: textarea
+    id: request
+    attributes:
+      label: Request
+      description: The HTTP request (method, path, body) that misbehaves. Remove secrets.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+      description: Include the problem+json response and relevant log lines.
+    validations:
+      required: true
+  - type: textarea
+    id: config
+    attributes:
+      label: Configuration
+      description: Output of `surfmonkey config show` (secrets are masked).
+      render: yaml

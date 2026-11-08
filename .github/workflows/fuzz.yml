@@ -1,0 +1,80 @@
+name: Fuzz
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  pull_request:
+    paths: ["internal/**", "go.mod", ".github/workflows/fuzz.yml"]
+  workflow_dispatch:
+    inputs:
+      fuzztime:
+        description: Time per fuzz target (Go duration)
+        default: "2m"
+        required: false
+
+permissions:
+  contents: read
+
+env:
+  GOTOOLCHAIN: auto
+
+jobs:
+  discover:
+    name: Discover fuzz targets
+    runs-on: ubuntu-latest
+    outputs:
+      targets: ${{ steps.list.outputs.targets }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - id: list
+        run: |
+          targets="[]"
+          for pkg in $(go list ./...); do
+            for fn in $(go test -list 'Fuzz.*' "$pkg" 2>/dev/null | grep '^Fuzz' || true); do
+              targets=$(echo "$targets" | jq -c --arg p "$pkg" --arg f "$fn" '. + [{pkg: $p, fn: $f}]')
+            done
+          done
+          echo "targets=$targets" >> "$GITHUB_OUTPUT"
+          echo "$targets" | jq .
+
+  fuzz:
+    name: ${{ matrix.target.fn }}
+    needs: discover
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        target: ${{ fromJson(needs.discover.outputs.targets) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Restore corpus cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/go-build/fuzz
+          key: fuzz-${{ matrix.target.fn }}-${{ github.run_id }}
+          restore-keys: fuzz-${{ matrix.target.fn }}-
+      - name: Fuzz
+        env:
+          SURFMONKEY_SKIP_BROWSER_TESTS: "1"
+        run: |
+          duration="${{ inputs.fuzztime }}"
+          if [ -z "$duration" ]; then
+            if [ "${{ github.event_name }}" = "pull_request" ]; then duration=30s; else duration=5m; fi
+          fi
+          go test "${{ matrix.target.pkg }}" -run '^$' -fuzz "^${{ matrix.target.fn }}$" -fuzztime "$duration"
+      - name: Upload crashers
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crashers-${{ matrix.target.fn }}
+          path: "**/testdata/fuzz/**"
+          if-no-files-found: ignore

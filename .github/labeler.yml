@@ -1,0 +1,30 @@
+area/api:
+  - changed-files:
+      - any-glob-to-any-file: ["internal/api/**"]
+area/browser:
+  - changed-files:
+      - any-glob-to-any-file: ["internal/browser/**", "internal/devices/**"]
+area/config:
+  - changed-files:
+      - any-glob-to-any-file: ["internal/config/**"]
+area/openapi:
+  - changed-files:
+      - any-glob-to-any-file: ["internal/openapi/**", "docs/public/openapi.*"]
+area/cli:
+  - changed-files:
+      - any-glob-to-any-file: ["cmd/**"]
+area/docs:
+  - changed-files:
+      - any-glob-to-any-file: ["docs/**", "**/*.md"]
+area/packaging:
+  - changed-files:
+      - any-glob-to-any-file: ["packaging/**", "Dockerfile", "docker-compose.yml", "scripts/**"]
+area/ci:
+  - changed-files:
+      - any-glob-to-any-file: [".github/**"]
+area/tests:
+  - changed-files:
+      - any-glob-to-any-file: ["**/*_test.go"]
+dependencies:
+  - changed-files:
+      - any-glob-to-any-file: ["go.mod", "go.sum", "docs/package.json", "docs/package-lock.json"]

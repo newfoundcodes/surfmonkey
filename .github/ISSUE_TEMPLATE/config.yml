@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/newfoundcodes/surfmonkey/security/advisories/new
+    about: Report security issues privately through GitHub security advisories.
+  - name: Documentation
+    url: https://newfoundcodes.github.io/surfmonkey
+    about: Guides, configuration reference and the API reference.
