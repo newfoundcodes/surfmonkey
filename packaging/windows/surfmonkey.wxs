@@ -28,6 +28,7 @@
       <ComponentRef Id="ConfigFile" />
       <ComponentRef Id="DataFolder" />
       <ComponentRef Id="LogsFolderComponent" />
+      <ComponentRef Id="StartService" />
       <ComponentRef Id="Docs" />
     </Feature>
 
@@ -59,6 +60,15 @@
                                 ResetPeriodInDays="1" />
           </ServiceInstall>
           <ServiceControl Id="SurfmonkeyServiceControl" Name="Surfmonkey" Stop="both" Remove="uninstall" Wait="yes" />
+        </Component>
+        <!--
+          Start the service again after an upgrade, or on first install when
+          STARTSERVICE=1 is passed to msiexec (the configuration must then
+          already point at a working browser).
+        -->
+        <Component Id="StartService" Guid="d4e5f6a7-b8c9-4d0e-1f2a-3b4c5d6e7f80" Bitness="always64" Condition="WIX_UPGRADE_DETECTED OR STARTSERVICE=&quot;1&quot;">
+          <RegistryValue Root="HKLM" Key="Software\Surfmonkey" Name="StartService" Type="integer" Value="1" KeyPath="yes" />
+          <ServiceControl Id="StartSurfmonkeyService" Name="Surfmonkey" Start="install" Wait="no" />
         </Component>
         <Component Id="PathEnvironment" Guid="9d1e2f30-4a5b-4c6d-8e7f-a0b1c2d3e4f5" Bitness="always64">
           <RegistryValue Root="HKLM" Key="Software\Surfmonkey" Name="InstallFolder" Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
