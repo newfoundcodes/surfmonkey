@@ -56,6 +56,11 @@ func (s *Server) withPage(c *Ctx, req *RenderRequest, fn func(rc *renderContext)
 				return err
 			}
 		}
+		if req.HTML != "" && req.BaseURL != "" {
+			if err := s.policy.Check(c.R.Context(), req.BaseURL); err != nil {
+				return err
+			}
+		}
 	} else if req.PageID == "" {
 		return BadRequest("url or html is required")
 	}

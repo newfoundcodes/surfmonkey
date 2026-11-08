@@ -238,20 +238,9 @@ func (p *Page) handlePaused(e *fetch.EventRequestPaused) {
 	}
 	isMainDoc := e.ResourceType == network.ResourceTypeDocument && e.FrameID == p.frameID
 
-	// URL policy on documents (covers redirects and frames).
-	p.intercept.mu.Lock()
-	policy := p.intercept.policy
-	p.intercept.mu.Unlock()
-	if policy && e.ResourceType == network.ResourceTypeDocument {
-		if err := p.engine.policy.Check(ctx, e.Request.URL); err != nil {
-			p.engine.log.Warn("navigation blocked by url policy", "page", p.ID, "url", e.Request.URL, "error", err)
-			p.markIntercepted(e.NetworkID, "policy")
-			_, _ = call(ctx, p, fetch.FailRequest, fetch.FailRequestParams{RequestID: e.RequestID, ErrorReason: network.ErrorReasonBlockedByClient})
-			return
-		}
-	}
-
-	// One-shot HTML fulfilment for the main document.
+	// One-shot HTML fulfilment for the main document. The request is answered
+	// locally and never reaches the network, so it is served before the URL
+	// policy runs; the base URL itself was validated when the navigation started.
 	if isMainDoc {
 		p.intercept.mu.Lock()
 		f := p.intercept.fulfill
@@ -270,6 +259,24 @@ func (p *Page) handlePaused(e *fetch.EventRequestPaused) {
 			}
 			return
 		}
+		p.intercept.mu.Unlock()
+	}
+
+	// URL policy on documents (covers redirects and frames).
+	p.intercept.mu.Lock()
+	policy := p.intercept.policy
+	p.intercept.mu.Unlock()
+	if policy && e.ResourceType == network.ResourceTypeDocument {
+		if err := p.engine.policy.Check(ctx, e.Request.URL); err != nil {
+			p.engine.log.Warn("navigation blocked by url policy", "page", p.ID, "url", e.Request.URL, "error", err)
+			p.markIntercepted(e.NetworkID, "policy")
+			_, _ = call(ctx, p, fetch.FailRequest, fetch.FailRequestParams{RequestID: e.RequestID, ErrorReason: network.ErrorReasonBlockedByClient})
+			return
+		}
+	}
+
+	if isMainDoc {
+		p.intercept.mu.Lock()
 		o := p.intercept.override
 		if o != nil && !o.used && (o.url == "" || sameURL(o.url, e.Request.URL)) {
 			o.used = true

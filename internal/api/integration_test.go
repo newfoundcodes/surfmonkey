@@ -151,6 +151,19 @@ func TestAPIOneShot(t *testing.T) {
 	if out["content"] != "Hello" {
 		t.Fatalf("text: %v", out["content"])
 	}
+	// Raw HTML without a base URL is served locally and must pass the URL policy.
+	out = h.json("POST", "/api/v1/text", map[string]any{"html": "<h1>Inline</h1><p>document</p>"}, 200)
+	if !strings.Contains(out["content"].(string), "Inline") {
+		t.Fatalf("html render: %v", out["content"])
+	}
+	out = h.json("POST", "/api/v1/text", map[string]any{"html": "<h1>Based</h1>", "baseUrl": h.site}, 200)
+	if !strings.Contains(out["content"].(string), "Based") {
+		t.Fatalf("html render with base: %v", out["content"])
+	}
+	out = h.json("POST", "/api/v1/text", map[string]any{"html": "<h1>x</h1>", "baseUrl": "http://169.254.169.254/"}, 403)
+	if out["code"] != "url_denied" {
+		t.Fatalf("private baseUrl should be denied: %v", out)
+	}
 	out = h.json("POST", "/api/v1/metadata", map[string]any{"url": h.site}, 200)
 	if out["data"].(map[string]any)["title"] != "API Test" {
 		t.Fatalf("metadata %v", out["data"])
