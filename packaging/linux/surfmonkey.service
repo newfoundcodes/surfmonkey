@@ -1,0 +1,42 @@
+[Unit]
+Description=Surfmonkey - headless Chromium as an HTTP API
+Documentation=https://newfoundcodes.github.io/surfmonkey
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=surfmonkey
+Group=surfmonkey
+EnvironmentFile=-/etc/default/surfmonkey
+Environment=SURFMONKEY_CONFIG=/etc/surfmonkey/config.yaml
+Environment=HOME=/var/lib/surfmonkey
+Environment=XDG_CONFIG_HOME=/var/lib/surfmonkey/.config
+Environment=XDG_CACHE_HOME=/var/lib/surfmonkey/.cache
+WorkingDirectory=/var/lib/surfmonkey
+ExecStart=/usr/bin/surfmonkey serve
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=3s
+TimeoutStopSec=30s
+KillMode=mixed
+LimitNOFILE=65536
+
+# Hardening. Chromium needs user namespaces for its sandbox; keep
+# RestrictNamespaces off unless browser.noSandbox is enabled.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/surfmonkey /tmp
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+SystemCallArchitectures=native
+MemoryDenyWriteExecute=false
+
+[Install]
+WantedBy=multi-user.target

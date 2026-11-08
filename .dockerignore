@@ -1,0 +1,10 @@
+.git
+.github
+docs/node_modules
+docs/dist
+docs/.astro
+dist
+bin
+*.md
+!README.md
+packaging

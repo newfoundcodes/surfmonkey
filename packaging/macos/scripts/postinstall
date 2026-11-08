@@ -1,0 +1,18 @@
+#!/bin/sh
+set -e
+mkdir -p /usr/local/var/surfmonkey/downloads /usr/local/var/log /usr/local/etc/surfmonkey
+if [ ! -f /usr/local/etc/surfmonkey/config.yaml ]; then
+  cp /usr/local/etc/surfmonkey/config.yaml.default /usr/local/etc/surfmonkey/config.yaml
+fi
+chmod 755 /usr/local/bin/surfmonkey
+chown root:wheel /Library/LaunchDaemons/io.github.newfoundcodes.surfmonkey.plist
+chmod 644 /Library/LaunchDaemons/io.github.newfoundcodes.surfmonkey.plist
+# (Re)load the daemon when the browser is available; otherwise leave it for the user.
+if [ -d "/Applications/Google Chrome.app" ] || [ -d "/Applications/Chromium.app" ] || [ -d "/Applications/Brave Browser.app" ] || [ -d "/Applications/Microsoft Edge.app" ]; then
+  launchctl bootout system/io.github.newfoundcodes.surfmonkey >/dev/null 2>&1 || true
+  launchctl bootstrap system /Library/LaunchDaemons/io.github.newfoundcodes.surfmonkey.plist >/dev/null 2>&1 || true
+else
+  echo "surfmonkey: no Chromium based browser found in /Applications. Install Google Chrome or Chromium, then run:" >&2
+  echo "  sudo launchctl bootstrap system /Library/LaunchDaemons/io.github.newfoundcodes.surfmonkey.plist" >&2
+fi
+exit 0

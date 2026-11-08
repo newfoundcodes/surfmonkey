@@ -1,0 +1,5 @@
+# Environment overrides for the surfmonkey systemd service.
+# Any SURFMONKEY_* variable is honoured, for example:
+# SURFMONKEY_SERVER_HOST=0.0.0.0
+# SURFMONKEY_SECURITY_API_KEYS=replace-with-a-long-random-key
+# SURFMONKEY_BROWSER_PATH=/usr/bin/google-chrome-stable

@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
+	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -38,6 +40,7 @@ Usage:
   surfmonkey config env             List environment variables and flags
   surfmonkey devices [query]        List device presets
   surfmonkey doctor                 Check the environment (browser, config)
+  surfmonkey health [--url URL]     Probe a running server (exit code 0 when healthy)
   surfmonkey shot <url> [-o file]   Take a screenshot without starting the server
   surfmonkey pdf <url> [-o file]    Print a page to PDF without starting the server
   surfmonkey help                   Show this help
@@ -77,6 +80,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return cmdDevices(args, stdout)
 	case "doctor", "check":
 		return cmdDoctor(args, stdout, stderr)
+	case "health", "healthcheck":
+		return cmdHealth(args, stdout, stderr)
 	case "shot", "screenshot":
 		return cmdCapture(args, stdout, stderr, false)
 	case "pdf":
@@ -450,6 +455,46 @@ func cmdDoctor(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	fmt.Fprintln(stdout, "all checks passed")
+	return 0
+}
+
+// cmdHealth probes the health endpoint of a running server.
+func cmdHealth(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("health", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	var rawURL string
+	var timeout time.Duration
+	fs.StringVar(&rawURL, "url", "", "health endpoint URL (defaults to the configured server address)")
+	fs.DurationVar(&timeout, "timeout", 5*time.Second, "request timeout")
+	cfg, _, err := loadConfig(fs, args)
+	if err != nil {
+		fmt.Fprintf(stderr, "configuration error: %v\n", err)
+		return 2
+	}
+	if rawURL == "" {
+		host := cfg.Server.Host
+		if host == "0.0.0.0" || host == "::" || host == "" {
+			host = "127.0.0.1"
+		}
+		scheme := "http"
+		if cfg.Server.TLS.Enabled {
+			scheme = "https"
+		}
+		rawURL = fmt.Sprintf("%s://%s/health", scheme, net.JoinHostPort(host, fmt.Sprint(cfg.Server.Port)))
+	}
+	client := &http.Client{Timeout: timeout}
+	resp, err := client.Get(rawURL)
+	if err != nil {
+		fmt.Fprintf(stderr, "unhealthy: %v\n", err)
+		return 1
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<16))
+	if resp.StatusCode != http.StatusOK {
+		fmt.Fprintf(stderr, "unhealthy: HTTP %d %s\n", resp.StatusCode, strings.TrimSpace(string(body)))
+		return 1
+	}
+	fmt.Fprintf(stdout, "healthy: %s\n", strings.TrimSpace(string(body)))
 	return 0
 }
 

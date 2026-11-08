@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  WiX Toolset v4/v5 authoring for the Surfmonkey Windows installer.
+  Build with: wix build -arch x64 -d Version=1.2.3 -d BinDir=dist\surfmonkey-windows-amd64 -d ConfigDir=packaging\windows -o Surfmonkey.msi packaging\windows\surfmonkey.wxs
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Surfmonkey"
+           Manufacturer="Nathanne Isip"
+           Version="$(var.Version)"
+           UpgradeCode="3c1f0d64-8f0e-4a2b-9f0f-5a6b7c8d9e01"
+           Language="1033"
+           Scope="perMachine"
+           InstallerVersion="500"
+           Compressed="yes">
+
+    <SummaryInformation Description="Surfmonkey - headless Chromium as an HTTP API" Manufacturer="Nathanne Isip" />
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of Surfmonkey is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Property Id="ARPURLINFOABOUT" Value="https://newfoundcodes.github.io/surfmonkey" />
+    <Property Id="ARPHELPLINK" Value="https://newfoundcodes.github.io/surfmonkey" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPCOMMENTS" Value="Drive headless Chromium over HTTP." />
+
+    <Feature Id="Main" Title="Surfmonkey" Level="1" Description="Server binary, Windows service and default configuration.">
+      <ComponentRef Id="MainExecutable" />
+      <ComponentRef Id="PathEnvironment" />
+      <ComponentRef Id="ConfigFile" />
+      <ComponentRef Id="DataFolder" />
+      <ComponentRef Id="Docs" />
+    </Feature>
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="Surfmonkey">
+        <Component Id="MainExecutable" Guid="7b0a8f5e-2b1c-4d3e-8f4a-1b2c3d4e5f60" Bitness="always64">
+          <File Id="SurfmonkeyExe" Name="surfmonkey.exe" Source="$(var.BinDir)\surfmonkey.exe" KeyPath="yes" />
+          <!--
+            The service is registered for automatic start but is not started by
+            the installer, so installation succeeds even when no Chromium based
+            browser is installed yet. Start it with: sc start Surfmonkey
+          -->
+          <ServiceInstall Id="SurfmonkeyService"
+                          Name="Surfmonkey"
+                          DisplayName="Surfmonkey"
+                          Description="Headless Chromium as an HTTP API."
+                          Type="ownProcess"
+                          Start="auto"
+                          ErrorControl="normal"
+                          Account="LocalSystem"
+                          Arguments="serve --config &quot;[CommonAppDataFolder]Surfmonkey\config.yaml&quot;"
+                          Vital="yes">
+            <ServiceConfig DelayedAutoStart="yes" OnInstall="yes" OnReinstall="yes" />
+            <util:ServiceConfig xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util"
+                                FirstFailureActionType="restart"
+                                SecondFailureActionType="restart"
+                                ThirdFailureActionType="restart"
+                                RestartServiceDelayInSeconds="5"
+                                ResetPeriodInDays="1" />
+          </ServiceInstall>
+          <ServiceControl Id="SurfmonkeyServiceControl" Name="Surfmonkey" Stop="both" Remove="uninstall" Wait="yes" />
+        </Component>
+        <Component Id="PathEnvironment" Guid="9d1e2f30-4a5b-4c6d-8e7f-a0b1c2d3e4f5" Bitness="always64">
+          <RegistryValue Root="HKLM" Key="Software\Surfmonkey" Name="InstallFolder" Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
+          <Environment Id="PathEntry" Name="PATH" Value="[INSTALLFOLDER]" Permanent="no" Part="last" Action="set" System="yes" />
+        </Component>
+        <Component Id="Docs" Guid="5e6f7a8b-9c0d-4e1f-a2b3-c4d5e6f7a8b9" Bitness="always64">
+          <File Id="LicenseTxt" Name="LICENSE.txt" Source="$(var.ConfigDir)\..\..\LICENSE" KeyPath="yes" />
+          <File Id="ReadmeMd" Name="README.md" Source="$(var.ConfigDir)\..\..\README.md" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="CommonAppDataFolder">
+      <Directory Id="ConfigFolder" Name="Surfmonkey">
+        <Component Id="ConfigFile" Guid="a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d" NeverOverwrite="yes" Permanent="yes" Bitness="always64">
+          <File Id="ConfigYaml" Name="config.yaml" Source="$(var.ConfigDir)\config.yaml" KeyPath="yes" />
+        </Component>
+        <Directory Id="DownloadsFolder" Name="downloads">
+          <Component Id="DataFolder" Guid="b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e" Bitness="always64">
+            <CreateFolder />
+            <RegistryValue Root="HKLM" Key="Software\Surfmonkey" Name="DataFolder" Type="string" Value="[DownloadsFolder]" KeyPath="yes" />
+          </Component>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+  </Package>
+</Wix>

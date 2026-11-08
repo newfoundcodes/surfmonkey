@@ -1,0 +1,52 @@
+.TH SURFMONKEY 1 "2026" "surfmonkey" "User Commands"
+.SH NAME
+surfmonkey \- headless Chromium as an HTTP API
+.SH SYNOPSIS
+.B surfmonkey
+[\fIserve\fR] [\fB--config\fR \fIFILE\fR] [\fB--\fIsection\fR.\fIkey\fR \fIVALUE\fR]...
+.br
+.B surfmonkey
+\fIcommand\fR [\fIoptions\fR]
+.SH DESCRIPTION
+Surfmonkey runs a Chromium browser pool and exposes screenshots, PDF rendering,
+content extraction, device emulation, stateful sessions and automation as a
+REST API documented by an OpenAPI 3.1 document at \fI/openapi.json\fR.
+.SH COMMANDS
+.TP
+.B serve
+Start the HTTP server (default).
+.TP
+.B version
+Print build information.
+.TP
+.B openapi [-o FILE] [--yaml]
+Print the OpenAPI document.
+.TP
+.B config init|show|validate|env
+Manage the configuration.
+.TP
+.B devices [QUERY]
+List device presets.
+.TP
+.B doctor
+Check the environment.
+.TP
+.B health [--url URL]
+Probe a running server.
+.TP
+.B shot URL [-o FILE]
+Take a screenshot without starting the server.
+.TP
+.B pdf URL [-o FILE]
+Print a page to PDF without starting the server.
+.SH FILES
+.TP
+.I /etc/surfmonkey/config.yaml
+Configuration file.
+.TP
+.I /etc/default/surfmonkey
+Environment overrides for the systemd service.
+.SH ENVIRONMENT
+Every setting can be provided as \fBSURFMONKEY_\fISECTION\fB_\fIKEY\fR.
+.SH SEE ALSO
+https://newfoundcodes.github.io/surfmonkey

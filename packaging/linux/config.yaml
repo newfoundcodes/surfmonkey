@@ -1,0 +1,20 @@
+# Surfmonkey configuration (installed by the package, never overwritten on upgrade).
+# Run `surfmonkey config env` to list every setting, or `surfmonkey config init`
+# to print a fully commented configuration.
+server:
+  host: 127.0.0.1
+  port: 9876
+browser:
+  headless: true
+  disableGpu: true
+  # Set an explicit path when auto-detection picks the wrong browser.
+  # path: /usr/bin/chromium
+  downloadDir: /var/lib/surfmonkey/downloads
+security:
+  # Add API keys before exposing the server beyond localhost.
+  apiKeys: []
+  urlPolicy:
+    blockPrivateNetworks: true
+logging:
+  level: info
+  format: text

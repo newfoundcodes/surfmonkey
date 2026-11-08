@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+  <title>Surfmonkey</title>
+  <organization>io.github.newfoundcodes</organization>
+  <domains enable_localSystem="true"/>
+  <options customize="never" require-scripts="true" rootVolumeOnly="true" hostArchitectures="@ARCHS@"/>
+  <welcome file="welcome.html" mime-type="text/html"/>
+  <license file="license.txt" mime-type="text/plain"/>
+  <conclusion file="conclusion.html" mime-type="text/html"/>
+  <choices-outline>
+    <line choice="default">
+      <line choice="io.github.newfoundcodes.surfmonkey"/>
+    </line>
+  </choices-outline>
+  <choice id="default"/>
+  <choice id="io.github.newfoundcodes.surfmonkey" visible="false">
+    <pkg-ref id="io.github.newfoundcodes.surfmonkey"/>
+  </choice>
+  <pkg-ref id="io.github.newfoundcodes.surfmonkey" version="@VERSION@" onConclusion="none">surfmonkey-component.pkg</pkg-ref>
+</installer-gui-script>

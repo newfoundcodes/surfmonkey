@@ -1,0 +1,20 @@
+# Surfmonkey configuration for Windows (C:\ProgramData\Surfmonkey\config.yaml).
+# The Surfmonkey service reads this file; restart the service after editing:
+#   sc stop Surfmonkey && sc start Surfmonkey
+server:
+  host: 127.0.0.1
+  port: 9876
+browser:
+  headless: true
+  disableGpu: true
+  # Auto-detection finds Google Chrome, Chromium and Microsoft Edge. Set an
+  # explicit path otherwise:
+  # path: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
+  downloadDir: "C:\\ProgramData\\Surfmonkey\\downloads"
+security:
+  apiKeys: []
+  urlPolicy:
+    blockPrivateNetworks: true
+logging:
+  level: info
+  format: text

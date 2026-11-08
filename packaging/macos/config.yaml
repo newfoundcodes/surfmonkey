@@ -1,0 +1,18 @@
+# Surfmonkey configuration for macOS (/usr/local/etc/surfmonkey/config.yaml).
+# Restart the daemon after editing:
+#   sudo launchctl kickstart -k system/io.github.newfoundcodes.surfmonkey
+server:
+  host: 127.0.0.1
+  port: 9876
+browser:
+  headless: true
+  # Auto-detection finds Google Chrome, Chromium, Brave and Edge in /Applications.
+  # path: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+  downloadDir: /usr/local/var/surfmonkey/downloads
+security:
+  apiKeys: []
+  urlPolicy:
+    blockPrivateNetworks: true
+logging:
+  level: info
+  format: text

@@ -1,0 +1,124 @@
+# Surfmonkey build automation. Run `make help` for the available targets.
+SHELL := /bin/bash
+MODULE := github.com/newfoundcodes/surfmonkey
+BINARY := surfmonkey
+VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null | sed 's/^v//' || echo 0.0.0-dev)
+COMMIT  ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
+DATE    ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
+LDFLAGS := -s -w -X $(MODULE)/internal/version.Version=$(VERSION) -X $(MODULE)/internal/version.Commit=$(COMMIT) -X $(MODULE)/internal/version.Date=$(DATE) -X $(MODULE)/internal/version.BuiltBy=make
+GOFLAGS ?= -trimpath
+FUZZTIME ?= 30s
+DIST := dist
+
+.DEFAULT_GOAL := help
+
+## help: Show this help.
+help:
+	@grep -E '^## ' $(MAKEFILE_LIST) | sed -e 's/^## //' -e 's/: /\t/' | column -t -s $$'\t'
+
+## build: Build the binary for the current platform into bin/.
+build:
+	CGO_ENABLED=0 go build $(GOFLAGS) -ldflags "$(LDFLAGS)" -o bin/$(BINARY) ./cmd/$(BINARY)
+
+## install: Install the binary into GOPATH/bin.
+install:
+	CGO_ENABLED=0 go install $(GOFLAGS) -ldflags "$(LDFLAGS)" ./cmd/$(BINARY)
+
+## run: Build and start the server with a developer friendly configuration.
+run: build
+	SURFMONKEY_LOGGING_LEVEL=debug SURFMONKEY_SECURITY_URL_POLICY_ALLOW_LOCALHOST=true ./bin/$(BINARY) serve
+
+## cross: Cross-compile every supported platform into dist/.
+cross:
+	BUILT_BY=make scripts/build.sh $(VERSION)
+
+## test: Run unit and integration tests (integration tests skip without a browser).
+test:
+	go test -race -count=1 -timeout 15m ./...
+
+## test-short: Run the fast tests only.
+test-short:
+	SURFMONKEY_SKIP_BROWSER_TESTS=1 go test -count=1 -short ./...
+
+## cover: Run tests with coverage and write coverage.html.
+cover:
+	go test -race -count=1 -timeout 15m -coverprofile=coverage.txt -covermode=atomic ./...
+	go tool cover -html=coverage.txt -o coverage.html
+
+## fuzz: Run every fuzz target for FUZZTIME (default 30s) each.
+fuzz:
+	@set -e; for pkg in $$(go list ./...); do \
+	  for fn in $$(go test -list 'Fuzz.*' $$pkg 2>/dev/null | grep '^Fuzz'); do \
+	    echo "==> $$pkg $$fn"; \
+	    go test $$pkg -run '^$$' -fuzz "^$$fn$$" -fuzztime $(FUZZTIME); \
+	  done; \
+	done
+
+## lint: Run gofmt, go vet and golangci-lint.
+lint:
+	@test -z "$$(gofmt -l . | grep -v '^docs/')" || (gofmt -l . && echo "run gofmt" && exit 1)
+	go vet ./...
+	@command -v golangci-lint >/dev/null && golangci-lint run ./... || echo "golangci-lint not installed; skipping"
+
+## vuln: Run govulncheck.
+vuln:
+	go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+## openapi: Regenerate docs/public/openapi.json and openapi.yaml.
+openapi:
+	go run ./cmd/$(BINARY) openapi -o docs/public/openapi.json
+	go run ./cmd/$(BINARY) openapi --yaml -o docs/public/openapi.yaml
+
+## openapi-check: Fail when the committed OpenAPI document is stale.
+openapi-check:
+	@go run ./cmd/$(BINARY) openapi > /tmp/openapi.json
+	@diff -q /tmp/openapi.json docs/public/openapi.json >/dev/null || (echo "docs/public/openapi.json is stale; run make openapi" && exit 1)
+	@echo "openapi document is up to date"
+
+## deb: Build the Debian package for ARCH (default amd64) with nfpm.
+deb: ARCH ?= amd64
+deb:
+	scripts/build.sh $(VERSION) linux/$(ARCH)
+	@command -v nfpm >/dev/null || go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest
+	mkdir -p $(DIST)
+	sed -e 's/$${VERSION}/$(VERSION)/g' -e 's/$${ARCH}/$(ARCH)/g' -e 's/$${RELEASE}/1/g' packaging/nfpm.yaml > $(DIST)/nfpm-$(ARCH).yaml
+	nfpm package --config $(DIST)/nfpm-$(ARCH).yaml --packager deb --target $(DIST)/
+
+## rpm: Build the RPM package for ARCH (default amd64) with nfpm.
+rpm: ARCH ?= amd64
+rpm:
+	scripts/build.sh $(VERSION) linux/$(ARCH)
+	@command -v nfpm >/dev/null || go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest
+	mkdir -p $(DIST)
+	sed -e 's/$${VERSION}/$(VERSION)/g' -e 's/$${ARCH}/$(ARCH)/g' -e 's/$${RELEASE}/1/g' packaging/nfpm.yaml > $(DIST)/nfpm-$(ARCH).yaml
+	nfpm package --config $(DIST)/nfpm-$(ARCH).yaml --packager rpm --target $(DIST)/
+
+## pkg: Build the macOS installer (run on macOS) for ARCH (amd64, arm64 or universal).
+pkg: ARCH ?= universal
+pkg:
+	scripts/build.sh $(VERSION) darwin/amd64 darwin/arm64
+	@if [ "$(ARCH)" = "universal" ]; then mkdir -p $(DIST)/surfmonkey-darwin-universal && lipo -create -output $(DIST)/surfmonkey-darwin-universal/surfmonkey $(DIST)/surfmonkey-darwin-amd64/surfmonkey $(DIST)/surfmonkey-darwin-arm64/surfmonkey; fi
+	packaging/macos/build-pkg.sh $(VERSION) $(ARCH) $(DIST)/surfmonkey-darwin-$(ARCH)/surfmonkey $(DIST)/Surfmonkey-$(VERSION)-macos-$(ARCH).pkg
+
+## msi: Build the Windows installer (run on Windows with PowerShell).
+msi:
+	scripts/build.sh $(VERSION) windows/amd64
+	pwsh -File packaging/windows/build-msi.ps1 -Version $(VERSION) -Arch x64 -BinDir $(DIST)/surfmonkey-windows-amd64 -Output $(DIST)/Surfmonkey-$(VERSION)-windows-amd64.msi
+
+## docker: Build the container image.
+docker:
+	docker build --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) --build-arg DATE=$(DATE) -t ghcr.io/newfoundcodes/surfmonkey:$(VERSION) -t ghcr.io/newfoundcodes/surfmonkey:latest .
+
+## docs: Build the documentation site.
+docs:
+	cd docs && npm ci && npm run build
+
+## docs-dev: Start the documentation site in development mode.
+docs-dev:
+	cd docs && npm install && npm run dev
+
+## clean: Remove build artefacts.
+clean:
+	rm -rf bin dist coverage.txt coverage.html docs/dist docs/.astro
+
+.PHONY: help build install run cross test test-short cover fuzz lint vuln openapi openapi-check deb rpm pkg msi docker docs docs-dev clean
