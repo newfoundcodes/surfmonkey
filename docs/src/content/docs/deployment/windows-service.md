@@ -1,0 +1,78 @@
+---
+title: Windows service
+description: Installing the MSI, configuring and controlling the Surfmonkey service, logs, firewall, browser detection and unattended installation.
+sidebar:
+  order: 5
+keywords: [windows, msi, service, wix, event log, firewall]
+---
+
+## Install
+
+Double-click the installer or run it silently from an elevated PowerShell:
+
+```powershell
+msiexec /i Surfmonkey-1.0.0-windows-amd64.msi /qn /l*v surfmonkey-install.log
+# unattended, with a pre-provisioned configuration: also start the service
+msiexec /i Surfmonkey-1.0.0-windows-amd64.msi /qn STARTSERVICE=1
+```
+
+The installer:
+
+- copies `surfmonkey.exe`, `LICENSE.txt` and `README.md` to `C:\Program Files\Surfmonkey` and adds the folder to the system `PATH`;
+- registers the **Surfmonkey** Windows service (automatic, delayed start; restarted 5 seconds after a failure, up to three times a day) running `surfmonkey serve --config "C:\ProgramData\Surfmonkey\config.yaml"`;
+- creates `C:\ProgramData\Surfmonkey\config.yaml` (never overwritten on upgrade), `…\downloads` and `…\logs`;
+- leaves the service **stopped** on first install so you can edit the configuration first. Pass `STARTSERVICE=1` to start it immediately in unattended installations where the configuration is provisioned beforehand.
+
+An `arm64` installer is published for Windows on ARM.
+
+## Configure and start
+
+```powershell
+notepad C:\ProgramData\Surfmonkey\config.yaml
+surfmonkey config validate --config C:\ProgramData\Surfmonkey\config.yaml
+surfmonkey doctor --config C:\ProgramData\Surfmonkey\config.yaml
+Start-Service Surfmonkey
+Get-Service Surfmonkey
+Invoke-RestMethod http://127.0.0.1:9876/health
+```
+
+The packaged configuration binds to `127.0.0.1:9876`, sets `browser.downloadDir` to `C:\ProgramData\Surfmonkey\downloads` and `logging.file` to `C:\ProgramData\Surfmonkey\logs\surfmonkey.log`. Environment variables for the service can be set system-wide (`[Environment]::SetEnvironmentVariable("SURFMONKEY_SECURITY_API_KEYS", "…", "Machine")`) followed by a service restart.
+
+## Service control
+
+```powershell
+Stop-Service Surfmonkey
+Restart-Service Surfmonkey
+sc.exe qc Surfmonkey            # configuration
+sc.exe qfailure Surfmonkey      # recovery actions
+```
+
+The binary detects when it is started by the Service Control Manager and reports start/stop/shutdown states correctly, so `Stop-Service` triggers the same graceful shutdown as `SIGTERM` on Linux.
+
+## Browser
+
+Google Chrome, Microsoft Edge (preinstalled on Windows 10/11 and Server 2022), Chromium and Brave are auto-detected in `Program Files`, `Program Files (x86)` and `LocalAppData`. The service runs as `LocalSystem` by default, whose profile differs from your user's: per-user Chrome installs under *your* `LocalAppData` are not visible to it. Install the browser machine-wide or set `browser.path`.
+
+To run the service under a dedicated account: `sc.exe config Surfmonkey obj= ".\svc-surfmonkey" password= "…"` and grant that account modify rights on `C:\ProgramData\Surfmonkey`.
+
+## Logs
+
+Logs are appended to `C:\ProgramData\Surfmonkey\logs\surfmonkey.log` (`logging.file`). There is no built-in rotation; schedule a task that stops the service, rotates the file and starts it again, or ship the file with your log agent. Set `logging.format: json` for structured ingestion.
+
+## Firewall
+
+The installer does not open ports. If other machines must reach the API, bind to `0.0.0.0`, set API keys and add a rule:
+
+```powershell
+New-NetFirewallRule -DisplayName "Surfmonkey API" -Direction Inbound -Protocol TCP -LocalPort 9876 -Action Allow
+```
+
+## Upgrade and uninstall
+
+Run the newer MSI; it upgrades in place, keeps the configuration, stops the service for the file swap and starts it again. Uninstall from *Apps & features* or:
+
+```powershell
+msiexec /x Surfmonkey-1.0.0-windows-amd64.msi /qn
+```
+
+Configuration and data under `C:\ProgramData\Surfmonkey` are kept; delete the folder to remove them.

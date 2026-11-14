@@ -1,0 +1,120 @@
+---
+title: Linux with systemd
+description: Installing the .deb or .rpm, configuring the service, hardening notes, logs, upgrades and running multiple instances on one host.
+sidebar:
+  order: 2
+keywords: [linux, systemd, deb, rpm, service, journald, hardening]
+---
+
+## Install
+
+```sh title="Debian / Ubuntu"
+sudo apt install ./surfmonkey_1.0.0-1_amd64.deb
+```
+
+```sh title="Fedora / RHEL / Rocky / Alma"
+sudo dnf install ./surfmonkey-1.0.0-1.x86_64.rpm chromium
+```
+
+The package creates the `surfmonkey` system user and group, `/var/lib/surfmonkey` (home, downloads, cache), installs `/etc/surfmonkey/config.yaml` (kept on upgrade), `/etc/default/surfmonkey`, the systemd unit, a man page (`man surfmonkey`) and enables the service without starting it.
+
+## Configure and start
+
+```sh
+sudoedit /etc/surfmonkey/config.yaml       # host, keys, pool size …
+sudoedit /etc/default/surfmonkey           # SURFMONKEY_* variables, e.g. keys
+sudo surfmonkey config validate --config /etc/surfmonkey/config.yaml
+sudo -u surfmonkey surfmonkey doctor --config /etc/surfmonkey/config.yaml
+sudo systemctl start surfmonkey
+sudo systemctl status surfmonkey
+curl -s http://127.0.0.1:9876/health | jq .status
+```
+
+`doctor` as the service user proves the browser launches with the service's permissions and sandbox — the most common start-up problem.
+
+## The unit
+
+```ini title="/lib/systemd/system/surfmonkey.service (excerpt)"
+[Service]
+User=surfmonkey
+Group=surfmonkey
+EnvironmentFile=-/etc/default/surfmonkey
+Environment=SURFMONKEY_CONFIG=/etc/surfmonkey/config.yaml
+WorkingDirectory=/var/lib/surfmonkey
+ExecStart=/usr/bin/surfmonkey serve
+Restart=on-failure
+RestartSec=3s
+TimeoutStopSec=30s
+KillMode=mixed
+LimitNOFILE=65536
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/surfmonkey /tmp
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+SystemCallArchitectures=native
+```
+
+- `KillMode=mixed` sends `SIGTERM` to Surfmonkey first (graceful shutdown) and `SIGKILL` to leftover Chromium processes after `TimeoutStopSec`; keep `TimeoutStopSec` above `server.shutdownTimeout`.
+- `RestrictNamespaces` is intentionally **not** set: Chromium's sandbox needs user namespaces. If your kernel disables unprivileged user namespaces (`sysctl kernel.unprivileged_userns_clone=0`, some hardened distributions), set `browser.noSandbox: true` and accept the trade-off or enable the sysctl.
+- `MemoryDenyWriteExecute` is off because V8 needs writable executable memory.
+- Override settings with a drop-in rather than editing the unit:
+
+```sh
+sudo systemctl edit surfmonkey
+```
+
+```ini
+[Service]
+MemoryMax=6G
+CPUQuota=400%
+Environment=SURFMONKEY_BROWSER_POOL_SIZE=2
+```
+
+## Logs
+
+```sh
+journalctl -u surfmonkey -f
+journalctl -u surfmonkey --since "1 hour ago" -o json | jq 'select(.MESSAGE|contains("status=5"))'
+```
+
+Switch to `logging.format: json` for structured fields in journald/Loki. `logging.file` is unnecessary under systemd.
+
+## Browser
+
+The service user needs a browser it can execute. The package recommends `chromium`; Google Chrome works too (`browser.path: /usr/bin/google-chrome-stable` or `SURFMONKEY_BROWSER_PATH` in `/etc/default/surfmonkey`). Fonts matter for rendering fidelity: install `fonts-liberation`, `fonts-noto-core`, `fonts-noto-cjk` and `fonts-noto-color-emoji` (Debian names) on servers that render arbitrary sites.
+
+Snap-packaged Chromium on Ubuntu confines the browser and may fail to start under a system service; prefer the `.deb` from Google or a distribution that ships a native Chromium.
+
+## Upgrades
+
+```sh
+sudo apt install ./surfmonkey_1.1.0-1_amd64.deb     # or dnf upgrade ./surfmonkey-1.1.0-1.x86_64.rpm
+```
+
+The post-install script restarts a running service. The configuration file is marked `noreplace`; new defaults are documented in the [changelog](/project/changelog/) and the [configuration reference](/reference/configuration/).
+
+## Several instances on one host
+
+Copy the unit as a template to run isolated instances (different ports, keys and pools), for example one per tenant:
+
+```sh
+sudo cp /lib/systemd/system/surfmonkey.service /etc/systemd/system/surfmonkey@.service
+sudo sed -i 's|SURFMONKEY_CONFIG=/etc/surfmonkey/config.yaml|SURFMONKEY_CONFIG=/etc/surfmonkey/%i.yaml|' /etc/systemd/system/surfmonkey@.service
+sudo systemctl enable --now surfmonkey@tenant-a surfmonkey@tenant-b
+```
+
+Each instance needs its own `server.port` and ideally its own `browser.downloadDir` under `/var/lib/surfmonkey`.
+
+## Uninstall
+
+```sh
+sudo apt remove surfmonkey            # keeps /etc/surfmonkey and /var/lib/surfmonkey
+sudo apt purge surfmonkey             # removes configuration too
+```

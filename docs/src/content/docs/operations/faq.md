@@ -1,0 +1,71 @@
+---
+title: FAQ
+description: Short answers to common questions about Surfmonkey's scope, behaviour, limits and comparison with other tools.
+sidebar:
+  order: 4
+keywords: [faq, questions, comparison, puppeteer, playwright, browserless]
+---
+
+## Is Surfmonkey a replacement for Puppeteer or Playwright?
+
+For many tasks, yes: rendering, capturing, scraping, emulation and scripted flows are covered by HTTP calls from any language. Puppeteer and Playwright remain better when you need to write intricate, highly dynamic automation in JavaScript/Python with full access to every browser API in-process. Surfmonkey's raw CDP endpoint closes much of the gap for one-off needs.
+
+## Which browsers work?
+
+Any Chromium based browser that speaks DevTools Protocol 1.3: Chromium, Google Chrome (stable/beta/dev/canary), Brave, Microsoft Edge, Thorium, Vivaldi and `chromedp/headless-shell`. Firefox and WebKit are not supported.
+
+## Does it run on ARM?
+
+Yes: Linux arm64 (`.deb`/`.rpm`, container image), Apple Silicon (`.pkg`) and Windows on ARM (`.msi`).
+
+## Can I render pages that need a login?
+
+Yes — pass `cookies`, `headers` (bearer tokens) or `credentials` (HTTP auth) on a one-shot request, run a login flow with `actions`/`automate`, or keep a session logged in and reuse it with `sessionId`.
+
+## Can it render localhost or internal URLs?
+
+By default no (SSRF protection). Set `security.urlPolicy.allowLocalhost: true` for local development, or add internal hosts to `allowedHosts` with `blockPrivateNetworks: false` on an isolated deployment — read the [security model](/concepts/security-model/) first.
+
+## Why does my request return 502 `navigation_failed`?
+
+The browser could not load the page: DNS, TLS, connection refused, or a redirect/frame blocked by the URL policy (`net::ERR_BLOCKED_BY_CLIENT`). The `details` contain Chromium's error text. 4xx/5xx responses from the site are *not* failures unless `failOnHttpError: true`.
+
+## How do I get a screenshot and the HTML in one request?
+
+`POST /api/v1/render` with `include: ["screenshot","html"]` loads the page once and returns both.
+
+## Are results cached?
+
+No. Every request renders fresh (Chromium's HTTP cache may serve assets within a process unless `disableCache: true`). Put a cache in front if your use case allows it.
+
+## Is there persistence across restarts?
+
+No. Sessions, jobs and results are in memory by design; see [Resilience](/concepts/resilience/#what-is-not-persisted).
+
+## How many requests per second can it do?
+
+It depends on the pages. Simple pages: tens per second on a 4-core host; heavy sites: a few per second. See [Performance tuning](/operations/performance-tuning/) for a measuring method.
+
+## Can I run it on a machine without a display?
+
+Yes, it is headless by default. On Linux no X server or Xvfb is needed.
+
+## Does it support HTTP/2, WebSockets, service workers, WebGL?
+
+Whatever Chromium supports works inside pages: HTTP/2 and HTTP/3, WebSockets, service workers, WebGL via software rendering (`disableGpu`). The API itself is HTTP/1.1 (and HTTP/2 when TLS is enabled on the server).
+
+## How are client-supplied scripts sandboxed?
+
+They run inside the page like any page script — no server access. `security.disableEvaluate` turns them off entirely.
+
+## Can I generate a client library?
+
+Yes, from `/openapi.json`; see [OpenAPI document](/api/openapi/).
+
+## How do I report a bug or a security issue?
+
+Bugs: GitHub issues with the template. Security: privately, see the [security policy](/project/security/).
+
+## What does the name mean?
+
+A monkey that surfs. It was free, it was short, and it makes the logs friendlier.

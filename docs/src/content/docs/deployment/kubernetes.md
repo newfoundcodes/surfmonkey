@@ -1,0 +1,162 @@
+---
+title: Kubernetes
+description: A production-grade Deployment with probes, resources, security context, configuration, secrets, a Service, horizontal autoscaling and notes on sessions and node sizing.
+sidebar:
+  order: 4
+keywords: [kubernetes, deployment, helm, probes, hpa, security context]
+---
+
+Surfmonkey fits Kubernetes well: stateless pods, readiness that reflects browser health, horizontal scaling by CPU or custom metrics. The manifests below are a complete starting point.
+
+## Manifests
+
+```yaml title="surfmonkey.yaml"
+apiVersion: v1
+kind: Namespace
+metadata: { name: surfmonkey }
+---
+apiVersion: v1
+kind: Secret
+metadata: { name: surfmonkey-keys, namespace: surfmonkey }
+type: Opaque
+stringData:
+  api-keys: "REPLACE_WITH_RANDOM_KEY"
+  admin-keys: "REPLACE_WITH_RANDOM_ADMIN_KEY"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: surfmonkey-config, namespace: surfmonkey }
+data:
+  config.yaml: |
+    server: { host: 0.0.0.0, port: 9876, requestTimeout: 90s, trustedProxies: ["10.0.0.0/8"] }
+    browser:
+      poolSize: 1
+      recycleAfterPages: 500
+      args: ["--disable-dev-shm-usage"]
+    sessions: { max: 24, defaultTtl: 5m }
+    security:
+      maxConcurrentRequests: 6
+      queueTimeout: 20s
+      disableRawCdp: true
+      rateLimit: { enabled: true, requestsPerSecond: 20, burst: 40, perApiKey: true }
+    logging: { format: json }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: surfmonkey, namespace: surfmonkey, labels: { app: surfmonkey } }
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: surfmonkey } }
+  strategy: { rollingUpdate: { maxUnavailable: 0, maxSurge: 1 } }
+  template:
+    metadata:
+      labels: { app: surfmonkey }
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9876"
+        prometheus.io/path: "/metrics"
+    spec:
+      terminationGracePeriodSeconds: 40
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: { type: Unconfined }   # allows Chromium's own sandbox (user namespaces)
+      containers:
+        - name: surfmonkey
+          image: ghcr.io/newfoundcodes/surfmonkey:1.0.0
+          ports: [{ name: http, containerPort: 9876 }]
+          env:
+            - name: SURFMONKEY_SECURITY_API_KEYS
+              valueFrom: { secretKeyRef: { name: surfmonkey-keys, key: api-keys } }
+            - name: SURFMONKEY_SECURITY_ADMIN_KEYS
+              valueFrom: { secretKeyRef: { name: surfmonkey-keys, key: admin-keys } }
+            - name: SURFMONKEY_SERVER_PUBLIC_URL
+              value: https://render.example.com
+          volumeMounts:
+            - { name: config, mountPath: /etc/surfmonkey, readOnly: true }
+            - { name: shm, mountPath: /dev/shm }
+            - { name: state, mountPath: /var/lib/surfmonkey }
+            - { name: tmp, mountPath: /tmp }
+          resources:
+            requests: { cpu: "1", memory: 1.5Gi }
+            limits: { cpu: "3", memory: 3Gi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          startupProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 5
+            failureThreshold: 24
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            httpGet: { path: /livez, port: http }
+            periodSeconds: 20
+            failureThreshold: 3
+          lifecycle:
+            preStop:
+              exec: { command: ["sh", "-c", "sleep 5"] }   # let the endpoint controller drain
+      volumes:
+        - name: config
+          configMap: { name: surfmonkey-config }
+        - name: shm
+          emptyDir: { medium: Memory, sizeLimit: 1Gi }
+        - name: state
+          emptyDir: { sizeLimit: 2Gi }
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata: { name: surfmonkey, namespace: surfmonkey }
+spec:
+  selector: { app: surfmonkey }
+  ports: [{ name: http, port: 80, targetPort: http }]
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: surfmonkey, namespace: surfmonkey }
+spec:
+  minAvailable: 1
+  selector: { matchLabels: { app: surfmonkey } }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: { name: surfmonkey, namespace: surfmonkey }
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: surfmonkey }
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: 65 } }
+```
+
+```sh
+kubectl apply -f surfmonkey.yaml
+kubectl -n surfmonkey rollout status deploy/surfmonkey
+kubectl -n surfmonkey port-forward svc/surfmonkey 9876:80 &
+curl -s localhost:9876/health | jq .
+```
+
+## Notes
+
+- **Probes.** `/livez` only checks the process; `/readyz` requires a healthy browser. Using `/readyz` for liveness would restart pods during a browser relaunch for no reason.
+- **Shared memory.** The `/dev/shm` `emptyDir` with `medium: Memory` replaces `--shm-size`; keep `--disable-dev-shm-usage` as a belt-and-braces measure.
+- **Sandbox.** `seccompProfile: Unconfined` lets Chromium create user namespaces for its own sandbox. If cluster policy forbids it, set `SURFMONKEY_BROWSER_NO_SANDBOX=true` instead and rely on the pod security boundary.
+- **Read-only root.** The image needs writable `/tmp` and `/var/lib/surfmonkey`; both are provided as `emptyDir`s.
+- **Graceful termination.** `terminationGracePeriodSeconds` must exceed `server.shutdownTimeout` (20 s) plus the preStop sleep.
+- **Sessions and scaling.** Sessions live in one pod. Route session traffic consistently (cookie or header based affinity on your ingress using the session id in the path) or keep sessions out of autoscaled deployments; one-shot requests balance freely. See [Scaling](/deployment/scaling/).
+- **Ingress timeouts.** Set the ingress read/send timeouts above `limits.maxOperationTimeout`; disable response buffering for `/api/v1/sessions/*/pages/*/events` (SSE). Example annotations for ingress-nginx: `nginx.ingress.kubernetes.io/proxy-read-timeout: "330"`, `proxy-send-timeout: "330"`, `proxy-buffering: "off"`.
+- **Metrics.** Scrape `/metrics` with the annotations above or a `ServiceMonitor`. Useful HPA custom metrics: `surfmonkey_browser_slots_in_use` or the slot wait histogram, which react before CPU does.
+- **Network policy.** Egress from the pods is where SSRF would land; restrict it to the internet (deny cluster CIDRs and the metadata endpoint `169.254.169.254/32`) in addition to the URL policy.
+- **Node sizing.** Prefer fewer, larger pods per node (memory bandwidth and `/dev/shm`) over many tiny ones; one pod with `poolSize: 2` and 10 slots usually beats five pods with 2 slots each.
+
+## Helm
+
+There is no official chart yet; the manifests above translate directly into a chart (`values.yaml` for image, resources, slots, keys). Contributions welcome.

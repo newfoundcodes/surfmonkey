@@ -1,0 +1,153 @@
+---
+title: Configuration overview
+description: Where configuration comes from, how the layers combine, file discovery, environment variable and flag naming, value syntax, validation and the config CLI.
+sidebar:
+  order: 1
+keywords: [configuration, yaml, environment variables, flags, precedence, validation]
+---
+
+Surfmonkey runs with sensible defaults and no configuration file. Everything can be changed through a file, environment variables or command line flags, and every setting is documented in the [configuration reference](/reference/configuration/) — generated from the same struct tags the binary uses.
+
+## Layers and precedence
+
+```mermaid
+flowchart LR
+    D["Built-in defaults<br/>config.Default()"] --> F["File<br/>--config / SURFMONKEY_CONFIG / discovered"]
+    F --> E["Environment<br/>SURFMONKEY_SECTION_KEY"]
+    E --> C["Flags<br/>--section.key"]
+    C --> V["Validate()"]
+    V --> R["Effective configuration<br/>surfmonkey config show"]
+```
+
+Later layers override earlier ones **per setting**, so a file can set the browser path while an environment variable adds API keys and a flag changes the port.
+
+## The configuration file
+
+YAML or JSON; the extension decides the parser. Sections and keys use camelCase, exactly as in the reference:
+
+```yaml title="surfmonkey.yaml"
+server:
+  host: 0.0.0.0
+  port: 9876
+  publicUrl: https://render.example.com
+  requestTimeout: 90s
+browser:
+  path: /usr/bin/chromium
+  poolSize: 2
+  recycleAfterPages: 500
+  defaultViewport: { width: 1366, height: 768, deviceScaleFactor: 1 }
+  blockedUrls: ["*://*.doubleclick.net/*"]
+sessions:
+  max: 64
+  defaultTtl: 5m
+security:
+  apiKeys: ["${SURFMONKEY_KEY_A}", "${SURFMONKEY_KEY_B}"]
+  adminKeys: ["${SURFMONKEY_ADMIN_KEY}"]
+  maxConcurrentRequests: 12
+  urlPolicy:
+    blockPrivateNetworks: true
+    deniedHosts: ["*.corp.example.com"]
+  rateLimit: { enabled: true, requestsPerSecond: 50, burst: 100, perApiKey: true }
+limits:
+  maxOperationTimeout: 3m
+jobs:
+  workers: 4
+  allowedCallbacks: ["hooks.example.com", "*.internal.example.com"]
+logging: { level: info, format: json }
+metrics: { enabled: true, path: /metrics }
+```
+
+Unknown keys are rejected so typos surface immediately. `${VAR}` expansion is **not** performed by the file loader; put secrets in the environment instead (see below) or in a file with restricted permissions.
+
+### Discovery
+
+With no `--config` flag and no `SURFMONKEY_CONFIG` variable, the server looks for the first existing file among:
+
+1. `./surfmonkey.yaml`, `./surfmonkey.yml`, `./surfmonkey.json`
+2. `$XDG_CONFIG_HOME/surfmonkey/config.yaml`
+3. `~/.config/surfmonkey/config.yaml`, `~/.surfmonkey.yaml`
+4. `/etc/surfmonkey/config.yaml`, `/etc/surfmonkey/config.yml`, `/etc/surfmonkey/config.json`
+
+The packages install their defaults at `/etc/surfmonkey/config.yaml` (Linux), `/usr/local/etc/surfmonkey/config.yaml` (macOS, passed with `--config` by the launch daemon) and `C:\ProgramData\Surfmonkey\config.yaml` (Windows, passed by the service). The start-up log prints which file was used.
+
+`surfmonkey config init` writes a fully commented file with every default:
+
+```sh
+surfmonkey config init -o surfmonkey.yaml
+```
+
+## Environment variables
+
+Every setting maps to `SURFMONKEY_` + the path in upper snake case:
+
+| Path | Variable |
+| --- | --- |
+| `server.port` | `SURFMONKEY_SERVER_PORT` |
+| `browser.defaultViewport.width` | `SURFMONKEY_BROWSER_DEFAULT_VIEWPORT_WIDTH` |
+| `security.urlPolicy.blockPrivateNetworks` | `SURFMONKEY_SECURITY_URL_POLICY_BLOCK_PRIVATE_NETWORKS` |
+| `security.apiKeys` | `SURFMONKEY_SECURITY_API_KEYS` |
+
+Plus `SURFMONKEY_CONFIG` for the file path. Lists are comma (or semicolon/newline) separated; an empty value clears the list.
+
+```sh
+export SURFMONKEY_SERVER_HOST=0.0.0.0
+export SURFMONKEY_SECURITY_API_KEYS="$(openssl rand -hex 24),$(openssl rand -hex 24)"
+export SURFMONKEY_BROWSER_NO_SANDBOX=true
+surfmonkey serve
+```
+
+## Flags
+
+Every setting is also a flag: `--` + the path with kebab-case segments. Flags are accepted by every command that loads configuration (`serve`, `doctor`, `openapi`, `shot`, `pdf`, `config show|validate`).
+
+```sh
+surfmonkey serve --server.port 8080 --browser.pool-size 2 --security.api-keys key1,key2 --logging.format json
+surfmonkey shot https://example.com --security.url-policy.allow-localhost=true
+```
+
+Boolean flags accept `--flag` or `--flag=false`. `surfmonkey config env` prints the complete table of flags and variables.
+
+## Value syntax
+
+| Type | Accepted values |
+| --- | --- |
+| duration | Go syntax `30s`, `2m`, `1h30m`, `250ms`; a bare number is milliseconds; JSON files may use numbers (milliseconds) |
+| bool | `true`/`false`, `1`/`0`, `yes`/`no`, `on`/`off` |
+| int, float | Decimal numbers |
+| list | YAML/JSON arrays; comma, semicolon or newline separated strings in env and flags |
+| string | As is; quote in YAML when it contains `:` or `#` |
+
+## Validation
+
+Configuration is validated after all layers are applied, and the server refuses to start on errors. Rules include port range, non-empty host, positive timeouts and sizes, `poolSize` between 1 and 64, TTL ordering (`defaultTtl ≤ maxTtl`), TLS cert and key present together, trusted proxies as IPs or CIDRs, API keys at least 8 characters, non-empty allowed schemes, and rate limit values positive when enabled. Check without starting:
+
+```sh
+surfmonkey config validate --config /etc/surfmonkey/config.yaml
+```
+
+## Inspecting the effective configuration
+
+```sh
+surfmonkey config show                # merged result, secrets masked
+curl -H "X-API-Key: $ADMIN" localhost:9876/api/v1/admin/config   # same, from a running server
+```
+
+API keys, admin keys and proxy credentials are redacted in both.
+
+## Reloading
+
+Configuration is read at start-up. Changing it requires a restart (`systemctl restart surfmonkey`, `sc stop/start`, `launchctl kickstart -k`, or a rolling restart of containers). In-flight requests get `server.shutdownTimeout` to finish; see [Resilience](/concepts/resilience/#graceful-shutdown).
+
+## Sections
+
+| Section | Covers | Page |
+| --- | --- | --- |
+| `server` | Listener, timeouts, body limit, proxies, TLS, CORS, public URL | [Server](/configuration/server/) |
+| `browser` | Executable, flags, pool, profile, proxy, defaults for new pages | [Browser](/configuration/browser/) |
+| `sessions` | Session and page caps, TTLs, buffers, event subscribers | [Sessions](/configuration/sessions/) |
+| `security` | Keys, admin, feature switches, concurrency, URL policy, rate limits | [Security](/configuration/security/) |
+| `limits` | Sizes, counts, durations enforced per request | [Limits](/configuration/limits/) |
+| `jobs` | Job queue, workers, retention, webhooks | [Jobs](/configuration/jobs/) |
+| `logging`, `metrics`, `docs` | Logs, Prometheus, OpenAPI/docs serving | [Logging, metrics and docs](/configuration/logging-metrics-docs/) |
+
+Each page explains the trade-offs; the [complete reference](/reference/configuration/) lists defaults and descriptions, and [Examples](/configuration/examples/) has ready-made files for common deployments.

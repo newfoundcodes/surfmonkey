@@ -1,0 +1,92 @@
+---
+title: Security model
+description: What Surfmonkey protects against and how — the URL policy against server-side request forgery, authentication, isolation between callers, resource limits, hardened defaults and the parts you must deploy correctly.
+sidebar:
+  order: 8
+keywords: [security, ssrf, url policy, isolation, threat model, hardening, private networks]
+---
+
+A browser automation server is an attractive target: it fetches arbitrary URLs from inside your network, executes JavaScript and keeps credentials in cookies. Surfmonkey's design assumes **callers are authenticated but not necessarily trusted** and that **pages are hostile**.
+
+## Threat model
+
+| Threat | Mitigation |
+| --- | --- |
+| A caller makes the browser reach internal services (cloud metadata, admin panels, databases with HTTP interfaces) | URL policy on every navigation, redirect hop and frame; private, loopback, link-local, CGNAT, multicast, reserved and NAT64-mapped ranges blocked by default; webhook targets checked the same way |
+| A caller reads another caller's data | Every request and session runs in its own browser context; ids are random; downloads are per session; one-shot contexts are disposed |
+| A page attacks the server | Chromium's sandbox stays on unless disabled; pages never see the DevTools connection; helper scripts are self-contained; results are data |
+| Resource exhaustion | Browser slots, session/page caps, body/script/HTML limits, timeouts with maxima, ring buffers, bounded queue, rate limiting, DNS cache bounds |
+| Abuse of powerful features | Admin keys for operational endpoints, switches to disable JavaScript evaluation and raw protocol access, denylist of destructive CDP methods |
+| Credential leakage | Keys compared in constant time, redacted in config output and logs; URLs with embedded credentials rejected (use `credentials`) |
+| Clickjacking / sniffing of API responses in browsers | `X-Frame-Options: DENY`, `nosniff`, restrictive CSP, `no-store` on every response |
+
+Out of scope: a compromised host, a malicious administrator, and vulnerabilities in Chromium itself (keep it updated — Surfmonkey uses whatever browser is installed).
+
+## URL policy
+
+`internal/urlpolicy` evaluates every URL a request wants to load, in this order:
+
+1. **Length** ≤ `maxUrlLength` (8192).
+2. **Scheme** in `allowedSchemes` (`http`, `https`). `about:blank` is always fine; `data:` and `file:` need `allowDataUrls`/`allowFileUrls`; `javascript:`, `chrome:`, `devtools:`, `view-source:`, `blob:`, `ws(s):`, `ftp:` are refused unless explicitly allowed.
+3. **Host present**, trailing dot stripped, lower-cased; **no credentials** in the URL.
+4. **`deniedHosts`** globs (`*.internal`, `admin.*`, exact names) — a match denies.
+5. **`allowedHosts`** globs when configured — no match denies.
+6. **Private network blocking** when `blockPrivateNetworks` is on: `localhost` names are denied unless `allowLocalhost`; otherwise the host is **resolved** (A and AAAA) and every address is classified. Any address that is loopback, unspecified, link-local, private (RFC 1918, fc00::/7), multicast, interface-local, shared address space (100.64/10), IETF protocol (192.0.0/24), benchmarking (198.18/15), `0.0.0.0/8`, reserved (240/4), documentation (2001:db8::/32), or a NAT64 (64:ff9b::/96) mapping of such an address denies the URL. Unresolvable hosts are denied too.
+
+Resolution results are cached for 30 seconds (at most 4096 hosts) to keep latency low; the policy is re-evaluated **by the browser-side interception on the actual document request**, so DNS rebinding between the check and the fetch is covered by the redirect/frame check seeing the same host again, and a rebinding to a private address at the TCP level is mitigated by Chromium's own private network access rules. For hard isolation, run the server in a network segment that cannot reach internal services at all.
+
+Where the policy runs:
+
+- in the API layer, on `url`, `baseUrl`, session proxies (loosely — proxies often live on private networks) and job callback URLs (`jobs.allowedCallbacks` overrides);
+- in the engine, on every `Document` request paused by interception: main frame, iframes, each redirect hop;
+- `CheckCallback` for webhooks before delivery.
+
+Denials are `403 url_denied` with the reason in `detail` (`host resolves to link-local address 169.254.169.254`). Sub-resource requests (images, scripts, XHR) are not policy-checked; see [Interception](/concepts/interception/#the-decision-pipeline).
+
+## Isolation
+
+- **Browser contexts** separate cookies, storage, cache, permissions and service workers. Surfmonkey never reuses a context across callers; even sessions that opt into a shared `sessionId` do so explicitly.
+- **Processes**: with `browser.poolSize > 1`, sessions spread over processes, limiting the blast radius of a crash. Contexts within one process still share the renderer sandbox boundaries Chromium provides.
+- **Downloads** are stored under a per-session directory with `0750` permissions and deleted with the session; files are only served to callers who can address the session.
+- **Uploads** are written to temporary files with `0600` permissions and removed after the operation.
+- **Profiles**: the user data directory is temporary by default and removed on shutdown.
+
+## Authentication and authorisation
+
+See [Authentication](/api/authentication/). In short: API keys for everything under `/api/v1`, admin keys for `/api/v1/admin`, loopback-only admin access when no keys exist, constant-time comparison, optional rate limiting per key or IP.
+
+## Resource limits
+
+Every limit is configurable and reported by `GET /api/v1/limits`:
+
+| Category | Settings |
+| --- | --- |
+| Concurrency | `security.maxConcurrentRequests`, `security.queueTimeout`, `jobs.workers`, `limits.maxConcurrentBatchOps` |
+| Time | `server.requestTimeout`, `limits.maxOperationTimeout`, `limits.maxWaitTimeout`, `limits.maxTracingDuration`, `limits.maxRecordingDuration`, `server.readTimeout`, `server.idleTimeout` |
+| Size | `server.maxBodyBytes`, `limits.maxScriptLength`, `limits.maxHtmlLength`, `limits.maxResponseBodyBytes`, `limits.maxDownloadBytes`, `limits.maxUploadBytes`, `jobs.maxResultBytes`, `limits.maxImageDiffPixels` |
+| Count | `sessions.max`, `sessions.maxPagesPerSession`, `browser.maxPagesPerBrowser`, `limits.maxBatchSize`, `limits.maxActionsPerRequest`, `limits.maxInterceptRules`, `limits.maxCookies`, `limits.maxHeaders`, `jobs.queueSize`, `sessions.maxEventSubscribers`, buffer sizes |
+| Geometry | `limits.maxViewportWidth`, `limits.maxViewportHeight`, `limits.maxDeviceScaleFactor` |
+
+## Dangerous features and their switches
+
+| Feature | Risk | Switch |
+| --- | --- | --- |
+| `evaluate`, `assert`, `waitForFunction`, `function` waits, `injectScripts`, init scripts | Arbitrary JavaScript in the page (not on the server) — can read anything the page can, including private pages reachable with the caller's cookies | `security.disableEvaluate` |
+| Raw CDP (`…/cdp`) | Full protocol access to the page/browser; a denylist blocks methods that break isolation, but the surface is large | `security.disableRawCdp` |
+| Admin API | Configuration dump (redacted), session listing, restarts | `security.disableAdminApi`, admin keys |
+| `file:` / `data:` URLs | Reading local files through the browser | `security.urlPolicy.allowFileUrls`, `allowDataUrls` (off) |
+| `allowLocalhost`, `blockPrivateNetworks: false` | SSRF into your network | Keep defaults; use `allowedHosts` for allow-lists |
+| `browser.noSandbox` | Renderer exploits reach the host user | Run as an unprivileged user with user namespaces instead (the container image does) |
+| `ignoreHttpsErrors` / `browser.ignoreCertificateErrors` | MITM of the pages you render | Per request only when needed |
+| `?api_key=` (`allowQueryKey`) | Keys in logs and referrers | Off by default |
+
+## Hardened defaults in the packages
+
+- systemd unit: dedicated user, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `NoNewPrivileges`, kernel protections, writable only `/var/lib/surfmonkey`.
+- Container: non-root UID 10001, `tini` init, health check, Chromium sandbox on (needs user namespaces; `security_opt: seccomp=unconfined` or a Chromium seccomp profile in Compose/Kubernetes).
+- Windows service: automatic (delayed) start with restart-on-failure; configuration and logs under `ProgramData\Surfmonkey`.
+- macOS launch daemon: `KeepAlive`, dedicated log file, configuration under `/usr/local/etc`.
+
+## Reporting
+
+Security issues are handled privately; see the [security policy](/project/security/).
