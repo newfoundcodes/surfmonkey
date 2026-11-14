@@ -380,7 +380,7 @@ The most important settings:
 | `security.disableEvaluate` / `disableRawCdp` / `disableAdminApi` | `SURFMONKEY_SECURITY_DISABLE_*` | `false` | Turn off client supplied JavaScript, raw protocol access or admin routes. |
 | `limits.*` | `SURFMONKEY_LIMITS_*` | sensible | Viewport, timeout, batch, script, HTML, body, upload and download caps. |
 | `jobs.*` | `SURFMONKEY_JOBS_*` | on, 2 workers | Queue size, retention, webhook retries. |
-| `logging.level` / `format` | `SURFMONKEY_LOGGING_LEVEL` / `_FORMAT` | `info` / `text` | Also `json`. |
+| `logging.level` / `format` / `file` | `SURFMONKEY_LOGGING_LEVEL` / `_FORMAT` / `_FILE` | `info` / `text` / stderr | `json` format; `file` appends to a path (used by the Windows service). |
 | `metrics.enabled` / `path` | `SURFMONKEY_METRICS_*` | on, `/metrics` | Prometheus exposition. |
 
 The [configuration reference](https://newfoundcodes.github.io/surfmonkey/configuration/reference/) documents every key.
@@ -438,6 +438,8 @@ Set `server.publicUrl` so the OpenAPI document and job `Location` headers advert
 surfmonkey [serve] [flags]          start the server (default)
 surfmonkey version                  build information
 surfmonkey openapi [-o file] [--yaml]
+surfmonkey reference [--json] [-o file]
+                                    every catalogue (devices, steps, error codes, config, metrics)
 surfmonkey config init|show|validate|env
 surfmonkey devices [query]          device presets
 surfmonkey doctor                   check browser, config and a test render

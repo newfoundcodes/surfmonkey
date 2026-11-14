@@ -15,7 +15,8 @@ All notable changes to Surfmonkey are documented here. The format follows [Keep 
 - API keys, admin keys, rate limiting, URL policy with private network blocking on redirects and frames, request limits, secure headers, CORS and TLS.
 - Prometheus metrics, health/readiness/liveness probes, structured logging and request ids.
 - Generated OpenAPI 3.1 document served at `/openapi.json` and `/openapi.yaml`, interactive reference at `/docs`.
-- CLI commands: `serve`, `version`, `openapi`, `config`, `devices`, `doctor`, `health`, `shot`, `pdf`.
+- CLI commands: `serve`, `version`, `openapi`, `reference`, `config`, `devices`, `doctor`, `health`, `shot`, `pdf`.
+- `logging.file` option and `Location` headers on session and page creation.
 - Packaging: `.deb`, `.rpm`, `.msi` with a Windows service, `.pkg` for Intel, Apple Silicon and Universal macOS, Docker image, Homebrew formula template.
 - Documentation site built with Astro and Starlight, including `/llms.txt`, `/llms-full.txt`, Markdown versions of every page, sitemap and robots files.
 - GitHub Actions workflows for CI, installers, releases, fuzzing, CodeQL, vulnerability scanning, OpenAPI linting, documentation deployment, benchmarks and repository hygiene.
