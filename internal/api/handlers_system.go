@@ -33,6 +33,8 @@ type BrowserHealth struct {
 	Alive     int    `json:"alive" doc:"Processes alive."`
 	Product   string `json:"product,omitempty" doc:"Browser product string."`
 	Protocol  string `json:"protocolVersion,omitempty" doc:"DevTools protocol version."`
+	Source    string `json:"source,omitempty" doc:"bundled when the browser embedded in the Surfmonkey binary runs, system for a separately installed browser." example:"bundled"`
+	Sandbox   bool   `json:"sandbox" doc:"The Chromium sandbox is active."`
 	OpenPages int64  `json:"openPages" doc:"Open pages."`
 }
 
@@ -52,6 +54,7 @@ type SystemInfo struct {
 	Memory     MemoryInfo             `json:"memory" doc:"Go runtime memory."`
 	Browser    BrowserHealth          `json:"browser" doc:"Browser pool state."`
 	Executable string                 `json:"browserExecutable,omitempty" doc:"Resolved browser binary."`
+	Runtime    browser.RuntimeInfo    `json:"browserRuntime" doc:"Where the browser executable comes from (embedded or system), sandbox state and embedded build details."`
 	Instances  []browser.InstanceInfo `json:"instances" doc:"Browser processes."`
 	Auth       bool                   `json:"authRequired" doc:"API keys are required."`
 	Operations int                    `json:"operations" doc:"Number of API operations."`
@@ -170,6 +173,8 @@ func (s *Server) health() HealthResponse {
 	}
 	v := s.engine.Version()
 	bh.Product, bh.Protocol = v.Product, v.ProtocolVersion
+	rt := s.engine.Runtime()
+	bh.Source, bh.Sandbox = rt.Source, rt.Sandbox
 	checks := map[string]string{"browser": "ok", "sessions": "ok", "slots": "ok"}
 	status := "ok"
 	if !bh.Healthy {
@@ -235,6 +240,7 @@ func (s *Server) handleSystemInfo(c *Ctx) error {
 		Memory:     MemoryInfo{AllocBytes: ms.Alloc, SysBytes: ms.Sys, NumGC: ms.NumGC, HeapObjects: ms.HeapObjects},
 		Browser:    h.Browser,
 		Executable: s.engine.ExecPath(),
+		Runtime:    s.engine.Runtime(),
 		Instances:  infos,
 		Auth:       s.cfg.AuthRequired(),
 		Operations: s.spec.Stats().Operations,

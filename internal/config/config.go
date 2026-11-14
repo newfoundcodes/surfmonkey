@@ -124,9 +124,12 @@ type CORSConfig struct {
 
 // BrowserConfig configures the Chromium processes.
 type BrowserConfig struct {
-	Path                    string         `yaml:"path" json:"path" env:"PATH" flag:"path" doc:"Path to the Chromium/Chrome executable. Auto-detected when empty."`
-	Headless                bool           `yaml:"headless" json:"headless" env:"HEADLESS" flag:"headless" doc:"Run the browser without a visible window."`
+	Source                  string         `yaml:"source" json:"source" env:"SOURCE" flag:"source" doc:"Which browser to run: auto uses the Chromium build embedded in the Surfmonkey binary when present and falls back to a system installation; bundled requires the embedded browser; system only uses browser.path or an installed browser."`
+	Path                    string         `yaml:"path" json:"path" env:"PATH" flag:"path" doc:"Path to a Chromium/Chrome executable. Selects a system browser instead of the embedded one when set; auto-detected when empty and no browser is embedded."`
+	BundleDir               string         `yaml:"bundleDir" json:"bundleDir" env:"BUNDLE_DIR" flag:"bundle-dir" doc:"Directory the embedded browser is unpacked into on first start. Defaults to the per user cache directory (for example ~/.cache/surfmonkey/browser)."`
+	Headless                bool           `yaml:"headless" json:"headless" env:"HEADLESS" flag:"headless" doc:"Run the browser without a visible window. The embedded browser is always headless."`
 	NoSandbox               bool           `yaml:"noSandbox" json:"noSandbox" env:"NO_SANDBOX" flag:"no-sandbox" doc:"Disable the Chromium sandbox (required when running as root, e.g. in containers)."`
+	SandboxFallback         bool           `yaml:"sandboxFallback" json:"sandboxFallback" env:"SANDBOX_FALLBACK" flag:"sandbox-fallback" doc:"Linux only: when the browser fails to start with the sandbox enabled (running as root, user namespaces restricted), retry once without it. The fallback is logged and reported by the system endpoints."`
 	DisableGPU              bool           `yaml:"disableGpu" json:"disableGpu" env:"DISABLE_GPU" flag:"disable-gpu" doc:"Disable GPU hardware acceleration."`
 	IgnoreCertificateErrors bool           `yaml:"ignoreCertificateErrors" json:"ignoreCertificateErrors" env:"IGNORE_CERTIFICATE_ERRORS" flag:"ignore-certificate-errors" doc:"Ignore TLS certificate errors for all pages."`
 	Args                    []string       `yaml:"args" json:"args" env:"ARGS" flag:"args" doc:"Additional command line switches passed to Chromium (e.g. --lang=en-US)."`
@@ -296,7 +299,9 @@ func Default() *Config {
 			},
 		},
 		Browser: BrowserConfig{
+			Source:             "auto",
 			Headless:           true,
+			SandboxFallback:    true,
 			DisableGPU:         true,
 			Language:           "en-US,en",
 			PoolSize:           1,
@@ -421,6 +426,14 @@ func (c *Config) Validate() error {
 				add("server.trustedProxies entry %q is not a CIDR or IP", cidr)
 			}
 		}
+	}
+	switch strings.ToLower(c.Browser.Source) {
+	case "", "auto", "bundled", "embedded", "system":
+	default:
+		add("browser.source must be auto, bundled or system")
+	}
+	if strings.EqualFold(c.Browser.Source, "bundled") && c.Browser.Path != "" {
+		add("browser.path cannot be combined with browser.source=bundled")
 	}
 	if c.Browser.PoolSize <= 0 {
 		add("browser.poolSize must be at least 1")

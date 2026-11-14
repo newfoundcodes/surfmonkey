@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -20,6 +21,7 @@ import (
 	"github.com/chromedp/cdproto/target"
 	"github.com/chromedp/chromedp"
 
+	"github.com/newfoundcodes/surfmonkey/internal/bundled"
 	"github.com/newfoundcodes/surfmonkey/internal/config"
 )
 
@@ -80,8 +82,13 @@ type Engine struct {
 	policy   URLPolicy
 
 	execPath    string
+	source      string // "bundled" or "system"
+	bundle      *bundled.Installation
 	downloadDir string
 	ownTempDirs []string
+
+	noSandbox       atomic.Bool // effective sandbox setting (config or fallback)
+	sandboxFallback atomic.Bool // the sandbox was disabled automatically
 
 	mu        sync.RWMutex
 	instances []*Instance
@@ -124,6 +131,78 @@ func New(opts Options) (*Engine, error) {
 // ExecPath returns the resolved browser executable.
 func (e *Engine) ExecPath() string { return e.execPath }
 
+// RuntimeInfo describes the browser executable the engine runs.
+type RuntimeInfo struct {
+	Source          string            `json:"source" doc:"bundled when the browser embedded in the Surfmonkey binary is used, system for a separately installed browser." example:"bundled"`
+	Executable      string            `json:"executable,omitempty" doc:"Resolved browser executable."`
+	Product         string            `json:"product,omitempty" doc:"Browser product string reported by the DevTools protocol." example:"HeadlessChrome/158.0.8127.36"`
+	Sandbox         bool              `json:"sandbox" doc:"The Chromium sandbox is active."`
+	SandboxFallback bool              `json:"sandboxFallback" doc:"The sandbox was disabled automatically because the environment does not support it."`
+	Embedded        *bundled.Manifest `json:"embedded,omitempty" doc:"Details of the embedded browser when source is bundled."`
+	InstallDir      string            `json:"installDir,omitempty" doc:"Directory the embedded browser was unpacked into."`
+}
+
+// Runtime returns details about the browser executable in use.
+func (e *Engine) Runtime() RuntimeInfo {
+	info := RuntimeInfo{
+		Source:          e.source,
+		Executable:      e.execPath,
+		Sandbox:         !e.noSandbox.Load(),
+		SandboxFallback: e.sandboxFallback.Load(),
+	}
+	if e.bundle != nil {
+		m := e.bundle.Manifest
+		info.Embedded = &m
+		info.InstallDir = e.bundle.Dir
+	}
+	info.Product = e.Version().Product
+	return info
+}
+
+// Source reports where the browser comes from: "bundled" or "system".
+func (e *Engine) Source() string { return e.source }
+
+// ResolveExecutable decides which browser executable to run according to
+// browser.source, browser.path and whether this build embeds a browser. The
+// embedded browser is unpacked on first use. The returned source is
+// "bundled" or "system"; the installation is nil for system browsers.
+func ResolveExecutable(ctx context.Context, cfg config.BrowserConfig, log *slog.Logger) (string, string, *bundled.Installation, error) {
+	if log == nil {
+		log = slog.Default()
+	}
+	useBundled := func() (string, string, *bundled.Installation, error) {
+		inst, err := bundled.Install(ctx, cfg.BundleDir, log)
+		if err != nil {
+			return "", "", nil, fmt.Errorf("prepare embedded browser: %w", err)
+		}
+		return inst.Executable, "bundled", inst, nil
+	}
+	switch strings.ToLower(strings.TrimSpace(cfg.Source)) {
+	case "bundled", "embedded":
+		if !bundled.Available() {
+			return "", "", nil, bundled.ErrNotBundled
+		}
+		return useBundled()
+	case "system":
+		p, err := FindExecutable(cfg.Path)
+		return p, "system", nil, err
+	default: // auto
+		if cfg.Path != "" {
+			p, err := FindExecutable(cfg.Path)
+			return p, "system", nil, err
+		}
+		if bundled.Available() {
+			return useBundled()
+		}
+		p, err := FindExecutable("")
+		if err != nil {
+			return "", "", nil, fmt.Errorf("%w; this build has no embedded browser", err)
+		}
+		log.Warn("this build has no embedded browser; using a system installation", "executable", p)
+		return p, "system", nil, nil
+	}
+}
+
 // DownloadDir returns the directory used for downloads.
 func (e *Engine) DownloadDir() string { return e.downloadDir }
 
@@ -141,11 +220,23 @@ func (e *Engine) Policy() URLPolicy { return e.policy }
 
 // Start launches the configured number of browser processes.
 func (e *Engine) Start(ctx context.Context) error {
-	path, err := FindExecutable(e.cfg.Path)
+	path, source, inst, err := ResolveExecutable(ctx, e.cfg, e.log)
 	if err != nil {
 		return err
 	}
-	e.execPath = path
+	e.execPath, e.source, e.bundle = path, source, inst
+	e.noSandbox.Store(e.cfg.NoSandbox)
+	e.sandboxFallback.Store(false)
+	if !e.cfg.NoSandbox && runtime.GOOS != "windows" && os.Geteuid() == 0 {
+		// Chromium refuses to start its sandbox as root, so the process runs
+		// without it; say so instead of pretending the sandbox is active.
+		e.noSandbox.Store(true)
+		e.sandboxFallback.Store(true)
+		e.log.Warn("running as root: the Chromium sandbox is disabled", "hint", "run Surfmonkey as an unprivileged user to keep the sandbox, or set browser.noSandbox=true to acknowledge this")
+	}
+	if source == "bundled" && !e.cfg.Headless {
+		e.log.Warn("browser.headless=false is ignored: the embedded browser is headless only")
+	}
 
 	if e.cfg.DownloadDir != "" {
 		if err := os.MkdirAll(e.cfg.DownloadDir, 0o750); err != nil {
@@ -167,6 +258,17 @@ func (e *Engine) Start(ctx context.Context) error {
 	}
 	for i := 0; i < size; i++ {
 		inst, err := e.launch(ctx, i)
+		if err != nil && i == 0 && e.canFallBackWithoutSandbox() {
+			e.log.Warn("browser failed to start with the sandbox enabled; retrying without it (set browser.sandboxFallback=false to fail instead)", "error", err)
+			e.noSandbox.Store(true)
+			e.sandboxFallback.Store(true)
+			if inst, err = e.launch(ctx, i); err != nil {
+				e.noSandbox.Store(e.cfg.NoSandbox)
+				e.sandboxFallback.Store(false)
+			} else {
+				e.log.Warn("running without the Chromium sandbox", "reason", "sandbox unavailable in this environment", "hint", "run as a non-root user with user namespaces enabled, or set browser.noSandbox=true to silence this warning")
+			}
+		}
 		if err != nil {
 			_ = e.Stop(context.Background())
 			return fmt.Errorf("launch browser %d: %w", i, err)
@@ -176,8 +278,15 @@ func (e *Engine) Start(ctx context.Context) error {
 		e.mu.Unlock()
 	}
 	e.Sessions.start()
-	e.log.Info("browser pool started", "executable", path, "instances", size, "version", e.instances[0].Version().Product)
+	e.log.Info("browser pool started", "executable", path, "source", source, "instances", size, "version", e.instances[0].Version().Product, "sandbox", !e.noSandbox.Load())
 	return nil
+}
+
+// canFallBackWithoutSandbox reports whether a failed start may be retried
+// with --no-sandbox: Linux only, when the sandbox was requested and the
+// fallback is enabled.
+func (e *Engine) canFallBackWithoutSandbox() bool {
+	return runtime.GOOS == "linux" && e.cfg.SandboxFallback && !e.noSandbox.Load()
 }
 
 // allocatorOptions builds the Chromium command line.
@@ -200,7 +309,7 @@ func (e *Engine) allocatorOptions(instance int) []chromedp.ExecAllocatorOption {
 	if !e.cfg.Headless {
 		opts = append(opts, chromedp.Flag("headless", false))
 	}
-	if e.cfg.NoSandbox {
+	if e.noSandbox.Load() {
 		opts = append(opts, chromedp.NoSandbox)
 	}
 	if e.cfg.DisableGPU {
