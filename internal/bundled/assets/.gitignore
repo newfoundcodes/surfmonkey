@@ -1,0 +1,4 @@
+# Browser archives are fetched at build time by `go run ./tools/bundle fetch`
+# and never committed (100+ MB per platform).
+*/
+!README.md

@@ -1,0 +1,46 @@
+{
+  "name": "chrome-headless-shell",
+  "channel": "Stable",
+  "version": "158.0.8127.36",
+  "revision": "1727472",
+  "updatedAt": "2026-11-18T22:23:05Z",
+  "platforms": {
+    "darwin-amd64": {
+      "platform": "mac-x64",
+      "url": "https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.36/mac-x64/chrome-headless-shell-mac-x64.zip",
+      "sha256": "e0c5d07d8f5bcc5bdd5ef370e7daf3770856b585fcc9eecf441c7e3bb2e3d1cf",
+      "size": 112306247
+    },
+    "darwin-arm64": {
+      "platform": "mac-arm64",
+      "url": "https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.36/mac-arm64/chrome-headless-shell-mac-arm64.zip",
+      "sha256": "c24d40a3786322ff3a5e3ac6eed162226cbaf07ebe468715407827226b0f8897",
+      "size": 105057133
+    },
+    "linux-amd64": {
+      "platform": "linux64",
+      "url": "https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.36/linux64/chrome-headless-shell-linux64.zip",
+      "sha256": "2d3a23017323c54fd457a678e4351f895c4076d8050e39d5aa6247f93448b73a",
+      "size": 132087165
+    },
+    "linux-arm64": {
+      "platform": "linux-arm64",
+      "url": "https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.36/linux-arm64/chrome-headless-shell-linux-arm64.zip",
+      "sha256": "176ee5c55486c22de43128871189061365ea28e881fc96016fd18e7cb59437c8",
+      "size": 129938239
+    },
+    "windows-amd64": {
+      "platform": "win64",
+      "url": "https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.36/win64/chrome-headless-shell-win64.zip",
+      "sha256": "9655950dfeddf565561cd64cfe8ee716ccd6482fa3798503b632219efc65a71e",
+      "size": 127876264
+    },
+    "windows-arm64": {
+      "platform": "win64",
+      "url": "https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.36/win64/chrome-headless-shell-win64.zip",
+      "sha256": "9655950dfeddf565561cd64cfe8ee716ccd6482fa3798503b632219efc65a71e",
+      "size": 127876264,
+      "emulated": true
+    }
+  }
+}
