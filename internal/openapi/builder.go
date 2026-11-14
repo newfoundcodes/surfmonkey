@@ -251,8 +251,13 @@ func (b *Builder) Add(method, path string, op Op) error {
 		if r.Status >= 200 && r.Status < 300 {
 			resp.Headers.Set("X-Surfmonkey-Duration", &Header{Description: "Server side processing time in milliseconds.", Schema: IntSchema("")})
 		}
-		for k, v := range r.Headers {
-			resp.Headers.Set(k, &Header{Description: v, Schema: StringSchema("")})
+		headerNames := make([]string, 0, len(r.Headers))
+		for k := range r.Headers {
+			headerNames = append(headerNames, k)
+		}
+		sort.Strings(headerNames)
+		for _, k := range headerNames {
+			resp.Headers.Set(k, &Header{Description: r.Headers[k], Schema: StringSchema("")})
 		}
 		switch {
 		case op.SSE:

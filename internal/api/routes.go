@@ -18,7 +18,9 @@ func (s *Server) registerRoutes() {
 
 	// Document the parameter schema of every automation step so the catalogue
 	// at /api/v1/reference/actions can point at it.
-	for name, def := range s.stepDefs() {
+	defs := s.stepDefs()
+	for _, name := range s.stepTypes() {
+		def := defs[name]
 		if def.Params == nil {
 			continue
 		}
