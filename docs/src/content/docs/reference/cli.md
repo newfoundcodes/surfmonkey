@@ -1,0 +1,123 @@
+---
+title: CLI
+description: Every command and flag of the surfmonkey binary — serve, version, openapi, reference, config, devices, doctor, health, shot and pdf.
+sidebar:
+  order: 2
+keywords: [cli, command line, serve, doctor, shot, pdf, config]
+---
+
+```text
+surfmonkey [serve] [flags]              Start the HTTP server (default command)
+surfmonkey version                      Print build information
+surfmonkey openapi [-o file] [--yaml]   Print the OpenAPI document
+surfmonkey reference [--json] [-o file] Print every catalogue (devices, actions, error codes, config, …)
+surfmonkey config init [-o file]        Write a commented default configuration file
+surfmonkey config show                  Print the effective configuration (secrets masked)
+surfmonkey config validate              Validate the configuration and exit
+surfmonkey config env                   List environment variables and flags
+surfmonkey devices [query]              List device presets
+surfmonkey doctor                       Check the environment (browser, configuration, test render)
+surfmonkey health [--url URL]           Probe a running server (exit code 0 when healthy)
+surfmonkey shot <url> [-o file]         Take a screenshot without starting the server
+surfmonkey pdf <url> [-o file]          Print a page to PDF without starting the server
+surfmonkey help                         Show help
+```
+
+Every command that loads configuration accepts `--config <path>` and any `--<section>.<key>` override, and honours `SURFMONKEY_*` environment variables. Exit codes: `0` success, `1` runtime error, `2` usage or configuration error.
+
+## serve
+
+```sh
+surfmonkey serve
+surfmonkey serve --config /etc/surfmonkey/config.yaml
+surfmonkey serve --server.host 0.0.0.0 --server.port 8080 --security.api-keys key1,key2 --browser.pool-size 2
+```
+
+Starts the browser pool and the HTTP server, logs `surfmonkey listening url=… operations=… auth=…`, and shuts down gracefully on `SIGINT`/`SIGTERM`. On Windows it detects the Service Control Manager and runs as a service when started by it. Aliases: `server`, `run`, `start`.
+
+## version
+
+```text
+surfmonkey 1.0.0 (abc1234, 2026-11-18T10:00:00Z, go1.26.0)
+```
+
+## openapi
+
+```sh
+surfmonkey openapi                          # JSON to stdout
+surfmonkey openapi --yaml                   # YAML to stdout
+surfmonkey openapi -o openapi.json          # write a file; .yaml/.yml extension selects YAML
+surfmonkey openapi --docs.title "My Render API" --server.public-url https://render.example.com
+```
+
+Builds the document without launching a browser; configuration affects `info`, `servers` and which optional routes (admin, jobs, raw CDP, docs) are present.
+
+## reference
+
+```sh
+surfmonkey reference            # summary table with entry counts
+surfmonkey reference --json     # the full catalogue as JSON
+surfmonkey reference -o docs/public/reference.json
+```
+
+The JSON contains devices, network presets, keys, resource types, error reasons, paper formats, wait strategies, automation steps, denied CDP methods, error codes, permissions, configuration fields, API tags, metrics and response headers — the same data the `/api/v1/reference/*` endpoints serve. This documentation is generated from it.
+
+## config
+
+```sh
+surfmonkey config init -o surfmonkey.yaml     # refuses to overwrite an existing file
+surfmonkey config show --config surfmonkey.yaml
+surfmonkey config validate --config surfmonkey.yaml
+surfmonkey config env | column -t -s $'\t'
+```
+
+`env` prints a table with the flag, environment variable, type, default and description of every setting.
+
+## devices
+
+```sh
+surfmonkey devices              # every preset
+surfmonkey devices pixel        # filter by name
+```
+
+Columns: name, category, viewport, scale factor, touch.
+
+## doctor
+
+```sh
+surfmonkey doctor
+surfmonkey doctor --config /etc/surfmonkey/config.yaml --browser.no-sandbox=true
+```
+
+Prints the version, the configuration source, validation result, the browser executable found, the launched browser version, a test render and a test screenshot. Exit code 1 when any check fails. Run it as the service user to reproduce the service's environment.
+
+## health
+
+```sh
+surfmonkey health                                   # http://127.0.0.1:9876/health
+surfmonkey health --url https://render.example.com  # any base URL
+```
+
+Used by the container `HEALTHCHECK`; prints the status line and exits 0 when healthy.
+
+## shot and pdf
+
+```sh
+surfmonkey shot https://example.com -o example.png --full --device "iPhone 14 Pro" --wait networkidle
+surfmonkey shot https://example.com --width 1440 --height 900 --format jpeg --quality 80 --selector main
+surfmonkey pdf https://example.com -o example.pdf --format A4
+surfmonkey shot http://localhost:3000 --security.url-policy.allow-localhost=true
+```
+
+| Flag | Meaning |
+| --- | --- |
+| `-o` | Output file (default `screenshot.png` / `page.pdf`) |
+| `--device` | Device preset |
+| `--wait` | `load` (default), `domcontentloaded`, `networkidle`, … |
+| `--format` | Image format (`png`, `jpeg`, `webp`) or paper format (`A4`, `Letter`, …) |
+| `--selector` | Capture only this element |
+| `--full` | Full page |
+| `--width`, `--height` | Viewport |
+| `--quality` | JPEG/WebP quality |
+
+Both start a private browser, perform the capture, print a summary line (`url -> file (WxH, bytes, HTTP status, title)`) and exit — handy for cron jobs and quick checks without the server.

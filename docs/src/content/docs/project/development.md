@@ -1,0 +1,96 @@
+---
+title: Development
+description: Repository layout, build and test targets, how the integration tests use a real browser, fuzzing, benchmarks, linting and regenerating the OpenAPI document and these docs.
+sidebar:
+  order: 2
+keywords: [development, build, tests, fuzzing, make targets, repository layout]
+---
+
+## Layout
+
+```text
+cmd/surfmonkey/         CLI entry point and Windows service wrapper
+internal/api/           HTTP server, middleware, handlers, step language, SSE, jobs wiring
+internal/browser/       browser engine (pool, sessions, pages, navigation, capture, input, emulation, interception)
+internal/browser/js/    JavaScript helpers embedded into the binary
+internal/openapi/       OpenAPI builder and schema generator
+internal/config/        configuration model, loading, validation
+internal/urlpolicy/     SSRF protection
+internal/jobs/          job queue
+internal/metrics/       Prometheus registry
+internal/imagediff/     pixel comparison
+internal/ratelimit/     token buckets
+internal/devices/       device and network presets
+internal/version/       build information
+packaging/              nfpm (deb/rpm), systemd, WiX (msi), macOS pkg, Homebrew, Docker assets
+scripts/                cross compilation
+docs/                   this site (Astro + Starlight)
+.github/workflows/      CI, builds, releases, fuzzing, security, docs
+```
+
+## Prerequisites
+
+Go 1.26+, a Chromium based browser for integration tests, Node.js 22 for the docs, optionally `golangci-lint`, `nfpm`, WiX 5 and Docker.
+
+## Make targets
+
+```sh
+make build            # bin/surfmonkey with version info from git
+make run              # debug server that allows localhost URLs
+make test             # go test -race ./... (integration tests skip without a browser)
+make test-short       # unit tests only (-short)
+make cover            # coverage report (coverage.html)
+make fuzz FUZZTIME=1m # every Fuzz* target
+make bench            # benchmarks
+make lint             # gofmt, go vet, golangci-lint
+make vuln             # govulncheck
+make openapi          # regenerate docs/public/openapi.{json,yaml} and reference.json
+make openapi-check    # fail when the committed documents are stale
+make cross            # dist/ binaries for linux, darwin, windows × amd64, arm64
+make deb rpm          # Linux packages via nfpm
+make docker           # container image
+make docs             # build the documentation site
+make docs-dev         # documentation with live reload
+```
+
+## Tests
+
+- **Unit tests** cover configuration, the OpenAPI generator, URL policy, rate limiting, metrics, image diffing, the job queue, query decoding, problem mapping and step parsing. They run everywhere.
+- **Integration tests** (`internal/browser`, `internal/api`) launch a real browser against a local HTTP test server. They skip automatically when no browser is found or `SURFMONKEY_SKIP_BROWSER_TESTS=1` is set. Point them at a specific binary with `SURFMONKEY_BROWSER_PATH`. They pass with `-race`.
+- **Fuzz targets** (`Fuzz*` functions) exercise the configuration parsers, URL policy, query decoder, step parser, glob matcher, image header parser, YAML rendering and more. `make fuzz` runs each for `FUZZTIME`; CI runs them on pull requests briefly and nightly for longer.
+- **Benchmarks** exist for hot paths (schema generation, URL checks, metrics, glob matching, query decoding, image comparison).
+
+```sh
+go test ./internal/urlpolicy/ -run TestPolicy -v
+go test ./internal/api/ -run TestAPISessions -count=1 -v
+go test ./internal/browser/ -run '^$' -fuzz FuzzGlobMatch -fuzztime 30s
+```
+
+## Conventions
+
+- `gofmt`; `golangci-lint` configuration in `.golangci.yml`.
+- Every type that appears in the API carries `json`, `doc` and usually `example`/`enum` tags — the OpenAPI document depends on them.
+- Browser work goes through `Page.Do`; errors are `*browser.Error` with a code.
+- One-line conventional commits: `feat:`, `fix:`, `docs:`, `test:`, `ci:`, `build:`, `chore:`, `refactor:`, `perf:`, `lint:`.
+
+## Adding an endpoint
+
+1. Define request/response types (`internal/api` or `internal/browser/types.go`).
+2. Implement the page method in `internal/browser`.
+3. Register the route with an `openapi.Op` in the matching `register*` function; set `Heavy: true` if it uses the browser.
+4. Add it as an automation step if it makes sense (`internal/api/actions.go`).
+5. Tests, `make openapi`, docs.
+
+## Documentation site
+
+```sh
+cd docs
+npm ci
+npm run dev        # http://localhost:4321 with live reload (runs the generator first)
+npm run build      # dist/
+npm run check      # astro check
+```
+
+The generator (`docs/scripts/generate-api-reference.mjs`) turns `public/openapi.json` and `public/reference.json` into the endpoint reference, the catalogue pages and the project pages; `make openapi` refreshes those inputs from the Go code. Generated pages are gitignored.
+
+Content lives in `docs/src/content/docs/` as Markdown (Mermaid fences are rendered on the client); design in `docs/src/styles/theme.css` and the component overrides under `docs/src/components/`.
