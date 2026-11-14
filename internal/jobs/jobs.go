@@ -237,12 +237,15 @@ func (q *Queue) Submit(ctx context.Context, o SubmitOptions) (*Job, error) {
 	q.pending = append(q.pending, job)
 	sort.SliceStable(q.pending, func(i, j int) bool { return q.pending[i].Priority > q.pending[j].Priority })
 	q.stats.Submitted++
+	// Snapshot while holding the lock: a worker may pick the job up as soon as
+	// it is woken, and callers must never observe the live record.
+	out := job.snapshot()
 	q.mu.Unlock()
 	select {
 	case q.wake <- struct{}{}:
 	default:
 	}
-	return job, nil
+	return out, nil
 }
 
 // ErrQueueFull is returned when the queue is at capacity.
