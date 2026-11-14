@@ -1,0 +1,351 @@
+---
+const PAGE_TITLE_ID = '_top';
+import { LinkButton } from '@astrojs/starlight/components';
+import openapi from '../../public/openapi.json';
+import reference from '../../public/reference.json';
+
+const { data } = Astro.locals.starlightRoute.entry;
+const { title = data.title, tagline, actions = [] } = data.hero || {};
+
+const spec = openapi as { paths: Record<string, Record<string, unknown>> };
+const ref = reference as { devices: unknown[]; actions: unknown[] };
+const operations = Object.values(spec.paths).reduce(
+	(n, item) => n + Object.keys(item).filter((m) => ['get', 'post', 'put', 'patch', 'delete'].includes(m)).length,
+	0,
+);
+const stats = [
+	{ value: operations, label: 'endpoints' },
+	{ value: ref.devices.length, label: 'device presets' },
+	{ value: ref.actions.length, label: 'automation steps' },
+	{ value: '3.1', label: 'OpenAPI spec' },
+];
+---
+
+<section class="sm-hero">
+	<div class="sm-hero-copy">
+		<a class="sm-pill" href="/project/changelog/">
+			<span class="sm-pill-dot"></span>
+			Open source · MIT · single Go binary
+			<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+		</a>
+		<h1 id={PAGE_TITLE_ID} data-page-title set:html={title} />
+		{tagline && <p class="sm-tagline" set:html={tagline} />}
+		{actions.length > 0 && (
+			<div class="sm-actions">
+				{actions.map(({ attrs: { class: className, ...attrs } = {}, icon, link: href, text, variant }) => (
+					<LinkButton {href} {variant} icon={icon?.name} class:list={['sm-btn', `sm-btn-${variant}`, className]} {...attrs}>
+						{text}
+						{icon?.html && <Fragment set:html={icon.html} />}
+					</LinkButton>
+				))}
+			</div>
+		)}
+		<dl class="sm-stats">
+			{stats.map((s) => (
+				<div>
+					<dt>{s.label}</dt>
+					<dd>{s.value}</dd>
+				</div>
+			))}
+		</dl>
+	</div>
+
+	<div class="sm-demo" aria-label="Example request and response">
+		<div class="sm-window">
+			<div class="sm-window-bar">
+				<span class="sm-dot"></span><span class="sm-dot"></span><span class="sm-dot"></span>
+				<span class="sm-window-title">terminal</span>
+			</div>
+			<pre class="sm-code"><code><span class="c">$</span> curl -X POST <span class="u">localhost:9876/api/v1/screenshot</span> \
+    -H <span class="s">'Content-Type: application/json'</span> \
+    -d <span class="s">'&#123;
+      "url": "https://example.com",
+      "device": "iPhone 14 Pro",
+      "colorScheme": "dark",
+      "fullPage": true,
+      "waitUntil": "networkidle",
+      "hideSelectors": [".cookie-banner"]
+    &#125;'</span> -o <span class="u">example.png</span></code></pre>
+		</div>
+		<div class="sm-window sm-window-response">
+			<div class="sm-window-bar">
+				<span class="sm-badge-ok">200 OK</span>
+				<span class="sm-window-title">image/png · 1.2 s</span>
+			</div>
+			<pre class="sm-code sm-code-headers"><code><span class="k">X-Surfmonkey-Final-URL:</span> https://example.com/
+<span class="k">X-Surfmonkey-Status:</span> 200
+<span class="k">X-Surfmonkey-Width:</span> 1179
+<span class="k">X-Surfmonkey-Height:</span> 4860
+<span class="k">X-Request-ID:</span> 7f3c9a1e2b</code></pre>
+			<div class="sm-shot" aria-hidden="true">
+				<div class="sm-shot-bar"></div>
+				<div class="sm-shot-line w60"></div>
+				<div class="sm-shot-line w90"></div>
+				<div class="sm-shot-line w80"></div>
+				<div class="sm-shot-block"></div>
+				<div class="sm-shot-line w70"></div>
+			</div>
+		</div>
+	</div>
+</section>
+
+<style>
+	.sm-hero {
+		display: grid;
+		grid-template-columns: 1fr;
+		gap: 2.5rem;
+		align-items: center;
+		padding-block: clamp(2.5rem, 8vw, 6rem) clamp(2rem, 5vw, 4rem);
+	}
+	@media (min-width: 64rem) {
+		.sm-hero {
+			grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+			gap: 3.5rem;
+		}
+	}
+	.sm-hero-copy {
+		display: flex;
+		flex-direction: column;
+		gap: 1.25rem;
+		align-items: flex-start;
+	}
+	.sm-pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+		font-size: var(--sl-text-xs);
+		font-weight: 500;
+		color: var(--sm-text-muted);
+		text-decoration: none;
+		border: 1px solid var(--sm-border);
+		border-radius: 999px;
+		padding: 0.3rem 0.8rem 0.3rem 0.6rem;
+		background: var(--sm-bg-hover);
+		transition: border-color 0.15s ease, color 0.15s ease;
+	}
+	.sm-pill:hover {
+		color: var(--sm-text);
+		border-color: var(--sm-border-strong);
+	}
+	.sm-pill-dot {
+		width: 0.45rem;
+		height: 0.45rem;
+		border-radius: 999px;
+		background: var(--sm-success);
+		box-shadow: 0 0 0 3px rgba(76, 183, 130, 0.2);
+	}
+	h1 {
+		font-size: clamp(2.25rem, 1.2rem + 4.2vw, 3.75rem);
+		line-height: 1.04;
+		font-weight: 640;
+		letter-spacing: -0.04em;
+		color: var(--sm-text);
+		margin: 0;
+		text-wrap: balance;
+		background: linear-gradient(180deg, var(--sm-text) 0%, color-mix(in srgb, var(--sm-text) 72%, var(--sm-text-muted)) 100%);
+		-webkit-background-clip: text;
+		background-clip: text;
+		-webkit-text-fill-color: transparent;
+	}
+	.sm-tagline {
+		margin: 0;
+		font-size: clamp(1rem, 0.9rem + 0.5vw, 1.1875rem);
+		line-height: 1.6;
+		color: var(--sm-text-muted);
+		max-width: 56ch;
+		text-wrap: pretty;
+	}
+	.sm-tagline :global(code) {
+		font-family: var(--sm-font-mono);
+		font-size: 0.9em;
+		color: var(--sm-text-secondary);
+		background: var(--sl-color-bg-inline-code);
+		border: 1px solid var(--sm-border);
+		border-radius: 5px;
+		padding: 0.05em 0.35em;
+	}
+	.sm-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.6rem;
+		margin-top: 0.25rem;
+	}
+	.sm-actions :global(.sm-btn) {
+		border-radius: 9px;
+		font-size: var(--sl-text-sm);
+		font-weight: 560;
+		padding: 0.6rem 1rem;
+		letter-spacing: -0.005em;
+		transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+	}
+	.sm-actions :global(.sm-btn-primary) {
+		background: var(--sm-accent);
+		border: 1px solid var(--sm-accent);
+		color: #fff;
+		box-shadow: 0 10px 30px -14px rgba(94, 106, 210, 0.9);
+	}
+	.sm-actions :global(.sm-btn-primary:hover) {
+		background: var(--sm-accent-hover);
+		border-color: var(--sm-accent-hover);
+	}
+	.sm-actions :global(.sm-btn-secondary),
+	.sm-actions :global(.sm-btn-minimal) {
+		background: var(--sm-bg-hover);
+		border: 1px solid var(--sm-border);
+		color: var(--sm-text);
+	}
+	.sm-actions :global(.sm-btn-secondary:hover),
+	.sm-actions :global(.sm-btn-minimal:hover) {
+		border-color: var(--sm-border-strong);
+		background: var(--sm-bg-elevated);
+	}
+	.sm-stats {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 1rem 2rem;
+		margin: 1rem 0 0;
+		padding-top: 1.5rem;
+		border-top: 1px solid var(--sm-border);
+		width: 100%;
+		max-width: 34rem;
+	}
+	@media (min-width: 40rem) {
+		.sm-stats {
+			grid-template-columns: repeat(4, minmax(0, 1fr));
+		}
+	}
+	.sm-stats div {
+		display: flex;
+		flex-direction: column-reverse;
+		gap: 0.15rem;
+	}
+	.sm-stats dt {
+		white-space: nowrap;
+		font-size: var(--sl-text-xs);
+		color: var(--sm-text-faint);
+		letter-spacing: 0.01em;
+	}
+	.sm-stats dd {
+		margin: 0;
+		white-space: nowrap;
+		font-size: 1.25rem;
+		font-weight: 600;
+		letter-spacing: -0.02em;
+		color: var(--sm-text);
+		font-variant-numeric: tabular-nums;
+	}
+
+	/* Demo windows */
+	.sm-demo {
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
+		min-width: 0;
+	}
+	.sm-window {
+		border: 1px solid var(--sm-border);
+		border-radius: var(--sm-radius-lg);
+		background: color-mix(in srgb, var(--sm-bg-code) 92%, transparent);
+		box-shadow: var(--sm-shadow-card);
+		overflow: hidden;
+		-webkit-backdrop-filter: blur(10px);
+		backdrop-filter: blur(10px);
+	}
+	.sm-window-response {
+		margin-inline-start: clamp(0rem, 6vw, 3rem);
+	}
+	.sm-window-bar {
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
+		padding: 0.6rem 0.85rem;
+		border-bottom: 1px solid var(--sm-border);
+		background: var(--sm-bg-elevated);
+	}
+	.sm-dot {
+		width: 0.6rem;
+		height: 0.6rem;
+		border-radius: 999px;
+		background: var(--sm-border-strong);
+	}
+	.sm-window-title {
+		margin-inline-start: auto;
+		font-family: var(--sm-font-mono);
+		font-size: 0.6875rem;
+		color: var(--sm-text-faint);
+	}
+	.sm-badge-ok {
+		font-family: var(--sm-font-mono);
+		font-size: 0.6875rem;
+		font-weight: 700;
+		color: var(--sm-success);
+		background: rgba(76, 183, 130, 0.12);
+		border: 1px solid rgba(76, 183, 130, 0.3);
+		border-radius: 5px;
+		padding: 0.1rem 0.4rem;
+	}
+	.sm-code {
+		margin: 0;
+		padding: 0.9rem 1rem;
+		font-family: var(--sm-font-mono);
+		font-size: 0.75rem;
+		line-height: 1.65;
+		color: var(--sm-text-secondary);
+		overflow-x: auto;
+		tab-size: 2;
+	}
+	.sm-code .c {
+		color: var(--sm-text-faint);
+	}
+	.sm-code .u {
+		color: var(--sm-accent-text);
+	}
+	.sm-code .s {
+		color: var(--sm-success);
+	}
+	.sm-code .k {
+		color: var(--sm-text-muted);
+	}
+	.sm-code-headers {
+		padding-bottom: 0.5rem;
+	}
+	.sm-shot {
+		margin: 0 1rem 1rem;
+		border: 1px solid var(--sm-border);
+		border-radius: 8px;
+		padding: 0.75rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+		background: var(--sm-bg);
+	}
+	.sm-shot-bar {
+		height: 0.55rem;
+		width: 35%;
+		border-radius: 3px;
+		background: linear-gradient(90deg, var(--sm-accent), var(--sm-accent-hover));
+	}
+	.sm-shot-line {
+		height: 0.4rem;
+		border-radius: 3px;
+		background: var(--sm-border-strong);
+	}
+	.sm-shot-block {
+		height: 2.25rem;
+		border-radius: 6px;
+		background: var(--sm-bg-elevated);
+		border: 1px solid var(--sm-border);
+	}
+	.w60 {
+		width: 60%;
+	}
+	.w70 {
+		width: 70%;
+	}
+	.w80 {
+		width: 80%;
+	}
+	.w90 {
+		width: 90%;
+	}
+</style>

@@ -1,0 +1,141 @@
+---
+import EditLink from '@astrojs/starlight/components/EditLink.astro';
+import LastUpdated from '@astrojs/starlight/components/LastUpdated.astro';
+import Pagination from '@astrojs/starlight/components/Pagination.astro';
+
+const year = new Date().getFullYear();
+const columns = [
+	{
+		title: 'Documentation',
+		links: [
+			{ label: 'Getting started', href: '/getting-started/introduction/' },
+			{ label: 'Guides', href: '/guides/screenshots/' },
+			{ label: 'Configuration', href: '/configuration/overview/' },
+			{ label: 'Deployment', href: '/deployment/overview/' },
+		],
+	},
+	{
+		title: 'API',
+		links: [
+			{ label: 'Overview', href: '/api/overview/' },
+			{ label: 'Conventions', href: '/api/conventions/' },
+			{ label: 'Errors', href: '/api/errors/' },
+			{ label: 'openapi.json', href: '/openapi.json' },
+		],
+	},
+	{
+		title: 'Machine readable',
+		links: [
+			{ label: 'llms.txt', href: '/llms.txt' },
+			{ label: 'llms-full.txt', href: '/llms-full.txt' },
+			{ label: 'sitemap.xml', href: '/sitemap.xml' },
+			{ label: 'reference.json', href: '/reference.json' },
+		],
+	},
+	{
+		title: 'Project',
+		links: [
+			{ label: 'GitHub', href: 'https://github.com/newfoundcodes/surfmonkey' },
+			{ label: 'Releases', href: 'https://github.com/newfoundcodes/surfmonkey/releases' },
+			{ label: 'Changelog', href: '/project/changelog/' },
+			{ label: 'Security', href: '/project/security/' },
+		],
+	},
+];
+---
+
+<footer class="sm-footer">
+	<div class="meta sl-flex">
+		<EditLink />
+		<LastUpdated />
+	</div>
+	<Pagination />
+
+	<div class="sm-footer-grid not-content">
+		{columns.map((col) => (
+			<div class="sm-footer-col">
+				<h2>{col.title}</h2>
+				<ul>
+					{col.links.map((l) => (
+						<li>
+							<a href={l.href} {...(l.href.startsWith('http') ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{l.label}</a>
+						</li>
+					))}
+				</ul>
+			</div>
+		))}
+	</div>
+	<div class="sm-footer-bottom not-content">
+		<p>© {year} Nathanne Isip. Released under the MIT License.</p>
+		<p class="sm-footer-note">Every page is available as Markdown by appending <code>.md</code> to its URL.</p>
+	</div>
+</footer>
+
+<style>
+	.sm-footer {
+		display: flex;
+		flex-direction: column;
+		gap: 1.5rem;
+	}
+	.meta {
+		gap: 0.75rem 3rem;
+		justify-content: space-between;
+		flex-wrap: wrap;
+		margin-top: 3rem;
+		font-size: var(--sl-text-xs);
+		color: var(--sm-text-faint);
+	}
+	.meta > :global(p:only-child) {
+		margin-inline-start: auto;
+	}
+	.sm-footer-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+		gap: 1.5rem;
+		margin-top: 2rem;
+		padding-top: 2rem;
+		border-top: 1px solid var(--sm-border);
+	}
+	.sm-footer-col h2 {
+		font-size: 0.6875rem;
+		font-weight: 600;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--sm-text-faint);
+		margin: 0 0 0.75rem;
+	}
+	.sm-footer-col ul {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 0.45rem;
+	}
+	.sm-footer-col a {
+		font-size: var(--sl-text-sm);
+		color: var(--sm-text-muted);
+		text-decoration: none;
+		transition: color 0.12s ease;
+	}
+	.sm-footer-col a:hover {
+		color: var(--sm-text);
+	}
+	.sm-footer-bottom {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: 0.5rem 2rem;
+		padding-block: 1.25rem 0.5rem;
+		border-top: 1px solid var(--sm-border);
+		font-size: var(--sl-text-xs);
+		color: var(--sm-text-faint);
+	}
+	.sm-footer-bottom p {
+		margin: 0;
+	}
+	.sm-footer-bottom code {
+		font-family: var(--sm-font-mono);
+		font-size: 0.9em;
+	}
+</style>

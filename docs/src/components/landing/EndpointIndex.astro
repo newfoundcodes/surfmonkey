@@ -1,0 +1,83 @@
+---
+import openapi from '../../../public/openapi.json';
+
+interface Operation {
+	tags?: string[];
+	summary?: string;
+}
+const spec = openapi as { tags: { name: string; description?: string }[]; paths: Record<string, Record<string, Operation>> };
+const counts = new Map<string, number>();
+for (const item of Object.values(spec.paths)) {
+	for (const [method, op] of Object.entries(item)) {
+		if (!['get', 'post', 'put', 'patch', 'delete'].includes(method)) continue;
+		for (const tag of op.tags ?? []) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+	}
+}
+const slug = (s: string) => s.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+---
+
+<ul class="sm-tags-grid not-content">
+	{spec.tags.map((t) => (
+		<li>
+			<a href={`/api/endpoints/${slug(t.name)}/`} class="sm-tag-card">
+				<span class="sm-tag-card-head">
+					<span class="sm-tag-card-title">{t.name}</span>
+					<span class="sm-tag-card-count">{counts.get(t.name) ?? 0}</span>
+				</span>
+				{t.description && <span class="sm-tag-card-desc">{t.description}</span>}
+			</a>
+		</li>
+	))}
+</ul>
+
+<style>
+	.sm-tags-grid {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+		gap: 0.75rem;
+	}
+	.sm-tag-card {
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+		height: 100%;
+		padding: 0.9rem 1rem;
+		border: 1px solid var(--sm-border);
+		border-radius: var(--sm-radius);
+		background: var(--sm-bg-subtle);
+		text-decoration: none;
+		color: inherit;
+		transition: border-color 0.15s ease, background 0.15s ease;
+	}
+	.sm-tag-card:hover {
+		border-color: var(--sm-border-strong);
+		background: var(--sm-bg-elevated);
+	}
+	.sm-tag-card-head {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		gap: 0.5rem;
+	}
+	.sm-tag-card-title {
+		font-size: var(--sl-text-sm);
+		font-weight: 580;
+		color: var(--sm-text);
+	}
+	.sm-tag-card-count {
+		font-family: var(--sm-font-mono);
+		font-size: 0.6875rem;
+		color: var(--sm-text-faint);
+		border: 1px solid var(--sm-border);
+		border-radius: 999px;
+		padding: 0 0.4rem;
+	}
+	.sm-tag-card-desc {
+		font-size: var(--sl-text-xs);
+		line-height: 1.5;
+		color: var(--sm-text-muted);
+	}
+</style>

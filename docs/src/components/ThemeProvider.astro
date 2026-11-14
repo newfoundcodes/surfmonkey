@@ -1,0 +1,20 @@
+{/* Dark is the default theme on first visit. A stored preference ("dark", "light" or "" for auto) wins afterwards. Inlined to avoid a flash of the wrong theme. */}
+<script is:inline>
+	(() => {
+		let stored = null;
+		try {
+			stored = localStorage.getItem('starlight-theme');
+			if (stored === null) {
+				stored = 'dark';
+				localStorage.setItem('starlight-theme', stored);
+			}
+		} catch {}
+		const theme =
+			stored === 'light' || stored === 'dark'
+				? stored
+				: window.matchMedia('(prefers-color-scheme: light)').matches
+					? 'light'
+					: 'dark';
+		document.documentElement.dataset.theme = theme;
+	})();
+</script>

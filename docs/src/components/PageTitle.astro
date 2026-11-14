@@ -1,0 +1,166 @@
+---
+const PAGE_TITLE_ID = '_top';
+
+const { entry, editUrl } = Astro.locals.starlightRoute;
+const { title, description } = entry.data;
+const generated = (entry.data as { generated?: string }).generated;
+const pathname = Astro.url.pathname.replace(/\/+$/, '');
+const isIndex = entry.id === 'index' || entry.id === '';
+const site = Astro.site ?? new URL('https://newfoundcodes.github.io/surfmonkey');
+const markdownUrl = new URL(isIndex ? '/index.md' : `${pathname}.md`, site).href;
+const pageUrl = new URL(`${pathname}/`, site).href;
+const prompt = encodeURIComponent(
+	`Read ${markdownUrl} (the Markdown version of "${title}" from the Surfmonkey documentation at ${pageUrl}) so I can ask questions about it.`,
+);
+const section = entry.id.split('/')[0] ?? '';
+const sectionLabels: Record<string, string> = {
+	'getting-started': 'Getting started',
+	guides: 'Guides',
+	concepts: 'Concepts',
+	configuration: 'Configuration',
+	deployment: 'Deployment',
+	operations: 'Operations',
+	api: 'API',
+	reference: 'Reference',
+	project: 'Project',
+};
+const eyebrow = sectionLabels[section];
+---
+
+<header class="sm-page-header">
+	<div class="sm-page-meta">
+		{eyebrow && <span class="sm-eyebrow">{eyebrow}</span>}
+		{generated === 'openapi' && (
+			<span class="sm-generated" title="This page is generated from the OpenAPI document at build time">Generated from openapi.json</span>
+		)}
+		{generated === 'reference' && (
+			<span class="sm-generated" title="This page is generated from the reference catalogue at build time">Generated from reference.json</span>
+		)}
+	</div>
+	<h1 id={PAGE_TITLE_ID}>{title}</h1>
+	{description && <p class="sm-lead">{description}</p>}
+	<div class="sm-page-tools print:hidden" data-markdown-url={markdownUrl}>
+		<button type="button" class="sm-tool" data-copy-markdown aria-live="polite">
+			<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+			<span data-label>Copy as Markdown</span>
+		</button>
+		<a class="sm-tool" href={markdownUrl} rel="alternate" type="text/markdown">
+			<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+			View Markdown
+		</a>
+		<a class="sm-tool" href={`https://claude.ai/new?q=${prompt}`} target="_blank" rel="noopener noreferrer">
+			Ask Claude
+			<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+		</a>
+		<a class="sm-tool" href={`https://chatgpt.com/?hints=search&q=${prompt}`} target="_blank" rel="noopener noreferrer">
+			Ask ChatGPT
+			<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+		</a>
+		{editUrl && (
+			<a class="sm-tool" href={editUrl.href} target="_blank" rel="noopener noreferrer">
+				Edit on GitHub
+				<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+			</a>
+		)}
+	</div>
+</header>
+
+<script>
+	const tools = document.querySelectorAll<HTMLElement>('.sm-page-tools');
+	for (const tool of tools) {
+		const url = tool.dataset.markdownUrl;
+		const button = tool.querySelector<HTMLButtonElement>('[data-copy-markdown]');
+		const label = button?.querySelector<HTMLElement>('[data-label]');
+		if (!url || !button || !label) continue;
+		button.addEventListener('click', async () => {
+			const original = label.textContent;
+			try {
+				const res = await fetch(url, { headers: { Accept: 'text/markdown' } });
+				if (!res.ok) throw new Error(String(res.status));
+				await navigator.clipboard.writeText(await res.text());
+				label.textContent = 'Copied';
+			} catch {
+				label.textContent = 'Copy failed';
+			}
+			setTimeout(() => {
+				label.textContent = original;
+			}, 1800);
+		});
+	}
+</script>
+
+<style>
+	.sm-page-header {
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
+		margin-top: 0.75rem;
+	}
+	.sm-page-meta {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		align-items: center;
+		min-height: 1rem;
+	}
+	.sm-eyebrow {
+		font-size: 0.6875rem;
+		font-weight: 600;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--sm-accent-text);
+	}
+	.sm-generated {
+		font-size: 0.6875rem;
+		letter-spacing: 0.02em;
+		color: var(--sm-text-faint);
+		border: 1px solid var(--sm-border);
+		border-radius: 999px;
+		padding: 0.1rem 0.5rem;
+	}
+	h1 {
+		font-size: var(--sl-text-h1);
+		line-height: 1.15;
+		font-weight: 620;
+		letter-spacing: -0.03em;
+		color: var(--sm-text);
+		margin: 0;
+	}
+	.sm-lead {
+		margin: 0;
+		font-size: var(--sl-text-lg);
+		line-height: 1.55;
+		color: var(--sm-text-muted);
+		max-width: 60ch;
+		text-wrap: pretty;
+	}
+	.sm-page-tools {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+		margin-top: 0.5rem;
+		padding-bottom: 1.25rem;
+		border-bottom: 1px solid var(--sm-border);
+	}
+	.sm-tool {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		font: inherit;
+		font-size: var(--sl-text-xs);
+		font-weight: 500;
+		color: var(--sm-text-muted);
+		background: transparent;
+		border: 1px solid var(--sm-border);
+		border-radius: 7px;
+		padding: 0.3rem 0.6rem;
+		text-decoration: none;
+		cursor: pointer;
+		transition: color 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+	}
+	.sm-tool:hover {
+		color: var(--sm-text);
+		border-color: var(--sm-border-strong);
+		background: var(--sm-bg-hover);
+	}
+</style>

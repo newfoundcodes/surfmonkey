@@ -24,7 +24,6 @@ coverage.html
 /docs/node_modules/
 /docs/dist/
 /docs/.astro/
-/docs/src/content/docs/api/generated/
 /docs/.vercel/
 /docs/.netlify/
 npm-debug.log*

@@ -1,0 +1,123 @@
+---
+import '@astrojs/starlight/style/markdown.css';
+---
+
+<div class="sl-markdown-content"><slot /></div>
+
+<script>
+	// Mermaid is only downloaded on pages that contain a diagram and re-rendered
+	// whenever the colour theme changes. The diagram source stays in the DOM as
+	// text so crawlers and Markdown exports keep it.
+	type MermaidModule = typeof import('mermaid')['default'];
+
+	const SOURCE_ATTR = 'data-source';
+
+	function themeVariables() {
+		const dark = document.documentElement.dataset.theme !== 'light';
+		const css = getComputedStyle(document.documentElement);
+		const read = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
+		const accent = read('--sm-accent', '#5e6ad2');
+		const text = read('--sm-text', dark ? '#f7f8f8' : '#0d0e10');
+		const muted = read('--sm-text-muted', dark ? '#8a8f98' : '#6b6f76');
+		const surface = dark ? '#141518' : '#ffffff';
+		const surfaceAlt = dark ? '#1b1d22' : '#f3f4f7';
+		const line = dark ? 'rgba(255,255,255,0.28)' : 'rgba(0,0,0,0.35)';
+		const border = dark ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.18)';
+		return {
+			darkMode: dark,
+			background: 'transparent',
+			fontFamily: read('--sm-font-sans', 'Inter, sans-serif'),
+			fontSize: '13px',
+			primaryColor: surface,
+			primaryTextColor: text,
+			primaryBorderColor: border,
+			secondaryColor: surfaceAlt,
+			secondaryTextColor: text,
+			secondaryBorderColor: border,
+			tertiaryColor: surfaceAlt,
+			tertiaryTextColor: text,
+			tertiaryBorderColor: border,
+			lineColor: line,
+			textColor: text,
+			mainBkg: surface,
+			nodeBorder: border,
+			clusterBkg: dark ? 'rgba(94,106,210,0.07)' : 'rgba(94,106,210,0.06)',
+			clusterBorder: dark ? 'rgba(94,106,210,0.35)' : 'rgba(94,106,210,0.4)',
+			titleColor: text,
+			edgeLabelBackground: dark ? '#0d0e10' : '#ffffff',
+			nodeTextColor: text,
+			// sequence diagrams
+			actorBkg: surface,
+			actorBorder: border,
+			actorTextColor: text,
+			actorLineColor: line,
+			signalColor: text,
+			signalTextColor: text,
+			labelBoxBkgColor: surfaceAlt,
+			labelBoxBorderColor: border,
+			labelTextColor: text,
+			loopTextColor: text,
+			noteBkgColor: dark ? 'rgba(94,106,210,0.18)' : 'rgba(94,106,210,0.12)',
+			noteBorderColor: accent,
+			noteTextColor: text,
+			activationBkgColor: dark ? 'rgba(94,106,210,0.25)' : 'rgba(94,106,210,0.18)',
+			activationBorderColor: accent,
+			sequenceNumberColor: '#ffffff',
+			// state diagrams
+			labelColor: text,
+			altBackground: surfaceAlt,
+			// pie / git
+			pie1: accent,
+			pie2: '#4ea7fc',
+			pie3: '#4cb782',
+			pie4: '#f2c94c',
+			pie5: '#eb5757',
+			pieTitleTextColor: text,
+			pieSectionTextColor: text,
+			pieLegendTextColor: muted,
+			git0: accent,
+			git1: '#4ea7fc',
+			git2: '#4cb782',
+			git3: '#f2c94c',
+			gitBranchLabel0: '#ffffff',
+			commitLabelColor: text,
+			commitLabelBackground: surfaceAlt,
+			tagLabelColor: text,
+			tagLabelBackground: surfaceAlt,
+			tagLabelBorder: border,
+		};
+	}
+
+	let mermaidPromise: Promise<MermaidModule> | undefined;
+
+	async function render() {
+		const blocks = Array.from(document.querySelectorAll<HTMLElement>('.sm-mermaid .mermaid'));
+		if (blocks.length === 0) return;
+		mermaidPromise ??= import('mermaid').then((m) => m.default);
+		const mermaid = await mermaidPromise;
+		for (const block of blocks) {
+			if (!block.hasAttribute(SOURCE_ATTR)) block.setAttribute(SOURCE_ATTR, block.textContent ?? '');
+			block.removeAttribute('data-processed');
+			block.textContent = block.getAttribute(SOURCE_ATTR);
+		}
+		mermaid.initialize({
+			startOnLoad: false,
+			securityLevel: 'strict',
+			theme: 'base',
+			themeVariables: themeVariables(),
+			flowchart: { curve: 'basis', htmlLabels: true, padding: 12, nodeSpacing: 36, rankSpacing: 48 },
+			sequence: { mirrorActors: false, actorMargin: 40, messageMargin: 32, boxMargin: 8 },
+		});
+		try {
+			await mermaid.run({ nodes: blocks });
+		} catch (error) {
+			console.error('[surfmonkey-docs] mermaid render failed', error);
+		}
+	}
+
+	render();
+
+	new MutationObserver((mutations) => {
+		if (mutations.some((m) => m.attributeName === 'data-theme')) render();
+	}).observe(document.documentElement, { attributes: true });
+</script>

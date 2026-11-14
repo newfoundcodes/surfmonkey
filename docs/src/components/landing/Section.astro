@@ -1,0 +1,56 @@
+---
+interface Props {
+	eyebrow?: string;
+	title: string;
+	description?: string;
+	id?: string;
+}
+const { eyebrow, title, description, id } = Astro.props;
+---
+
+<section class="sm-section not-content" {id}>
+	<header class="sm-section-head">
+		{eyebrow && <p class="sm-section-eyebrow">{eyebrow}</p>}
+		<h2 class="sm-section-title">{title}</h2>
+		{description && <p class="sm-section-desc">{description}</p>}
+	</header>
+	<slot />
+</section>
+
+<style>
+	.sm-section {
+		padding-block: clamp(2.5rem, 6vw, 4.5rem);
+		border-top: 1px solid var(--sm-border);
+	}
+	.sm-section-head {
+		display: flex;
+		flex-direction: column;
+		gap: 0.6rem;
+		max-width: 44rem;
+		margin-bottom: 2rem;
+	}
+	.sm-section-eyebrow {
+		margin: 0;
+		font-size: 0.6875rem;
+		font-weight: 600;
+		letter-spacing: 0.1em;
+		text-transform: uppercase;
+		color: var(--sm-accent-text);
+	}
+	.sm-section-title {
+		margin: 0;
+		font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2.125rem);
+		font-weight: 620;
+		letter-spacing: -0.03em;
+		line-height: 1.15;
+		color: var(--sm-text);
+		text-wrap: balance;
+	}
+	.sm-section-desc {
+		margin: 0;
+		font-size: var(--sl-text-base);
+		line-height: 1.65;
+		color: var(--sm-text-muted);
+		text-wrap: pretty;
+	}
+</style>

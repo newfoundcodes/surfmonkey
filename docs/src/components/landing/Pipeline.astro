@@ -1,0 +1,65 @@
+---
+const steps = [
+	{ n: '01', title: 'Validate', text: 'Strict JSON binding, limits and the URL policy reject bad input before a browser is touched.' },
+	{ n: '02', title: 'Acquire', text: 'A browser slot and a fresh, isolated browser context are taken from the Chromium pool.' },
+	{ n: '03', title: 'Emulate', text: 'Viewport, device, locale, timezone, headers, cookies, scripts and interception rules are applied.' },
+	{ n: '04', title: 'Navigate', text: 'The page loads until the requested lifecycle event, then optional waits and actions run.' },
+	{ n: '05', title: 'Deliver', text: 'The capture or extraction is streamed back with timing headers; the context is disposed.' },
+];
+---
+
+<ol class="sm-pipeline not-content">
+	{steps.map((s) => (
+		<li class="sm-step">
+			<span class="sm-step-n">{s.n}</span>
+			<span class="sm-step-title">{s.title}</span>
+			<span class="sm-step-text">{s.text}</span>
+		</li>
+	))}
+</ol>
+
+<style>
+	.sm-pipeline {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+		gap: 1.25rem;
+		counter-reset: step;
+	}
+	.sm-step {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		gap: 0.4rem;
+		padding-top: 1rem;
+		border-top: 1px solid var(--sm-border);
+	}
+	.sm-step::before {
+		content: '';
+		position: absolute;
+		top: -1px;
+		left: 0;
+		width: 2.5rem;
+		height: 1px;
+		background: var(--sm-accent);
+	}
+	.sm-step-n {
+		font-family: var(--sm-font-mono);
+		font-size: 0.6875rem;
+		color: var(--sm-accent-text);
+		letter-spacing: 0.08em;
+	}
+	.sm-step-title {
+		font-size: var(--sl-text-base);
+		font-weight: 580;
+		color: var(--sm-text);
+		letter-spacing: -0.01em;
+	}
+	.sm-step-text {
+		font-size: var(--sl-text-sm);
+		line-height: 1.6;
+		color: var(--sm-text-muted);
+	}
+</style>
