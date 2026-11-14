@@ -22,6 +22,7 @@ import (
 
 	"github.com/newfoundcodes/surfmonkey/internal/api"
 	"github.com/newfoundcodes/surfmonkey/internal/browser"
+	"github.com/newfoundcodes/surfmonkey/internal/bundled"
 	"github.com/newfoundcodes/surfmonkey/internal/config"
 	"github.com/newfoundcodes/surfmonkey/internal/devices"
 	"github.com/newfoundcodes/surfmonkey/internal/urlpolicy"
@@ -43,6 +44,8 @@ Usage:
   surfmonkey reference [--json] [-o file]
                                     Print every catalogue (devices, actions, error codes, config, ...)
   surfmonkey doctor                 Check the environment (browser, config)
+  surfmonkey browser <info|install|path|verify|clean|lock>
+                                    Inspect or unpack the Chromium build embedded in this binary
   surfmonkey health [--url URL]     Probe a running server (exit code 0 when healthy)
   surfmonkey shot <url> [-o file]   Take a screenshot without starting the server
   surfmonkey pdf <url> [-o file]    Print a page to PDF without starting the server
@@ -60,6 +63,7 @@ Run "surfmonkey config env" to list every setting.
 `
 
 func main() {
+	bundled.SetInstalledBy("surfmonkey " + version.Version)
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
 
@@ -74,7 +78,14 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return cmdServe(args, stdout, stderr)
 	case "version", "--version", "-v":
 		fmt.Fprintln(stdout, version.String())
+		if m, err := bundled.Get(); err == nil {
+			fmt.Fprintf(stdout, "embedded browser: %s %s (%s)\n", m.Name, m.Version, m.Platform)
+		} else {
+			fmt.Fprintln(stdout, "embedded browser: none (uses a system installation)")
+		}
 		return 0
+	case "browser", "chromium", "chrome":
+		return cmdBrowser(args, stdout, stderr)
 	case "openapi", "spec":
 		return cmdOpenAPI(args, stdout, stderr)
 	case "config":
@@ -478,8 +489,17 @@ func cmdDoctor(args []string, stdout, stderr io.Writer) int {
 		report("config", nil, "defaults (no file found)")
 	}
 	report("validate", cfg.Validate(), "configuration is valid")
-	exe, err := browser.FindExecutable(cfg.Browser.Path)
-	report("browser", err, exe)
+	if m, err := bundled.Verify(); err == nil {
+		report("embedded", nil, fmt.Sprintf("%s %s (%s), unpacks into %s", m.Name, m.Version, m.Platform, bundled.Dir(cfg.Browser.BundleDir)))
+	} else if errors.Is(err, bundled.ErrNotBundled) {
+		fmt.Fprintln(stdout, "[WARN] embedded        this build has no embedded browser; a system installation is required")
+	} else {
+		report("embedded", err, "")
+	}
+	rctx, rcancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	exe, source, _, err := browser.ResolveExecutable(rctx, cfg.Browser, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	rcancel()
+	report("browser", err, fmt.Sprintf("%s (%s)", exe, source))
 	if err == nil {
 		engine, err := browser.New(browser.Options{Browser: cfg.Browser, Limits: cfg.Limits, Sessions: cfg.Sessions, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
 		if err == nil {
@@ -489,6 +509,11 @@ func cmdDoctor(args []string, stdout, stderr io.Writer) int {
 			if err == nil {
 				v := engine.Version()
 				report("launch", nil, fmt.Sprintf("%s (protocol %s, V8 %s)", v.Product, v.ProtocolVersion, v.JsVersion))
+				if rt := engine.Runtime(); rt.SandboxFallback {
+					fmt.Fprintln(stdout, "[WARN] sandbox        the Chromium sandbox is unavailable here; the browser runs without it")
+				} else if !rt.Sandbox {
+					fmt.Fprintln(stdout, "[WARN] sandbox        browser.noSandbox is enabled")
+				}
 				sctx, scancel := context.WithTimeout(context.Background(), 30*time.Second)
 				sess, serr := engine.Sessions.Create(sctx, browser.SessionOptions{}, true)
 				if serr == nil {
