@@ -2,7 +2,6 @@ package browser
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"strings"
 	"time"
@@ -54,7 +53,7 @@ func (p *Page) RawCall(ctx context.Context, cmd RawCommand) (*RawResult, error) 
 		start := time.Now()
 		var params any
 		if len(cmd.Params) > 0 && string(cmd.Params) != "null" {
-			params = json.RawMessage(cmd.Params)
+			params = cmd.Params
 		}
 		var res json.RawMessage
 		if err := p.target().Call(ctx, method, params, &res); err != nil {
@@ -92,7 +91,7 @@ func (s *Session) RawBrowserCall(ctx context.Context, cmd RawCommand) (*RawResul
 	start := time.Now()
 	var params any
 	if len(cmd.Params) > 0 && string(cmd.Params) != "null" {
-		params = json.RawMessage(cmd.Params)
+		params = cmd.Params
 	}
 	var res json.RawMessage
 	if err := c.Browser.Call(cctx, method, params, &res); err != nil {
@@ -113,10 +112,6 @@ func classifyRawError(err error) error {
 		return WrapError(CodeInvalidArgument, err, "invalid protocol parameters")
 	}
 	return AsError(err)
-}
-
-func base64Decode(s string) ([]byte, error) {
-	return base64.StdEncoding.DecodeString(s)
 }
 
 // DeniedRawMethods lists methods refused by the passthrough.

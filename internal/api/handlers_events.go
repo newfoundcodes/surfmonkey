@@ -95,7 +95,7 @@ func (s *Server) handleEvents(c *Ctx) error {
 			flusher.Flush()
 		case ev, ok := <-ch:
 			if !ok {
-				fmt.Fprint(c.W, "event: closed\ndata: {\"reason\":\"page closed\"}\n\n")
+				_, _ = fmt.Fprint(c.W, "event: closed\ndata: {\"reason\":\"page closed\"}\n\n")
 				flusher.Flush()
 				return nil
 			}

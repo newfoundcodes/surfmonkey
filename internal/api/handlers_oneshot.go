@@ -912,7 +912,7 @@ func (s *Server) handleCompare(c *Ctx) error {
 	}
 	opts := imagediff.Options{Threshold: req.Threshold, IgnoreAntialiasing: req.IgnoreAntialiasing, MaxPixels: s.cfg.Limits.MaxImageDiffPixels}
 	if req.DiffColor != nil {
-		opts.DiffColor = color.RGBA{R: uint8(req.DiffColor.R), G: uint8(req.DiffColor.G), B: uint8(req.DiffColor.B), A: 255}
+		opts.DiffColor = color.RGBA{R: clampByte(req.DiffColor.R), G: clampByte(req.DiffColor.G), B: clampByte(req.DiffColor.B), A: 255}
 	}
 	res, diff, err := imagediff.Compare(imgA, imgB, opts)
 	if err != nil {
@@ -1110,7 +1110,6 @@ func (s *Server) handleBatch(c *Ctx) error {
 func (s *Server) registerJobRunners() {
 	handlers := s.batchHandlers()
 	for typ, h := range handlers {
-		typ, h := typ, h
 		s.jobs.Register(typ, func(ctx context.Context, job *jobsJob) (*jobsResult, error) {
 			rec := newRecorder()
 			req, err := http.NewRequestWithContext(ctx, http.MethodPost, "/api/v1/jobs/"+job.ID, newBodyReader(job.Request))
@@ -1158,4 +1157,15 @@ func (s *Server) registerJobRunners() {
 			return &jobsResult{Data: append([]byte{}, rec.body.Bytes()...), ContentType: ct, Extension: ext}, nil
 		})
 	}
+}
+
+// clampByte converts a colour channel to uint8, saturating out of range values.
+func clampByte(v int) uint8 {
+	if v < 0 {
+		return 0
+	}
+	if v > 255 {
+		return 255
+	}
+	return uint8(v)
 }

@@ -1450,7 +1450,7 @@ func (s *Server) handleDownloadFile(c *Ctx) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	name := d.SuggestedFilename
 	if name == "" {
 		name = d.GUID

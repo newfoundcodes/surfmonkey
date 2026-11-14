@@ -43,7 +43,7 @@ func (s *Server) withPage(c *Ctx, req *RenderRequest, fn func(rc *renderContext)
 	if err != nil {
 		return err
 	}
-	if err := s.checkClientJS(len(req.EmulationOptions.InjectScripts) > 0 || req.WaitForFunction != ""); err != nil {
+	if err := s.checkClientJS(len(req.InjectScripts) > 0 || req.WaitForFunction != ""); err != nil {
 		return err
 	}
 	needsNavigation := req.URL != "" || req.HTML != ""

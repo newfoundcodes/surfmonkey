@@ -210,7 +210,7 @@ func isAntialiased(img *image.RGBA, x, y int, bounds image.Rectangle) bool {
 			}
 		}
 	}
-	return !(negatives == 0 || positives == 0)
+	return negatives != 0 && positives != 0
 }
 
 // EncodeJPEG encodes an image as JPEG (used for size comparisons in tests).

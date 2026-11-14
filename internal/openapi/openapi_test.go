@@ -20,19 +20,18 @@ type embedded struct {
 
 type sample struct {
 	embedded
-	Name     string            `json:"name" doc:"The name." example:"demo"`
-	Mode     string            `json:"mode,omitempty" enum:"a,b,c" default:"a"`
-	Tags     []string          `json:"tags,omitempty" doc:"Tags."`
-	Nested   *nested           `json:"nested,omitempty" doc:"Nested object."`
-	Items    []nested          `json:"items,omitempty"`
-	Meta     map[string]string `json:"meta,omitempty"`
-	Raw      json.RawMessage   `json:"raw,omitempty"`
-	When     time.Time         `json:"when"`
-	Data     []byte            `json:"data,omitempty"`
-	Any      any               `json:"any,omitempty"`
-	Hidden   string            `json:"-"`
-	internal int
-	Levels   []string `json:"levels,omitempty" enum:"low,high"`
+	Name   string            `json:"name" doc:"The name." example:"demo"`
+	Mode   string            `json:"mode,omitempty" enum:"a,b,c" default:"a"`
+	Tags   []string          `json:"tags,omitempty" doc:"Tags."`
+	Nested *nested           `json:"nested,omitempty" doc:"Nested object."`
+	Items  []nested          `json:"items,omitempty"`
+	Meta   map[string]string `json:"meta,omitempty"`
+	Raw    json.RawMessage   `json:"raw,omitempty"`
+	When   time.Time         `json:"when"`
+	Data   []byte            `json:"data,omitempty"`
+	Any    any               `json:"any,omitempty"`
+	Hidden string            `json:"-"`
+	Levels []string          `json:"levels,omitempty" enum:"low,high"`
 }
 
 func TestOrderedMapKeepsOrder(t *testing.T) {

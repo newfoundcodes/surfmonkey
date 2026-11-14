@@ -21,12 +21,22 @@ linters:
     - unparam
     - whitespace
   settings:
+    errcheck:
+      exclude-functions:
+        - fmt.Fprint
+        - fmt.Fprintf
+        - fmt.Fprintln
     gosec:
       excludes:
+        - G101 # configuration field names such as APIKeys are not credentials
         - G104 # unhandled errors are reviewed case by case
         - G204 # the browser executable is resolved from configuration on purpose
+        - G301 # directories created for configuration and output files are world readable on purpose
+        - G302 # log files are created world readable on purpose
         - G304 # file paths come from configuration or are constrained
+        - G306 # configuration and output files written by the CLI are world readable on purpose
         - G404 # math/rand is not used for security
+        - G703 # paths passed on the command line or in configuration are trusted
     revive:
       rules:
         - name: exported

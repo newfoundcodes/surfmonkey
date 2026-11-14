@@ -7,7 +7,6 @@ import (
 
 	"github.com/chromedp/cdproto/accessibility"
 	"github.com/chromedp/cdproto/cdp"
-	cdpio "github.com/chromedp/cdproto/io"
 	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/cdproto/performance"
 	"github.com/chromedp/cdproto/tracing"
@@ -310,7 +309,7 @@ func (p *Page) StopRecording(ctx context.Context) (*Capture, error) {
 		}
 		var data []byte
 		if handle != "" {
-			data, err = p.readStream(ctx, cdpio.StreamHandle(handle))
+			data, err = p.readStream(ctx, handle)
 			if err != nil {
 				return err
 			}

@@ -223,7 +223,6 @@ func ApplyEnvFunc(cfg *Config, lookup func(string) (string, bool)) error {
 // fs.Parse.
 func RegisterFlags(cfg *Config, fs *flag.FlagSet) {
 	for _, f := range Fields(cfg) {
-		f := f
 		usage := f.Doc
 		if usage == "" {
 			usage = f.Path

@@ -161,7 +161,7 @@ func newLogger(cfg config.LoggingConfig, w io.Writer) *slog.Logger {
 	return slog.New(slog.NewTextHandler(w, opts))
 }
 
-func cmdServe(args []string, stdout, stderr io.Writer) int {
+func cmdServe(args []string, _, stderr io.Writer) int {
 	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.Usage = func() {
@@ -517,7 +517,7 @@ func cmdDoctor(args []string, stdout, stderr io.Writer) int {
 				stopCancel()
 			} else {
 				report("launch", err, "")
-				if cfg.Browser.NoSandbox == false && os.Geteuid() == 0 {
+				if !cfg.Browser.NoSandbox && os.Geteuid() == 0 {
 					fmt.Fprintln(stdout, "       hint: running as root usually requires browser.noSandbox=true")
 				}
 			}
@@ -566,7 +566,7 @@ func cmdHealth(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "unhealthy: %v\n", err)
 		return 1
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<16))
 	if resp.StatusCode != http.StatusOK {
 		fmt.Fprintf(stderr, "unhealthy: HTTP %d %s\n", resp.StatusCode, strings.TrimSpace(string(body)))

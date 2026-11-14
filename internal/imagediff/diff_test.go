@@ -2,6 +2,7 @@ package imagediff
 
 import (
 	"bytes"
+	"errors"
 	"image"
 	"image/color"
 	"image/png"
@@ -70,7 +71,7 @@ func TestSizeMismatchAndLimit(t *testing.T) {
 	if !res.SizeMismatch || res.Width != 10 || res.Height != 8 || res.Match {
 		t.Fatalf("size mismatch not reported: %+v", res)
 	}
-	if _, _, err := Compare(a, b, Options{MaxPixels: 10}); err != ErrTooLarge {
+	if _, _, err := Compare(a, b, Options{MaxPixels: 10}); !errors.Is(err, ErrTooLarge) {
 		t.Fatalf("expected ErrTooLarge, got %v", err)
 	}
 }

@@ -46,7 +46,6 @@ type interceptState struct {
 	fulfill  *htmlFulfill
 	auth     *Credentials
 	policy   bool
-	blocked  []string // resource types blocked via rules created from BlockResourceTypes
 	ruleSeq  int
 }
 

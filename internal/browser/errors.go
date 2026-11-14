@@ -109,13 +109,13 @@ func AsError(err error) *Error {
 		out := &Error{Code: CodeJSException, Message: "javascript exception: " + exceptionText(exc), cause: err}
 		if exc.ExceptionDetails != nil {
 			out.Details = map[string]any{
-				"text":         exc.ExceptionDetails.Text,
-				"lineNumber":   exc.ExceptionDetails.LineNumber,
-				"columnNumber": exc.ExceptionDetails.ColumnNumber,
-				"url":          exc.ExceptionDetails.URL,
+				"text":         exc.Text,
+				"lineNumber":   exc.LineNumber,
+				"columnNumber": exc.ColumnNumber,
+				"url":          exc.URL,
 			}
-			if exc.ExceptionDetails.Exception != nil {
-				out.Details.(map[string]any)["description"] = exc.ExceptionDetails.Exception.Description
+			if exc.Exception != nil {
+				out.Details.(map[string]any)["description"] = exc.Exception.Description
 			}
 		}
 		return out

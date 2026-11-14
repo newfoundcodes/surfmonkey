@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"log/slog"
 
 	"github.com/newfoundcodes/surfmonkey/internal/config"
@@ -13,5 +14,5 @@ func isWindowsService() bool { return false }
 
 // runWindowsService is a no-op on non-Windows platforms.
 func runWindowsService(cfg *config.Config, configPath string, log *slog.Logger) int {
-	return serve(nil, cfg, configPath, log)
+	return serve(context.Background(), cfg, configPath, log)
 }

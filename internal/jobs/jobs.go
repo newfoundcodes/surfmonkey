@@ -173,7 +173,7 @@ func (q *Queue) Start() {
 	q.mu.Unlock()
 	for i := 0; i < workers; i++ {
 		q.wg.Add(1)
-		go q.worker(i)
+		go q.worker()
 	}
 	q.wg.Add(1)
 	go q.janitor()
@@ -364,7 +364,7 @@ func (q *Queue) Stats() Stats {
 	return s
 }
 
-func (q *Queue) worker(id int) {
+func (q *Queue) worker() {
 	defer q.wg.Done()
 	for {
 		job := q.next()
@@ -523,7 +523,7 @@ func (q *Queue) deliver(job *Job, snapshot *Job) {
 		if err != nil {
 			q.recordCallback(job, 0, err)
 		} else {
-			resp.Body.Close()
+			_ = resp.Body.Close()
 			if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 				q.recordCallback(job, resp.StatusCode, nil)
 				return

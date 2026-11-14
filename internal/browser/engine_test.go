@@ -595,7 +595,7 @@ func TestIntegrationSessionsAndEvents(t *testing.T) {
 	}
 	got := map[string]bool{}
 	deadline := time.After(5 * time.Second)
-	for !(got["request"] && got["response"] && got["navigation"] && got["lifecycle"]) {
+	for !got["request"] || !got["response"] || !got["navigation"] || !got["lifecycle"] {
 		select {
 		case ev := <-ch:
 			got[ev.Type] = true

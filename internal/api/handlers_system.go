@@ -221,8 +221,9 @@ func (s *Server) handleSystemInfo(c *Ctx) error {
 	var ms runtime.MemStats
 	runtime.ReadMemStats(&ms)
 	h := s.health()
-	infos := make([]browser.InstanceInfo, 0)
-	for _, i := range s.engine.Instances() {
+	instances := s.engine.Instances()
+	infos := make([]browser.InstanceInfo, 0, len(instances))
+	for _, i := range instances {
 		infos = append(infos, i.Info())
 	}
 	return c.OK(SystemInfo{

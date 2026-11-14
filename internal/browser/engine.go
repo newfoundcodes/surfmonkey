@@ -86,7 +86,6 @@ type Engine struct {
 	mu        sync.RWMutex
 	instances []*Instance
 	closed    bool
-	next      atomic.Uint64
 
 	Stats Stats
 

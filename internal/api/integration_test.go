@@ -377,7 +377,7 @@ func TestAPISessions(t *testing.T) {
 	}()
 	reader := bufio.NewReader(stream.Body)
 	seen := map[string]bool{}
-	for !(seen["hello"] && seen["navigation"] && seen["request"]) {
+	for !seen["hello"] || !seen["navigation"] || !seen["request"] {
 		line, err := reader.ReadString('\n')
 		if err != nil {
 			t.Fatalf("sse ended early: %v (seen %v)", err, seen)

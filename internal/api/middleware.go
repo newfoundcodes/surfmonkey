@@ -5,8 +5,8 @@ import (
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
-	"fmt"
 	"net"
 	"net/http"
 	"runtime/debug"
@@ -362,7 +362,8 @@ func writeProblem(w http.ResponseWriter, p *Problem) {
 	h.Set("Content-Type", "application/problem+json; charset=utf-8")
 	h.Del("Content-Length")
 	w.WriteHeader(p.Status)
-	fmt.Fprint(w, mustJSON(p))
+	// Encoded with encoding/json, which escapes HTML; the content type is JSON.
+	_ = json.NewEncoder(w).Encode(p)
 }
 
 func newRequestID() string {

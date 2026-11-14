@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"sort"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/chromedp/cdproto/browser"
@@ -71,7 +70,6 @@ type Session struct {
 	lastActivity time.Time
 	closed       bool
 	closeReason  string
-	pageSeq      atomic.Int64
 }
 
 // SessionManager tracks sessions and reaps idle ones.

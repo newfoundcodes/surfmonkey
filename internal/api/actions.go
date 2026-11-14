@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"reflect"
 	"sort"
 	"strings"
@@ -880,5 +879,5 @@ func (s *Server) runSteps(ctx context.Context, p *browser.Page, steps []Step, ti
 }
 
 func (s *Server) versionString() string {
-	return fmt.Sprintf("%s", versionValue())
+	return versionValue()
 }
