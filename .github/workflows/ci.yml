@@ -143,9 +143,12 @@ jobs:
           SURFMONKEY_BROWSER_NO_SANDBOX: "true"
         run: |
           ./bin/surfmonkey serve --server.port 9876 &
+          SM_PID=$!
           for i in $(seq 1 30); do curl -sf localhost:9876/health && break || sleep 1; done
           ./bin/surfmonkey health
           curl -sf -o shot.png "localhost:9876/api/v1/screenshot?url=https://example.com&fullPage=true"
           file shot.png
           curl -sf -X POST localhost:9876/api/v1/metadata -H 'Content-Type: application/json' -d '{"url":"https://example.com"}' | python3 -m json.tool | head -20
-          kill %1
+          curl -sf -X POST localhost:9876/api/v1/text -H 'Content-Type: application/json' -d '{"html":"<h1>inline</h1>"}' | grep -q inline
+          kill "$SM_PID"
+          wait "$SM_PID" || true

@@ -60,9 +60,10 @@ jobs:
           cd dist
           V="${{ needs.version.outputs.version }}"
           for d in surfmonkey-*; do
+            cp ../LICENSE ../README.md "$d"/
             case "$d" in
-              *windows*) (cd "$d" && zip -q "../surfmonkey-${V}-${d#surfmonkey-}.zip" surfmonkey.exe ../../LICENSE ../../README.md) ;;
-              *) tar -C "$d" -czf "surfmonkey-${V}-${d#surfmonkey-}.tar.gz" surfmonkey -C ../.. LICENSE README.md ;;
+              *windows*) (cd "$d" && zip -q "../surfmonkey-${V}-${d#surfmonkey-}.zip" surfmonkey.exe LICENSE README.md) ;;
+              *) tar -C "$d" -czf "surfmonkey-${V}-${d#surfmonkey-}.tar.gz" surfmonkey LICENSE README.md ;;
             esac
           done
           ls -la

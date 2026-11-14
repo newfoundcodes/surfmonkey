@@ -40,21 +40,6 @@ jobs:
           SURFMONKEY_BROWSER_PATH: ${{ steps.chrome.outputs.chrome-path }}
         run: go test -race -count=1 -timeout 25m -run 'TestIntegration|TestAPI' ./internal/browser/ ./internal/api/
 
-  headless-shell:
-    name: chromedp/headless-shell container
-    runs-on: ubuntu-latest
-    container:
-      image: chromedp/headless-shell:latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-      - name: Integration tests
-        env:
-          SURFMONKEY_BROWSER_PATH: /headless-shell/headless-shell
-        run: go test -count=1 -timeout 25m -run 'TestIntegration|TestAPI' ./internal/browser/ ./internal/api/
-
   load:
     name: Concurrency soak
     runs-on: ubuntu-latest
