@@ -6,7 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"sync/atomic"
+	"sync"
 	"testing"
 	"time"
 
@@ -168,14 +168,19 @@ func TestQueueFull(t *testing.T) {
 }
 
 func TestCallback(t *testing.T) {
-	var calls atomic.Int32
+	var mu sync.Mutex
+	var calls int
 	var received Job
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		calls.Add(1)
 		if r.Header.Get("X-Surfmonkey-Event") != "job.succeeded" {
 			t.Errorf("event header %q", r.Header.Get("X-Surfmonkey-Event"))
 		}
-		_ = json.NewDecoder(r.Body).Decode(&received)
+		var body Job
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		mu.Lock()
+		calls++
+		received = body
+		mu.Unlock()
 		w.WriteHeader(204)
 	}))
 	defer srv.Close()
@@ -188,12 +193,21 @@ func TestCallback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	snapshot := func() (int, Job) {
+		mu.Lock()
+		defer mu.Unlock()
+		return calls, received
+	}
 	deadline := time.Now().Add(5 * time.Second)
-	for calls.Load() == 0 && time.Now().Before(deadline) {
+	for {
+		n, _ := snapshot()
+		if n > 0 || !time.Now().Before(deadline) {
+			break
+		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	if calls.Load() != 1 || received.ID != j.ID || received.Status != StatusSucceeded {
-		t.Fatalf("callback not delivered: calls=%d received=%+v", calls.Load(), received)
+	if n, got := snapshot(); n != 1 || got.ID != j.ID || got.Status != StatusSucceeded {
+		t.Fatalf("callback not delivered: calls=%d received=%+v", n, got)
 	}
 	deadline = time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) {
