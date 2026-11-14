@@ -127,6 +127,7 @@ export default defineConfig({
 				{ tag: 'link', attrs: { rel: 'apple-touch-icon', sizes: '180x180', href: '/apple-touch-icon.png' } },
 				{ tag: 'link', attrs: { rel: 'manifest', href: '/site.webmanifest' } },
 				{ tag: 'link', attrs: { rel: 'sitemap', type: 'application/xml', href: '/sitemap.xml' } },
+				{ tag: 'link', attrs: { rel: 'alternate', type: 'application/atom+xml', title: 'Surfmonkey releases', href: '/feed.xml' } },
 				{ tag: 'link', attrs: { rel: 'service-desc', type: 'application/openapi+json;version=3.1', href: '/openapi.json' } },
 				{ tag: 'link', attrs: { rel: 'alternate', type: 'text/plain', title: 'llms.txt', href: '/llms.txt' } },
 				{ tag: 'link', attrs: { rel: 'alternate', type: 'text/plain', title: 'llms-full.txt', href: '/llms-full.txt' } },

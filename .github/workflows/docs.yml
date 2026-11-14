@@ -23,6 +23,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # git history drives "last updated" dates and sitemap lastmod
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -46,7 +48,7 @@ jobs:
       - name: Verify generated SEO assets
         working-directory: docs
         run: |
-          for f in dist/llms.txt dist/llms-full.txt dist/robots.txt dist/sitemap.xml dist/sitemap-index.xml dist/index.html dist/openapi.json; do
+          for f in dist/llms.txt dist/llms-full.txt dist/llms-small.txt dist/robots.txt dist/sitemap.xml dist/sitemap-index.xml dist/index.html dist/index.md dist/openapi.json dist/reference.json dist/feed.xml dist/humans.txt dist/.well-known/security.txt dist/og.png dist/site.webmanifest; do
             test -f "$f" || (echo "missing $f" && exit 1)
           done
           grep -q "<loc>" dist/sitemap.xml
