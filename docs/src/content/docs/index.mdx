@@ -1,0 +1,105 @@
+---
+title: Surfmonkey
+description: Surfmonkey turns headless Chromium into a production-ready HTTP API — screenshots, PDFs, scraping, device emulation, stateful browser sessions, network interception and scripted automation through more than 200 documented endpoints.
+template: splash
+hero:
+  title: Headless Chromium, as an HTTP API.
+  tagline: One static Go binary next to a Chromium install. Every language that speaks HTTP can render pages, capture screenshots and PDFs, scrape structured data, emulate devices, drive multi-step flows and watch the browser work — described end to end by a generated OpenAPI&nbsp;3.1 document.
+  actions:
+    - text: Get started
+      link: /getting-started/quick-start/
+      icon: right-arrow
+      variant: primary
+    - text: Browse the API
+      link: /api/overview/
+      variant: secondary
+    - text: View on GitHub
+      link: https://github.com/newfoundcodes/surfmonkey
+      icon: github
+      variant: minimal
+      attrs:
+        target: _blank
+        rel: noopener noreferrer
+keywords: [headless browser api, chromium rest api, screenshot service, pdf rendering api, web scraping server]
+---
+
+import Section from '../../components/landing/Section.astro';
+import Features from '../../components/landing/Features.astro';
+import Pipeline from '../../components/landing/Pipeline.astro';
+import EndpointIndex from '../../components/landing/EndpointIndex.astro';
+import CTA from '../../components/landing/CTA.astro';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import openapi from '../../../public/openapi.json';
+
+export const operations = Object.values(openapi.paths).reduce((n, item) => n + ['get', 'post', 'put', 'patch', 'delete'].filter((m) => item[m]).length, 0);
+
+<Section eyebrow="Everything a browser can do" title="One API for capture, extraction, emulation and automation" description="Surfmonkey wraps the Chrome DevTools Protocol in a strongly typed HTTP surface. The same request shape works for one-off renders and for long-lived sessions.">
+  <Features />
+</Section>
+
+<Section eyebrow="How a request flows" title="Validated, isolated, bounded" description="Every one-shot request runs in a fresh browser context with its own cookies, storage and cache. Nothing leaks between callers, and every stage has a deadline.">
+  <Pipeline />
+</Section>
+
+<Section eyebrow="Your language, your stack" title="If it can send JSON, it can drive a browser">
+
+<Tabs syncKey="lang">
+  <TabItem label="curl">
+```sh
+curl -X POST http://localhost:9876/api/v1/pdf \
+  -H 'Content-Type: application/json' \
+  -d '{"url":"https://example.com","format":"A4","printBackground":true}' \
+  -o example.pdf
+```
+  </TabItem>
+  <TabItem label="JavaScript">
+```js
+const res = await fetch('http://localhost:9876/api/v1/screenshot', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ url: 'https://example.com', fullPage: true, encoding: 'json' }),
+});
+const { data, width, height, navigation } = await res.json();
+console.log(navigation.status, `${width}x${height}`, data.length);
+```
+  </TabItem>
+  <TabItem label="Python">
+```python
+import requests
+
+r = requests.post("http://localhost:9876/api/v1/extract", json={
+    "url": "https://news.ycombinator.com",
+    "root": ".athing",
+    "fields": [
+        {"name": "title", "selector": ".titleline a"},
+        {"name": "url", "selector": ".titleline a", "attribute": "href"},
+    ],
+    "limit": 10,
+})
+for item in r.json()["items"]:
+    print(item["title"], item["url"])
+```
+  </TabItem>
+  <TabItem label="Go">
+```go
+body, _ := json.Marshal(map[string]any{
+	"url": "https://example.com", "device": "Pixel 7", "colorScheme": "dark",
+})
+resp, err := http.Post("http://localhost:9876/api/v1/screenshot", "application/json", bytes.NewReader(body))
+if err != nil {
+	log.Fatal(err)
+}
+defer resp.Body.Close()
+out, _ := os.Create("pixel.png")
+io.Copy(out, resp.Body)
+```
+  </TabItem>
+</Tabs>
+
+</Section>
+
+<Section eyebrow="API surface" title={`${operations} operations, grouped by what they do`} description="Each group below links to generated reference pages with parameters, schemas, examples and error codes.">
+  <EndpointIndex />
+</Section>
+
+<CTA />
