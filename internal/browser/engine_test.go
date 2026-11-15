@@ -760,3 +760,30 @@ func TestSandboxFallback(t *testing.T) {
 }
 
 func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
+
+func TestStartHint(t *testing.T) {
+	cases := map[string]string{
+		"": "",
+		"chrome failed to start:\n/x/chrome: error while loading shared libraries: libnss3.so: cannot open shared object file": "shared libraries",
+		"Running as root without --no-sandbox is not supported":                                                                "unprivileged user",
+		"Failed to move to new namespace: PID namespaces supported":                                                            "user namespaces",
+		"browser did not start within 45s":                                                                                     "startupTimeout",
+		"fork/exec /srv/x: permission denied":                                                                                  "permissions",
+	}
+	for msg, want := range cases {
+		var err error
+		if msg != "" {
+			err = errors.New(msg)
+		}
+		got := StartHint(err)
+		if want == "" && got != "" {
+			t.Errorf("StartHint(%q) = %q, want empty", msg, got)
+		}
+		if want != "" && !strings.Contains(got, want) {
+			t.Errorf("StartHint(%q) = %q, want it to mention %q", msg, got, want)
+		}
+	}
+	if !strings.Contains(StartHint(ErrBrowserNotFound), "embedded browser") {
+		t.Error("ErrBrowserNotFound hint should mention the embedded browser")
+	}
+}

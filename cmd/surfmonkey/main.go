@@ -218,8 +218,8 @@ func serve(ctx context.Context, cfg *config.Config, configPath string, log *slog
 	cancel()
 	if err != nil {
 		log.Error("browser start failed", "error", err)
-		if errors.Is(err, browser.ErrBrowserNotFound) {
-			fmt.Fprintln(os.Stderr, "\nInstall Chromium or Google Chrome, or point browser.path / SURFMONKEY_BROWSER_PATH at the executable.")
+		if hint := browser.StartHint(err); hint != "" {
+			log.Error("hint", "message", hint)
 		}
 		return 1
 	}
@@ -542,8 +542,8 @@ func cmdDoctor(args []string, stdout, stderr io.Writer) int {
 				stopCancel()
 			} else {
 				report("launch", err, "")
-				if !cfg.Browser.NoSandbox && os.Geteuid() == 0 {
-					fmt.Fprintln(stdout, "       hint: running as root usually requires browser.noSandbox=true")
+				if hint := browser.StartHint(err); hint != "" {
+					fmt.Fprintf(stdout, "       hint: %s\n", hint)
 				}
 			}
 		}
@@ -643,6 +643,9 @@ func cmdCapture(args []string, stdout, stderr io.Writer, pdf bool) int {
 	defer cancel()
 	if err := engine.Start(ctx); err != nil {
 		fmt.Fprintf(stderr, "error: %v\n", err)
+		if hint := browser.StartHint(err); hint != "" {
+			fmt.Fprintf(stderr, "hint: %s\n", hint)
+		}
 		return 1
 	}
 	defer func() {

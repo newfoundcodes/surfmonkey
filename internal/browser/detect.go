@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 )
 
 // ErrBrowserNotFound is returned when no Chromium based browser can be located.
@@ -97,4 +98,28 @@ func isExecutable(p string) bool {
 		return true
 	}
 	return st.Mode()&0o111 != 0
+}
+
+// StartHint explains common browser start failures in actionable terms. It
+// returns an empty string when the error is not recognised.
+func StartHint(err error) string {
+	if err == nil {
+		return ""
+	}
+	msg := err.Error()
+	switch {
+	case errors.Is(err, ErrBrowserNotFound):
+		return "this build has no embedded browser: use a release build (the browser is inside it), install Chromium or Google Chrome, or point browser.path / SURFMONKEY_BROWSER_PATH at an executable"
+	case strings.Contains(msg, "error while loading shared libraries") || strings.Contains(msg, "cannot open shared object file"):
+		return "the browser needs Chromium's shared libraries. Debian/Ubuntu: apt install libnss3 libnspr4 libatk1.0-0 libatk-bridge2.0-0 libatspi2.0-0 libdbus-1-3 libexpat1 libgbm1 libglib2.0-0 libudev1 libx11-6 libxcb1 libxcomposite1 libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2 libasound2 fonts-liberation; Fedora/RHEL: dnf install nss nspr atk at-spi2-atk at-spi2-core dbus-libs expat mesa-libgbm glib2 systemd-libs libX11 libxcb libXcomposite libXdamage libXext libXfixes libxkbcommon libXrandr alsa-lib liberation-fonts"
+	case strings.Contains(msg, "Running as root without --no-sandbox"):
+		return "Chromium refuses to sandbox as root: run Surfmonkey as an unprivileged user or set browser.noSandbox=true"
+	case strings.Contains(msg, "Failed to move to new namespace") || strings.Contains(msg, "No usable sandbox") || strings.Contains(msg, "unprivileged_userns") || strings.Contains(msg, "clone(): Operation not permitted"):
+		return "the Chromium sandbox needs unprivileged user namespaces (kernel.unprivileged_userns_clone=1, kernel.apparmor_restrict_unprivileged_userns=0 or an AppArmor profile granting userns); keep browser.sandboxFallback=true to run without the sandbox, or set browser.noSandbox=true"
+	case strings.Contains(msg, "did not start within"):
+		return "the browser did not answer in time: raise browser.startupTimeout, check free memory and /dev/shm (or keep --disable-dev-shm-usage), and run `surfmonkey doctor` with logging.level=debug to see Chromium's output"
+	case strings.Contains(msg, "Operation not permitted") || strings.Contains(msg, "permission denied"):
+		return "the browser executable or its directory is not accessible to this user; check browser.bundleDir permissions or run `surfmonkey browser install` as the service user"
+	}
+	return ""
 }
