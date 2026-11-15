@@ -15,7 +15,7 @@ Screenshots, PDFs, scraping, device emulation, stateful browser sessions, networ
 [![Go Report Card](https://goreportcard.com/badge/github.com/newfoundcodes/surfmonkey)](https://goreportcard.com/report/github.com/newfoundcodes/surfmonkey)
 [![License: MIT](https://img.shields.io/badge/License-MIT-5e6ad2.svg)](LICENSE)
 
-[Documentation](https://newfoundcodes.github.io/surfmonkey) · [API reference](https://newfoundcodes.github.io/surfmonkey/api/overview/) · [OpenAPI document](https://newfoundcodes.github.io/surfmonkey/openapi.json) · [Changelog](CHANGELOG.md)
+[Documentation](https://newfoundcodes.github.io/surfmonkey) · [API reference](https://newfoundcodes.github.io/surfmonkey/api/overview/) · [OpenAPI document](https://newfoundcodes.github.io/surfmonkey/openapi.json) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md)
 
 </div>
 
@@ -530,7 +530,7 @@ docs/                  Astro/Starlight documentation site (theme measured on lin
 
 ## Contributing
 
-Bug reports, feature requests and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow, commit conventions (`feat:`, `fix:`, `docs:`, … one line each) and the testing checklist.
+Bug reports, feature requests and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow, commit conventions (`feat:`, `fix:`, `docs:`, … one line each) and the testing checklist. [ROADMAP.md](ROADMAP.md) lists what is known to be missing or rough, with priorities — a good place to pick something up.
 
 ## License
 

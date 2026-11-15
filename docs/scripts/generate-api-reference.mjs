@@ -759,6 +759,7 @@ const PROJECT_FILES = [
 	{ source: 'SECURITY.md', file: 'security.md', title: 'Security policy', description: 'How to report vulnerabilities, what is in scope and the hardening checklist.', order: 20, keywords: ['security policy', 'vulnerability', 'disclosure'] },
 	{ source: 'CODE_OF_CONDUCT.md', file: 'code-of-conduct.md', title: 'Code of conduct', description: 'Standards for participating in the Surfmonkey community.', order: 30, keywords: ['code of conduct', 'community'] },
 	{ source: 'LICENSE', file: 'license.md', title: 'License', description: 'Surfmonkey is released under the MIT License.', order: 40, keywords: ['license', 'mit'] },
+	{ source: 'ROADMAP.md', file: 'roadmap.md', title: 'Roadmap', description: 'Known rough edges, planned features and improvements across the engine, API, security, operations, packaging, tooling, tests and documentation, with priorities and suggested milestones.', order: 5, keywords: ['roadmap', 'backlog', 'planned features', 'known issues', 'milestones'] },
 ];
 
 const LINK_REWRITES = [
@@ -768,6 +769,8 @@ const LINK_REWRITES = [
 	[/\(CODE_OF_CONDUCT\.md\)/g, '(/project/code-of-conduct/)'],
 	[/\(LICENSE\)/g, '(/project/license/)'],
 	[/\(README\.md\)/g, '(https://github.com/newfoundcodes/surfmonkey#readme)'],
+	[/\(ROADMAP\.md\)/g, '(/project/roadmap/)'],
+	[/\(docs\/src\/content\/docs\/([^)#]+)\.md(#[^)]*)?\)/g, '(/$1/$2)'],
 ];
 
 async function generateProject() {

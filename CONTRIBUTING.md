@@ -24,7 +24,7 @@ make test-bundled                       # whole suite against the embedded brows
 
 ## Workflow
 
-1. Open an issue first for anything larger than a small fix so the design can be discussed.
+1. Open an issue first for anything larger than a small fix so the design can be discussed. [ROADMAP.md](ROADMAP.md) lists known gaps with priorities if you are looking for something to work on; mention the entry in the issue.
 2. Fork and create a branch from `main`.
 3. Make focused commits (see below) with tests.
 4. Run `make lint test` and, if endpoints or request/response types changed, `make openapi` and commit the regenerated `docs/public/openapi.json` and `openapi.yaml`.
