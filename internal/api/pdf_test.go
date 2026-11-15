@@ -4,10 +4,14 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/json"
+	"io"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/newfoundcodes/surfmonkey/internal/pdfx"
 )
@@ -150,5 +154,86 @@ func TestAPITemplatesAndFonts(t *testing.T) {
 	resp, data = h.do("POST", "/api/v1/text", map[string]any{"html": "<p>x</p>", "fonts": []map[string]any{{"family": "X", "url": h.site + "/font.woff2", "weight": "heavy"}}})
 	if resp.StatusCode != 400 || !strings.Contains(string(data), "weight") {
 		t.Fatalf("bad weight %d %s", resp.StatusCode, data)
+	}
+}
+
+func TestAPIScreencast(t *testing.T) {
+	h := startAPI(t)
+	created := h.json("POST", "/api/v1/sessions", map[string]any{"url": h.site + "/", "openPage": true}, 201)
+	sid := created["session"].(map[string]any)["id"].(string)
+	pid := created["page"].(map[string]any)["id"].(string)
+	P := "/api/v1/sessions/" + sid + "/pages/" + pid
+
+	// Repaints keep the compositor producing frames while a stream runs.
+	stopPoking := make(chan struct{})
+	pokeDone := make(chan struct{})
+	poke := func() {
+		defer close(pokeDone)
+		client := &http.Client{Timeout: 5 * time.Second}
+		for i := 0; ; i++ {
+			select {
+			case <-stopPoking:
+				return
+			case <-time.After(150 * time.Millisecond):
+			}
+			body, _ := json.Marshal(map[string]any{"expression": "document.body.style.background = ['red','green','blue','yellow','white'][" + strconv.Itoa(i%5) + "]; window.scrollBy(0, 50)"})
+			req, _ := http.NewRequest("POST", h.base+P+"/evaluate", strings.NewReader(string(body)))
+			req.Header.Set("Content-Type", "application/json")
+			if resp, err := client.Do(req); err == nil {
+				io.Copy(io.Discard, resp.Body)
+				resp.Body.Close()
+			}
+		}
+	}
+	go poke()
+	defer func() { close(stopPoking); <-pokeDone }()
+	req, _ := http.NewRequest("GET", h.base+P+"/screencast?maxFrames=3&maxWidth=320&durationMs=15000", nil)
+	resp, err := h.client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != 200 || !strings.HasPrefix(resp.Header.Get("Content-Type"), "text/event-stream") {
+		t.Fatalf("sse status %d %s", resp.StatusCode, resp.Header.Get("Content-Type"))
+	}
+	frames := strings.Count(string(body), "event: frame\n")
+	if frames != 3 || !strings.Contains(string(body), `"reason":"maxFrames"`) {
+		t.Fatalf("expected 3 frames, got %d: %.300s", frames, body)
+	}
+	var first struct {
+		Seq    int64  `json:"seq"`
+		Data   string `json:"data"`
+		Format string `json:"format"`
+		Width  int    `json:"width"`
+	}
+	line := body[strings.Index(string(body), "data: ")+6:]
+	if err := json.Unmarshal(line[:strings.IndexByte(string(line), '\n')], &first); err != nil || first.Seq == 0 || first.Data == "" || first.Format != "jpeg" || first.Width == 0 {
+		t.Fatalf("frame payload: %+v %v", first, err)
+	}
+	if img, err := base64.StdEncoding.DecodeString(first.Data); err != nil || len(img) < 100 || img[0] != 0xFF || img[1] != 0xD8 {
+		t.Fatalf("frame is not a jpeg: %v", err)
+	}
+	// MJPEG stream.
+	req, _ = http.NewRequest("GET", h.base+P+"/screencast?mode=mjpeg&maxFrames=2&durationMs=15000", nil)
+	resp, err = h.client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ = io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if !strings.HasPrefix(resp.Header.Get("Content-Type"), "multipart/x-mixed-replace") || strings.Count(string(body), "--surfmonkeyframe\r\nContent-Type: image/jpeg") != 2 {
+		t.Fatalf("mjpeg: %s %d", resp.Header.Get("Content-Type"), len(body))
+	}
+	// After the stream ended a new one can start.
+	req, _ = http.NewRequest("GET", h.base+P+"/screencast?maxFrames=1&durationMs=2000&format=png", nil)
+	resp, err = h.client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	io.Copy(io.Discard, resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != 200 {
+		t.Fatalf("restart %d", resp.StatusCode)
 	}
 }

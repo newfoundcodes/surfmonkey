@@ -112,6 +112,7 @@ type Page struct {
 	temporary      bool
 	heapChunks     []string
 	heapCollecting bool
+	screencast     *screencastState
 
 	dialogPolicy DialogPolicy
 
@@ -839,6 +840,10 @@ func (p *Page) onEvent(ev any) {
 		if e.Header != nil {
 			p.onStyleSheetAdded(e.Header.StyleSheetID, e.Header.SourceURL)
 		}
+	case *page.EventScreencastFrame:
+		p.evMu.Lock()
+		p.onScreencastFrame(e, now)
+		p.evMu.Unlock()
 	case *heapprofiler.EventAddHeapSnapshotChunk:
 		p.evMu.Lock()
 		if p.heapCollecting {

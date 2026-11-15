@@ -1,8 +1,10 @@
 package api
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -100,6 +102,125 @@ func (s *Server) handleEvents(c *Ctx) error {
 				return nil
 			}
 			if !write(ev) {
+				return nil
+			}
+		}
+	}
+}
+
+// handleScreencast streams live frames of a page, either as Server-Sent
+// Events (JSON frames with base64 data) or, with mode=mjpeg or an Accept
+// header asking for multipart/x-mixed-replace, as a motion JPEG stream that
+// an <img> element can display.
+func (s *Server) handleScreencast(c *Ctx) error {
+	pg, err := c.page()
+	if err != nil {
+		return err
+	}
+	flusher, ok := c.W.(http.Flusher)
+	if !ok {
+		return Errorf(http.StatusNotImplemented, "unsupported", "streaming is not supported by the connection")
+	}
+	quality, err := c.QueryInt("quality", 0)
+	if err != nil {
+		return err
+	}
+	maxWidth, err := c.QueryInt("maxWidth", 0)
+	if err != nil {
+		return err
+	}
+	maxHeight, err := c.QueryInt("maxHeight", 0)
+	if err != nil {
+		return err
+	}
+	nth, err := c.QueryInt("everyNthFrame", 0)
+	if err != nil {
+		return err
+	}
+	maxFrames, err := c.QueryInt("maxFrames", 0)
+	if err != nil {
+		return err
+	}
+	durationMs, err := c.QueryInt("durationMs", 0)
+	if err != nil {
+		return err
+	}
+	mode := strings.ToLower(c.Query("mode"))
+	if mode == "" && strings.Contains(c.R.Header.Get("Accept"), "multipart/x-mixed-replace") {
+		mode = "mjpeg"
+	}
+	opts := browser.ScreencastOptions{Format: c.Query("format"), Quality: quality, MaxWidth: maxWidth, MaxHeight: maxHeight, EveryNthFrame: nth}
+	if mode == "mjpeg" {
+		opts.Format = "jpeg"
+	}
+	frames, stop, err := pg.StartScreencast(c.R.Context(), opts)
+	if err != nil {
+		return err
+	}
+	defer stop()
+
+	h := c.W.Header()
+	h.Set("Cache-Control", "no-cache, no-transform")
+	h.Set("X-Accel-Buffering", "no")
+	const boundary = "surfmonkeyframe"
+	if mode == "mjpeg" {
+		h.Set("Content-Type", "multipart/x-mixed-replace; boundary="+boundary)
+	} else {
+		h.Set("Content-Type", "text/event-stream; charset=utf-8")
+		h.Set("Connection", "keep-alive")
+	}
+	c.W.WriteHeader(http.StatusOK)
+	flusher.Flush()
+
+	var deadline <-chan time.Time
+	if durationMs > 0 {
+		timer := time.NewTimer(time.Duration(durationMs) * time.Millisecond)
+		defer timer.Stop()
+		deadline = timer.C
+	}
+	sent := 0
+	for {
+		select {
+		case <-c.R.Context().Done():
+			return nil
+		case <-deadline:
+			if mode != "mjpeg" {
+				fmt.Fprintf(c.W, "event: end\ndata: {\"reason\":\"duration\",\"frames\":%d}\n\n", sent)
+				flusher.Flush()
+			}
+			return nil
+		case frame, ok := <-frames:
+			if !ok {
+				if mode != "mjpeg" {
+					fmt.Fprintf(c.W, "event: end\ndata: {\"reason\":\"closed\",\"frames\":%d}\n\n", sent)
+					flusher.Flush()
+				}
+				return nil
+			}
+			if mode == "mjpeg" {
+				if _, err := fmt.Fprintf(c.W, "--%s\r\nContent-Type: image/jpeg\r\nContent-Length: %d\r\nX-Frame-Seq: %d\r\n\r\n", boundary, len(frame.Data), frame.Seq); err != nil {
+					return nil
+				}
+				if _, err := c.W.Write(frame.Data); err != nil {
+					return nil
+				}
+				if _, err := io.WriteString(c.W, "\r\n"); err != nil {
+					return nil
+				}
+			} else {
+				frame.DataBase64 = base64.StdEncoding.EncodeToString(frame.Data)
+				data, _ := json.Marshal(frame)
+				if _, err := fmt.Fprintf(c.W, "id: %d\nevent: frame\ndata: %s\n\n", frame.Seq, data); err != nil {
+					return nil
+				}
+			}
+			flusher.Flush()
+			sent++
+			if maxFrames > 0 && sent >= maxFrames {
+				if mode != "mjpeg" {
+					fmt.Fprintf(c.W, "event: end\ndata: {\"reason\":\"maxFrames\",\"frames\":%d}\n\n", sent)
+					flusher.Flush()
+				}
 				return nil
 			}
 		}
