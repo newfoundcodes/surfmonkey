@@ -929,12 +929,14 @@ func (e *Engine) recycle(ctx context.Context, inst *Instance) error {
 			e.instances[idx] = fresh
 		}
 	}
+	// Counted under the lock so an observer that sees the replacement in
+	// Instances() also sees the restart.
+	e.Stats.Restarts.Add(1)
 	e.mu.Unlock()
 	inst.healthy.Store(false)
 	inst.closePages()
 	inst.cancel()
 	inst.allocCancel()
-	e.Stats.Restarts.Add(1)
 	return nil
 }
 
