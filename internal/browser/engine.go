@@ -45,6 +45,8 @@ type Stats struct {
 	Errors        atomic.Int64
 	Restarts      atomic.Int64
 	BytesCaptured atomic.Int64
+	PoolGrowths   atomic.Int64
+	PoolShrinks   atomic.Int64
 }
 
 // StatsSnapshot is a JSON friendly copy of Stats.
@@ -57,6 +59,8 @@ type StatsSnapshot struct {
 	Errors        int64 `json:"errors" doc:"Failed operations."`
 	Restarts      int64 `json:"restarts" doc:"Browser process restarts."`
 	BytesCaptured int64 `json:"bytesCaptured" doc:"Bytes of screenshots and PDFs produced."`
+	PoolGrowths   int64 `json:"poolGrowths" doc:"Browser processes started on demand."`
+	PoolShrinks   int64 `json:"poolShrinks" doc:"On-demand browser processes retired."`
 }
 
 // Snapshot copies the counters.
@@ -70,6 +74,8 @@ func (s *Stats) Snapshot() StatsSnapshot {
 		Errors:        s.Errors.Load(),
 		Restarts:      s.Restarts.Load(),
 		BytesCaptured: s.BytesCaptured.Load(),
+		PoolGrowths:   s.PoolGrowths.Load(),
+		PoolShrinks:   s.PoolShrinks.Load(),
 	}
 }
 
@@ -93,6 +99,9 @@ type Engine struct {
 	mu        sync.RWMutex
 	instances []*Instance
 	closed    bool
+	nextInst  int
+	growMu    sync.Mutex
+	stopHouse chan struct{}
 
 	Stats Stats
 
@@ -314,8 +323,13 @@ func (e *Engine) Start(ctx context.Context) error {
 		}
 		e.mu.Lock()
 		e.instances = append(e.instances, inst)
+		e.nextInst = i + 1
 		e.mu.Unlock()
 	}
+	e.mu.Lock()
+	e.stopHouse = make(chan struct{})
+	e.mu.Unlock()
+	go e.housekeeping()
 	e.Sessions.start()
 	e.log.Info("browser pool started", "executable", path, "source", source, "instances", size, "version", e.instances[0].Version().Product, "sandbox", !e.noSandbox.Load())
 	return nil
@@ -374,9 +388,12 @@ func (e *Engine) allocatorOptions(instance int) []chromedp.ExecAllocatorOption {
 			opts = append(opts, chromedp.Flag("proxy-bypass-list", e.cfg.ProxyBypass))
 		}
 	}
+	if len(e.cfg.HostRules) > 0 {
+		opts = append(opts, chromedp.Flag("host-resolver-rules", strings.Join(e.cfg.HostRules, ", ")))
+	}
 	if e.cfg.UserDataDir != "" {
 		dir := e.cfg.UserDataDir
-		if e.cfg.PoolSize > 1 {
+		if e.cfg.PoolSize > 1 || e.cfg.MaxPoolSize > 1 {
 			dir = filepath.Join(dir, fmt.Sprintf("instance-%d", instance))
 		}
 		opts = append(opts, chromedp.UserDataDir(dir))
@@ -447,6 +464,7 @@ func (e *Engine) launch(ctx context.Context, id int) (*Instance, error) {
 		startedAt:   time.Now(),
 		pages:       map[target.ID]*Page{},
 	}
+	inst.idleSince.Store(time.Now().UnixNano())
 
 	startCtx, cancel := context.WithTimeout(ctx, e.cfg.StartupTimeout.Std())
 	defer cancel()
@@ -496,10 +514,24 @@ type Instance struct {
 	healthy     atomic.Bool
 	pagesOpened atomic.Int64
 	openPages   atomic.Int64
+	// draining stops the instance from taking new pages; it is replaced or
+	// retired once the last page closes.
+	draining atomic.Bool
+	// onDemand marks processes started above poolSize.
+	onDemand bool
+	// idleSince is when the instance last had no open pages (unix nanos).
+	idleSince atomic.Int64
+	rssBytes  atomic.Int64
 
 	mu    sync.Mutex
 	pages map[target.ID]*Page
 }
+
+// Draining reports whether the instance is being retired.
+func (i *Instance) Draining() bool { return i.draining.Load() }
+
+// RSSBytes returns the last measured resident memory of the process tree.
+func (i *Instance) RSSBytes() int64 { return i.rssBytes.Load() }
 
 // Version returns the browser version information.
 func (i *Instance) Version() browser.GetVersionResult { return i.version }
@@ -523,6 +555,9 @@ type InstanceInfo struct {
 	PagesOpened     int64     `json:"pagesOpened" doc:"Pages opened by this process."`
 	OpenPages       int64     `json:"openPages" doc:"Currently open pages."`
 	PID             int       `json:"pid,omitempty" doc:"Operating system process id."`
+	RSSBytes        int64     `json:"rssBytes,omitempty" doc:"Resident memory of the process tree in bytes (Linux)."`
+	Draining        bool      `json:"draining,omitempty" doc:"Not accepting new pages; replaced when the last page closes."`
+	OnDemand        bool      `json:"onDemand,omitempty" doc:"Started above poolSize and retired when idle."`
 }
 
 // Info returns the JSON view.
@@ -538,6 +573,9 @@ func (i *Instance) Info() InstanceInfo {
 		UptimeSeconds:   time.Since(i.startedAt).Seconds(),
 		PagesOpened:     i.pagesOpened.Load(),
 		OpenPages:       i.openPages.Load(),
+		RSSBytes:        i.rssBytes.Load(),
+		Draining:        i.draining.Load(),
+		OnDemand:        i.onDemand,
 	}
 	if c := chromedp.FromContext(i.ctx); c != nil && c.Browser != nil {
 		if p := c.Browser.Process(); p != nil {
@@ -621,8 +659,48 @@ func (e *Engine) Instances() []*Instance {
 	return append([]*Instance{}, e.instances...)
 }
 
-// pick returns the healthy instance with the fewest open pages.
-func (e *Engine) pick() (*Instance, error) {
+// pick returns the healthy instance with the fewest open pages, starting an
+// extra process when the pool may grow and every process is full.
+func (e *Engine) pick(ctx context.Context) (*Instance, error) {
+	if inst, err := e.pickExisting(); err == nil || AsError(err).Code != CodeLimitExceeded {
+		return inst, err
+	}
+	// Every healthy process is full: grow when allowed. growMu serialises
+	// launches so a burst of requests does not overshoot maxPoolSize.
+	e.growMu.Lock()
+	defer e.growMu.Unlock()
+	if inst, err := e.pickExisting(); err == nil {
+		return inst, nil
+	}
+	e.mu.RLock()
+	count := len(e.instances)
+	closed := e.closed
+	id := e.nextInst
+	e.mu.RUnlock()
+	if closed {
+		return nil, NewError(CodeBrowserUnavailable, "engine is shutting down")
+	}
+	if e.cfg.MaxPoolSize <= 0 || count >= e.cfg.MaxPoolSize {
+		return nil, NewError(CodeLimitExceeded, "all browser processes are at their page limit (%d pages)", e.cfg.MaxPagesPerBrowser)
+	}
+	lctx, cancel := context.WithTimeout(ctx, e.cfg.StartupTimeout.Std()+5*time.Second)
+	defer cancel()
+	inst, err := e.launch(lctx, id)
+	if err != nil {
+		return nil, WrapError(CodeBrowserUnavailable, err, "start additional browser process")
+	}
+	inst.onDemand = true
+	e.mu.Lock()
+	e.instances = append(e.instances, inst)
+	e.nextInst = id + 1
+	e.mu.Unlock()
+	e.Stats.PoolGrowths.Add(1)
+	e.log.Info("browser pool grew", "instance", inst.ID, "instances", count+1, "max", e.cfg.MaxPoolSize)
+	return inst, nil
+}
+
+// pickExisting chooses among running instances.
+func (e *Engine) pickExisting() (*Instance, error) {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 	if e.closed {
@@ -630,7 +708,7 @@ func (e *Engine) pick() (*Instance, error) {
 	}
 	var best *Instance
 	for _, inst := range e.instances {
-		if !inst.healthy.Load() {
+		if !inst.healthy.Load() || inst.draining.Load() {
 			continue
 		}
 		if int(inst.openPages.Load()) >= e.cfg.MaxPagesPerBrowser {
@@ -649,6 +727,113 @@ func (e *Engine) pick() (*Instance, error) {
 		return nil, NewError(CodeBrowserUnavailable, "no healthy browser process available")
 	}
 	return best, nil
+}
+
+// housekeeping retires idle on-demand processes and drains processes that
+// exceeded their age or memory budget.
+func (e *Engine) housekeeping() {
+	e.mu.RLock()
+	stop := e.stopHouse
+	e.mu.RUnlock()
+	ticker := time.NewTicker(5 * time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-stop:
+			return
+		case <-ticker.C:
+		}
+		e.mu.RLock()
+		closed := e.closed
+		instances := append([]*Instance{}, e.instances...)
+		e.mu.RUnlock()
+		if closed {
+			return
+		}
+		now := time.Now()
+		for _, inst := range instances {
+			if !inst.healthy.Load() {
+				continue
+			}
+			if open := inst.openPages.Load(); open > 0 {
+				inst.idleSince.Store(0)
+			} else if inst.idleSince.Load() == 0 {
+				inst.idleSince.Store(now.UnixNano())
+			}
+			if e.cfg.MaxRSSMB > 0 {
+				if rss := processTreeRSS(instancePID(inst)); rss > 0 {
+					inst.rssBytes.Store(rss)
+					if rss > int64(e.cfg.MaxRSSMB)<<20 && inst.draining.CompareAndSwap(false, true) {
+						e.log.Warn("browser process exceeds its memory budget; draining", "instance", inst.ID, "rssMb", rss>>20, "limitMb", e.cfg.MaxRSSMB, "openPages", inst.openPages.Load())
+					}
+				}
+			}
+			if max := e.cfg.RecycleAfter.Std(); max > 0 && now.Sub(inst.startedAt) > max && inst.draining.CompareAndSwap(false, true) {
+				e.log.Info("browser process reached its maximum age; draining", "instance", inst.ID, "age", now.Sub(inst.startedAt).Round(time.Second))
+			}
+			idle := inst.idleSince.Load()
+			if inst.openPages.Load() == 0 && idle > 0 {
+				idleFor := now.Sub(time.Unix(0, idle))
+				switch {
+				case inst.draining.Load():
+					e.replaceOrRetire(inst)
+				case inst.onDemand && e.cfg.IdleRetireAfter.Std() > 0 && idleFor > e.cfg.IdleRetireAfter.Std():
+					e.retire(inst, "idle")
+				}
+			}
+		}
+	}
+}
+
+// replaceOrRetire swaps a draining instance for a fresh one, or simply stops
+// it when it was started on demand and the pool is above its minimum.
+func (e *Engine) replaceOrRetire(inst *Instance) {
+	e.mu.RLock()
+	count := len(e.instances)
+	e.mu.RUnlock()
+	if inst.onDemand && count > e.cfg.PoolSize {
+		e.retire(inst, "drained")
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), e.cfg.StartupTimeout.Std()+5*time.Second)
+	defer cancel()
+	if err := e.recycle(ctx, inst); err != nil {
+		e.log.Warn("browser recycle failed", "instance", inst.ID, "error", err)
+		return
+	}
+	e.log.Info("browser process replaced", "instance", inst.ID)
+}
+
+// retire stops an on-demand instance and removes it from the pool.
+func (e *Engine) retire(inst *Instance, reason string) {
+	if !inst.healthy.CompareAndSwap(true, false) {
+		return
+	}
+	e.Stats.PoolShrinks.Add(1)
+	e.mu.Lock()
+	kept := e.instances[:0]
+	for _, cur := range e.instances {
+		if cur != inst {
+			kept = append(kept, cur)
+		}
+	}
+	e.instances = kept
+	remaining := len(kept)
+	e.mu.Unlock()
+	inst.closePages()
+	inst.cancel()
+	inst.allocCancel()
+	e.log.Info("browser process retired", "instance", inst.ID, "reason", reason, "instances", remaining)
+}
+
+// instancePID returns the browser process id, or 0.
+func instancePID(inst *Instance) int {
+	if c := chromedp.FromContext(inst.ctx); c != nil && c.Browser != nil {
+		if p := c.Browser.Process(); p != nil {
+			return p.Pid
+		}
+	}
+	return 0
 }
 
 // Healthy reports whether at least one instance is alive.
@@ -756,10 +941,17 @@ func (e *Engine) recycle(ctx context.Context, inst *Instance) error {
 // maybeRecycle recycles an instance that exceeded its page budget and has no
 // open pages left.
 func (e *Engine) maybeRecycle(inst *Instance) {
+	if inst.openPages.Load() > 0 {
+		return
+	}
+	if inst.draining.Load() {
+		go e.replaceOrRetire(inst)
+		return
+	}
 	if e.cfg.RecycleAfterPages <= 0 {
 		return
 	}
-	if inst.pagesOpened.Load() < int64(e.cfg.RecycleAfterPages) || inst.openPages.Load() > 0 {
+	if inst.pagesOpened.Load() < int64(e.cfg.RecycleAfterPages) {
 		return
 	}
 	if !inst.healthy.CompareAndSwap(true, false) {
@@ -786,6 +978,9 @@ func (e *Engine) Stop(ctx context.Context) error {
 	}
 	e.closed = true
 	instances := append([]*Instance{}, e.instances...)
+	if e.stopHouse != nil {
+		close(e.stopHouse)
+	}
 	e.mu.Unlock()
 
 	if e.Sessions != nil {

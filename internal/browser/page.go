@@ -152,6 +152,9 @@ func (s *Session) newPage(ctx context.Context, opts PageOptions, tid target.ID, 
 	if !s.inst.healthy.Load() {
 		return nil, NewError(CodeBrowserUnavailable, "browser process hosting the session is not available")
 	}
+	if max := s.engine.cfg.MaxPagesPerBrowser; max > 0 && int(s.inst.openPages.Load()) >= max {
+		return nil, NewError(CodeLimitExceeded, "the browser process hosting this session is at its page limit (%d)", max)
+	}
 
 	p := &Page{
 		ID:              s.engine.nextID("pg"),

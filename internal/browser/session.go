@@ -186,7 +186,7 @@ func (m *SessionManager) Create(ctx context.Context, opts SessionOptions, epheme
 	if ttl <= 0 {
 		ttl = time.Minute
 	}
-	inst, err := m.engine.pick()
+	inst, err := m.engine.pick(ctx)
 	if err != nil {
 		return nil, err
 	}

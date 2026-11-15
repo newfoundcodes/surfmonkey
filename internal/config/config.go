@@ -10,6 +10,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -71,6 +72,9 @@ func (d *Duration) UnmarshalJSON(b []byte) error {
 	*d = Duration(time.Duration(ms * float64(time.Millisecond)))
 	return nil
 }
+
+// hostRuleRe validates Chromium --host-resolver-rules entries.
+var hostRuleRe = regexp.MustCompile(`(?i)^(MAP\s+\S+\s+\S+|EXCLUDE\s+\S+)$`)
 
 // Config is the root configuration document.
 type Config struct {
@@ -141,8 +145,13 @@ type BrowserConfig struct {
 	ProxyBypass             string         `yaml:"proxyBypass" json:"proxyBypass" env:"PROXY_BYPASS" flag:"proxy-bypass" doc:"Comma separated hosts that bypass the proxy."`
 	Language                string         `yaml:"language" json:"language" env:"LANGUAGE" flag:"language" doc:"Default Accept-Language value."`
 	UserAgent               string         `yaml:"userAgent" json:"userAgent" env:"USER_AGENT" flag:"user-agent" doc:"Default User-Agent override. The browser default is used when empty."`
-	PoolSize                int            `yaml:"poolSize" json:"poolSize" env:"POOL_SIZE" flag:"pool-size" doc:"Number of Chromium processes to run."`
+	PoolSize                int            `yaml:"poolSize" json:"poolSize" env:"POOL_SIZE" flag:"pool-size" doc:"Number of Chromium processes started up front and kept running (the pool's minimum)."`
+	MaxPoolSize             int            `yaml:"maxPoolSize" json:"maxPoolSize" env:"MAX_POOL_SIZE" flag:"max-pool-size" doc:"Upper bound for the pool: when every process is at maxPagesPerBrowser, extra processes are started on demand up to this many. Zero or poolSize keeps the pool fixed."`
+	IdleRetireAfter         Duration       `yaml:"idleRetireAfter" json:"idleRetireAfter" env:"IDLE_RETIRE_AFTER" flag:"idle-retire-after" doc:"Processes started on demand are stopped again after being idle (no open pages) for this long."`
 	RecycleAfterPages       int            `yaml:"recycleAfterPages" json:"recycleAfterPages" env:"RECYCLE_AFTER_PAGES" flag:"recycle-after-pages" doc:"Restart a browser process after it opened this many pages. Zero disables recycling."`
+	RecycleAfter            Duration       `yaml:"recycleAfter" json:"recycleAfter" env:"RECYCLE_AFTER" flag:"recycle-after" doc:"Restart a browser process once it is older than this. The process stops taking new pages and is replaced when its last page closes. Zero disables age based recycling."`
+	MaxRSSMB                int            `yaml:"maxRssMb" json:"maxRssMb" env:"MAX_RSS_MB" flag:"max-rss-mb" doc:"Restart a browser process whose process tree (browser, renderers, GPU) uses more resident memory than this many MiB. Checked every few seconds; the process drains first. Linux only, zero disables."`
+	HostRules               []string       `yaml:"hostRules" json:"hostRules" env:"HOST_RULES" flag:"host-rules" doc:"Chromium host resolver rules applied to every page, e.g. MAP staging.example.com 10.0.0.5, MAP *.test 127.0.0.1:8080, EXCLUDE localhost. Lets pages resolve names without touching DNS." example:"[\"MAP app.local 127.0.0.1\"]"`
 	StartupTimeout          Duration       `yaml:"startupTimeout" json:"startupTimeout" env:"STARTUP_TIMEOUT" flag:"startup-timeout" doc:"Maximum time to wait for a browser process to become ready."`
 	RestartBackoff          Duration       `yaml:"restartBackoff" json:"restartBackoff" env:"RESTART_BACKOFF" flag:"restart-backoff" doc:"Delay before restarting a crashed browser process."`
 	DefaultViewport         ViewportConfig `yaml:"defaultViewport" json:"defaultViewport" doc:"Viewport applied to new pages unless the request overrides it."`
@@ -325,6 +334,7 @@ func Default() *Config {
 			Language:           "en-US,en",
 			PoolSize:           1,
 			RecycleAfterPages:  0,
+			IdleRetireAfter:    Duration(5 * time.Minute),
 			StartupTimeout:     Duration(45 * time.Second),
 			RestartBackoff:     Duration(2 * time.Second),
 			MaxPagesPerBrowser: 64,
@@ -462,6 +472,20 @@ func (c *Config) Validate() error {
 	}
 	if c.Browser.PoolSize > 64 {
 		add("browser.poolSize must not exceed 64")
+	}
+	if c.Browser.MaxPoolSize < 0 || c.Browser.MaxPoolSize > 256 {
+		add("browser.maxPoolSize must be between 0 and 256")
+	}
+	if c.Browser.MaxPoolSize > 0 && c.Browser.MaxPoolSize < c.Browser.PoolSize {
+		add("browser.maxPoolSize must not be smaller than browser.poolSize")
+	}
+	if c.Browser.MaxRSSMB < 0 {
+		add("browser.maxRssMb must not be negative")
+	}
+	for i, rule := range c.Browser.HostRules {
+		if !hostRuleRe.MatchString(strings.TrimSpace(rule)) {
+			add("browser.hostRules[%d] must look like MAP host target[:port] or EXCLUDE pattern", i)
+		}
 	}
 	if c.Browser.DefaultViewport.Width <= 0 || c.Browser.DefaultViewport.Height <= 0 {
 		add("browser.defaultViewport width and height must be positive")
