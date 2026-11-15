@@ -49,6 +49,7 @@ var (
 	jsResolveElement    = mustJS("resolve_element.js")
 	jsFrameOffset       = mustJS("frame_offset.js")
 	jsOuterHTML         = mustJS("outer_html.js")
+	jsMask              = mustJS("mask.js")
 )
 
 func mustJS(name string) string {

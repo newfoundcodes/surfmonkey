@@ -178,7 +178,7 @@ func (p *Page) applyEmulation(ctx context.Context, o EmulationOptions) error {
 			return err
 		}
 	}
-	if o.ColorScheme != "" || o.ReducedMotion != "" || o.ForcedColors != "" || o.Contrast != "" || o.Media != "" {
+	if o.ColorScheme != "" || o.ReducedMotion != "" || o.ForcedColors != "" || o.Contrast != "" || o.Media != "" || o.ReducedTransparency != "" {
 		cur := p.Emulation()
 		pick := func(nv, old string) string {
 			if nv != "" {
@@ -186,22 +186,16 @@ func (p *Page) applyEmulation(ctx context.Context, o EmulationOptions) error {
 			}
 			return old
 		}
-		features := []*emulation.MediaFeature{}
-		if v := pick(o.ColorScheme, cur.ColorScheme); v != "" {
-			features = append(features, &emulation.MediaFeature{Name: "prefers-color-scheme", Value: v})
+		merged := EmulationOptions{
+			Media:               pick(o.Media, cur.Media),
+			ColorScheme:         pick(o.ColorScheme, cur.ColorScheme),
+			ReducedMotion:       pick(o.ReducedMotion, cur.ReducedMotion),
+			ForcedColors:        pick(o.ForcedColors, cur.ForcedColors),
+			Contrast:            pick(o.Contrast, cur.Contrast),
+			ReducedTransparency: pick(o.ReducedTransparency, cur.ReducedTransparency),
 		}
-		if v := pick(o.ReducedMotion, cur.ReducedMotion); v != "" {
-			features = append(features, &emulation.MediaFeature{Name: "prefers-reduced-motion", Value: v})
-		}
-		if v := pick(o.ForcedColors, cur.ForcedColors); v != "" {
-			features = append(features, &emulation.MediaFeature{Name: "forced-colors", Value: v})
-		}
-		if v := pick(o.Contrast, cur.Contrast); v != "" {
-			features = append(features, &emulation.MediaFeature{Name: "prefers-contrast", Value: v})
-		}
-		params := emulation.SetEmulatedMediaParams{Media: pick(o.Media, cur.Media), Features: features}
-		if _, err := call(ctx, p, emulation.SetEmulatedMedia, params); err != nil {
-			return WrapError(CodeInvalidArgument, err, "set emulated media")
+		if err := p.setEmulatedMedia(ctx, merged); err != nil {
+			return err
 		}
 	}
 	if o.JavaScriptEnabled != nil {
@@ -347,6 +341,27 @@ func (p *Page) applyEmulation(ctx context.Context, o EmulationOptions) error {
 	return nil
 }
 
+// setEmulatedMedia applies the media type and media features found in o
+// (empty values mean "no override"). It does not touch the recorded
+// emulation state, so callers can use it for temporary overrides.
+func (p *Page) setEmulatedMedia(ctx context.Context, o EmulationOptions) error {
+	features := []*emulation.MediaFeature{}
+	add := func(name, v string) {
+		if v != "" {
+			features = append(features, &emulation.MediaFeature{Name: name, Value: v})
+		}
+	}
+	add("prefers-color-scheme", o.ColorScheme)
+	add("prefers-reduced-motion", o.ReducedMotion)
+	add("forced-colors", o.ForcedColors)
+	add("prefers-contrast", o.Contrast)
+	add("prefers-reduced-transparency", o.ReducedTransparency)
+	if _, err := call(ctx, p, emulation.SetEmulatedMedia, emulation.SetEmulatedMediaParams{Media: o.Media, Features: features}); err != nil {
+		return WrapError(CodeInvalidArgument, err, "set emulated media")
+	}
+	return nil
+}
+
 // mergeEmulation records the applied options.
 func (p *Page) mergeEmulation(o EmulationOptions) {
 	p.stateMu.Lock()
@@ -367,6 +382,7 @@ func (p *Page) mergeEmulation(o EmulationOptions) {
 	set(&cur.ReducedMotion, o.ReducedMotion)
 	set(&cur.ForcedColors, o.ForcedColors)
 	set(&cur.Contrast, o.Contrast)
+	set(&cur.ReducedTransparency, o.ReducedTransparency)
 	set(&cur.Media, o.Media)
 	set(&cur.NetworkPreset, o.NetworkPreset)
 	set(&cur.VisionDeficiency, o.VisionDeficiency)

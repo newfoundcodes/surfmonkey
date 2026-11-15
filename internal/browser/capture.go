@@ -92,6 +92,26 @@ func (p *Page) screenshot(ctx context.Context, o ScreenshotOptions) (*Capture, e
 	if err := p.prepareCapture(ctx, o.HideSelectors, o.RemoveSelectors, o.HighlightSelector, o.DisableAnimations, o.WaitForFonts == nil || *o.WaitForFonts); err != nil {
 		return nil, err
 	}
+	if o.Media != "" || o.ColorScheme != "" {
+		cur := p.Emulation()
+		tmp := cur
+		if o.Media != "" {
+			tmp.Media = o.Media
+		}
+		if o.ColorScheme != "" {
+			tmp.ColorScheme = o.ColorScheme
+		}
+		if err := p.setEmulatedMedia(ctx, tmp); err != nil {
+			return nil, err
+		}
+		defer func() { _ = p.setEmulatedMedia(ctx, cur) }()
+	}
+	if len(o.MaskSelectors) > 0 || o.HideCaret {
+		if _, err := p.callJS(ctx, jsMask, map[string]any{"selectors": o.MaskSelectors, "color": o.MaskColor, "hideCaret": o.HideCaret}); err != nil {
+			return nil, err
+		}
+		defer func() { _, _ = p.callJS(ctx, jsMask, map[string]any{"remove": true}) }()
+	}
 	if o.ScrollToBottom {
 		if err := p.scrollToBottom(ctx, o.ScrollDelayMs); err != nil {
 			return nil, err
@@ -132,11 +152,13 @@ func (p *Page) screenshot(ctx context.Context, o ScreenshotOptions) (*Capture, e
 			return nil, NewError(CodeElementNotFound, "element %q has no visible box", o.Selector)
 		}
 		clip = &page.Viewport{X: rect.X, Y: rect.Y, Width: math.Ceil(rect.Width), Height: math.Ceil(rect.Height), Scale: scale}
+		clip = padClip(clip, o.Padding)
 	case o.Clip != nil:
 		clip = &page.Viewport{X: o.Clip.X, Y: o.Clip.Y, Width: o.Clip.Width, Height: o.Clip.Height, Scale: scale}
 		if o.Clip.Scale > 0 {
 			clip.Scale = o.Clip.Scale
 		}
+		clip = padClip(clip, o.Padding)
 	case o.FullPage:
 		metrics, err := call(ctx, p, page.GetLayoutMetrics, cdp.Empty{})
 		if err != nil {
@@ -192,6 +214,17 @@ func (p *Page) screenshot(ctx context.Context, o ScreenshotOptions) (*Capture, e
 	out.Width, out.Height = imageSize(res.Data)
 	out.URL, out.Title = p.urlAndTitle()
 	return out, nil
+}
+
+// padClip grows a clip by padding CSS pixels on each side without going
+// above the document origin.
+func padClip(c *page.Viewport, padding float64) *page.Viewport {
+	if padding <= 0 {
+		return c
+	}
+	x := math.Max(0, c.X-padding)
+	y := math.Max(0, c.Y-padding)
+	return &page.Viewport{X: x, Y: y, Width: c.Width + (c.X - x) + padding, Height: c.Height + (c.Y - y) + padding, Scale: c.Scale}
 }
 
 func (p *Page) urlAndTitle() (string, string) {

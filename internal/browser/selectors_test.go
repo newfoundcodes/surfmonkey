@@ -570,3 +570,94 @@ func TestIntegrationProxyAuthentication(t *testing.T) {
 		t.Fatal("bad credentials were accepted")
 	}
 }
+
+func TestIntegrationScreenshotExtras(t *testing.T) {
+	eng := testEngine(t)
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		fmt.Fprint(w, `<!doctype html><html><head><style>
+body { margin: 0; background: white; }
+@media (prefers-color-scheme: dark) { body { background: rgb(10, 10, 10); } }
+@media print { body { background: rgb(0, 128, 0); } }
+#box { position: absolute; left: 100px; top: 100px; width: 100px; height: 100px; background: rgb(255, 0, 0); }
+#secret { position: absolute; left: 300px; top: 100px; width: 50px; height: 50px; background: rgb(0, 0, 255); }
+</style></head><body><div id="box"></div><div id="secret"></div><input id="in" autofocus></body></html>`)
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	_, pg := newTestPage(t, eng)
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	if _, err := pg.Navigate(ctx, NavigateOptions{URL: srv.URL + "/"}); err != nil {
+		t.Fatal(err)
+	}
+	// Padding grows the element clip.
+	shot, err := pg.Screenshot(ctx, ScreenshotOptions{Format: "png", Selector: "#box"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if shot.Width != 100 || shot.Height != 100 {
+		t.Fatalf("element shot %dx%d", shot.Width, shot.Height)
+	}
+	padded, err := pg.Screenshot(ctx, ScreenshotOptions{Format: "png", Selector: "#box", Padding: 20})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if padded.Width != 140 || padded.Height != 140 {
+		t.Fatalf("padded shot %dx%d", padded.Width, padded.Height)
+	}
+	// Masks cover elements and are removed afterwards.
+	masked, err := pg.Screenshot(ctx, ScreenshotOptions{Format: "png", MaskSelectors: []string{"#secret"}, MaskColor: "rgb(1, 2, 3)", HideCaret: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if masked.Size == 0 {
+		t.Fatal("empty masked capture")
+	}
+	ev, _ := pg.Evaluate(ctx, EvaluateOptions{Expression: "document.querySelectorAll('[data-surfmonkey-mask]').length"})
+	if string(ev.Result) != "0" {
+		t.Fatalf("mask overlays left behind: %s", ev.Result)
+	}
+	// Per-capture media and colour scheme are restored afterwards.
+	bg := func() string {
+		ev, err := pg.Evaluate(ctx, EvaluateOptions{Expression: "getComputedStyle(document.body).backgroundColor"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.Trim(string(ev.Result), `"`)
+	}
+	if _, err := pg.Screenshot(ctx, ScreenshotOptions{Format: "png", ColorScheme: "dark"}); err != nil {
+		t.Fatal(err)
+	}
+	if bg() != "rgb(255, 255, 255)" {
+		t.Fatalf("colour scheme not restored: %s", bg())
+	}
+	if _, err := pg.Screenshot(ctx, ScreenshotOptions{Format: "png", Media: "print"}); err != nil {
+		t.Fatal(err)
+	}
+	if bg() != "rgb(255, 255, 255)" {
+		t.Fatalf("media not restored: %s", bg())
+	}
+	// And they do apply during the capture: emulate dark persistently and compare.
+	if err := pg.ApplyEmulation(ctx, EmulationOptions{ColorScheme: "dark"}); err != nil {
+		t.Fatal(err)
+	}
+	if bg() != "rgb(10, 10, 10)" {
+		t.Fatalf("dark scheme: %s", bg())
+	}
+	if _, err := pg.Screenshot(ctx, ScreenshotOptions{Format: "png", ColorScheme: "light"}); err != nil {
+		t.Fatal(err)
+	}
+	if bg() != "rgb(10, 10, 10)" {
+		t.Fatalf("persistent scheme lost after capture: %s", bg())
+	}
+	// New media features are accepted.
+	if err := pg.ApplyEmulation(ctx, EmulationOptions{ReducedTransparency: "reduce"}); err != nil {
+		t.Fatalf("new media features: %v", err)
+	}
+	ev, _ = pg.Evaluate(ctx, EvaluateOptions{Expression: "matchMedia('(prefers-reduced-transparency: reduce)').matches"})
+	if string(ev.Result) != "true" {
+		t.Fatalf("media features not applied: %s", ev.Result)
+	}
+}

@@ -103,6 +103,7 @@ type EmulationOptions struct {
 	ReducedMotion       string             `json:"reducedMotion,omitempty" doc:"prefers-reduced-motion media feature." enum:"reduce,no-preference"`
 	ForcedColors        string             `json:"forcedColors,omitempty" doc:"forced-colors media feature." enum:"active,none"`
 	Contrast            string             `json:"contrast,omitempty" doc:"prefers-contrast media feature." enum:"more,less,no-preference"`
+	ReducedTransparency string             `json:"reducedTransparency,omitempty" doc:"prefers-reduced-transparency media feature." enum:"reduce,no-preference"`
 	Media               string             `json:"media,omitempty" doc:"CSS media type to emulate." enum:"screen,print"`
 	JavaScriptEnabled   *bool              `json:"javaScriptEnabled,omitempty" doc:"Disable JavaScript execution when false."`
 	Network             *NetworkConditions `json:"network,omitempty" doc:"Network throttling. Mutually exclusive with networkPreset."`
@@ -279,6 +280,12 @@ type ScreenshotOptions struct {
 	DisableAnimations     bool     `json:"disableAnimations,omitempty" doc:"Freeze CSS animations and transitions before capturing."`
 	WaitForFonts          *bool    `json:"waitForFonts,omitempty" doc:"Wait for document.fonts.ready (default true)."`
 	Encoding              string   `json:"encoding,omitempty" doc:"How the image is returned: raw binary, base64 text, or a JSON envelope." enum:"binary,base64,json" example:"binary"`
+	Padding               float64  `json:"padding,omitempty" doc:"Extra CSS pixels captured around an element or clip region." example:"16"`
+	MaskSelectors         []string `json:"maskSelectors,omitempty" doc:"Elements to cover with a solid box before capturing (hides dynamic content without changing layout)." example:"[\".ad\",\"time\"]"`
+	MaskColor             string   `json:"maskColor,omitempty" doc:"CSS colour of the mask boxes (default #FF00FF)." example:"#000"`
+	HideCaret             bool     `json:"hideCaret,omitempty" doc:"Hide the text cursor in focused inputs."`
+	Media                 string   `json:"media,omitempty" doc:"CSS media type emulated for this capture only." enum:"screen,print"`
+	ColorScheme           string   `json:"colorScheme,omitempty" doc:"prefers-color-scheme emulated for this capture only." enum:"light,dark"`
 	MaxWidth              int      `json:"-"`
 }
 
