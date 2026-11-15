@@ -59,6 +59,9 @@ type Op struct {
 	SSE bool
 	// Heavy marks operations that use a browser slot (documented and rate limited).
 	Heavy bool
+	// Idempotent documents that the operation honours an Idempotency-Key
+	// header: a repeated key returns the first response.
+	Idempotent bool
 	// CodeSamples adds x-codeSamples for documentation renderers.
 	CodeSamples []CodeSample
 	Extensions  map[string]any
@@ -323,6 +326,18 @@ func (b *Builder) Add(method, path string, op Op) error {
 	}
 	if op.Heavy {
 		o.Extensions["x-surfmonkey-browser-slot"] = true
+	}
+	if op.Idempotent {
+		o.Extensions["x-surfmonkey-idempotent"] = true
+		o.Parameters = append(o.Parameters, &Parameter{Name: "Idempotency-Key", In: "header", Description: "Client chosen key (at most 255 characters). Repeating a request with the same key within the retention window returns the stored response with Idempotency-Replayed: true instead of running it again; reusing a key with a different body is rejected with 422.", Schema: &Schema{Type: "string"}})
+		if b.problem != nil {
+			for _, st := range []int{409, 422} {
+				key := fmt.Sprint(st)
+				if _, exists := o.Responses.Get(key); !exists {
+					o.Responses.Set(key, &Response{Ref: "#/components/responses/" + key})
+				}
+			}
+		}
 	}
 	if len(op.CodeSamples) > 0 {
 		o.Extensions["x-codeSamples"] = op.CodeSamples

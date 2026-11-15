@@ -32,6 +32,7 @@ type Server struct {
 	policy     *urlpolicy.Policy
 	jobs       *jobs.Queue
 	limiter    ratelimit.Allower
+	idem       *idempotencyStore
 	closers    []func() error
 	slots      *fairqueue.Queue
 	router     *Router
@@ -88,6 +89,9 @@ func New(opts Options) (*Server, error) {
 		slots = 4
 	}
 	s.slots = fairqueue.New(slots, opts.Config.Security.MaxConcurrentPerClient)
+	if ic := opts.Config.Server.Idempotency; ic.Enabled {
+		s.idem = newIdempotencyStore(ic.TTL.Std(), ic.MaxEntries, ic.MaxBodyBytes)
+	}
 	if opts.Config.Security.RateLimit.Enabled {
 		rl := opts.Config.Security.RateLimit
 		local := ratelimit.New(rl.RequestsPerSecond, rl.Burst, rl.MaxClients)
@@ -143,7 +147,7 @@ func New(opts Options) (*Server, error) {
 
 // Handler returns the root HTTP handler with middleware applied.
 func (s *Server) Handler() http.Handler {
-	return s.wrap(s.router.mux)
+	return s.wrap(s.compression(s.conditional(s.router.mux)))
 }
 
 // Spec returns the OpenAPI document.

@@ -91,18 +91,35 @@ type Config struct {
 
 // ServerConfig configures the HTTP listener.
 type ServerConfig struct {
-	Host            string     `yaml:"host" json:"host" env:"HOST" flag:"host" doc:"Interface to bind. Use 0.0.0.0 to listen on all interfaces."`
-	Port            int        `yaml:"port" json:"port" env:"PORT" flag:"port" doc:"TCP port to listen on."`
-	PublicURL       string     `yaml:"publicUrl" json:"publicUrl" env:"PUBLIC_URL" flag:"public-url" doc:"Externally reachable base URL, used in the OpenAPI document and job callbacks."`
-	ReadTimeout     Duration   `yaml:"readTimeout" json:"readTimeout" env:"READ_TIMEOUT" flag:"read-timeout" doc:"Maximum duration for reading the entire request."`
-	WriteTimeout    Duration   `yaml:"writeTimeout" json:"writeTimeout" env:"WRITE_TIMEOUT" flag:"write-timeout" doc:"Maximum duration before timing out writes of the response. Zero disables it (recommended for long-running operations and SSE)."`
-	IdleTimeout     Duration   `yaml:"idleTimeout" json:"idleTimeout" env:"IDLE_TIMEOUT" flag:"idle-timeout" doc:"Maximum time to wait for the next request on a keep-alive connection."`
-	ShutdownTimeout Duration   `yaml:"shutdownTimeout" json:"shutdownTimeout" env:"SHUTDOWN_TIMEOUT" flag:"shutdown-timeout" doc:"Grace period for in-flight requests during shutdown."`
-	RequestTimeout  Duration   `yaml:"requestTimeout" json:"requestTimeout" env:"REQUEST_TIMEOUT" flag:"request-timeout" doc:"Default time budget for a browser operation when the request does not specify one."`
-	MaxBodyBytes    int64      `yaml:"maxBodyBytes" json:"maxBodyBytes" env:"MAX_BODY_BYTES" flag:"max-body-bytes" doc:"Maximum accepted request body size in bytes."`
-	TrustedProxies  []string   `yaml:"trustedProxies" json:"trustedProxies" env:"TRUSTED_PROXIES" flag:"trusted-proxies" doc:"CIDR ranges of reverse proxies whose X-Forwarded-For header is trusted."`
-	TLS             TLSConfig  `yaml:"tls" json:"tls" doc:"TLS termination settings."`
-	CORS            CORSConfig `yaml:"cors" json:"cors" doc:"Cross-Origin Resource Sharing settings."`
+	Host            string            `yaml:"host" json:"host" env:"HOST" flag:"host" doc:"Interface to bind. Use 0.0.0.0 to listen on all interfaces."`
+	Port            int               `yaml:"port" json:"port" env:"PORT" flag:"port" doc:"TCP port to listen on."`
+	PublicURL       string            `yaml:"publicUrl" json:"publicUrl" env:"PUBLIC_URL" flag:"public-url" doc:"Externally reachable base URL, used in the OpenAPI document and job callbacks."`
+	ReadTimeout     Duration          `yaml:"readTimeout" json:"readTimeout" env:"READ_TIMEOUT" flag:"read-timeout" doc:"Maximum duration for reading the entire request."`
+	WriteTimeout    Duration          `yaml:"writeTimeout" json:"writeTimeout" env:"WRITE_TIMEOUT" flag:"write-timeout" doc:"Maximum duration before timing out writes of the response. Zero disables it (recommended for long-running operations and SSE)."`
+	IdleTimeout     Duration          `yaml:"idleTimeout" json:"idleTimeout" env:"IDLE_TIMEOUT" flag:"idle-timeout" doc:"Maximum time to wait for the next request on a keep-alive connection."`
+	ShutdownTimeout Duration          `yaml:"shutdownTimeout" json:"shutdownTimeout" env:"SHUTDOWN_TIMEOUT" flag:"shutdown-timeout" doc:"Grace period for in-flight requests during shutdown."`
+	RequestTimeout  Duration          `yaml:"requestTimeout" json:"requestTimeout" env:"REQUEST_TIMEOUT" flag:"request-timeout" doc:"Default time budget for a browser operation when the request does not specify one."`
+	MaxBodyBytes    int64             `yaml:"maxBodyBytes" json:"maxBodyBytes" env:"MAX_BODY_BYTES" flag:"max-body-bytes" doc:"Maximum accepted request body size in bytes."`
+	TrustedProxies  []string          `yaml:"trustedProxies" json:"trustedProxies" env:"TRUSTED_PROXIES" flag:"trusted-proxies" doc:"CIDR ranges of reverse proxies whose X-Forwarded-For header is trusted."`
+	TLS             TLSConfig         `yaml:"tls" json:"tls" doc:"TLS termination settings."`
+	CORS            CORSConfig        `yaml:"cors" json:"cors" doc:"Cross-Origin Resource Sharing settings."`
+	Compression     CompressionConfig `yaml:"compression" json:"compression" doc:"Response compression for text and JSON bodies."`
+	Idempotency     IdempotencyConfig `yaml:"idempotency" json:"idempotency" doc:"Replay protection for POST requests carrying an Idempotency-Key header."`
+}
+
+// CompressionConfig controls gzip/brotli response encoding.
+type CompressionConfig struct {
+	Enabled  bool `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Compress JSON, text, HTML, XML, SVG and JavaScript responses when the client sends Accept-Encoding (gzip or br). Images, PDFs, videos and event streams are never compressed."`
+	MinBytes int  `yaml:"minBytes" json:"minBytes" env:"MIN_BYTES" flag:"min-bytes" doc:"Bodies smaller than this are sent uncompressed."`
+	Level    int  `yaml:"level" json:"level" env:"LEVEL" flag:"level" doc:"Compression level 1 (fastest) to 9 (smallest); applies to gzip and, scaled, to brotli."`
+}
+
+// IdempotencyConfig controls the Idempotency-Key replay cache.
+type IdempotencyConfig struct {
+	Enabled      bool     `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Honour Idempotency-Key on session, page, job and batch creation: a repeated key returns the stored response instead of running the request again."`
+	TTL          Duration `yaml:"ttl" json:"ttl" env:"TTL" flag:"ttl" doc:"How long a stored response can be replayed."`
+	MaxEntries   int      `yaml:"maxEntries" json:"maxEntries" env:"MAX_ENTRIES" flag:"max-entries" doc:"Maximum keys kept in memory; the oldest are evicted first."`
+	MaxBodyBytes int      `yaml:"maxBodyBytes" json:"maxBodyBytes" env:"MAX_BODY_BYTES" flag:"max-body-bytes" doc:"Responses larger than this are not stored (the request still runs; a replay re-executes it)."`
 }
 
 // Addr returns the host:port the server binds to.
@@ -324,6 +341,8 @@ func Default() *Config {
 				ExposedHeaders: []string{"X-Request-ID", "X-Surfmonkey-Duration", "X-Surfmonkey-Final-URL", "X-Surfmonkey-Status"},
 				MaxAge:         Duration(10 * time.Minute),
 			},
+			Compression: CompressionConfig{Enabled: true, MinBytes: 1024, Level: 5},
+			Idempotency: IdempotencyConfig{Enabled: true, TTL: Duration(24 * time.Hour), MaxEntries: 10000, MaxBodyBytes: 1 << 20},
 		},
 		Browser: BrowserConfig{
 			Source:             "auto",

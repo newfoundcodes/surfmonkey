@@ -214,15 +214,23 @@ func (s *Server) routeHandler(h HandlerFunc, op openapi.Op) http.Handler {
 				}
 			}
 		}
-		if op.Heavy {
-			release, err := s.acquireSlot(r.Context(), s.slotClient(c))
-			if err != nil {
-				s.writeError(c, err)
-				return
+		run := func(c *Ctx) error {
+			if op.Heavy {
+				release, err := s.acquireSlot(c.R.Context(), s.slotClient(c))
+				if err != nil {
+					return err
+				}
+				defer release()
 			}
-			defer release()
+			return h(c)
 		}
-		if err := h(c); err != nil {
+		if op.Idempotent {
+			if err := s.idempotent(c, run); err != nil {
+				s.writeError(c, err)
+			}
+			return
+		}
+		if err := run(c); err != nil {
 			s.writeError(c, err)
 		}
 	})
