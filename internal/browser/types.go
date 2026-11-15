@@ -128,6 +128,7 @@ type EmulationOptions struct {
 	Credentials         *Credentials       `json:"credentials,omitempty" doc:"HTTP authentication credentials."`
 	InjectScripts       []string           `json:"injectScripts,omitempty" doc:"JavaScript sources evaluated in every new document before any page script."`
 	InjectStyles        []string           `json:"injectStyles,omitempty" doc:"CSS sources injected into every new document."`
+	Fonts               []FontFace         `json:"fonts,omitempty" doc:"Web fonts made available to every document as @font-face rules (uploaded as base64 or referenced by URL), for rendering HTML with brand fonts without installing them on the server."`
 	Cookies             []Cookie           `json:"cookies,omitempty" doc:"Cookies set before navigating."`
 	InterceptRules      []InterceptRule    `json:"interceptRules,omitempty" doc:"Network interception rules applied before navigating."`
 	TouchEmulation      *bool              `json:"touchEmulation,omitempty" doc:"Force touch event emulation on or off."`
@@ -135,6 +136,18 @@ type EmulationOptions struct {
 	DocumentCookieOff   bool               `json:"documentCookieDisabled,omitempty" doc:"Make document.cookie inaccessible to scripts."`
 	ScriptExecutionOff  bool               `json:"-"`
 	UserAgentClientHint *UAClientHints     `json:"userAgentMetadata,omitempty" doc:"User-Agent client hints (Sec-CH-UA-*) sent alongside the user agent."`
+}
+
+// FontFace describes a font to register with @font-face.
+type FontFace struct {
+	Family        string `json:"family" doc:"font-family name pages refer to." example:"Brand Sans"`
+	ContentBase64 string `json:"contentBase64,omitempty" doc:"Font file (woff2, woff, ttf, otf) base64 encoded. Mutually exclusive with url."`
+	URL           string `json:"url,omitempty" doc:"URL of the font file (fetched by the browser, subject to the URL policy)."`
+	Format        string `json:"format,omitempty" doc:"Font format hint (woff2, woff, truetype, opentype). Derived from the data or URL when empty." enum:"woff2,woff,truetype,opentype"`
+	Weight        string `json:"weight,omitempty" doc:"font-weight descriptor, e.g. 400 or 100 900." example:"400"`
+	Style         string `json:"style,omitempty" doc:"font-style descriptor." enum:"normal,italic,oblique"`
+	Display       string `json:"display,omitempty" doc:"font-display descriptor." enum:"auto,block,swap,fallback,optional"`
+	UnicodeRange  string `json:"unicodeRange,omitempty" doc:"unicode-range descriptor." example:"U+0000-00FF"`
 }
 
 // UAClientHints configures Sec-CH-UA headers.

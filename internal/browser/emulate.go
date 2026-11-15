@@ -2,8 +2,11 @@ package browser
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"path"
+	"regexp"
 	"strings"
 
 	"github.com/chromedp/cdproto/browser"
@@ -330,6 +333,17 @@ func (p *Page) applyEmulation(ctx context.Context, o EmulationOptions) error {
 			return err
 		}
 	}
+	if len(o.Fonts) > 0 {
+		css, err := fontFaceCSS(o.Fonts, limits.MaxUploadBytes, p.engine.policy)
+		if err != nil {
+			return err
+		}
+		if _, err := p.AddInitScript(ctx, "", jsNewDocumentStyleSource(css)); err != nil {
+			return err
+		}
+		// Make the fonts available to the current document too.
+		_, _ = p.callJS(ctx, jsInjectStyle, map[string]any{"css": css, "id": ""})
+	}
 	if len(o.Cookies) > 0 {
 		if err := p.setCookies(ctx, o.Cookies); err != nil {
 			return err
@@ -357,6 +371,116 @@ func (p *Page) applyEmulation(ctx context.Context, o EmulationOptions) error {
 	}
 	p.mergeEmulation(o)
 	return nil
+}
+
+// fontFaceCSS turns uploaded fonts into @font-face rules.
+func fontFaceCSS(fonts []FontFace, maxBytes int64, policy URLPolicy) (string, error) {
+	var b strings.Builder
+	for i, f := range fonts {
+		if strings.TrimSpace(f.Family) == "" {
+			return "", NewError(CodeInvalidArgument, "fonts[%d].family is required", i)
+		}
+		if strings.ContainsAny(f.Family, "\"';{}\n") {
+			return "", NewError(CodeInvalidArgument, "fonts[%d].family contains invalid characters", i)
+		}
+		if (f.ContentBase64 == "") == (f.URL == "") {
+			return "", NewError(CodeInvalidArgument, "fonts[%d] needs exactly one of contentBase64 or url", i)
+		}
+		format := strings.ToLower(f.Format)
+		var src string
+		if f.ContentBase64 != "" {
+			raw, err := base64.StdEncoding.DecodeString(f.ContentBase64)
+			if err != nil {
+				return "", NewError(CodeInvalidArgument, "fonts[%d].contentBase64 is not valid base64", i)
+			}
+			if maxBytes > 0 && int64(len(raw)) > maxBytes {
+				return "", NewError(CodeLimitExceeded, "fonts[%d] exceeds %d bytes", i, maxBytes)
+			}
+			if format == "" {
+				format = sniffFontFormat(raw)
+			}
+			mime := map[string]string{"woff2": "font/woff2", "woff": "font/woff", "truetype": "font/ttf", "opentype": "font/otf"}[format]
+			if mime == "" {
+				return "", NewError(CodeInvalidArgument, "fonts[%d]: unrecognised font data; set format", i)
+			}
+			src = "url(data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(raw) + ")"
+		} else {
+			if policy != nil {
+				if err := policy.Check(context.Background(), f.URL); err != nil {
+					return "", err
+				}
+			}
+			if strings.ContainsAny(f.URL, "\"' )\n") {
+				return "", NewError(CodeInvalidArgument, "fonts[%d].url contains invalid characters", i)
+			}
+			if format == "" {
+				switch strings.ToLower(path.Ext(strings.SplitN(f.URL, "?", 2)[0])) {
+				case ".woff2":
+					format = "woff2"
+				case ".woff":
+					format = "woff"
+				case ".ttf":
+					format = "truetype"
+				case ".otf":
+					format = "opentype"
+				}
+			}
+			src = "url(" + f.URL + ")"
+		}
+		if format != "" {
+			src += " format(\"" + format + "\")"
+		}
+		fmt.Fprintf(&b, "@font-face { font-family: \"%s\"; src: %s;", f.Family, src)
+		if f.Weight != "" {
+			if !regexp.MustCompile(`^(normal|bold|[1-9]00)( [1-9]00)?$`).MatchString(f.Weight) {
+				return "", NewError(CodeInvalidArgument, "fonts[%d].weight must be normal, bold or a value such as 400 or 100 900", i)
+			}
+			b.WriteString(" font-weight: " + f.Weight + ";")
+		}
+		switch f.Style {
+		case "":
+		case "normal", "italic", "oblique":
+			b.WriteString(" font-style: " + f.Style + ";")
+		default:
+			return "", NewError(CodeInvalidArgument, "fonts[%d].style must be normal, italic or oblique", i)
+		}
+		switch f.Display {
+		case "":
+		case "auto", "block", "swap", "fallback", "optional":
+			b.WriteString(" font-display: " + f.Display + ";")
+		default:
+			return "", NewError(CodeInvalidArgument, "fonts[%d].display is invalid", i)
+		}
+		if f.UnicodeRange != "" {
+			if !regexp.MustCompile(`^[Uu]\+[0-9A-Fa-f?]+(-[0-9A-Fa-f]+)?(\s*,\s*[Uu]\+[0-9A-Fa-f?]+(-[0-9A-Fa-f]+)?)*$`).MatchString(f.UnicodeRange) {
+				return "", NewError(CodeInvalidArgument, "fonts[%d].unicodeRange is invalid", i)
+			}
+			b.WriteString(" unicode-range: " + f.UnicodeRange + ";")
+		}
+		b.WriteString(" }\n")
+	}
+	return b.String(), nil
+}
+
+// sniffFontFormat recognises font containers by their magic bytes.
+func sniffFontFormat(raw []byte) string {
+	if len(raw) < 4 {
+		return ""
+	}
+	switch string(raw[:4]) {
+	case "wOF2":
+		return "woff2"
+	case "wOFF":
+		return "woff"
+	case "OTTO":
+		return "opentype"
+	case "true", "ttcf":
+		return "truetype"
+	}
+	if raw[0] == 0 && raw[1] == 1 && raw[2] == 0 && raw[3] == 0 {
+		return "truetype"
+	}
+	return ""
 }
 
 // setEmulatedMedia applies the media type and media features found in o

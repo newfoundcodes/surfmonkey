@@ -1,12 +1,14 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"time"
 
 	"github.com/newfoundcodes/surfmonkey/internal/browser"
+	"github.com/newfoundcodes/surfmonkey/internal/htmltemplate"
 )
 
 // RenderRequest is shared by every one-shot operation. It describes what to
@@ -14,12 +16,14 @@ import (
 type RenderRequest struct {
 	browser.NavigateOptions
 	browser.EmulationOptions
-	SessionID    string                `json:"sessionId,omitempty" doc:"Run inside an existing session (shares cookies and storage) instead of a throwaway context."`
-	PageID       string                `json:"pageId,omitempty" doc:"Operate on an existing page of the session instead of opening a new one. The URL becomes optional."`
-	Actions      []Step                `json:"actions,omitempty" doc:"Steps executed after the page loaded and before the operation (dismiss banners, log in, scroll, ...)."`
-	DialogPolicy *browser.DialogPolicy `json:"dialogPolicy,omitempty" doc:"How JavaScript dialogs are handled (default accept)."`
-	KeepPage     bool                  `json:"keepPage,omitempty" doc:"When sessionId is set, keep the page open and return its id instead of closing it."`
-	Proxy        string                `json:"proxy,omitempty" doc:"Proxy server for the throwaway context." example:"http://proxy.internal:3128"`
+	SessionID      string                `json:"sessionId,omitempty" doc:"Run inside an existing session (shares cookies and storage) instead of a throwaway context."`
+	PageID         string                `json:"pageId,omitempty" doc:"Operate on an existing page of the session instead of opening a new one. The URL becomes optional."`
+	Actions        []Step                `json:"actions,omitempty" doc:"Steps executed after the page loaded and before the operation (dismiss banners, log in, scroll, ...)."`
+	DialogPolicy   *browser.DialogPolicy `json:"dialogPolicy,omitempty" doc:"How JavaScript dialogs are handled (default accept)."`
+	KeepPage       bool                  `json:"keepPage,omitempty" doc:"When sessionId is set, keep the page open and return its id instead of closing it."`
+	Proxy          string                `json:"proxy,omitempty" doc:"Proxy server for the throwaway context." example:"http://proxy.internal:3128"`
+	TemplateData   json.RawMessage       `json:"templateData,omitempty" doc:"When set, html is a Go html/template rendered with this JSON as the data (dot). Output is contextually escaped; helpers include upper, lower, default, json, date, number, money, seq, dict, safeHTML and more." example:"{\"name\":\"Jane\",\"items\":[{\"sku\":\"A\",\"price\":12.5}]}"`
+	TemplateStrict bool                  `json:"templateStrict,omitempty" doc:"Fail the request when the template references a missing key."`
 }
 
 // renderContext bundles what a one-shot operation needs.
@@ -45,6 +49,16 @@ func (s *Server) withPage(c *Ctx, req *RenderRequest, fn func(rc *renderContext)
 	}
 	if err := s.checkClientJS(len(req.InjectScripts) > 0 || req.WaitForFunction != ""); err != nil {
 		return err
+	}
+	if len(req.TemplateData) > 0 && !bytes.Equal(bytes.TrimSpace(req.TemplateData), []byte("null")) {
+		if req.HTML == "" {
+			return BadRequest("templateData requires html")
+		}
+		rendered, err := htmltemplate.Render(req.HTML, req.TemplateData, htmltemplate.Options{Strict: req.TemplateStrict, MaxOutput: int(s.cfg.Server.MaxBodyBytes)})
+		if err != nil {
+			return BadRequest("%v", err)
+		}
+		req.HTML = rendered
 	}
 	needsNavigation := req.URL != "" || req.HTML != ""
 	if needsNavigation {

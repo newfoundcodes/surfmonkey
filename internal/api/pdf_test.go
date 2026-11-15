@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"net/http"
+	"os"
 	"strings"
 	"testing"
 
@@ -108,4 +109,46 @@ func newRawRequest(h *apiHarness, path, contentType string, body []byte) (*http.
 	}
 	req.Header.Set("Content-Type", contentType)
 	return req, nil
+}
+
+func TestAPITemplatesAndFonts(t *testing.T) {
+	h := startAPI(t)
+	// Templating.
+	env := h.json("POST", "/api/v1/text", map[string]any{
+		"html":         `<h1>{{.title}}</h1><ul>{{range .items}}<li>{{.}}</li>{{end}}</ul><p>{{money "$" (mul .price 2)}} {{.missing}}</p>`,
+		"templateData": map[string]any{"title": "<Hi>", "items": []string{"a", "b"}, "price": 1.25},
+	}, 200)
+	if txt := env["content"].(string); !strings.Contains(txt, "<Hi>") || !strings.Contains(txt, "$2.50") || !strings.Contains(txt, "a\nb") {
+		t.Fatalf("templated text: %q", txt)
+	}
+	resp, data := h.do("POST", "/api/v1/text", map[string]any{"html": `{{.missing}}`, "templateData": map[string]any{}, "templateStrict": true})
+	if resp.StatusCode != 400 {
+		t.Fatalf("strict template %d %s", resp.StatusCode, data)
+	}
+	resp, data = h.do("POST", "/api/v1/text", map[string]any{"url": h.site, "templateData": map[string]any{}})
+	if resp.StatusCode != 400 {
+		t.Fatalf("templateData without html %d %s", resp.StatusCode, data)
+	}
+	// Fonts: upload DejaVu Sans Bold under a custom family and check it is used.
+	fontData, err := os.ReadFile("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf")
+	if err != nil {
+		t.Skip("no test font available")
+	}
+	env = h.json("POST", "/api/v1/evaluate", map[string]any{
+		"html":       `<p id="t" style="font-family: 'Brand Sans', serif; font-size: 40px">Hello fonts</p>`,
+		"fonts":      []map[string]any{{"family": "Brand Sans", "contentBase64": base64.StdEncoding.EncodeToString(fontData), "weight": "400"}},
+		"expression": `document.fonts.ready.then(() => document.fonts.check("40px 'Brand Sans'"))`,
+	}, 200)
+	if env["result"] != true {
+		t.Fatalf("font not loaded: %v", env)
+	}
+	// Invalid font definitions are rejected.
+	resp, data = h.do("POST", "/api/v1/text", map[string]any{"html": "<p>x</p>", "fonts": []map[string]any{{"family": "X", "contentBase64": base64.StdEncoding.EncodeToString([]byte("not a font"))}}})
+	if resp.StatusCode != 400 || !strings.Contains(string(data), "unrecognised font data") {
+		t.Fatalf("bad font %d %s", resp.StatusCode, data)
+	}
+	resp, data = h.do("POST", "/api/v1/text", map[string]any{"html": "<p>x</p>", "fonts": []map[string]any{{"family": "X", "url": h.site + "/font.woff2", "weight": "heavy"}}})
+	if resp.StatusCode != 400 || !strings.Contains(string(data), "weight") {
+		t.Fatalf("bad weight %d %s", resp.StatusCode, data)
+	}
 }
