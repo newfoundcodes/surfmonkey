@@ -1,0 +1,13 @@
+# AppArmor profile for the Chromium build that Surfmonkey unpacks from its own
+# binary. Ubuntu 24.04 and later restrict unprivileged user namespaces, which
+# Chromium needs for its sandbox; this profile allows them for the unpacked
+# browser only, the same way Ubuntu does for other browsers.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile surfmonkey-browser /var/cache/surfmonkey/browser/*/chrome-headless-shell flags=(unconfined) {
+  userns,
+
+  # Site-specific additions and overrides. See local/README for details.
+  include if exists <local/surfmonkey-browser>
+}

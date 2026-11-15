@@ -5,10 +5,15 @@ server:
   host: 127.0.0.1
   port: 9876
 browser:
+  # The Chromium build embedded in /usr/bin/surfmonkey is unpacked here on
+  # first start (systemd manages the directory through CacheDirectory=).
+  bundleDir: /var/cache/surfmonkey/browser
+  # Set source to "system" and a path to run a separately installed browser
+  # instead of the embedded one.
+  # source: system
+  # path: /usr/bin/chromium
   headless: true
   disableGpu: true
-  # Set an explicit path when auto-detection picks the wrong browser.
-  # path: /usr/bin/chromium
   downloadDir: /var/lib/surfmonkey/downloads
 security:
   # Add API keys before exposing the server beyond localhost.

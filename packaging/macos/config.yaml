@@ -5,8 +5,12 @@ server:
   host: 127.0.0.1
   port: 9876
 browser:
+  # The Chromium build embedded in /usr/local/bin/surfmonkey is unpacked here
+  # by the installer (and again automatically after upgrades).
+  bundleDir: /usr/local/var/surfmonkey/browser
   headless: true
-  # Auto-detection finds Google Chrome, Chromium, Brave and Edge in /Applications.
+  # To run a browser from /Applications instead of the embedded one:
+  # source: system
   # path: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
   downloadDir: /usr/local/var/surfmonkey/downloads
 security:

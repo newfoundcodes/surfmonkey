@@ -5,10 +5,13 @@ server:
   host: 127.0.0.1
   port: 9876
 browser:
+  # The Chromium build embedded in surfmonkey.exe is unpacked here on first
+  # start (the installer creates the folder).
+  bundleDir: "C:\\ProgramData\\Surfmonkey\\browser"
   headless: true
   disableGpu: true
-  # Auto-detection finds Google Chrome, Chromium and Microsoft Edge. Set an
-  # explicit path otherwise:
+  # To run a separately installed browser instead of the embedded one:
+  # source: system
   # path: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
   downloadDir: "C:\\ProgramData\\Surfmonkey\\downloads"
 security:

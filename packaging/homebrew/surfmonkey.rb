@@ -1,6 +1,6 @@
 # Homebrew formula template. Release automation fills in the version and checksums.
 class Surfmonkey < Formula
-  desc "Headless Chromium as an HTTP API"
+  desc "Headless Chromium as an HTTP API, with the browser embedded in the binary"
   homepage "https://newfoundcodes.github.io/surfmonkey"
   version "@VERSION@"
   license "MIT"
@@ -29,10 +29,19 @@ class Surfmonkey < Formula
     bin.install "surfmonkey"
     (etc/"surfmonkey").mkpath
     (var/"surfmonkey/downloads").mkpath
+    (var/"surfmonkey/browser").mkpath
+  end
+
+  def caveats
+    <<~EOS
+      Surfmonkey embeds its own Chromium build; no browser installation is needed.
+      It is unpacked into #{var}/surfmonkey/browser on first start, or now with:
+        surfmonkey browser install --browser.bundle-dir #{var}/surfmonkey/browser
+    EOS
   end
 
   service do
-    run [opt_bin/"surfmonkey", "serve"]
+    run [opt_bin/"surfmonkey", "serve", "--browser.bundle-dir", var/"surfmonkey/browser"]
     keep_alive true
     working_dir var/"surfmonkey"
     log_path var/"log/surfmonkey.log"

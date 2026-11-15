@@ -3,7 +3,7 @@
   WiX Toolset v4/v5 authoring for the Surfmonkey Windows installer.
   Build with: wix build -arch x64 -d Version=1.2.3 -d BinDir=dist\surfmonkey-windows-amd64 -d ConfigDir=packaging\windows -o Surfmonkey.msi packaging\windows\surfmonkey.wxs
 -->
-<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
   <Package Name="Surfmonkey"
            Manufacturer="Nathanne Isip"
            Version="$(var.Version)"
@@ -20,7 +20,11 @@
     <Property Id="ARPURLINFOABOUT" Value="https://newfoundcodes.github.io/surfmonkey" />
     <Property Id="ARPHELPLINK" Value="https://newfoundcodes.github.io/surfmonkey" />
     <Property Id="ARPNOMODIFY" Value="1" />
-    <Property Id="ARPCOMMENTS" Value="Drive headless Chromium over HTTP." />
+    <Property Id="ARPCOMMENTS" Value="Drive headless Chromium over HTTP. The browser is embedded in the executable." />
+    <!-- Remembered so the unpacked browser tree is removed on uninstall. -->
+    <Property Id="BROWSERFOLDERPATH">
+      <RegistrySearch Id="BrowserFolderSearch" Root="HKLM" Key="Software\Surfmonkey" Name="BrowserFolder" Type="raw" />
+    </Property>
 
     <Feature Id="Main" Title="Surfmonkey" Level="1" Description="Server binary, Windows service and default configuration.">
       <ComponentRef Id="MainExecutable" />
@@ -28,6 +32,7 @@
       <ComponentRef Id="ConfigFile" />
       <ComponentRef Id="DataFolder" />
       <ComponentRef Id="LogsFolderComponent" />
+      <ComponentRef Id="BrowserFolderComponent" />
       <ComponentRef Id="StartService" />
       <ComponentRef Id="Docs" />
     </Feature>
@@ -52,7 +57,7 @@
                           Arguments="serve --config &quot;[CommonAppDataFolder]Surfmonkey\config.yaml&quot;"
                           Vital="yes">
             <ServiceConfig DelayedAutoStart="yes" OnInstall="yes" OnReinstall="yes" />
-            <util:ServiceConfig xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util"
+            <util:ServiceConfig
                                 FirstFailureActionType="restart"
                                 SecondFailureActionType="restart"
                                 ThirdFailureActionType="restart"
@@ -96,6 +101,15 @@
           <Component Id="LogsFolderComponent" Guid="c3d4e5f6-a7b8-4c9d-0e1f-2a3b4c5d6e7f" Bitness="always64">
             <CreateFolder />
             <RegistryValue Root="HKLM" Key="Software\Surfmonkey" Name="LogsFolder" Type="string" Value="[LogsFolder]" KeyPath="yes" />
+          </Component>
+        </Directory>
+        <!-- The Chromium build embedded in surfmonkey.exe is unpacked here. -->
+        <Directory Id="BrowserFolder" Name="browser">
+          <Component Id="BrowserFolderComponent" Guid="e5f6a7b8-c9d0-4e1f-2a3b-4c5d6e7f8091" Bitness="always64">
+            <CreateFolder />
+            <RemoveFolder Id="RemoveBrowserFolder" On="uninstall" />
+            <util:RemoveFolderEx Id="RemoveBrowserTree" On="uninstall" Property="BROWSERFOLDERPATH" />
+            <RegistryValue Root="HKLM" Key="Software\Surfmonkey" Name="BrowserFolder" Type="string" Value="[BrowserFolder]" KeyPath="yes" />
           </Component>
         </Directory>
       </Directory>
