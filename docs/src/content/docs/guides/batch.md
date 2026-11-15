@@ -2,7 +2,7 @@
 title: Batch requests
 description: Execute many one-shot operations in a single HTTP request, sequentially or with bounded parallelism, and get per-operation results.
 sidebar:
-  order: 13
+  order: 15
 keywords: [batch, bulk, parallel, many urls, throughput]
 ---
 
@@ -51,6 +51,23 @@ curl -s -X POST localhost:9876/api/v1/batch -H 'Content-Type: application/json' 
 ## Response
 
 Results come back in request order. Each has `ok`, the HTTP `status` the operation would have returned, `durationMs`, either `result` or an `error` problem document, and `skipped` when applicable. Binary operations return the JSON envelope (`{ "data": "<base64>", "contentType": …, "width": …, "height": … }`) regardless of the `encoding` they asked for.
+
+## Streaming results
+
+With `?stream=true` (or `Accept: application/x-ndjson`) the response is newline delimited JSON, one line per operation **in completion order** and a final summary line, so a consumer can start processing the quick metadata lookups while the PDFs are still rendering:
+
+```sh
+curl -sN "localhost:9876/api/v1/batch?stream=true" -H 'Content-Type: application/json' -d @batch.json
+```
+
+```json
+{"kind":"result","result":{"id":"home-meta","type":"metadata","ok":true,"status":200,"durationMs":412,"result":{…}}}
+{"kind":"result","result":{"id":"home-links","type":"links","ok":true,"status":200,"durationMs":455,"result":{…}}}
+{"kind":"result","result":{"id":"pricing","type":"pdf","ok":true,"status":200,"durationMs":2890,"result":{"data":"JVBERi0…","contentType":"application/pdf"}}}
+{"kind":"summary","summary":{"succeeded":4,"failed":1,"total":5,"durationMs":3120}}
+```
+
+Lines are flushed as soon as they are complete and the stream is compressed like any text response. Send an `Idempotency-Key` with large batches so a dropped connection can be retried without rendering everything twice (the replay returns the complete, non-streamed response).
 
 ## Behaviour to know
 

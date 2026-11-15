@@ -27,13 +27,19 @@ Every operation marked `Heavy` in its route definition (anything that touches a 
 
 Slots are deliberately coarse: a screenshot and a `GET …/title` on a session page cost the same slot, because the bottleneck is Chromium's responsiveness, not the type of command. Lightweight endpoints (health, reference, listing sessions and jobs, reading buffers) do not take slots.
 
+### Fairness between clients
+
+Waiting is not a single FIFO line. Waiters are grouped **per client** (the API key, or the client IP when no keys are configured) and freed slots are offered to the waiting clients in round-robin order, each client's own requests staying in arrival order. A tenant that fires 500 requests at once therefore no longer makes every other tenant wait behind them: with two clients waiting, each gets every second slot. `security.maxConcurrentPerClient` adds a hard cap on the slots one client may hold at the same time; a client at its cap is skipped while others wait, and a request of a capped client that cannot get a slot within `queueTimeout` is answered with `429 too_many_concurrent` instead of `503`, which tells it to wait for its own requests rather than retry blindly.
+
+Fairness is per process. Behind a load balancer each replica shares its own slots fairly; the rate limiter can be shared through Redis (`security.rateLimit.redis`) so that per-client rates hold across replicas, see [Scaling](/deployment/scaling/#limits-across-replicas).
+
 ## Per-page serialisation
 
 Operations on the same page are serialised by `Page.Do`. Two clients hammering one page queue behind each other; the second waits as long as its own context allows and then gets `504 timeout` ("waiting for the page to become available"). This is intentional: interleaving commands on a tab produces nonsense (a click during a navigation, a screenshot mid-scroll). For parallelism, open more pages or sessions.
 
 ## Process level
 
-Each Chromium process accepts up to `browser.maxPagesPerBrowser` (64) open pages; `browser.poolSize` processes run in parallel. A rule of thumb for sizing: `poolSize × 2–4` concurrent slots per core-pair, 150–300 MB of RAM per open page for typical sites, more for heavy applications. The [performance tuning](/operations/performance-tuning/) page has measurements and recipes.
+Each Chromium process accepts up to `browser.maxPagesPerBrowser` (64) open pages; `browser.poolSize` processes run in parallel and the pool [grows on demand](/concepts/browser-pool/#elasticity) up to `browser.maxPoolSize`. A rule of thumb for sizing: `poolSize × 2–4` concurrent slots per core-pair, 150–300 MB of RAM per open page for typical sites, more for heavy applications. The [performance tuning](/operations/performance-tuning/) page has measurements and recipes.
 
 ## Workers and batches
 
@@ -68,6 +74,7 @@ gantt
 | --- | --- | --- |
 | `503 browser_unavailable` + `Retry-After` | No slot within the queue timeout, or no healthy browser | Back off and retry; scale out if persistent |
 | `429 rate_limited` + `Retry-After` | Token bucket empty for this client | Respect `Retry-After` |
+| `429 too_many_concurrent` | This client holds `security.maxConcurrentPerClient` slots already | Wait for one of your own requests to finish |
 | `429 limit_exceeded` | Sessions, pages, rules, subscribers or the job queue are full | Close resources or retry later |
 | `504 timeout` | The operation outran its budget | Larger `timeout`, cheaper wait strategy, block resources |
 | Rising `surfmonkey_browser_slot_wait_seconds` | Saturation before errors appear | Add slots/processes/instances |
@@ -76,5 +83,5 @@ gantt
 
 1. Measure your workload's `durationMs` distribution (headers, logs or the latency histogram).
 2. Little's law: concurrency needed ≈ request rate × average duration. With 2 requests/s averaging 3 s you need ~6 slots busy on average; provision 8–12 and a pool of 2–3 processes.
-3. Watch memory per process; add `browser.recycleAfterPages` if it creeps.
+3. Watch memory per process; add `browser.maxRssMb` or `browser.recycleAfter` if it creeps.
 4. Scale horizontally behind a load balancer for one-shot workloads; sessions need sticky routing (see [Scaling](/deployment/scaling/)).

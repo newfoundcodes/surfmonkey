@@ -27,7 +27,7 @@ curl -s localhost:9876/openapi.json | jq '{paths: (.paths|length), schemas: (.co
 ```
 
 ```json
-{ "paths": 178, "schemas": 254, "tags": 22, "ops": 212 }
+{ "paths": 199, "schemas": 296, "tags": 22, "ops": 238 }
 ```
 
 ## How it is generated
@@ -57,9 +57,19 @@ Properties keep **declaration order** of the Go struct, which is why request sch
 | --- | --- | --- |
 | `x-surfmonkey-browser-slot: true` | Operation | The operation occupies a browser slot (`security.maxConcurrentRequests`) |
 | `x-surfmonkey-sse: true` | Operation | The response is a Server-Sent Events stream |
+| `x-surfmonkey-idempotent: true` | Operation | The operation honours an `Idempotency-Key` header (the header parameter and the `409`/`422` responses are added to the operation) |
+| `x-sunset`, `x-surfmonkey-replacement` | Deprecated operation | Sunset date and the operationId of the successor, matching the `Sunset` and `Link` headers described in [Versioning](/api/versioning/) |
 | `x-codeSamples` | Operation | Ready to run examples (`curl`), rendered by Scalar and Redoc |
 | `x-surfmonkey-actions` | Document root | The automation step catalogue: type, description, parameter schema name, result |
 | `x-surfmonkey-error-codes` | Document root | Every error code with status and description |
+
+## AsyncAPI
+
+The push side of the API — the [SSE event stream](/guides/events/), the [session WebSocket](/guides/websocket-api/) and the [screencast](/guides/events/#live-view-screencast) — is described by an AsyncAPI 3.0 document at `GET /asyncapi.json`. It lists the channels, the command and result frames with their JSON Schemas, every event type with its payload schema, and the `api_key` query parameter browsers must use because they cannot set headers on `EventSource` or `WebSocket`. Generate typed frame handlers with the [AsyncAPI generator](https://www.asyncapi.com/tools/generator) or render it with AsyncAPI Studio.
+
+## JSON Schema of automation steps
+
+`GET /api/v1/reference/actions.schema.json` returns a standalone JSON Schema (draft 2020-12) for the array of steps used by `actions`, `POST …/actions` and `/automate`: the common step fields plus, per `type`, the parameter schema of that step (`if`/`then` branches under `allOf`), with the step catalogue repeated under `x-surfmonkey-actions`. Use it to validate scripts before sending them, to get completion in editors (`"$schema"` in a YAML or JSON script) or to generate step builders.
 
 ## Using it
 

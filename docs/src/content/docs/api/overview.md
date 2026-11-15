@@ -93,4 +93,4 @@ The path prefix `/api/v1` changes only for incompatible redesigns. Within v1, fi
 - Errors are RFC 9457 problem documents with a stable `code`.
 - Every response carries `X-Request-ID` and `X-Surfmonkey-Duration`.
 
-The [conventions](/api/conventions/), [authentication](/api/authentication/) and [errors](/api/errors/) pages go into detail.
+The [conventions](/api/conventions/), [versioning](/api/versioning/), [authentication](/api/authentication/) and [errors](/api/errors/) pages go into detail.

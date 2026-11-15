@@ -2,7 +2,7 @@
 title: Network interception
 description: Block, mock, delay and rewrite requests with glob or regex rules, inspect the request log and response bodies, export HAR files and clear the cache.
 sidebar:
-  order: 9
+  order: 10
 keywords: [interception, mock, block requests, rewrite headers, har, network log, response body, fetch domain]
 ---
 
@@ -88,6 +88,20 @@ Entries hold the method, URL, resource type, request and response headers, POST 
 
 For one-shot use, `POST /api/v1/fetch` with `includeNetwork: true` returns the log of a single load.
 
+The log is paginated with cursors (`limit`, `cursor`, `nextCursor`) and filterable by `url` (glob), `q` (substring), `type`, `method`, `minStatus`/`maxStatus`, `failed` and a `since`/`until` time window; see [Pagination](/api/conventions/#pagination-and-incremental-reads).
+
+## WebSocket traffic
+
+WebSocket connections a page opens are recorded next to the HTTP requests, with their frames:
+
+```sh
+curl -s $P/network/websockets | jq '.webSockets[] | {url, state, protocol, framesSent, framesReceived}'
+curl -s "$P/network/websockets/$REQUEST_ID?direction=received&contains=order&limit=100" | jq '.frames[] | {direction, type, payload, timestamp}'
+curl -s "$P/network/websockets?includeFrames=true&after=1200"       # every connection with the frames newer than seq 1200
+```
+
+Each connection carries the handshake (request and response headers, status, negotiated subprotocol and extensions), its `state` (`connecting`, `open`, `closed`, `error`), counters and timestamps. Frames carry `direction`, `opcode`/`type` (text, binary, close, ping, pong), the `payload` (text as is, binary base64 with `base64: true`), `size` and a `truncated` flag. The buffers are bounded per connection by `sessions.maxWebSocketFrames` (1000) and per frame by `sessions.maxWebSocketPayloadBytes` (64 KiB); frames beyond the limit are counted in `droppedFrames`. Connections appear in the ordinary request log too (`protocol: "websocket"`, resource type `WebSocket`), the [event stream](/guides/events/#event-types) reports them as `websocket` and `websocketFrame` events, and `wait` can block on a connection or on a frame (`webSocketURL`, `webSocketMessage`, see [Waiting](/guides/waiting/)).
+
 ## HAR export
 
 ```sh
@@ -96,7 +110,7 @@ curl -s -X POST localhost:9876/api/v1/har -H 'Content-Type: application/json' \
   -d '{"url":"https://example.com","includeBodies":false}' | jq '.har.log.entries | length'
 ```
 
-The HAR 1.2 document opens in Chrome DevTools, Firefox, Charles, HAR viewers and performance tooling. Bodies are included only on request because they can be large.
+The HAR 1.2 document opens in Chrome DevTools, Firefox, Charles, HAR viewers and performance tooling. Bodies are included only on request because they can be large. WebSocket connections are exported with their frames under the `_webSocketMessages` field of their entry, the extension Chrome DevTools writes and reads, so a captured chat or trading session replays in the DevTools network panel.
 
 ## Cache and cookies
 

@@ -2,7 +2,7 @@
 title: Waiting for pages
 description: Choose the lifecycle event that completes a navigation, add explicit waits for selectors, functions, URLs, text, requests and responses, and understand how timeouts compose.
 sidebar:
-  order: 6
+  order: 7
 keywords: [waitUntil, networkidle, load event, wait for selector, wait for function, timeouts, navigation]
 ---
 
@@ -55,21 +55,26 @@ For finer control, sessions expose `POST …/pages/{pageId}/wait` and scripts ha
 { "networkIdleMs": 1000 }
 { "requestPattern": "*/api/orders*" }
 { "responsePattern": "*/api/orders*" }
+{ "webSocketUrl": "wss://*.example.com/live" }
+{ "webSocketMessage": "*\"type\":\"ready\"*", "webSocketDirection": "received", "afterSeq": 1200 }
+{ "selector": "#price", "state": "visible", "frameSelector": "iframe.widget" }
 { "delayMs": 750 }
 ```
 
 | Field | Waits until |
 | --- | --- |
-| `selector` + `state` | An element matching the selector is `attached` (default), `visible`, `hidden`, `detached`, `enabled` or `selected` |
+| `selector` + `state` | An element matching the selector is `attached` (default), `visible`, `hidden`, `detached`, `enabled`, `disabled`, `selected`, `checked` or `unchecked`; `frameSelector`/`frameId` scope the selector to a frame (see [Selectors and frames](/guides/selectors-and-frames/)) |
 | `text` | The visible text of the page contains `text` (case-insensitive) |
 | `function` | The expression (or function) is truthy, re-evaluated every `pollingMs` (browser default when omitted) |
 | `url` | The page URL matches the glob |
 | `loadState` | The current document reached `load`, `domcontentloaded`, `networkidle`, … |
 | `networkIdleMs` | No requests in flight and no network activity for this long |
 | `requestPattern` / `responsePattern` | The network log contains a request / a completed response whose URL matches the glob |
+| `webSocketUrl` | A WebSocket whose URL matches the glob has completed its handshake |
+| `webSocketMessage` (+ `webSocketDirection`, `afterSeq`, `webSocketUrl`) | A frame whose payload contains or glob-matches the text was sent or received, optionally on one connection, in one direction and only counting frames newer than `afterSeq` |
 | `delayMs` | A fixed delay elapsed |
 
-Several conditions in one object are checked one after another, in the order of the table, and the wait ends when **all** of them have been satisfied. Polling conditions are re-evaluated every 50 ms. The result reports the last `condition` that completed, how long the wait took and the current `url`. Waits default to 30 seconds when no `timeout` is given and are capped by `limits.maxWaitTimeout` (2 minutes by default).
+Several conditions in one object are checked one after another, in the order of the table, and the wait ends when **all** of them have been satisfied. Element and function conditions are polled *inside* the page every 50 ms (one round trip for the whole wait rather than one per poll), the others are evaluated against the page's buffers as events arrive. The result reports the last `condition` that completed, how long the wait took and the current `url`. Waits default to 30 seconds when no `timeout` is given and are capped by `limits.maxWaitTimeout` (2 minutes by default).
 
 ## Waiting for navigations caused by input
 

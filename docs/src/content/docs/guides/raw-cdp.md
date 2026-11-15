@@ -2,7 +2,7 @@
 title: Raw DevTools protocol
 description: Send any Chrome DevTools Protocol command to a page or to the browser when the high-level API does not cover your case, within the limits that keep the server consistent.
 sidebar:
-  order: 18
+  order: 20
 keywords: [chrome devtools protocol, cdp, raw command, escape hatch]
 ---
 

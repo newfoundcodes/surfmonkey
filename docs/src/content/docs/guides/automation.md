@@ -2,7 +2,7 @@
 title: Automation scripts
 description: Describe multi-step browser flows as JSON — navigate, interact, wait, assert, extract and capture — and run them on a fresh page or an existing one.
 sidebar:
-  order: 12
+  order: 14
 keywords: [automation, steps, script, dsl, workflow, assert, login flow, end to end]
 ---
 
@@ -80,13 +80,14 @@ The catalogue below is generated from the server; `GET /api/v1/reference/actions
 
 | Step | Does | Key parameters |
 | --- | --- | --- |
-| `wait` | Wait for a condition | `selector` + `state`, `text`, `function`, `url`, `loadState`, `networkIdleMs`, `requestPattern`, `responsePattern`, `delayMs` |
+| `wait` | Wait for a condition | `selector` + `state`, `text`, `function`, `url`, `loadState`, `networkIdleMs`, `requestPattern`, `responsePattern`, `webSocketUrl`, `webSocketMessage`, `delayMs` |
+| `waitForPopup` | Wait for a window the page opened and return its summary | `after`, `timeout` |
 | `sleep` | Fixed pause | `ms` |
 | `assert` | Fail unless an expression is truthy | `expression`, `message` |
 
 ### Input
 
-`click`, `dblclick`, `type`, `fill`, `press`, `hover`, `focus`, `blur`, `clear`, `check`, `uncheck`, `select`, `submit`, `scroll`, `scrollIntoView`, `scrollToBottom`, `upload`, `drag`, `tap`, `mouse`, `keyboard` — parameters as described in [Input and interaction](/guides/input/).
+`click`, `dblclick`, `type`, `fill`, `press`, `hover`, `focus`, `blur`, `clear`, `check`, `uncheck`, `select`, `submit`, `scroll`, `scrollIntoView`, `scrollToBottom`, `upload`, `drag`, `tap`, `mouse`, `keyboard` — parameters as described in [Input and interaction](/guides/input/). Every `selector` accepts the [selector engines](/guides/selectors-and-frames/) (`text=`, `role=`, `testid=`, chains with `>>`), and steps that take an element also take `frameSelector`/`frameId` to act inside an iframe.
 
 ### DOM and extraction
 
@@ -129,4 +130,9 @@ The catalogue below is generated from the server; `GET /api/v1/reference/actions
 
 ## Validation
 
-Scripts are validated before anything runs: unknown step types, unknown fields inside a step and type mismatches are rejected with `400 invalid_argument` and a message pointing at the offending step index. The parameter schema of each type is in the OpenAPI document (`Step<Type>Params` or the option object such as `ClickOptions`), so client-side validation with any JSON Schema library is straightforward.
+Scripts are validated before anything runs: unknown step types, unknown fields inside a step and type mismatches are rejected with `400 invalid_argument` and a message pointing at the offending step index. The parameter schema of each type is in the OpenAPI document (`Step<Type>Params` or the option object such as `ClickOptions`), and `GET /api/v1/reference/actions.schema.json` publishes the whole step array as one standalone JSON Schema, so client-side validation — in CI, in an editor, in a form builder — needs no more than a JSON Schema library:
+
+```sh
+curl -s localhost:9876/api/v1/reference/actions.schema.json > actions.schema.json
+npx ajv-cli validate -s actions.schema.json -d script.json --spec=draft2020
+```

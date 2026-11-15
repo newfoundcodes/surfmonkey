@@ -2,7 +2,7 @@
 title: Visual comparison
 description: Capture two pages or supply two images and compare them pixel by pixel with anti-aliasing tolerance, a difference percentage, a bounding box and a diff image.
 sidebar:
-  order: 15
+  order: 17
 keywords: [visual regression, image diff, pixelmatch, screenshot comparison, compare]
 ---
 

@@ -34470,6 +34470,13 @@
           "html": {
             "type": "string",
             "description": "Document HTML."
+          },
+          "templateData": {
+            "description": "When set, html is a Go html/template rendered with this JSON as the data (dot), with the same helpers as the one-shot endpoints."
+          },
+          "templateStrict": {
+            "type": "boolean",
+            "description": "Fail the request when the template references a missing key."
           }
         },
         "required": [

@@ -13,12 +13,16 @@ Three knobs set the ceiling of a single instance:
 | Knob | Raises | Costs |
 | --- | --- | --- |
 | `security.maxConcurrentRequests` | Parallel browser operations | CPU and memory per concurrent page |
-| `browser.poolSize` | Chromium processes; isolation; multi-core use | ~150 MB base per process |
+| `browser.poolSize` / `browser.maxPoolSize` | Chromium processes (always running / started on demand); isolation; multi-core use | ~150 MB base per process |
 | `browser.maxPagesPerBrowser`, `sessions.max` | Pages/sessions kept open | Memory per idle page (50–200 MB) |
 
 A 4-core / 8 GB machine comfortably runs `poolSize: 2` with 8–12 slots for typical pages. Beyond ~16 slots per host, process scheduling and memory bandwidth make additional slots less effective than additional hosts.
 
-Use `browser.recycleAfterPages` to keep long-running processes lean, block resource types you do not need (`browser.blockedUrls`, per request `blockResourceTypes`), and keep `sessions.defaultTtl` short so idle sessions do not hold pages.
+Set `browser.maxPoolSize` above `poolSize` to absorb bursts: extra processes are started when every process is full and stopped again after `browser.idleRetireAfter` of inactivity, so the baseline footprint stays small. Use `browser.maxRssMb` and `browser.recycleAfter` (or `recycleAfterPages`) to keep long-running processes lean, block resource types you do not need (`browser.blockedUrls`, per request `blockResourceTypes`), and keep `sessions.defaultTtl` short so idle sessions do not hold pages. `browser.hostRules` maps host names to addresses inside Chromium, which lets a render farm reach staging back-ends under production names without a private DNS zone.
+
+### Draining a host
+
+Before taking an instance out of rotation, stop sending it new work and let the existing work finish: remove it from the balancer (or make `/readyz` fail by sending `SIGTERM`, which starts the graceful shutdown and gives in-flight requests `server.shutdownTimeout`), wait for `surfmonkey_browser_slots_in_use` to reach zero, then stop the process. Sessions on that host end with it; clients get `404`/`409` and must recreate them, so announce drains to session-heavy clients or keep session TTLs short.
 
 ## Horizontal: several instances
 
@@ -37,6 +41,27 @@ flowchart LR
     LB -->|"/api/v1/jobs/…<br/>sticky or single"| J["Job workers<br/>many workers, long timeouts"]
 ```
 
+## Limits across replicas
+
+Browser slots, fair queuing and `security.maxConcurrentPerClient` are enforced **per process** — each replica has its own pool, so N replicas offer N × `maxConcurrentRequests` slots and a client may hold `maxConcurrentPerClient` on each. Size the per-replica values with that multiplication in mind.
+
+The rate limiter is per process too by default, which means N replicas allow N times the configured rate for one client. To make per-client rates global, share the token buckets through Redis:
+
+```yaml
+security:
+  rateLimit:
+    enabled: true
+    requestsPerSecond: 10
+    burst: 20
+    redis:
+      enabled: true
+      address: redis://cache.internal:6379/0
+      timeout: 50ms
+      failOpen: true
+```
+
+Every decision is one round trip (an atomic Lua script per client key), so keep Redis close and `timeout` short. With `failOpen: true` an unreachable Redis falls back to the in-process limiter instead of rejecting traffic; with `false` requests are refused with `429 rate_limited` (`Retry-After: 1`) until Redis is back, which is the stricter choice for public deployments.
+
 ## Separating workloads
 
 Mixing a 2-minute PDF job with 300 ms metadata lookups on the same slots gives the lookups the job's latency. Run separate deployments with tuned settings:
@@ -54,6 +79,7 @@ Mixing a 2-minute PDF job with 300 ms metadata lookups on the same slots gives t
 - `surfmonkey_http_request_duration_seconds` by operation — separates "slow sites" from "slow server".
 - Process RSS of Chromium (per instance) and `surfmonkey_browser_restarts_total` — OOM kills show up here before users notice.
 - `503 browser_unavailable` rate — queue timeouts; scale out or raise the queue timeout.
+- `poolGrowths`/`poolShrinks` in `GET /api/v1/system/stats` — a pool that grows on every peak is a `poolSize` that is too small for the steady load.
 
 Autoscale on slot usage or wait time rather than CPU when you can; CPU lags because idle pages use little of it.
 

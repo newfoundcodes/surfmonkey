@@ -2,7 +2,7 @@
 title: Diagnostics and performance
 description: Collect navigation and paint timing, runtime metrics, the accessibility tree, console output, HAR files, Chrome traces and screen recordings.
 sidebar:
-  order: 17
+  order: 19
 keywords: [performance, web vitals, timing, accessibility tree, tracing, perfetto, console, recording]
 ---
 
@@ -71,6 +71,45 @@ curl -X POST $P/tracing -H 'Content-Type: application/json' -d '{"durationMs":50
 
 Load the file in Perfetto (`https://ui.perfetto.dev`) or `chrome://tracing`. `categories` defaults to a sensible set; `screenshots` adds a filmstrip. Traces are limited by `limits.maxTracingDuration` (1 min).
 
+## Code coverage
+
+Which parts of the shipped JavaScript and CSS does a page actually use? Start coverage, drive the page, stop it and read the report:
+
+```sh
+curl -X POST $P/coverage/start -H 'Content-Type: application/json' -d '{"js":true,"css":true,"resetOnStart":true}'
+curl -X POST $P/navigate -H 'Content-Type: application/json' -d '{"url":"https://app.example.com/","waitUntil":"networkidle"}'
+curl -X POST $P/click -H 'Content-Type: application/json' -d '{"selector":"text=Open menu"}'
+curl -s -X POST $P/coverage/stop | jq '{usedPercent, totalBytes, worst: [.entries[] | select(.length > 20000) | {url, usedPercent}] | sort_by(.usedPercent)[:5]}'
+```
+
+The report lists every script and stylesheet with its length, the covered and uncovered byte counts, `usedPercent` and the covered `ranges` (character offsets, so a bundler's source map can translate them). `callCount: true` collects precise execution counts instead of binary coverage, `detailed: false` turns off block-level granularity for a cheaper run, and `includeSource: true` embeds the sources so a report is self-contained. Inline scripts and styles appear with an empty `url` and their id. Coverage runs until stopped and survives navigations within the page; it is the data behind "unused JavaScript" audits and a good way to find dead CSS before shipping it.
+
+## Heap snapshots and memory
+
+```sh
+curl -s $P/heap | jq .                                              # usedBytes, totalBytes, embedder (DOM) heap, backing storage
+curl -X POST $P/heap-snapshot -H 'Content-Type: application/json' -d '{"collectGarbage":true}' -o page.heapsnapshot
+```
+
+`GET …/heap` is the cheap counter to poll while a scenario runs — a steadily growing `usedBytes` after `collectGarbage` is the classic leak signal. `POST …/heap-snapshot` returns a `.heapsnapshot` document that Chrome DevTools' Memory panel loads (*Load profile…*), with every object, its retainers and sizes. Snapshots of large single-page applications reach tens of megabytes and take several seconds; `includeNumericValues` and `exposeInternals` add detail at the cost of size. Take one after the leak suspect has run a few times and compare with DevTools' comparison view.
+
+## Service workers and CacheStorage
+
+Service workers make pages behave differently on the second load than on the first, and their caches outlive deployments. Inspect and control both:
+
+```sh
+curl -s $P/service-workers | jq .                                   # registrations with scope, active/waiting/installing workers, controller
+curl -X POST $P/service-workers/update -H 'Content-Type: application/json' -d '{"scope":"https://app.example.com/"}'
+curl -X DELETE $P/service-workers                                   # unregister them all and stop the workers
+
+curl -s $P/network/cache-storage | jq '.caches[] | {name, entries}'
+curl -s "$P/network/cache-storage/app-shell-v3?path=/assets/&limit=50" | jq '.entries[] | {requestUrl, status, responseType}'
+curl -X DELETE $P/network/cache-storage/app-shell-v3
+curl -X DELETE $P/network/cache-storage                              # every cache of the origin
+```
+
+To test a page *without* its worker, set the emulation option `serviceWorkers: "block"` (registration is refused and installed workers are bypassed) or `bypassServiceWorker: true` (workers stay registered but requests go straight to the network); both are available on one-shot requests, so a screenshot or performance measurement can be taken for the uncached, worker-less first visit on demand. `origin=` on the cache endpoints inspects another origin of the same session.
+
 ## Screen recordings
 
 ```sh
@@ -82,7 +121,7 @@ curl -X POST $P/click -H 'Content-Type: application/json' -d '{"selector":".play
 curl -X POST $P/recording/stop -o session.webm
 ```
 
-Recording uses Chromium's screen recording protocol feature and produces WebM. It needs a Chromium build that supports the `Page.startScreenRecording` protocol method (recent channels do); older builds fail with a `protocol_error` saying the method was not found. Duration is capped by `limits.maxRecordingDuration` (1 min).
+Recording uses Chromium's screen recording protocol feature and produces WebM. It needs a Chromium build that supports the `Page.startScreenRecording` protocol method (recent channels do); older builds fail with a `protocol_error` saying the method was not found, and `GET /api/v1/capabilities` reports the probe result as `browser.recording`. Duration is capped by `limits.maxRecordingDuration` (1 min). For watching a page *live* rather than producing a file, use the [screencast stream](/guides/events/#live-view-screencast).
 
 ## Server-side diagnostics
 

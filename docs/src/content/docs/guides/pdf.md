@@ -52,6 +52,62 @@ keywords: [pdf, print, a4, letter, header footer, page numbers, invoice, html to
 
 Templates are HTML fragments printed on every page. Chromium injects values into elements with these classes: `date`, `title`, `url`, `pageNumber`, `totalPages`. Templates do not inherit the page's styles, so inline the CSS and set an explicit font size. Leave enough `marginTop`/`marginBottom` for them.
 
+Templates that are shared between many documents can live on a server of yours: `headerTemplateUrl` and `footerTemplateUrl` fetch the fragment (subject to the [URL policy](/configuration/security/#url-policy)) instead of inlining it, so a template change does not require redeploying every client.
+
+## Page breaks
+
+Chromium follows the CSS fragmentation properties (`break-before`, `break-after`, `break-inside`), and for documents whose CSS you do not control, the request can inject them:
+
+```json
+{
+  "url": "https://example.com/report",
+  "pageBreakBefore": ["h2.chapter"],
+  "pageBreakAfter": [".cover"],
+  "avoidBreakInside": ["table", "figure", ".card"]
+}
+```
+
+Each list takes [selectors](/guides/selectors-and-frames/); the matching elements get `break-before: page`, `break-after: page` or `break-inside: avoid` through a stylesheet injected right before printing, so the page itself is not modified for later captures in a session.
+
+## Metadata and document information
+
+```json
+{
+  "url": "https://example.com/report",
+  "metadata": {
+    "title": "Quarterly report",
+    "author": "Finance",
+    "subject": "Q3 figures",
+    "keywords": ["finance", "q3"],
+    "creationDate": "2026-11-15T09:00:00Z",
+    "custom": { "Department": "Finance", "Classification": "internal" }
+  },
+  "info": true
+}
+```
+
+Chromium writes no document information into its PDFs; `metadata` fills the Info dictionary (title, author, subject, keywords, creator, producer, creation and modification dates, plus arbitrary custom entries) in a standards-conforming incremental update, so viewers, search indexes and document management systems see them. `title` defaults to the page's `<title>` and `producer` to `Surfmonkey` whenever metadata is written. With `info: true` the page count is returned as the `X-Surfmonkey-Pages` header on binary responses, and JSON envelopes gain `pages` and an `info` object (version, title, author, page sizes, `tagged`) — the quick way to assert "the invoice is exactly two pages" without parsing the file.
+
+`POST /api/v1/pdf/info` describes an existing PDF (`pdfBase64`) the same way, which is useful for validating uploads or results fetched from a job.
+
+## Merging documents
+
+```sh
+curl -X POST localhost:9876/api/v1/pdf/merge -H 'Content-Type: application/json' -d @- -o pack.pdf <<'JSON'
+{
+  "documents": [
+    { "html": "<h1>Cover</h1><p>Prepared for ACME</p>", "format": "A4" },
+    { "url": "https://app.example.com/reports/9", "format": "A4", "landscape": true, "waitUntil": "networkidle" },
+    { "pdfBase64": "JVBERi0xLjcK…" }
+  ],
+  "metadata": { "title": "Report pack" },
+  "info": true
+}
+JSON
+```
+
+Every entry is a full PDF request (URL or HTML, its own paper setup, headers and footers, emulation, `actions`), or an existing PDF given as `pdfBase64` — a signed appendix, a scanned attachment — included as is. The documents are printed one after another inside the request's browser slot (each with its own fresh context, or inside the given `sessionId`), concatenated in order and returned as one file with the given metadata; `info: true` adds the total page count. Up to `limits.maxActionsPerRequest` documents are accepted per call. This replaces the "render each part, then merge with a PDF library" pipeline most report generators end up with.
+
 ## Printing HTML you generate
 
 ```sh
@@ -104,6 +160,7 @@ The body is `application/pdf` with `Content-Disposition: inline; filename="<titl
 
 - Use `emulateMedia: "screen"` when a site's print stylesheet hides what you need, and `media: "print"` on *screenshots* to preview print styles.
 - `format: "A4"` with `scale: 0.8` fits wide tables; or set `viewport.width` to the layout width the page expects and let `preferCssPageSize` do the rest.
-- Page breaks follow CSS: `break-before: page`, `break-inside: avoid`.
+- Page breaks follow CSS: `break-before: page`, `break-inside: avoid`; use `pageBreakBefore`/`avoidBreakInside` when you cannot edit the CSS.
+- Brand fonts that are not installed on the server go in `fonts` (see [Rendering HTML](/guides/rendering-html/#fonts)); the PDF embeds them like any web font.
 - Large documents take time; set `timeout` accordingly or use a [job](/guides/jobs/) and fetch the result later.
 - `limits.maxPdfPages` is informational and reported by `GET /api/v1/limits`; Chromium itself does not enforce it.

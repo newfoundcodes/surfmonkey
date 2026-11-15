@@ -2,7 +2,7 @@
 title: Downloads and uploads
 description: Let pages download files to the server, fetch and delete them, and upload files into file inputs.
 sidebar:
-  order: 16
+  order: 18
 keywords: [downloads, file download, upload, file input, attachments]
 ---
 

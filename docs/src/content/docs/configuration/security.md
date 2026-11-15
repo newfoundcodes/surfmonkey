@@ -17,6 +17,7 @@ security:
   disableEvaluate: false
   secureHeaders: true
   maxConcurrentRequests: 8
+  maxConcurrentPerClient: 0
   queueTimeout: 30s
   urlPolicy:
     allowedSchemes: [http, https]
@@ -33,6 +34,16 @@ security:
     burst: 40
     perApiKey: false
     maxClients: 10000
+    redis:
+      enabled: false
+      address: ""
+      username: ""
+      password: ""
+      db: 0
+      keyPrefix: "surfmonkey:ratelimit:"
+      tls: false
+      timeout: 200ms
+      failOpen: true
 ```
 
 ## Keys
@@ -52,7 +63,9 @@ security:
 
 ## Browser slots
 
-`maxConcurrentRequests` is the number of browser operations running at the same time; `queueTimeout` how long a request waits for a free slot before `503 browser_unavailable`. Size slots to your CPU and memory (roughly 2–4 per core-pair, 200–400 MB each) and keep the queue timeout shorter than your clients' timeouts so they get a clear signal. See [Concurrency and limits](/concepts/concurrency-and-limits/).
+`maxConcurrentRequests` is the number of browser operations running at the same time; `queueTimeout` how long a request waits for a free slot before `503 browser_unavailable`. Size slots to your CPU and memory (roughly 2–4 per core-pair, 200–400 MB each) and keep the queue timeout shorter than your clients' timeouts so they get a clear signal.
+
+Waiting requests are served **fairly per client** (API key, or IP without keys): freed slots rotate between the clients that are waiting, so one tenant's burst does not block the others. `maxConcurrentPerClient` additionally caps the slots a single client may hold at once (`0` = no cap); a client at its cap that cannot get a slot in time receives `429 too_many_concurrent`. Set it to a fraction of `maxConcurrentRequests` on shared deployments — `maxConcurrentRequests: 16` with `maxConcurrentPerClient: 6` keeps three tenants responsive under any one tenant's load. See [Concurrency and limits](/concepts/concurrency-and-limits/).
 
 ## URL policy
 
@@ -70,7 +83,11 @@ How the policy is enforced inside the browser is described in [Security model](/
 
 A token bucket per client: `burst` immediate requests, refilled at `requestsPerSecond`. Clients are keyed by IP (honouring `server.trustedProxies`) or, with `perApiKey`, by key when one is present. `maxClients` bounds memory by evicting the least recently seen buckets. Infrastructure endpoints are never limited. Limited requests get `429 rate_limited` with `Retry-After`.
 
-Rate limits protect the server from one noisy client; they are not a quota system. For fair sharing between tenants combine `perApiKey` limits with separate deployments or the slot semaphore.
+Rate limits protect the server from one noisy client; they are not a quota system. For fair sharing between tenants combine `perApiKey` limits with `maxConcurrentPerClient`.
+
+### Sharing the limiter between replicas
+
+The buckets live in the process, so N replicas behind a load balancer allow N times the configured rate for one client. `rateLimit.redis` moves them to Redis: every decision runs an atomic Lua script against one key per client (`keyPrefix` + client), one round trip per request, with `timeout` bounding the wait. `address` takes `host:port` or a `redis://` / `rediss://` URL (TLS is implied by `rediss://` or `tls: true`); `username`/`password` are for Redis ACLs. With `failOpen: true` (default) an unreachable Redis falls back to the in-process limiter, so a cache outage degrades to per-replica limiting instead of an outage of your own; `failOpen: false` rejects requests with `429 rate_limited` while Redis is down. The number of failed decisions is logged and counted. See [Limits across replicas](/deployment/scaling/#limits-across-replicas).
 
 ## Reference
 
@@ -82,6 +99,7 @@ Rate limits protect the server from one noisy client; they are not a quota syste
 | `security.disableAdminApi` / `disableRawCdp` / `disableEvaluate` | `false` |
 | `security.secureHeaders` | `true` |
 | `security.maxConcurrentRequests` | `8` |
+| `security.maxConcurrentPerClient` | `0` |
 | `security.queueTimeout` | `30s` |
 | `security.urlPolicy.allowedSchemes` | `http,https` |
 | `security.urlPolicy.allowedHosts` / `deniedHosts` | — |
@@ -92,3 +110,10 @@ Rate limits protect the server from one noisy client; they are not a quota syste
 | `security.rateLimit.requestsPerSecond` / `burst` | `20` / `40` |
 | `security.rateLimit.perApiKey` | `false` |
 | `security.rateLimit.maxClients` | `10000` |
+| `security.rateLimit.redis.enabled` | `false` |
+| `security.rateLimit.redis.address` / `username` / `password` | — |
+| `security.rateLimit.redis.db` | `0` |
+| `security.rateLimit.redis.keyPrefix` | `surfmonkey:ratelimit:` |
+| `security.rateLimit.redis.tls` | `false` |
+| `security.rateLimit.redis.timeout` | `200ms` |
+| `security.rateLimit.redis.failOpen` | `true` |

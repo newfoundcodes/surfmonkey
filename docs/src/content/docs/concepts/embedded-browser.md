@@ -17,7 +17,11 @@ Google publishes two automation-oriented Chromium builds per version under the [
 - is built, signed and versioned by Google for every platform Surfmonkey ships: `linux64`, `linux-arm64`, `mac-x64`, `mac-arm64` and `win64`;
 - behaves identically everywhere, so a screenshot produced on a developer's Mac matches the one produced by the Debian package.
 
-The trade-off is that the shell is headless only: `browser.headless: false` is ignored for the embedded browser. Point `browser.path` at a full Chrome when you need a visible window.
+The trade-off is that the shell is headless only. With the default build, `browser.headless: false` makes `serve` fall back to an installed system browser when `browser.source` is `auto` (with a warning), and refuse to start when `source: bundled` insists on the embedded one.
+
+### The full Chrome flavour
+
+The lock file also pins the full `chrome` build of the same version under `flavors`, and `make build FLAVOR=chrome` (or `tools/bundle fetch --flavor chrome`) embeds it instead of the shell. That binary is about 60 % larger and needs the desktop libraries, but it runs Chrome's *new headless* mode (`--headless=new`), opens visible windows with `browser.headless: false`, supports extensions and WebGPU where a GPU stack exists, and renders a few things the shell does not (some platform video codecs, system dialogs). `GET /api/v1/capabilities` reports which flavour is running as `browser.flavor`, together with `extensions` and `webgpu`, so clients can tell. For a rendering API the shell remains the recommended default; build the Chrome flavour when a visible browser or an extension is part of the job.
 
 ## The lock file
 
@@ -125,6 +129,10 @@ Unpacking the 280 MB tree takes well under a second on an SSD and less than 100 
 
 A new Surfmonkey release normally embeds a newer Chromium. Because installation directories are versioned, the new browser is unpacked next to the old one on first start and the old one stays until `surfmonkey browser clean` deletes it (the Debian and RPM packages remove `/var/cache/surfmonkey` entirely when the package is removed, the MSI removes `C:\ProgramData\Surfmonkey\browser` on uninstall). Downgrading works the same way in reverse. `surfmonkey browser info` lists other unpacked versions.
 
+Interrupted starts (a container killed while unpacking) leave `.tmp-*` directories behind; with `browser.cleanOnStart` (default `true`) the server removes those older than an hour after it has started successfully. Other versions are never removed automatically.
+
+First requests after an unpack are slower than the rest because Chromium builds its font and shader caches on the first launch. `surfmonkey browser install --warm` unpacks and then starts the browser once so the caches exist before the service takes traffic — the right thing to run in an image build step or a pre-start hook.
+
 ## The sandbox
 
 Chromium's multi-process sandbox is kept on whenever possible. On Linux it relies on unprivileged user namespaces, and three situations prevent that:
@@ -147,7 +155,7 @@ macOS and Windows have no such requirement; the embedded browser is sandboxed th
 
 ```sh
 surfmonkey browser info            # version, integrity, unpack directory, what serve would use
-surfmonkey browser install         # unpack now (--force to redo it)
+surfmonkey browser install         # unpack now (--force to redo it, --warm to pre-build the browser caches)
 surfmonkey browser path            # print the executable serve would run
 surfmonkey browser verify          # check archive and installation
 surfmonkey browser clean           # remove other versions and leftovers
@@ -158,4 +166,4 @@ All of them honour `--config`, `--browser.bundle-dir` and `--json`. The [CLI ref
 
 ## Using a system browser anyway
 
-Set `browser.path` to an executable (or `browser.source: system` to use detection) when you need features the headless shell lacks — a visible window, a specific Chrome channel, Brave or Edge, an enterprise-patched build. [Installation](/getting-started/installation/#which-browser-runs) describes the detection order. The rest of Surfmonkey is unaffected: the embedded archive simply stays unused.
+Set `browser.path` to an executable (or `browser.source: system` to use detection) when you need features the headless shell lacks and the Chrome flavour is not an option — a specific Chrome channel, Brave or Edge, an enterprise-patched build. [Installation](/getting-started/installation/#which-browser-runs) describes the detection order. The rest of Surfmonkey is unaffected: the embedded archive simply stays unused.

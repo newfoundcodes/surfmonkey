@@ -2,7 +2,7 @@
 title: Cookies and storage
 description: Read, set and delete cookies for pages and sessions, work with localStorage and sessionStorage, and clear all storage for an origin.
 sidebar:
-  order: 10
+  order: 11
 keywords: [cookies, localstorage, sessionstorage, storage, clear site data, consent]
 ---
 
@@ -45,6 +45,23 @@ curl -X DELETE $S/cookies
 
 Cookie objects follow the DevTools `Network.Cookie` shape: `name`, `value`, `domain`, `path`, `expires` (Unix seconds, `-1` for session cookies in responses), `size`, `httpOnly`, `secure`, `session`, `sameSite` (`Strict`, `Lax`, `None`), `priority`. When setting, give `url` or `domain`.
 
+### Importing cookies from other tools
+
+`PUT …/cookies` (page and session) accepts, next to the native `cookies` array, the formats cookies usually arrive in, and merges whatever is given:
+
+```sh
+# a Netscape cookies.txt written by curl -c, wget, yt-dlp or a browser extension
+jq -Rs '{netscape: .}' cookies.txt | curl -X PUT $S/cookies -H 'Content-Type: application/json' -d @-
+
+# the JSON array exported by EditThisCookie / Cookie-Editor, or Playwright's and Puppeteer's cookie arrays
+curl -X PUT $S/cookies -H 'Content-Type: application/json' -d "{\"browserExport\": $(cat export.json)}"
+
+# a raw Cookie request header value, stored for one URL
+curl -X PUT $S/cookies -H 'Content-Type: application/json' -d '{"header":"session=abc123; theme=dark","url":"https://app.example.com/"}'
+```
+
+The Netscape parser understands curl's `#HttpOnly_` domain prefix. Browser exports may be a bare array or an object with a `cookies` array (a Playwright storage state file), may carry the expiry as `expirationDate` or `expires` (Unix seconds), and may spell `sameSite` the way the extensions do (`lax`, `no_restriction`, …); unknown spellings leave the attribute unset.
+
 ## Local and session storage
 
 Storage endpoints operate on the **current origin of the page**:
@@ -62,6 +79,30 @@ curl -X DELETE $P/storage/session                                   # clear sess
 ```json
 { "url": "https://app.example.com", "injectScripts": ["localStorage.setItem('featureFlags', JSON.stringify({beta: true}))"] }
 ```
+
+## Storage state
+
+A **storage state** bundles the cookies of a session with the `localStorage` of chosen origins, in the format Playwright uses for `storageState()` files, so one login can be captured once and replayed many times — in Surfmonkey or in a Playwright suite:
+
+```sh
+curl -s "$S/storage-state?origins=https://api.example.com&includeSessionStorage=true" | tee state.json | jq '{cookies: (.cookies|length), origins: [.origins[].origin]}'
+```
+
+```json
+{
+  "cookies": [{ "name": "session", "value": "…", "domain": "app.example.com", "path": "/", "expires": 1767225600, "httpOnly": true, "secure": true, "sameSite": "Lax" }],
+  "origins": [{ "origin": "https://app.example.com", "localStorage": [{ "name": "theme", "value": "dark" }] }]
+}
+```
+
+The export includes every origin an open page is on plus those passed as `origins` (repeatable); `includeSessionStorage` adds the `sessionStorage` of the open pages. Import it into a live session or at creation time:
+
+```sh
+curl -X PUT "$S/storage-state?replace=true" -H 'Content-Type: application/json' -d @state.json
+curl -X POST localhost:9876/api/v1/sessions -H 'Content-Type: application/json' -d "{\"storageState\": $(cat state.json)}"
+```
+
+`replace=true` clears the existing cookies and the listed origins' `localStorage` first; otherwise the import merges. Origins that no page has visited are written through a hidden page that Surfmonkey opens on the origin and closes again (the request to `origin/` is answered locally, nothing is fetched), so seeding works before the first navigation. `sessionStorage` entries are only imported into the page that performs the import, since the browser scopes them per tab. Treat exported state files as credentials.
 
 ## Clearing an origin
 

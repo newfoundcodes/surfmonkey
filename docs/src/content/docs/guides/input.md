@@ -2,7 +2,7 @@
 title: Input and interaction
 description: Click, type, fill, press keys, hover, scroll, select options, check boxes, upload files, drag, tap and send raw mouse or keyboard events to a page.
 sidebar:
-  order: 8
+  order: 9
 keywords: [click, type, fill, keyboard, mouse, hover, scroll, select, upload, drag, tap, forms]
 ---
 
@@ -23,15 +23,16 @@ curl -X POST $P/click -H 'Content-Type: application/json' -d '{"selector":".row"
 
 | Field | Notes |
 | --- | --- |
-| `selector` or `x`/`y` | Element, or viewport coordinates in CSS pixels |
-| `button` | `left` (default), `right`, `middle` |
+| `selector` or `x`/`y` | Element — any [selector engine](/guides/selectors-and-frames/), e.g. `text=Buy now`, `role=button[name='Buy']`, `.list >> nth=2` — or viewport coordinates in CSS pixels |
+| `frameSelector` / `frameId` | Click inside an iframe; the element box is translated to main-frame coordinates |
+| `button` | `left` (default), `right`, `middle`, `back`, `forward` |
 | `clickCount` | `2` for a double click |
 | `modifiers` | Any of `Alt`, `Control`, `Meta`, `Shift` |
-| `waitFor` | Selector that must appear after the click |
+| `waitFor` | Element state the target must reach before the click: `visible` (default), `enabled` or `attached` |
 | `waitForNavigation` + `waitUntil` | Wait for the navigation the click triggers, registered before the click so nothing is missed |
-| `timeout` | Milliseconds to find the element and complete the waits |
+| `timeout` | Milliseconds to find the element, reach the state and complete the waits |
 
-Clicks are real mouse events dispatched at the centre of the element (after scrolling it into view), so they trigger hover states, `mousedown`/`mouseup` and framework event handlers exactly like a user.
+Clicks are real mouse events dispatched at the centre of the element (after scrolling it into view), so they trigger hover states, `mousedown`/`mouseup` and framework event handlers exactly like a user. The element is polled inside the page until it is attached, visible and (for `enabled`) not disabled, so a button that appears after an API call or a spinner needs no explicit wait before it.
 
 ## Typing and filling
 
@@ -54,6 +55,30 @@ curl -X POST $P/blur  -H 'Content-Type: application/json' -d '{"selector":"#note
 ```
 
 Use `type` when the page reacts to individual key events (autocomplete, masked inputs) and `fill` for everything else. Key names follow the [key reference](/reference/keys/); combine modifiers with `+`.
+
+### Typing modes
+
+`type` has three `mode`s, because not every text can be produced by key presses:
+
+```sh
+curl -X POST $P/type -d '{"selector":"#q","text":"東京タワー","mode":"insert"}'                 # paste-like, any script
+curl -X POST $P/type -d '{"selector":"#q","text":"にほん","mode":"ime"}'                        # composition events
+curl -X POST $P/type -d '{"selector":"#q","text":"hello","mode":"keys","delayMs":40}'          # the default
+```
+
+- `keys` dispatches `keydown`/`keypress`/`input`/`keyup` per character — the most realistic, limited to characters that map to key codes.
+- `insert` inserts the text at once (`Input.insertText`), the way a paste, dictation or a mobile keyboard's autocomplete does; it works for every script and emoji and fires a single `input` event.
+- `ime` goes through a composition (`compositionstart` → `compositionupdate` → `compositionend`), which is what CJK input methods produce; use it to test editors and masked inputs that handle composition specially.
+
+### Clipboard
+
+```sh
+curl -X PUT $P/clipboard -d '{"text":"pasted from the API","html":"<b>pasted</b> from the API"}'
+curl -X POST $P/press -d '{"key":"Control+v","selector":"#editor"}'
+curl -s $P/clipboard | jq '{text, types}'
+```
+
+`PUT …/clipboard` places text (and an optional HTML flavour) on the page's clipboard, `GET …/clipboard` reads it back — text, HTML and images, with the list of MIME types present. The needed permissions are granted automatically for the page's origin; both endpoints run in the page's context, so a page whose scripts write to the clipboard (a "copy link" button) can be verified by reading it afterwards.
 
 ## Checkboxes, radios, selects and forms
 

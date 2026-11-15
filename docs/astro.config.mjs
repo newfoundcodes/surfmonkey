@@ -22,6 +22,7 @@ const sidebar = [
 		items: [
 			{ label: 'Overview', slug: 'api/overview' },
 			{ label: 'Conventions', slug: 'api/conventions' },
+			{ label: 'Versioning', slug: 'api/versioning' },
 			{ label: 'Authentication', slug: 'api/authentication' },
 			{ label: 'Errors', slug: 'api/errors' },
 			{ label: 'OpenAPI document', slug: 'api/openapi' },

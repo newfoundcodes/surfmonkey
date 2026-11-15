@@ -1,6 +1,6 @@
 ---
 title: Server
-description: Listener address, public URL, HTTP timeouts, body limit, trusted proxies, TLS and CORS.
+description: Listener address, public URL, HTTP timeouts, body limit, trusted proxies, TLS, CORS, response compression and the Idempotency-Key store.
 sidebar:
   order: 2
 keywords: [server, host, port, tls, cors, timeouts, trusted proxies, public url]
@@ -76,6 +76,31 @@ server:
 
 Origins match exactly or by `*.suffix`; `*` allows any origin (then `Access-Control-Allow-Origin: *` is sent unless credentials are allowed, in which case the request origin is echoed with `Vary: Origin`). Preflight requests are answered by the middleware with `204`. Disallowed origins receive no CORS headers (`403` on preflight). Remember that a browser-side caller needs an API key, which it cannot hide; prefer calling Surfmonkey from your backend.
 
+## Compression
+
+```yaml
+server:
+  compression:
+    enabled: true
+    minBytes: 1024
+    level: 5
+```
+
+JSON, text, YAML, NDJSON and SVG responses of at least `minBytes` are compressed with Brotli or gzip according to the client's `Accept-Encoding`; binary captures, SSE and multipart streams are left alone. `level` runs from 1 (fastest) to 9 (smallest) and applies to gzip and, scaled, to Brotli. Disable it when a reverse proxy or CDN compresses for you, so bodies are not compressed twice.
+
+## Idempotency keys
+
+```yaml
+server:
+  idempotency:
+    enabled: true
+    ttl: 24h
+    maxEntries: 10000
+    maxBodyBytes: 1048576   # 1 MiB
+```
+
+Stores the responses of `POST /api/v1/sessions`, `POST …/pages`, `POST /api/v1/jobs` and `POST /api/v1/batch` that carried an `Idempotency-Key`, per client, for `ttl`, so a retried request returns the original response instead of creating a second session or job. `maxEntries` bounds memory (oldest evicted first) and responses above `maxBodyBytes` are not stored — a retry of those runs again. The store is per process; behind a load balancer, route retries to the same replica (hash on the client) or accept that a replay only works on the replica that served the original. See [Idempotency keys](/api/conventions/#idempotency-keys).
+
 ## Reference
 
 | Key | Default |
@@ -98,3 +123,10 @@ Origins match exactly or by `*.suffix`; `*` allows any origin (then `Access-Cont
 | `server.cors.exposedHeaders` | `X-Request-ID,X-Surfmonkey-Duration,…` |
 | `server.cors.allowCredentials` | `false` |
 | `server.cors.maxAge` | `10m` |
+| `server.compression.enabled` | `true` |
+| `server.compression.minBytes` | `1024` |
+| `server.compression.level` | `5` |
+| `server.idempotency.enabled` | `true` |
+| `server.idempotency.ttl` | `24h` |
+| `server.idempotency.maxEntries` | `10000` |
+| `server.idempotency.maxBodyBytes` | `1048576` |

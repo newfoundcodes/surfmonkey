@@ -1,6 +1,6 @@
 ---
 title: Sessions
-description: Caps on sessions and pages, idle TTLs, the reaper interval, per-page buffers and Server-Sent Events subscriber limits.
+description: Caps on sessions and pages, idle TTLs, the reaper interval, per-page console, network and WebSocket buffers and Server-Sent Events subscriber limits.
 sidebar:
   order: 4
 keywords: [sessions config, ttl, reaper, buffers, event subscribers]
@@ -18,6 +18,8 @@ sessions:
   maxDialogEntries: 100
   maxEventSubscribers: 8
   eventBufferSize: 256
+  maxWebSocketFrames: 1000
+  maxWebSocketPayloadBytes: 65536
 ```
 
 ## Capacity
@@ -35,6 +37,8 @@ Short TTLs protect against leaked sessions from crashed clients; long TTLs suit 
 ## Buffers
 
 Console, network and dialog records are kept per page in ring buffers of `maxConsoleEntries`, `maxNetworkEntries` and `maxDialogEntries`. Larger buffers mean more memory per page (a network entry with headers is roughly 1–3 KB) but longer history for `after=` polling and HAR exports. Pages created with `recordNetwork: false` / `recordConsole: false` skip the buffers entirely, which is a good idea for sessions that only navigate and capture.
+
+WebSocket frames are buffered per connection: `maxWebSocketFrames` frames, each cut to `maxWebSocketPayloadBytes` (`truncated: true` marks cut payloads, `droppedFrames` counts evicted ones). A chatty socket can fill a page's memory quickly — size the two together, 1000 × 64 KiB is 64 MiB worst case per connection — and lower them on pages that keep many sockets open.
 
 ## Event streams
 
@@ -54,3 +58,5 @@ Console, network and dialog records are kept per page in ring buffers of `maxCon
 | `sessions.maxDialogEntries` | `100` |
 | `sessions.maxEventSubscribers` | `8` |
 | `sessions.eventBufferSize` | `256` |
+| `sessions.maxWebSocketFrames` | `1000` |
+| `sessions.maxWebSocketPayloadBytes` | `65536` |

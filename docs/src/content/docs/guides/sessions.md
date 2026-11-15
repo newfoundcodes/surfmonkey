@@ -2,7 +2,7 @@
 title: Sessions and pages
 description: Keep a browser context alive across requests, open multiple pages, navigate and inspect them, change emulation on the fly and clean up with TTLs.
 sidebar:
-  order: 7
+  order: 8
 keywords: [sessions, pages, browser context, stateful, ttl, navigation history, frames]
 ---
 
@@ -44,7 +44,32 @@ curl -s -X POST localhost:9876/api/v1/sessions -H 'Content-Type: application/jso
 - `recordNetwork` / `recordConsole` (default on) control the per-page buffers (`sessions.maxNetworkEntries`, `sessions.maxConsoleEntries`).
 - The response carries a `Location` header pointing at the new session.
 
-Capacity: `sessions.max` concurrent sessions (32) and `sessions.maxPagesPerSession` pages each (16). Exceeding either returns `429 limit_exceeded`.
+Capacity: `sessions.max` concurrent sessions (32) and `sessions.maxPagesPerSession` pages each (16). Exceeding either returns `429 limit_exceeded`, as does `browser.maxPagesPerBrowser` (64 open pages per Chromium process) once the [pool](/concepts/browser-pool/) cannot grow any further.
+
+### Proxies with authentication
+
+```json
+{
+  "name": "geo-check",
+  "proxy": "http://proxy.vendor.example:8080",
+  "proxyCredentials": { "username": "customer-42", "password": "…" },
+  "url": "https://whatismyip.example/"
+}
+```
+
+Per-session proxies accept credentials either in `proxyCredentials` or embedded in the URL (`http://user:pass@host:port`). They are never passed to Chromium on the command line: the user name and password are stripped from the proxy flag and answered to `407 Proxy-Authentication-Required` challenges from inside the session, so they do not appear in process listings, logs or `GET /api/v1/sessions` (the `proxy` field is redacted to `http://user:***@host:port`). This works for HTTP and HTTPS proxies; Chromium does not support authentication for SOCKS proxies, so a SOCKS5 proxy must be reachable without credentials (or through a local authenticated forwarder). Requires the `proxyAuthentication` capability.
+
+### Seeding and exporting state
+
+```sh
+# Log in once, then save everything a later session needs
+curl -s "$S/storage-state?origins=https://api.example.com" > state.json
+# … days later, start where you left off
+curl -s -X POST localhost:9876/api/v1/sessions -H 'Content-Type: application/json' \
+  -d "{\"name\": \"resume\", \"storageState\": $(cat state.json), \"url\": \"https://app.example.com/\"}"
+```
+
+`storageState` on creation and `PUT …/storage-state` on a live session import cookies and `localStorage`; `GET …/storage-state` exports them. The format is the one Playwright's `storageState()` writes and `browser.newContext({ storageState })` reads, so state files can move between a Playwright test suite and Surfmonkey in both directions. Details and the per-page storage endpoints are in [Cookies and storage](/guides/cookies-and-storage/#storage-state).
 
 ## Pages
 
@@ -63,7 +88,23 @@ curl -X POST $S/pages/$PID/bring-to-front
 curl -X DELETE $S/pages/$PID
 ```
 
-A page summary (`GET …/pages/{pageId}`) shows the current URL and title, viewport, how many console entries, requests, dialogs and downloads are buffered, whether interception is active and how many rules exist. `GET …/info` goes deeper (document state, counts, user agent, timezone, colour scheme…), `GET …/url` and `GET …/title` return just those values and `GET …/frames` the frame tree with ids you can pass to `evaluate`.
+A page summary (`GET …/pages/{pageId}`) shows the current URL and title, viewport, how many console entries, requests, dialogs and downloads are buffered, whether interception is active and how many rules exist. `GET …/info` goes deeper (document state, counts, user agent, timezone, colour scheme…), `GET …/url` and `GET …/title` return just those values and `GET …/frames` the frame tree with ids you can pass to `evaluate` and to every element operation as `frameId` (see [Selectors and frames](/guides/selectors-and-frames/)).
+
+### Popups and new tabs
+
+Windows that a page opens — `window.open`, `target="_blank"` links, OAuth consent windows — are adopted as pages of the same session the moment they appear, with `openerId` pointing at the page that opened them. They inherit the session's emulation, get their own console and network buffers, and can be driven with every page endpoint:
+
+```sh
+BEFORE=$(curl -s $S/pages/$PID | jq .popupCount)
+curl -s -X POST $S/pages/$PID/click -d '{"selector":"text=Sign in with ACME"}'
+POPUP=$(curl -s -X POST $S/pages/$PID/popups/wait -d "{\"after\": $BEFORE, \"timeout\": 10000}" | jq -r .id)
+
+curl -s -X POST $S/pages/$POPUP/fill -d '{"selector":"#email","value":"ada@example.com"}'
+curl -s -X POST $S/pages/$POPUP/click -d '{"selector":"button[type=submit]"}'
+curl -s $S/pages/$PID/popups          # still open popups of the page, oldest first
+```
+
+`popups/wait` returns as soon as more than `after` popups have been opened (use the `popupCount` of the page summary taken before the click, so a window that opens before the wait is issued is not missed), and `GET …/popups` lists the open ones. The same exists as a `waitForPopup` step in automation scripts. Popups count against `sessions.maxPagesPerSession`; a popup that the page closes itself disappears like any closed page. The SSE stream and the WebSocket report each adoption as a `popup` event.
 
 ## Navigating
 

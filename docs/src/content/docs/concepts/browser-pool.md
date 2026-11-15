@@ -1,12 +1,12 @@
 ---
 title: Browser pool
-description: How Chromium processes are located, launched with hardened flags, supervised, restarted with backoff, recycled and shared between sessions.
+description: How Chromium processes are located, launched with hardened flags, supervised, restarted with backoff, grown and shrunk on demand, recycled by age or memory and shared between sessions.
 sidebar:
   order: 3
-keywords: [browser pool, chromium process, launch flags, restart, recycle, supervision]
+keywords: [browser pool, chromium process, launch flags, restart, recycle, supervision, elasticity, memory budget, host rules]
 ---
 
-The engine (`internal/browser.Engine`) owns `browser.poolSize` Chromium processes called **instances**. Sessions are placed on the least loaded healthy instance; pages belong to sessions. The pool exists for isolation and resilience as much as for throughput — a crash in one process only affects the sessions on it.
+The engine (`internal/browser.Engine`) owns a pool of Chromium processes called **instances**: `browser.poolSize` of them always, and up to `browser.maxPoolSize` when demand requires it. Sessions are placed on the least loaded healthy instance; pages belong to sessions. The pool exists for isolation and resilience as much as for throughput — a crash in one process only affects the sessions on it.
 
 ## Start-up
 
@@ -42,6 +42,7 @@ Each process is started with chromedp's defaults plus:
 | `--user-agent`, `--lang`, `--accept-lang` | From `browser.userAgent` and `browser.language` |
 | `--proxy-server`, `--proxy-bypass-list` | From `browser.proxy` and `browser.proxyBypass` |
 | `--user-data-dir` | `browser.userDataDir` or a temporary directory per instance |
+| `--host-resolver-rules` | From `browser.hostRules`: `MAP staging.example.com 10.0.0.5`, `MAP *.test 127.0.0.1:8080`, `EXCLUDE localhost` — pages resolve names without DNS changes, which is how a staging deployment is rendered under its production host name or a test harness is pointed at a local server |
 | `browser.args` | Anything else you need, verbatim |
 
 `browser.env` adds environment variables (for example `TZ`, or `CHROME_DEVEL_SANDBOX`).
@@ -69,15 +70,38 @@ The restart loop starts at `browser.restartBackoff` (2 s), doubles on each faile
 
 ## Placement
 
-`pick()` chooses the healthy instance with the fewest open pages, subject to `browser.maxPagesPerBrowser` (64). A session stays on its instance for its lifetime; all of its pages share that process. Ephemeral sessions therefore spread evenly, while long-lived sessions can make an instance "heavier" — the admin endpoints make that visible.
+`pick()` chooses the healthy instance with the fewest open pages that is not draining, subject to `browser.maxPagesPerBrowser` (64). A session stays on its instance for its lifetime; all of its pages share that process. Ephemeral sessions therefore spread evenly, while long-lived sessions can make an instance "heavier" — the admin endpoints make that visible.
 
-## Recycling
+## Elasticity
 
-Chromium slowly accumulates memory. `browser.recycleAfterPages` (off by default) marks an instance for recycling after it has opened that many pages; the replacement is launched first and the old process is closed as soon as it has no open pages, so no request observes the swap. Memory pressure and recycling are discussed under [Performance tuning](/operations/performance-tuning/).
+When every instance is at `maxPagesPerBrowser` and `browser.maxPoolSize` is larger than `poolSize`, `pick()` launches another process **on demand** instead of failing, up to `maxPoolSize`; launches are serialised so that a burst of requests does not overshoot. On-demand instances are **retired** again by the housekeeping loop once they have had no open page for `browser.idleRetireAfter` (5 min), so a nightly batch grows the pool and the quiet hours shrink it back to `poolSize`. `poolGrowths`/`poolShrinks` in `GET /api/v1/system/stats` count it happening, and `GET /api/v1/admin/browser` marks instances started on demand (`onDemand`), draining ones (`draining`) and their resident memory (`rssBytes`).
+
+```mermaid
+flowchart LR
+    R["request needs a page"] --> P{"healthy instance<br/>below maxPagesPerBrowser?"}
+    P -- yes --> U["use the least loaded"]
+    P -- no --> G{"instances < maxPoolSize?"}
+    G -- yes --> L["launch on demand<br/>(poolGrowths++)"] --> U
+    G -- no --> E["429 limit_exceeded"]
+    H["housekeeping, every 5 s"] --> I{"on-demand instance idle<br/>> idleRetireAfter?"}
+    I -- yes --> S["stop it (poolShrinks++)"]
+```
+
+## Draining and recycling
+
+Chromium slowly accumulates memory, and some pages leak more than others. Three policies mark an instance as **draining** — it stops receiving new sessions and is replaced (or, when it was started on demand and the pool is above `poolSize`, simply stopped) as soon as its last page closes, so no request observes the swap:
+
+| Setting | Drains an instance when | Default |
+| --- | --- | --- |
+| `browser.recycleAfterPages` | It has opened that many pages | off |
+| `browser.recycleAfter` | It is older than this duration | off |
+| `browser.maxRssMb` | Its process tree (browser, renderers, GPU process) uses more resident memory than this many MiB, measured from `/proc` every 5 s (Linux; a no-op elsewhere) | off |
+
+The replacement is launched before the old process is terminated. Memory pressure and recycling are discussed under [Performance tuning](/operations/performance-tuning/); a sensible production baseline is `maxRssMb` at a third of the container's memory limit plus `recycleAfter: 6h`.
 
 ## Statistics
 
-`Engine.Stats` counts pages opened, navigations, screenshots, PDFs, evaluations, errors, restarts and bytes captured. They feed `GET /api/v1/system/stats` and the `surfmonkey_browser_*` metrics.
+`Engine.Stats` counts pages opened, navigations, screenshots, PDFs, evaluations, errors, restarts, pool growths and shrinks and bytes captured. They feed `GET /api/v1/system/stats` and the `surfmonkey_browser_*` metrics.
 
 ## Shutdown
 

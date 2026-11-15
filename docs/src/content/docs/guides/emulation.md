@@ -2,7 +2,7 @@
 title: Device and environment emulation
 description: Pretend to be any device, locale, timezone, location, colour scheme, network or CPU — on one-shot requests, for whole sessions, or changed on the fly for a page.
 sidebar:
-  order: 5
+  order: 6
 keywords: [emulation, device presets, viewport, user agent, client hints, geolocation, timezone, locale, dark mode, network throttling, cpu throttling]
 ---
 
@@ -76,13 +76,14 @@ Client hints (`Sec-CH-UA-*` headers and `navigator.userAgentData`) are what mode
   "reducedMotion": "reduce",
   "forcedColors": "active",
   "contrast": "more",
+  "reducedTransparency": "reduce",
   "media": "print",
   "autoDarkMode": false,
   "visionDeficiency": "deuteranopia"
 }
 ```
 
-- `colorScheme`, `reducedMotion`, `forcedColors` and `contrast` drive the corresponding CSS media features.
+- `colorScheme`, `reducedMotion`, `forcedColors`, `contrast` and `reducedTransparency` drive the corresponding CSS media features.
 - `media: "print"` applies print stylesheets to screenshots (PDFs default to print; see `emulateMedia` there).
 - `autoDarkMode` forces Chromium's automatic dark theme for pages without a dark variant.
 - `visionDeficiency` renders the page as users with the given deficiency see it — useful for accessibility reviews.
@@ -121,6 +122,16 @@ Throughput is in **bytes** per second (`187500` is 1.5 Mbit/s). `offline: true` 
 - `injectScripts` run in every new document before the page's own scripts (ideal for mocking `Date`, `Math.random` or feature flags); `injectStyles` are inserted as the first stylesheet. In sessions, `POST …/scripts` manages such init scripts by id.
 - `bypassCsp` is needed when a strict Content-Security-Policy would block injected scripts.
 - `ignoreHttpsErrors` accepts invalid certificates for this request only; `browser.ignoreCertificateErrors` does it globally.
+- `fonts` makes web fonts available to every document as `@font-face` rules, uploaded as base64 or referenced by URL — see [Rendering HTML](/guides/rendering-html/#fonts).
+
+## Service workers
+
+```json
+{ "serviceWorkers": "block" }
+{ "bypassServiceWorker": true }
+```
+
+`serviceWorkers: "block"` makes `navigator.serviceWorker.register()` reject and bypasses workers already installed for the origin, so a page renders as on a first visit; `bypassServiceWorker: true` keeps registrations intact but routes the page's requests straight to the network. Both are per page, available on one-shot requests, and the [diagnostics guide](/guides/diagnostics/#service-workers-and-cachestorage) covers inspecting and unregistering workers in a session.
 
 ## Changing a live page
 

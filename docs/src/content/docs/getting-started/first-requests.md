@@ -133,7 +133,7 @@ curl -X POST localhost:9876/api/v1/screenshot -H 'Content-Type: application/json
 }' -o dashboard.png
 ```
 
-The [automation guide](/guides/automation/) lists all 73 step types; `POST /api/v1/automate` runs a script and returns every step's result.
+The [automation guide](/guides/automation/) lists all 74 step types; `POST /api/v1/automate` runs a script and returns every step's result.
 
 ## Sessions
 

@@ -98,7 +98,7 @@ curl -s -X POST localhost:9876/api/v1/query -H 'Content-Type: application/json' 
 }' | jq '.elements[] | {tag, text, href, rect}'
 ```
 
-`selector` or `xpath` selects elements; `text` filters by contained text. Each element reports its tag, id, classes, attributes, text, value, `href`/`src`, bounding `rect`, visibility, an XPath and a generated CSS path you can feed back into other endpoints. `/find` searches visible text and returns the matching elements with context.
+`selector` or `xpath` selects elements; `text` filters by contained text. `selector` is not limited to CSS — `text=Add to cart`, `role=link[name='Next']`, `testid=price`, `label=Email`, chained with `>>` and refined with `nth=` or `visible=`, see [Selectors and frames](/guides/selectors-and-frames/) — and `frameSelector`/`frameId` run the query inside an iframe, with element boxes translated to main-frame coordinates. Each element reports its tag, id, classes, attributes, text, value, `href`/`src`, bounding `rect`, visibility, an XPath and a generated CSS path you can feed back into other endpoints. `/find` searches visible text and returns the matching elements with context.
 
 ## Declarative extraction
 

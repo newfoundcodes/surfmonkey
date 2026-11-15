@@ -63,6 +63,27 @@ Image dimensions are reported in the `X-Surfmonkey-Width` and `X-Surfmonkey-Heig
 - `waitForFonts` waits for `document.fonts.ready` before capturing.
 - `injectStyles` (an emulation field) adds arbitrary CSS before any page script runs.
 
+### Masking dynamic content
+
+```json
+{
+  "url": "https://app.example.com/dashboard",
+  "maskSelectors": [".avatar", "time", "[data-testid=chart]"],
+  "maskColor": "#FF00FF",
+  "hideCaret": true
+}
+```
+
+`maskSelectors` covers every matching element with a solid box of `maskColor` (magenta by default, easy to spot) without changing the layout, which is what you want for visual regression baselines that contain avatars, timestamps or live charts. `hideCaret` hides the blinking text cursor of a focused input, another classic source of flaky diffs. Both are applied for the capture only and removed afterwards, so a session page is left as it was.
+
+### Element captures with padding
+
+```json
+{ "url": "https://example.com/pricing", "selector": "role=region[name='Pro plan']", "padding": 24, "scale": 2 }
+```
+
+`selector` accepts every [selector engine](/guides/selectors-and-frames/) and `padding` adds CSS pixels of context around the element (or around a `clip` region). To capture an element inside an iframe, add `frameSelector` or `frameId`; the element box is translated into main-frame coordinates automatically.
+
 ## Lazy loaded content
 
 Full-page captures of pages that load images on scroll need the page to actually scroll:
@@ -121,6 +142,14 @@ See [Waiting for pages](/guides/waiting/) for the semantics of each strategy and
 ```
 
 Every [emulation option](/guides/emulation/) is available on screenshot requests. The `device` preset sets the viewport, scale factor, user agent, touch and mobile flags; `viewport` applied afterwards overrides parts of it.
+
+Inside a session, `media` and `colorScheme` on the screenshot request itself override the page's emulation **for that capture only** and restore it afterwards — take the light and the dark variant of the same page state back to back without touching the page's settings:
+
+```sh
+curl -s -X POST "$P/screenshot" -d '{"colorScheme":"light"}' -o light.png
+curl -s -X POST "$P/screenshot" -d '{"colorScheme":"dark"}'  -o dark.png
+curl -s -X POST "$P/screenshot" -d '{"media":"print","fullPage":true}' -o print.png
+```
 
 ## Response encodings
 

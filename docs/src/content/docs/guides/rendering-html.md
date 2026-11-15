@@ -1,9 +1,9 @@
 ---
 title: Rendering HTML and custom requests
-description: Render raw HTML with a base URL, make the browser issue POST requests with bodies and headers, send cookies, answer HTTP authentication and fetch pages through the browser.
+description: Render raw HTML with a base URL, fill templates server-side, bring your own fonts, make the browser issue POST requests with bodies and headers, send cookies, answer HTTP authentication and fetch pages through the browser.
 sidebar:
   order: 3
-keywords: [html rendering, base url, post request, custom headers, cookies, http auth, fetch through browser]
+keywords: [html rendering, base url, templates, fonts, post request, custom headers, cookies, http auth, fetch through browser]
 ---
 
 Every one-shot request and every page navigation shares the same navigation fields. This guide covers the ones that change *what* is loaded rather than *when* it is considered ready.
@@ -26,6 +26,52 @@ With `html` set, Surfmonkey fulfils the document request itself. Without `baseUr
 Relative URLs resolve against `baseUrl`, cookies for that origin apply, and `document.location` reports it. Implementation detail: the page navigates to `baseUrl` and the request is intercepted and answered with your HTML (status 200, `text/html; charset=utf-8`), so the URL policy still applies to `baseUrl`. See [Interception](/concepts/interception/).
 
 Limits: `limits.maxHtmlLength` (8 MiB) for the HTML, and the overall request body limit `server.maxBodyBytes` (32 MiB).
+
+## Templates
+
+Invoices, certificates and reports are usually the same HTML with different data. Instead of string-concatenating HTML on the client (and escaping it correctly), send the template once with the data next to it:
+
+```sh
+curl -X POST localhost:9876/api/v1/pdf -H 'Content-Type: application/json' -d @- -o invoice.pdf <<'JSON'
+{
+  "html": "<h1>Invoice {{ .number }}</h1><p>Billed to {{ .customer.name | upper }}</p><table>{{ range .items }}<tr><td>{{ .sku }}</td><td>{{ money \"€\" .price }}</td></tr>{{ end }}</table><p>Total {{ money \"€\" .total }} · due {{ date \"long\" .due }}</p>",
+  "templateData": { "number": 42, "customer": { "name": "Ada <Lovelace>" }, "items": [{ "sku": "A-1", "price": 12.5 }], "total": 12.5, "due": "2026-12-01T00:00:00Z" },
+  "templateStrict": true,
+  "format": "A4"
+}
+JSON
+```
+
+When `templateData` is present, `html` is executed as a Go [`html/template`](https://pkg.go.dev/html/template) with the JSON as the data (`.`). Output is **contextually escaped**: `Ada <Lovelace>` becomes `Ada &lt;Lovelace&gt;` in text, is URL-encoded inside `href`, and is JavaScript-escaped inside `<script>`, so untrusted values in the data cannot break out of their context. `templateStrict: true` fails the request (`400 invalid_argument`) when the template references a key that is missing from the data, which turns a typo into an error instead of a blank cell.
+
+Helpers available in templates:
+
+| Group | Functions |
+| --- | --- |
+| Strings | `upper`, `lower`, `title`, `trim`, `replace`, `contains`, `hasPrefix`, `hasSuffix`, `split`, `join`, `repeat`, `truncate` |
+| Defaults and data | `default`, `coalesce`, `json`, `dict`, `get`, `keys`, `len`, `first`, `last`, `slice`, `seq` |
+| Numbers | `add`, `sub`, `mul`, `div`, `mod`, `round`, `int`, `number decimals v` (grouped thousands), `money symbol v`, `percent` |
+| Dates | `now`, `date layout v` (`rfc3339`, `date`, `time`, `datetime`, `long`, `short` or a Go layout), `parseDate`, `duration` |
+| Escaping overrides | `safeHTML`, `safeURL`, `safeCSS`, `safeJS` — mark a value as already safe; use them only for HTML you generated yourself |
+
+The rendered document is limited by `server.maxBodyBytes`; the template itself counts against `limits.maxHtmlLength`. Templating applies to every endpoint that accepts `html` (`pdf`, `screenshot`, `content`, `text`, `pdf/merge` documents, …) and to `setContent` on a session page.
+
+## Fonts
+
+Rendering servers rarely have the brand fonts a document needs, and installing fonts into a container image per customer does not scale. Upload them with the request instead:
+
+```json
+{
+  "html": "<style>body{font-family:'Brand Sans',sans-serif}</style><h1>Hello</h1>",
+  "fonts": [
+    { "family": "Brand Sans", "contentBase64": "d09GMgABAAAAA…", "weight": "400", "style": "normal" },
+    { "family": "Brand Sans", "url": "https://assets.example.com/fonts/brand-bold.woff2", "weight": "700" }
+  ],
+  "format": "A4"
+}
+```
+
+Each entry becomes an `@font-face` rule injected into every document of the page before any page script runs: `contentBase64` embeds the file as a `data:` URL (WOFF2, WOFF, TrueType and OpenType; the format is sniffed from the data unless `format` is given), `url` lets the browser fetch it (subject to the URL policy). `weight`, `style`, `display` and `unicodeRange` map to the matching descriptors, so a family can be declared in several weights. `fonts` is an [emulation field](/guides/emulation/), so it works on one-shot requests, on page creation and on `applyEmulation` of an existing page alike, and the fonts are available to `waitForFonts` like any web font. Uploaded fonts count against the request body limit.
 
 ## Method, body and headers
 
