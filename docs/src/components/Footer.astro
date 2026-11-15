@@ -96,15 +96,22 @@ const columns = [
 	 * headings (24px below) and 13px links on 28px rows. */
 	.sm-footer-grid {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
 		gap: 2rem 1.5rem;
 		margin-top: 2.5rem;
 		padding-top: 3.5rem;
 		border-top: 1px solid var(--sm-border);
 	}
+	.sm-footer-brand {
+		grid-column: 1 / -1;
+	}
+	/* The landing page is wide enough for Linear's logo column. */
 	@media (min-width: 64rem) {
-		.sm-footer-grid {
+		:global([data-has-hero]) .sm-footer-grid {
 			grid-template-columns: 1.4fr repeat(4, 1fr);
+		}
+		:global([data-has-hero]) .sm-footer-brand {
+			grid-column: auto;
 		}
 	}
 	.sm-footer-brand img {

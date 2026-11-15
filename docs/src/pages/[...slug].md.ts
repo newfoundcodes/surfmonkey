@@ -24,7 +24,7 @@ type Entry = CollectionEntry<'docs'>;
  * converted back to Markdown so components become plain text.
  */
 export const getStaticPaths: GetStaticPaths = async () => {
-	const entries = await getCollection('docs', (e) => !e.data.draft);
+	const entries = await getCollection('docs', (e) => !e.data.draft && e.id !== '404');
 	return entries.map((entry) => ({
 		params: { slug: entry.id === 'index' || entry.id === '' ? 'index' : entry.id },
 		props: { entry },

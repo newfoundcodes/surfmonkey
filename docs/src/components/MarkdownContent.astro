@@ -113,6 +113,63 @@ import '@astrojs/starlight/style/markdown.css';
 		} catch (error) {
 			console.error('[surfmonkey-docs] mermaid render failed', error);
 		}
+		// Diagrams are scaled to the article column; the expand button opens
+		// them at natural size in a scrollable lightbox.
+		for (const block of blocks) addExpand(block);
+	}
+
+	function addExpand(block: HTMLElement) {
+		const wrapper = block.parentElement;
+		if (!wrapper || wrapper.querySelector('.sm-mermaid-expand')) return;
+		const svg = block.querySelector<SVGSVGElement>('svg');
+		if (!svg) return;
+		const button = document.createElement('button');
+		button.type = 'button';
+		button.className = 'sm-mermaid-expand';
+		button.setAttribute('aria-label', 'Open the diagram at full size');
+		button.innerHTML =
+			'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg><span>Expand</span>';
+		button.addEventListener('click', () => openLightbox(block));
+		wrapper.appendChild(button);
+	}
+
+	function openLightbox(block: HTMLElement) {
+		const source = block.querySelector('svg');
+		if (!source) return;
+		const dialog = document.createElement('dialog');
+		dialog.className = 'sm-lightbox';
+		const close = document.createElement('button');
+		close.type = 'button';
+		close.className = 'sm-lightbox-close';
+		close.setAttribute('aria-label', 'Close');
+		close.innerHTML =
+			'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+		const pane = document.createElement('div');
+		pane.className = 'sm-lightbox-pane';
+		const clone = source.cloneNode(true) as SVGSVGElement;
+		const box = clone.viewBox.baseVal;
+		if (box && box.width > 0) {
+			clone.setAttribute('width', String(Math.round(box.width)));
+			clone.setAttribute('height', String(Math.round(box.height)));
+		}
+		clone.style.maxWidth = 'none';
+		// Mermaid scopes its styles to the diagram id; give the clone its own.
+		const oldId = source.id;
+		const newId = `${oldId}-lightbox`;
+		clone.id = newId;
+		for (const style of clone.querySelectorAll('style')) {
+			style.textContent = (style.textContent ?? '').split(`#${oldId}`).join(`#${newId}`);
+		}
+		pane.appendChild(clone);
+		dialog.append(close, pane);
+		document.body.appendChild(dialog);
+		const teardown = () => dialog.remove();
+		close.addEventListener('click', () => dialog.close());
+		dialog.addEventListener('click', (event) => {
+			if (event.target === dialog) dialog.close();
+		});
+		dialog.addEventListener('close', teardown);
+		dialog.showModal();
 	}
 
 	render();

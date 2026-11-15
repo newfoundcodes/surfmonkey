@@ -49,6 +49,13 @@ export default defineConfig({
 	markdown: {
 		processor: satteri({ mdastPlugins: [mermaidPlugin] }),
 	},
+	vite: {
+		build: {
+			// Mermaid's layout engines (elk, cytoscape) are large, lazily loaded
+			// chunks; raising the limit keeps the build log free of the size warning.
+			chunkSizeWarningLimit: 1600,
+		},
+	},
 	integrations: [
 		starlight({
 			title: 'Surfmonkey',
@@ -213,6 +220,7 @@ export default defineConfig({
 					],
 					promote: ['index*', 'getting-started/**'],
 					demote: ['project/**'],
+					exclude: ['404'],
 				}),
 			],
 		}),

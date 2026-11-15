@@ -3,8 +3,23 @@ const PAGE_TITLE_ID = '_top';
 import openapi from '../../public/openapi.json';
 import reference from '../../public/reference.json';
 
-const { data } = Astro.locals.starlightRoute.entry;
-const { title = data.title, tagline, actions = [] } = data.hero || {};
+const { entry } = Astro.locals.starlightRoute;
+const { data } = entry;
+const notFound = entry.id === '404';
+// Starlight's 404 route carries a bare "404" title; give it a proper hero.
+const hero = notFound
+	? {
+			title: 'Page not found.',
+			tagline:
+				'The address may have changed or never existed. Every page is also available as Markdown by appending <code>.md</code> to its path, and the OpenAPI document describes every endpoint.',
+			actions: [
+				{ text: 'Documentation home', link: '/', variant: 'primary' as const, attrs: {} },
+				{ text: 'Browse the API', link: '/api/overview/', variant: 'secondary' as const, attrs: {} },
+				{ text: 'Open openapi.json', link: '/openapi.json', variant: 'minimal' as const, attrs: {} },
+			],
+		}
+	: data.hero || {};
+const { title = data.title, tagline, actions = [] } = hero;
 
 const spec = openapi as { paths: Record<string, Record<string, unknown>> };
 const ref = reference as { devices: unknown[]; actions: unknown[]; version?: string };
@@ -55,6 +70,7 @@ const rest = split > 0 ? headline.slice(split + 1).trim() : '';
 		)}
 	</div>
 
+	{!notFound && (
 	<div class="sm-stage" aria-label="Example request and response">
 		<div class="sm-frame">
 		<div class="sm-app">
@@ -96,6 +112,9 @@ const rest = split > 0 ? headline.slice(split + 1).trim() : '';
 		</div>
 	</div>
 
+	)}
+
+	{!notFound && (
 	<dl class="sm-stats">
 		{stats.map((s) => (
 			<div>
@@ -104,6 +123,7 @@ const rest = split > 0 ? headline.slice(split + 1).trim() : '';
 			</div>
 		))}
 	</dl>
+	)}
 </section>
 
 <style>
