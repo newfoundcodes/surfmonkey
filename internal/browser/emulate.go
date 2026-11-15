@@ -640,7 +640,17 @@ func (p *Page) grantPermissions(ctx context.Context, perms []string) error {
 	for _, name := range perms {
 		desc := &browser.PermissionDescriptor{Name: name}
 		switch name {
-		case "clipboard-read", "clipboard-write":
+		case "clipboard-read":
+			desc.AllowWithoutSanitization = true
+		case "clipboard-write":
+			// Writes need both the sanitized and the raw variant granted.
+			sanitized := browser.SetPermissionParams{Permission: &browser.PermissionDescriptor{Name: name}, Setting: browser.PermissionSettingGranted, BrowserContextID: p.session.bctxID}
+			if origin != "" {
+				sanitized.Origin = origin
+			}
+			if _, err := chromedp.CallBrowser(ctxWithParent(ctx, p.inst.ctx), browser.SetPermission, sanitized); err != nil {
+				return WrapError(CodeInvalidArgument, err, "grant permission %q", name)
+			}
 			desc.AllowWithoutSanitization = true
 		case "push":
 			desc.UserVisibleOnly = true

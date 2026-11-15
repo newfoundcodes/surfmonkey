@@ -383,6 +383,8 @@ func (s *Server) registerPageRoutes(r *Router) {
 		return p.SetChecked(ctx, sel, false)
 	}), openapi.Op{ID: "uncheck", Summary: "Uncheck a checkbox", Tags: in, Request: SelectorRequest{}, Heavy: true, Responses: []openapi.Resp{{Status: 200, Description: "Unchecked.", Body: browser.ActionResult{}}}})
 	r.Handle("POST", P+"/submit", s.handleSubmit, openapi.Op{ID: "submit", Summary: "Submit a form", Tags: in, Request: SubmitRequest{}, Heavy: true, Responses: []openapi.Resp{{Status: 200, Description: "Submitted.", Body: browser.ActionResult{}}}})
+	r.Handle("GET", P+"/clipboard", s.handleClipboardRead, openapi.Op{ID: "readClipboard", Summary: "Read the clipboard", Description: "Returns what the page's clipboard holds (text, HTML and image flavours). Headless Chromium keeps an in-memory clipboard per browser, so this reflects copies made by the page or by Control+C.", Tags: in, Responses: []openapi.Resp{{Status: 200, Description: "Clipboard content.", Body: browser.ClipboardContent{}}}})
+	r.Handle("PUT", P+"/clipboard", s.handleClipboardWrite, openapi.Op{ID: "writeClipboard", Summary: "Write the clipboard", Description: "Puts text (and optionally HTML) on the clipboard so that Control+V pastes it or navigator.clipboard.readText() returns it.", Tags: in, Request: ClipboardRequest{}, Heavy: true, RequestExample: map[string]any{"text": "pasted from the API"}, Responses: []openapi.Resp{{Status: 200, Description: "Written.", Body: OKResult{}}}})
 	r.Handle("POST", P+"/select", s.handleSelect, openapi.Op{ID: "selectOption", Summary: "Select options", Tags: in, Request: browser.SelectOptions{}, Heavy: true, Responses: []openapi.Resp{{Status: 200, Description: "Selected values in result.value.", Body: browser.ActionResult{}}}})
 	r.Handle("POST", P+"/scroll", s.handleScroll, openapi.Op{ID: "scroll", Summary: "Scroll", Description: "Scroll to a position, by a delta, to an element, to top/bottom, step through the page for lazy loading, or dispatch real wheel events.", Tags: in, Request: browser.ScrollOptions{}, Heavy: true, Responses: []openapi.Resp{{Status: 200, Description: "Scroll position in result.value.", Body: browser.ActionResult{}}}})
 	r.Handle("POST", P+"/upload", s.handleUpload, openapi.Op{ID: "upload", Summary: "Upload files", Description: "Stores base64 encoded files on the server and attaches them to a file input.", Tags: in, Request: browser.UploadOptions{}, Heavy: true, Responses: []openapi.Resp{{Status: 200, Description: "Attached.", Body: browser.ActionResult{}}}})
@@ -824,6 +826,26 @@ func (s *Server) handlePress(c *Ctx) error {
 		return err
 	}
 	return s.pageOp(c, o.Timeout, func(ctx context.Context, pg *browser.Page) (any, error) { return pg.Press(ctx, o) })
+}
+
+// ClipboardRequest sets clipboard content.
+type ClipboardRequest struct {
+	Text string `json:"text" doc:"Plain text to place on the clipboard."`
+	HTML string `json:"html,omitempty" doc:"Optional HTML flavour."`
+}
+
+func (s *Server) handleClipboardRead(c *Ctx) error {
+	return s.pageOp(c, 0, func(ctx context.Context, pg *browser.Page) (any, error) { return pg.ClipboardRead(ctx) })
+}
+
+func (s *Server) handleClipboardWrite(c *Ctx) error {
+	var req ClipboardRequest
+	if err := c.Bind(&req, false); err != nil {
+		return err
+	}
+	return s.pageOp(c, 0, func(ctx context.Context, pg *browser.Page) (any, error) {
+		return OKResult{OK: true}, pg.ClipboardWrite(ctx, req.Text, req.HTML)
+	})
 }
 
 func (s *Server) handleHover(c *Ctx) error {

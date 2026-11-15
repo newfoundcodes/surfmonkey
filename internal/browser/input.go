@@ -39,6 +39,7 @@ type TypeOptions struct {
 	Text    string `json:"text" doc:"Text to type. Use \\n for Enter." example:"hello world"`
 	DelayMs int    `json:"delayMs,omitempty" doc:"Delay between key presses in milliseconds."`
 	Clear   bool   `json:"clear,omitempty" doc:"Clear the field before typing."`
+	Mode    string `json:"mode,omitempty" doc:"keys (default) dispatches key events per character; insert inserts the text at once like a paste or dictation (works for any script); ime goes through a composition session (compositionstart/update/end events) before committing, like an input method editor." enum:"keys,insert,ime"`
 	Timeout Millis `json:"timeout,omitempty" doc:"Timeout in milliseconds."`
 }
 
@@ -400,6 +401,35 @@ func (p *Page) Type(ctx context.Context, o TypeOptions) (*ActionResult, error) {
 					return err
 				}
 			}
+		}
+		switch strings.ToLower(o.Mode) {
+		case "", "keys":
+		case "insert":
+			if _, err := call(ctx, p, input.InsertText, input.InsertTextParams{Text: o.Text}); err != nil {
+				return WrapError(CodeProtocol, err, "insert text")
+			}
+			res = p.actionResult(start, map[string]string{"mode": "insert"})
+			return nil
+		case "ime":
+			runes := []rune(o.Text)
+			for i := 1; i <= len(runes); i++ {
+				composed := string(runes[:i])
+				if _, err := call(ctx, p, input.ImeSetComposition, input.ImeSetCompositionParams{Text: composed, SelectionStart: int64(len(composed)), SelectionEnd: int64(len(composed))}); err != nil {
+					return WrapError(CodeProtocol, err, "ime composition")
+				}
+				if o.DelayMs > 0 && i < len(runes) {
+					if err := sleepCtx(ctx, time.Duration(o.DelayMs)*time.Millisecond); err != nil {
+						return err
+					}
+				}
+			}
+			if _, err := call(ctx, p, input.InsertText, input.InsertTextParams{Text: o.Text}); err != nil {
+				return WrapError(CodeProtocol, err, "commit composition")
+			}
+			res = p.actionResult(start, map[string]string{"mode": "ime"})
+			return nil
+		default:
+			return NewError(CodeInvalidArgument, "mode must be keys, insert or ime")
 		}
 		if o.DelayMs <= 0 {
 			if err := chromedp.Do(ctx, chromedp.KeyEvent(o.Text)); err != nil {
@@ -907,4 +937,48 @@ func (p *Page) Tap(ctx context.Context, o TapOptions) (*ActionResult, error) {
 		return nil
 	})
 	return res, err
+}
+
+// ClipboardContent is what the page's clipboard holds.
+type ClipboardContent struct {
+	Text        string   `json:"text" doc:"Plain text content."`
+	HTML        string   `json:"html,omitempty" doc:"HTML flavour when present."`
+	ImageBase64 string   `json:"imageBase64,omitempty" doc:"Image flavour (base64) when present."`
+	ImageType   string   `json:"imageType,omitempty" doc:"MIME type of the image flavour."`
+	Types       []string `json:"types" doc:"MIME types present on the clipboard."`
+}
+
+// ClipboardWrite sets the clipboard of the page's browser context. Headless
+// Chromium keeps an in-memory clipboard, so pasting with Control+V and
+// scripts reading navigator.clipboard both see the value.
+func (p *Page) ClipboardWrite(ctx context.Context, text, html string) error {
+	return p.Do(ctx, 0, func(ctx context.Context) error {
+		if err := p.grantPermissions(ctx, []string{"clipboard-read", "clipboard-write"}); err != nil {
+			return err
+		}
+		args := map[string]any{"op": "write", "text": text}
+		if html != "" {
+			args["html"] = html
+		}
+		_, err := p.callJS(ctx, jsClipboard, args)
+		return err
+	})
+}
+
+// ClipboardRead returns the clipboard content as seen by the page.
+func (p *Page) ClipboardRead(ctx context.Context) (*ClipboardContent, error) {
+	var out ClipboardContent
+	err := p.Do(ctx, 0, func(ctx context.Context) error {
+		if err := p.grantPermissions(ctx, []string{"clipboard-read", "clipboard-write"}); err != nil {
+			return err
+		}
+		return p.callJSInto(ctx, jsClipboard, map[string]any{"op": "read"}, &out)
+	})
+	if err != nil {
+		return nil, err
+	}
+	if out.Types == nil {
+		out.Types = []string{}
+	}
+	return &out, nil
 }

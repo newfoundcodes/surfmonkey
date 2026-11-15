@@ -874,3 +874,72 @@ func TestFlattenCoverage(t *testing.T) {
 		t.Fatalf("empty: %+v %+v %d", covered, unused, used)
 	}
 }
+
+func TestIntegrationClipboardAndTypingModes(t *testing.T) {
+	eng := testEngine(t)
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		fmt.Fprint(w, `<!doctype html><html><body><input id="q"><textarea id="t"></textarea><p id="log"></p><script>
+const log = [];
+for (const ev of ["compositionstart", "compositionupdate", "compositionend", "input"]) document.getElementById("t").addEventListener(ev, (e) => { log.push(ev); document.getElementById("log").textContent = log.join(","); });
+</script></body></html>`)
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	_, pg := newTestPage(t, eng)
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	if _, err := pg.Navigate(ctx, NavigateOptions{URL: srv.URL + "/"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := pg.ClipboardWrite(ctx, "from api", "<b>from api</b>"); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	content, err := pg.ClipboardRead(ctx)
+	if err != nil || content.Text != "from api" || content.HTML == "" {
+		t.Fatalf("read: %+v %v", content, err)
+	}
+	if _, err := pg.Click(ctx, ClickOptions{Selector: "#q"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pg.Press(ctx, PressOptions{Key: "Control+v"}); err != nil {
+		t.Fatal(err)
+	}
+	val, _ := pg.Query(ctx, ElementQuery{Selector: "#q"})
+	if val.Count != 1 || val.Elements[0].Value != "from api" {
+		t.Fatalf("paste: %+v", val.Elements)
+	}
+	// Copy from the page updates the clipboard.
+	if _, err := pg.Fill(ctx, FillOptions{Selector: "#q", Value: "copied text"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pg.Press(ctx, PressOptions{Key: "Control+a", Selector: "#q"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pg.Press(ctx, PressOptions{Key: "Control+c"}); err != nil {
+		t.Fatal(err)
+	}
+	content, err = pg.ClipboardRead(ctx)
+	if err != nil || content.Text != "copied text" {
+		t.Fatalf("after copy: %+v %v", content, err)
+	}
+	// Insert and IME typing modes.
+	if _, err := pg.Type(ctx, TypeOptions{Selector: "#t", Text: "日本語テキスト", Mode: "insert"}); err != nil {
+		t.Fatalf("insert: %v", err)
+	}
+	if _, err := pg.Type(ctx, TypeOptions{Selector: "#t", Text: "かな", Mode: "ime", Clear: true}); err != nil {
+		t.Fatalf("ime: %v", err)
+	}
+	val, _ = pg.Query(ctx, ElementQuery{Selector: "#t"})
+	if val.Count != 1 || val.Elements[0].Value != "かな" {
+		t.Fatalf("ime value: %+v", val.Elements)
+	}
+	logTxt, _ := pg.Text(ctx, ElementRef{Selector: "#log"}, false)
+	if !strings.Contains(logTxt, "compositionstart") || !strings.Contains(logTxt, "compositionend") {
+		t.Fatalf("composition events: %q", logTxt)
+	}
+	if _, err := pg.Type(ctx, TypeOptions{Selector: "#t", Text: "x", Mode: "morse"}); err == nil || AsError(err).Code != CodeInvalidArgument {
+		t.Fatalf("bad mode: %v", err)
+	}
+}

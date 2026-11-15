@@ -51,6 +51,7 @@ var (
 	jsOuterHTML           = mustJS("outer_html.js")
 	jsMask                = mustJS("mask.js")
 	jsServiceWorkers      = mustJS("service_workers.js")
+	jsClipboard           = mustJS("clipboard.js")
 	jsBlockServiceWorkers = mustJS("block_service_workers.js")
 )
 
