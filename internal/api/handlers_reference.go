@@ -210,6 +210,21 @@ var responseHeaders = []HeaderInfo{
 	{"Retry-After", "Seconds to wait before retrying (429 and 503 responses)."},
 	{"Location", "URL of the created session, page or job."},
 	{"Content-Disposition", "Suggested file name for binary responses."},
+	{"Surfmonkey-API-Version", "Major API version served under /api/v1 (currently 1), on every response."},
+	{"X-Surfmonkey-Pages", "Page count of a generated PDF when info=true was requested."},
+	{"ETag", "Weak validator of GET responses; send it back as If-None-Match to receive 304 Not Modified when nothing changed."},
+	{"Cache-Control", "public, max-age=3600 on reference and OpenAPI endpoints, private, no-cache on other tagged GET responses, no-store when security.secureHeaders is on."},
+	{"Content-Encoding", "gzip or br when the client accepted it and the body was worth compressing (server.compression)."},
+	{"Vary", "Accept-Encoding (and Accept when the response format was negotiated)."},
+	{"Idempotency-Key", "Echo of the client's key on idempotent POST endpoints."},
+	{"Idempotency-Replayed", "true when the response was served from the idempotency cache instead of running the request again."},
+	{"Deprecation", "Present on deprecated operations (RFC 9745, @<unix seconds> form)."},
+	{"Sunset", "Date after which a deprecated operation may be removed (RFC 8594)."},
+	{"Link", "rel=\"deprecation\" points at the versioning policy, rel=\"successor-version\" at the replacement operation (deprecated operations only)."},
+	{"Surfmonkey-Signature", "Sent with webhook callbacks: t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<body>\"> under jobs.webhookSecret or the job's callbackSecret."},
+	{"Surfmonkey-Webhook-Id", "Sent with webhook callbacks: <job id>-<attempt>, stable per delivery attempt for deduplication."},
+	{"X-Surfmonkey-Job", "Sent with webhook callbacks: the job id."},
+	{"X-Surfmonkey-Event", "Sent with webhook callbacks: job.succeeded, job.failed or job.canceled."},
 }
 
 // Reference returns every catalogue.

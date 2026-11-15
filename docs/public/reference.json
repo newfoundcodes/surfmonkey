@@ -2888,6 +2888,12 @@
       "description": "Wait for the next navigation to finish.",
       "paramsSchema": "StepWaitForNavigationParams",
       "returns": "NavigateResult"
+    },
+    {
+      "type": "waitForPopup",
+      "description": "Wait for a popup opened by this page and return its summary.",
+      "paramsSchema": "StepWaitForPopupParams",
+      "returns": "PageInfoSummary"
     }
   ],
   "cdpDenied": {
@@ -2968,6 +2974,26 @@
       "code": "rate_limited",
       "status": 429,
       "description": "The client exceeded the rate limit."
+    },
+    {
+      "code": "too_many_concurrent",
+      "status": 429,
+      "description": "The client already holds its maximum number of browser slots (security.maxConcurrentPerClient)."
+    },
+    {
+      "code": "idempotency_key_reused",
+      "status": 422,
+      "description": "The Idempotency-Key was already used with a different request body or path."
+    },
+    {
+      "code": "deadline_exceeded",
+      "status": 504,
+      "description": "A job's deadline passed before it finished (reported in the job document, not as an HTTP status)."
+    },
+    {
+      "code": "idempotency_in_progress",
+      "status": 409,
+      "description": "A request with the same Idempotency-Key is still running; retry after it finishes."
     },
     {
       "code": "limit_exceeded",
@@ -3210,6 +3236,62 @@
       "default": "10m0s"
     },
     {
+      "path": "server.compression.enabled",
+      "env": "SURFMONKEY_SERVER_COMPRESSION_ENABLED",
+      "flag": "server.compression.enabled",
+      "doc": "Compress JSON, text, HTML, XML, SVG and JavaScript responses when the client sends Accept-Encoding (gzip or br). Images, PDFs, videos and event streams are never compressed.",
+      "type": "bool",
+      "default": "true"
+    },
+    {
+      "path": "server.compression.minBytes",
+      "env": "SURFMONKEY_SERVER_COMPRESSION_MIN_BYTES",
+      "flag": "server.compression.min-bytes",
+      "doc": "Bodies smaller than this are sent uncompressed.",
+      "type": "int",
+      "default": "1024"
+    },
+    {
+      "path": "server.compression.level",
+      "env": "SURFMONKEY_SERVER_COMPRESSION_LEVEL",
+      "flag": "server.compression.level",
+      "doc": "Compression level 1 (fastest) to 9 (smallest); applies to gzip and, scaled, to brotli.",
+      "type": "int",
+      "default": "5"
+    },
+    {
+      "path": "server.idempotency.enabled",
+      "env": "SURFMONKEY_SERVER_IDEMPOTENCY_ENABLED",
+      "flag": "server.idempotency.enabled",
+      "doc": "Honour Idempotency-Key on session, page, job and batch creation: a repeated key returns the stored response instead of running the request again.",
+      "type": "bool",
+      "default": "true"
+    },
+    {
+      "path": "server.idempotency.ttl",
+      "env": "SURFMONKEY_SERVER_IDEMPOTENCY_TTL",
+      "flag": "server.idempotency.ttl",
+      "doc": "How long a stored response can be replayed.",
+      "type": "duration",
+      "default": "24h0m0s"
+    },
+    {
+      "path": "server.idempotency.maxEntries",
+      "env": "SURFMONKEY_SERVER_IDEMPOTENCY_MAX_ENTRIES",
+      "flag": "server.idempotency.max-entries",
+      "doc": "Maximum keys kept in memory; the oldest are evicted first.",
+      "type": "int",
+      "default": "10000"
+    },
+    {
+      "path": "server.idempotency.maxBodyBytes",
+      "env": "SURFMONKEY_SERVER_IDEMPOTENCY_MAX_BODY_BYTES",
+      "flag": "server.idempotency.max-body-bytes",
+      "doc": "Responses larger than this are not stored (the request still runs; a replay re-executes it).",
+      "type": "int",
+      "default": "1048576"
+    },
+    {
       "path": "browser.source",
       "env": "SURFMONKEY_BROWSER_SOURCE",
       "flag": "browser.source",
@@ -3234,10 +3316,18 @@
       "default": ""
     },
     {
+      "path": "browser.cleanOnStart",
+      "env": "SURFMONKEY_BROWSER_CLEAN_ON_START",
+      "flag": "browser.clean-on-start",
+      "doc": "After a successful start, remove temporary unpack directories older than an hour left behind by interrupted starts (bundleDir/.tmp-*). Other browser versions are kept; surfmonkey browser clean removes those.",
+      "type": "bool",
+      "default": "true"
+    },
+    {
       "path": "browser.headless",
       "env": "SURFMONKEY_BROWSER_HEADLESS",
       "flag": "browser.headless",
-      "doc": "Run the browser without a visible window. The embedded browser is always headless.",
+      "doc": "Run the browser without a visible window. The embedded chrome-headless-shell cannot show a window: with headless=false a system browser is used when one is installed, otherwise start-up fails with a hint.",
       "type": "bool",
       "default": "true"
     },
@@ -3341,9 +3431,25 @@
       "path": "browser.poolSize",
       "env": "SURFMONKEY_BROWSER_POOL_SIZE",
       "flag": "browser.pool-size",
-      "doc": "Number of Chromium processes to run.",
+      "doc": "Number of Chromium processes started up front and kept running (the pool's minimum).",
       "type": "int",
       "default": "1"
+    },
+    {
+      "path": "browser.maxPoolSize",
+      "env": "SURFMONKEY_BROWSER_MAX_POOL_SIZE",
+      "flag": "browser.max-pool-size",
+      "doc": "Upper bound for the pool: when every process is at maxPagesPerBrowser, extra processes are started on demand up to this many. Zero or poolSize keeps the pool fixed.",
+      "type": "int",
+      "default": "0"
+    },
+    {
+      "path": "browser.idleRetireAfter",
+      "env": "SURFMONKEY_BROWSER_IDLE_RETIRE_AFTER",
+      "flag": "browser.idle-retire-after",
+      "doc": "Processes started on demand are stopped again after being idle (no open pages) for this long.",
+      "type": "duration",
+      "default": "5m0s"
     },
     {
       "path": "browser.recycleAfterPages",
@@ -3352,6 +3458,30 @@
       "doc": "Restart a browser process after it opened this many pages. Zero disables recycling.",
       "type": "int",
       "default": "0"
+    },
+    {
+      "path": "browser.recycleAfter",
+      "env": "SURFMONKEY_BROWSER_RECYCLE_AFTER",
+      "flag": "browser.recycle-after",
+      "doc": "Restart a browser process once it is older than this. The process stops taking new pages and is replaced when its last page closes. Zero disables age based recycling.",
+      "type": "duration",
+      "default": "0s"
+    },
+    {
+      "path": "browser.maxRssMb",
+      "env": "SURFMONKEY_BROWSER_MAX_RSS_MB",
+      "flag": "browser.max-rss-mb",
+      "doc": "Restart a browser process whose process tree (browser, renderers, GPU) uses more resident memory than this many MiB. Checked every few seconds; the process drains first. Linux only, zero disables.",
+      "type": "int",
+      "default": "0"
+    },
+    {
+      "path": "browser.hostRules",
+      "env": "SURFMONKEY_BROWSER_HOST_RULES",
+      "flag": "browser.host-rules",
+      "doc": "Chromium host resolver rules applied to every page, e.g. MAP staging.example.com 10.0.0.5, MAP *.test 127.0.0.1:8080, EXCLUDE localhost. Lets pages resolve names without touching DNS.",
+      "type": "list",
+      "default": ""
     },
     {
       "path": "browser.startupTimeout",
@@ -3490,6 +3620,22 @@
       "default": "1000"
     },
     {
+      "path": "sessions.maxWebSocketFrames",
+      "env": "SURFMONKEY_SESSIONS_MAX_WEBSOCKET_FRAMES",
+      "flag": "sessions.max-web-socket-frames",
+      "doc": "WebSocket frames buffered per connection; older frames are dropped first.",
+      "type": "int",
+      "default": "1000"
+    },
+    {
+      "path": "sessions.maxWebSocketPayloadBytes",
+      "env": "SURFMONKEY_SESSIONS_MAX_WEBSOCKET_PAYLOAD_BYTES",
+      "flag": "sessions.max-web-socket-payload-bytes",
+      "doc": "Bytes kept per WebSocket frame payload; longer payloads are truncated and flagged.",
+      "type": "int",
+      "default": "65536"
+    },
+    {
       "path": "sessions.maxDialogEntries",
       "env": "SURFMONKEY_SESSIONS_MAX_DIALOG_ENTRIES",
       "flag": "sessions.max-dialog-entries",
@@ -3584,6 +3730,14 @@
       "doc": "Maximum browser operations executed at the same time.",
       "type": "int",
       "default": "8"
+    },
+    {
+      "path": "security.maxConcurrentPerClient",
+      "env": "SURFMONKEY_SECURITY_MAX_CONCURRENT_PER_CLIENT",
+      "flag": "security.max-concurrent-per-client",
+      "doc": "Browser slots one client (API key, or IP without keys) may hold at the same time; zero means no cap. Waiting requests are served round-robin between clients either way, so one busy caller cannot starve the others.",
+      "type": "int",
+      "default": "0"
     },
     {
       "path": "security.queueTimeout",
@@ -3693,9 +3847,81 @@
       "path": "security.rateLimit.maxClients",
       "env": "SURFMONKEY_SECURITY_RATE_LIMIT_MAX_CLIENTS",
       "flag": "security.rate-limit.max-clients",
-      "doc": "Maximum tracked clients before the oldest buckets are evicted.",
+      "doc": "Maximum tracked clients before the oldest buckets are evicted (in-process limiter).",
       "type": "int",
       "default": "10000"
+    },
+    {
+      "path": "security.rateLimit.redis.enabled",
+      "env": "SURFMONKEY_SECURITY_RATE_LIMIT_REDIS_ENABLED",
+      "flag": "security.rate-limit.redis.enabled",
+      "doc": "Keep token buckets in Redis so the limit applies across all replicas.",
+      "type": "bool",
+      "default": "false"
+    },
+    {
+      "path": "security.rateLimit.redis.address",
+      "env": "SURFMONKEY_SECURITY_RATE_LIMIT_REDIS_ADDRESS",
+      "flag": "security.rate-limit.redis.address",
+      "doc": "Redis host:port or a redis:// / rediss:// URL.",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "security.rateLimit.redis.username",
+      "env": "SURFMONKEY_SECURITY_RATE_LIMIT_REDIS_USERNAME",
+      "flag": "security.rate-limit.redis.username",
+      "doc": "Redis ACL user (optional).",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "security.rateLimit.redis.password",
+      "env": "SURFMONKEY_SECURITY_RATE_LIMIT_REDIS_PASSWORD",
+      "flag": "security.rate-limit.redis.password",
+      "doc": "Redis password (optional).",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "security.rateLimit.redis.db",
+      "env": "SURFMONKEY_SECURITY_RATE_LIMIT_REDIS_DB",
+      "flag": "security.rate-limit.redis.db",
+      "doc": "Logical database.",
+      "type": "int",
+      "default": "0"
+    },
+    {
+      "path": "security.rateLimit.redis.keyPrefix",
+      "env": "SURFMONKEY_SECURITY_RATE_LIMIT_REDIS_KEY_PREFIX",
+      "flag": "security.rate-limit.redis.key-prefix",
+      "doc": "Prefix of the bucket keys.",
+      "type": "string",
+      "default": "surfmonkey:ratelimit:"
+    },
+    {
+      "path": "security.rateLimit.redis.tls",
+      "env": "SURFMONKEY_SECURITY_RATE_LIMIT_REDIS_TLS",
+      "flag": "security.rate-limit.redis.tls",
+      "doc": "Connect with TLS (implied by rediss:// URLs).",
+      "type": "bool",
+      "default": "false"
+    },
+    {
+      "path": "security.rateLimit.redis.timeout",
+      "env": "SURFMONKEY_SECURITY_RATE_LIMIT_REDIS_TIMEOUT",
+      "flag": "security.rate-limit.redis.timeout",
+      "doc": "Per decision timeout; slower answers count as Redis failures.",
+      "type": "duration",
+      "default": "200ms"
+    },
+    {
+      "path": "security.rateLimit.redis.failOpen",
+      "env": "SURFMONKEY_SECURITY_RATE_LIMIT_REDIS_FAIL_OPEN",
+      "flag": "security.rate-limit.redis.fail-open",
+      "doc": "When Redis is unreachable, fall back to the in-process limiter instead of rejecting requests.",
+      "type": "bool",
+      "default": "true"
     },
     {
       "path": "limits.maxViewportWidth",
@@ -3927,6 +4153,118 @@
       "flag": "jobs.allowed-callbacks",
       "doc": "Glob patterns of hosts allowed as webhook targets. Falls back to the URL policy when empty.",
       "type": "list",
+      "default": ""
+    },
+    {
+      "path": "jobs.webhookSecret",
+      "env": "SURFMONKEY_JOBS_WEBHOOK_SECRET",
+      "flag": "jobs.webhook-secret",
+      "doc": "Secret used to sign webhook callbacks (Surfmonkey-Signature: t=\u003cunix seconds\u003e,v1=\u003chex HMAC-SHA256 of \"\u003ct\u003e.\u003cbody\u003e\"\u003e). Jobs may override it with callbackSecret. Unsigned when empty.",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "jobs.maxDelay",
+      "env": "SURFMONKEY_JOBS_MAX_DELAY",
+      "flag": "jobs.max-delay",
+      "doc": "How far in the future a job's notBefore may lie.",
+      "type": "duration",
+      "default": "24h0m0s"
+    },
+    {
+      "path": "jobs.results.backend",
+      "env": "SURFMONKEY_JOBS_RESULTS_BACKEND",
+      "flag": "jobs.results.backend",
+      "doc": "memory keeps results in RAM (bounded by maxResultBytes and retention); dir writes them to a directory; s3 uploads them to an S3-compatible bucket and hands out pre-signed download links.",
+      "type": "string",
+      "default": "memory"
+    },
+    {
+      "path": "jobs.results.dir",
+      "env": "SURFMONKEY_JOBS_RESULTS_DIR",
+      "flag": "jobs.results.dir",
+      "doc": "Directory for the dir backend.",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "jobs.results.presignTtl",
+      "env": "SURFMONKEY_JOBS_RESULTS_PRESIGN_TTL",
+      "flag": "jobs.results.presign-ttl",
+      "doc": "Lifetime of pre-signed result links (s3).",
+      "type": "duration",
+      "default": "1h0m0s"
+    },
+    {
+      "path": "jobs.results.s3.endpoint",
+      "env": "SURFMONKEY_JOBS_RESULTS_S3_ENDPOINT",
+      "flag": "jobs.results.s3.endpoint",
+      "doc": "Service endpoint, e.g. https://s3.eu-central-1.amazonaws.com or http://minio:9000.",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "jobs.results.s3.region",
+      "env": "SURFMONKEY_JOBS_RESULTS_S3_REGION",
+      "flag": "jobs.results.s3.region",
+      "doc": "Signing region (default us-east-1).",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "jobs.results.s3.bucket",
+      "env": "SURFMONKEY_JOBS_RESULTS_S3_BUCKET",
+      "flag": "jobs.results.s3.bucket",
+      "doc": "Bucket name.",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "jobs.results.s3.prefix",
+      "env": "SURFMONKEY_JOBS_RESULTS_S3_PREFIX",
+      "flag": "jobs.results.s3.prefix",
+      "doc": "Key prefix inside the bucket.",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "jobs.results.s3.accessKey",
+      "env": "SURFMONKEY_JOBS_RESULTS_S3_ACCESS_KEY",
+      "flag": "jobs.results.s3.access-key",
+      "doc": "Access key id.",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "jobs.results.s3.secretKey",
+      "env": "SURFMONKEY_JOBS_RESULTS_S3_SECRET_KEY",
+      "flag": "jobs.results.s3.secret-key",
+      "doc": "Secret access key.",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "jobs.results.s3.sessionToken",
+      "env": "SURFMONKEY_JOBS_RESULTS_S3_SESSION_TOKEN",
+      "flag": "jobs.results.s3.session-token",
+      "doc": "Session token for temporary credentials.",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "jobs.results.s3.pathStyle",
+      "env": "SURFMONKEY_JOBS_RESULTS_S3_PATH_STYLE",
+      "flag": "jobs.results.s3.path-style",
+      "doc": "Use path-style addressing (bucket in the path), needed by most self-hosted services.",
+      "type": "bool",
+      "default": "false"
+    },
+    {
+      "path": "jobs.results.s3.publicBase",
+      "env": "SURFMONKEY_JOBS_RESULTS_S3_PUBLIC_BASE",
+      "flag": "jobs.results.s3.public-base",
+      "doc": "Scheme and host substituted into pre-signed links when clients reach the storage through a different address than the server does.",
+      "type": "string",
       "default": ""
     },
     {
@@ -4231,6 +4569,11 @@
       "help": "Browser slots currently in use."
     },
     {
+      "name": "surfmonkey_browser_slot_queue_length",
+      "type": "gauge",
+      "help": "Requests waiting for a browser slot."
+    },
+    {
       "name": "surfmonkey_browser_pages_opened_total",
       "type": "gauge",
       "help": "Pages opened since start."
@@ -4328,6 +4671,66 @@
     {
       "name": "Content-Disposition",
       "description": "Suggested file name for binary responses."
+    },
+    {
+      "name": "Surfmonkey-API-Version",
+      "description": "Major API version served under /api/v1 (currently 1), on every response."
+    },
+    {
+      "name": "X-Surfmonkey-Pages",
+      "description": "Page count of a generated PDF when info=true was requested."
+    },
+    {
+      "name": "ETag",
+      "description": "Weak validator of GET responses; send it back as If-None-Match to receive 304 Not Modified when nothing changed."
+    },
+    {
+      "name": "Cache-Control",
+      "description": "public, max-age=3600 on reference and OpenAPI endpoints, private, no-cache on other tagged GET responses, no-store when security.secureHeaders is on."
+    },
+    {
+      "name": "Content-Encoding",
+      "description": "gzip or br when the client accepted it and the body was worth compressing (server.compression)."
+    },
+    {
+      "name": "Vary",
+      "description": "Accept-Encoding (and Accept when the response format was negotiated)."
+    },
+    {
+      "name": "Idempotency-Key",
+      "description": "Echo of the client's key on idempotent POST endpoints."
+    },
+    {
+      "name": "Idempotency-Replayed",
+      "description": "true when the response was served from the idempotency cache instead of running the request again."
+    },
+    {
+      "name": "Deprecation",
+      "description": "Present on deprecated operations (RFC 9745, @\u003cunix seconds\u003e form)."
+    },
+    {
+      "name": "Sunset",
+      "description": "Date after which a deprecated operation may be removed (RFC 8594)."
+    },
+    {
+      "name": "Link",
+      "description": "rel=\"deprecation\" points at the versioning policy, rel=\"successor-version\" at the replacement operation (deprecated operations only)."
+    },
+    {
+      "name": "Surfmonkey-Signature",
+      "description": "Sent with webhook callbacks: t=\u003cunix seconds\u003e,v1=\u003chex HMAC-SHA256 of \"\u003ct\u003e.\u003cbody\u003e\"\u003e under jobs.webhookSecret or the job's callbackSecret."
+    },
+    {
+      "name": "Surfmonkey-Webhook-Id",
+      "description": "Sent with webhook callbacks: \u003cjob id\u003e-\u003cattempt\u003e, stable per delivery attempt for deduplication."
+    },
+    {
+      "name": "X-Surfmonkey-Job",
+      "description": "Sent with webhook callbacks: the job id."
+    },
+    {
+      "name": "X-Surfmonkey-Event",
+      "description": "Sent with webhook callbacks: job.succeeded, job.failed or job.canceled."
     }
   ]
 }
