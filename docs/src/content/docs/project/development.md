@@ -16,10 +16,13 @@ internal/browser/js/    JavaScript helpers embedded into the binary
 internal/openapi/       OpenAPI builder and schema generator
 internal/config/        configuration model, loading, validation
 internal/urlpolicy/     SSRF protection
-internal/jobs/          job queue
+internal/jobs/          job queue, scheduling, signed webhooks, result stores
+internal/fairqueue/     per-client fair queuing of browser slots
 internal/metrics/       Prometheus registry
 internal/imagediff/     pixel comparison
-internal/ratelimit/     token buckets
+internal/pdfx/          PDF metadata, merging and inspection
+internal/htmltemplate/  server-side HTML templating
+internal/ratelimit/     token buckets, in-process or Redis-backed
 internal/devices/       device and network presets
 internal/version/       build information
 packaging/              nfpm (deb/rpm), systemd, WiX (msi), macOS pkg, Homebrew, Docker assets

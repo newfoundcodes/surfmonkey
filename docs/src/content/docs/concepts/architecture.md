@@ -58,17 +58,20 @@ flowchart TB
 | Package | Responsibility |
 | --- | --- |
 | `cmd/surfmonkey` | CLI: `serve`, `version`, `openapi`, `reference`, `config`, `devices`, `doctor`, `browser`, `health`, `shot`, `pdf`; Windows service wrapper; wiring and graceful shutdown |
-| `internal/api` | HTTP server, middleware, router with OpenAPI registration, request binding and query decoding, every handler, the automation step language, SSE, batch, job runners, problem documents, metrics wiring |
-| `internal/browser` | Engine, instances, sessions, pages; navigation, waits, capture, DOM, input, emulation, network, storage, interception, performance, raw CDP; error classification |
-| `internal/browser/js` | JavaScript helpers evaluated inside pages (extraction, forms, metadata, SEO, waits, scrolling, …) with a shared prelude |
+| `internal/api` | HTTP server, middleware (compression, ETags, idempotency, versioning headers), router with OpenAPI registration, request binding and query decoding, every handler, the automation step language and its JSON Schema, SSE, the session WebSocket, AsyncAPI, batch, job runners, response encodings, problem documents, metrics wiring |
+| `internal/browser` | Engine with an elastic process pool, instances, sessions, pages and adopted popups; navigation, waits, capture, DOM, input, emulation, frames and selector engines, network and WebSocket capture, storage and storage state, interception and proxy authentication, coverage, heap, screencast, performance, raw CDP; error classification |
+| `internal/browser/js` | JavaScript helpers evaluated inside pages (selector engine, extraction, forms, metadata, SEO, waits, scrolling, …) with a shared prelude |
 | `internal/bundled` | The embedded Chromium build: pinned lock file, per platform `go:embed` stubs behind the `bundled` tag, checksum verification, atomic unpacking into a versioned directory, clean-up |
 | `tools/bundle` | Build-time tool that downloads Chrome for Testing archives, verifies and repacks them into the embeddable format, and refreshes the lock file |
 | `internal/openapi` | OpenAPI 3.1 types, ordered maps, reflection based schema generator, builder with tags/security/standard responses, JSON and YAML rendering |
 | `internal/config` | Configuration model with defaults, YAML/JSON loading, environment and flag binding via reflection, validation, redaction, documentation output |
 | `internal/urlpolicy` | SSRF protection: scheme and host rules, DNS resolution with private range detection and caching |
-| `internal/jobs` | In-memory priority queue with workers, retention, cancellation and webhook delivery |
+| `internal/jobs` | In-memory priority queue with workers, scheduling and deadlines, retention, cancellation, signed webhook delivery and pluggable result stores (memory, directory, S3) |
+| `internal/fairqueue` | Browser slots handed out round-robin between clients with an optional per-client cap |
 | `internal/metrics` | Minimal Prometheus registry (counters, gauges, histograms, gauge functions) and text exposition |
-| `internal/ratelimit` | Token buckets keyed by client with bounded memory |
+| `internal/ratelimit` | Token buckets keyed by client with bounded memory, optionally shared through Redis |
+| `internal/pdfx` | PDF document information, metadata written as incremental updates, merging (pdfcpu) |
+| `internal/htmltemplate` | Go `html/template` rendering of request HTML with a helper library and output bounds |
 | `internal/devices` | Device and network presets |
 | `internal/imagediff` | Pixel comparison with anti-aliasing detection and diff rendering |
 | `internal/version` | Build information injected with `-ldflags` |

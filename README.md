@@ -518,10 +518,13 @@ internal/config/       configuration model and layered loading
 internal/devices/      device and network presets
 internal/openapi/      OpenAPI 3.1 builder and reflection based schema generator
 internal/urlpolicy/    SSRF protection
-internal/jobs/         asynchronous job queue
+internal/jobs/         asynchronous job queue, signed webhooks, result stores (memory, directory, S3)
+internal/fairqueue/    per-client fair queuing of browser slots
 internal/metrics/      Prometheus exposition
 internal/imagediff/    visual comparison
-internal/ratelimit/    token buckets
+internal/pdfx/         PDF metadata, merging and inspection
+internal/htmltemplate/ server-side HTML templating with contextual escaping
+internal/ratelimit/    token buckets, in-process or shared through Redis
 packaging/             nfpm, systemd, WiX, launchd, Homebrew, Docker assets
 scripts/               cross compilation
 docs/                  Astro/Starlight documentation site (theme measured on linear.app and polar.sh)
