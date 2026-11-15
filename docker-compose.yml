@@ -11,8 +11,13 @@ services:
       SURFMONKEY_SECURITY_MAX_CONCURRENT_REQUESTS: "8"
       SURFMONKEY_SESSIONS_MAX: "32"
       SURFMONKEY_LOGGING_FORMAT: "json"
+    # The image ships its own Chromium build; nothing to install or mount.
     # Chromium needs a bigger /dev/shm or the disable-dev-shm-usage flag (set by default).
     shm_size: "1gb"
+    read_only: true
+    tmpfs:
+      - /tmp:size=1g
+      - /var/lib/surfmonkey:uid=10001,gid=10001,size=1g
     # Allow the Chromium sandbox to create user namespaces.
     security_opt:
       - seccomp=unconfined

@@ -9,6 +9,11 @@ LDFLAGS := -s -w -X $(MODULE)/internal/version.Version=$(VERSION) -X $(MODULE)/i
 GOFLAGS ?= -trimpath
 FUZZTIME ?= 30s
 DIST := dist
+GOOS ?= $(shell go env GOOS)
+GOARCH ?= $(shell go env GOARCH)
+# Release builds embed Chrome for Testing's chrome-headless-shell (see
+# internal/bundled). Set SLIM=1 to build a binary that uses a system browser.
+TAGS := $(if $(SLIM),,-tags bundled)
 
 .DEFAULT_GOAL := help
 
@@ -16,25 +21,45 @@ DIST := dist
 help:
 	@grep -E '^## ' $(MAKEFILE_LIST) | sed -e 's/^## //' -e 's/: /\t/' | column -t -s $$'\t'
 
-## build: Build the binary for the current platform into bin/.
-build:
-	CGO_ENABLED=0 go build $(GOFLAGS) -ldflags "$(LDFLAGS)" -o bin/$(BINARY) ./cmd/$(BINARY)
+## bundle: Download the pinned Chromium build for the host platform into internal/bundled/assets.
+bundle:
+	go run ./tools/bundle fetch --os $(GOOS) --arch $(GOARCH)
 
-## install: Install the binary into GOPATH/bin.
-install:
-	CGO_ENABLED=0 go install $(GOFLAGS) -ldflags "$(LDFLAGS)" ./cmd/$(BINARY)
+## bundle-all: Download the pinned Chromium build for every release platform.
+bundle-all:
+	go run ./tools/bundle fetch --all
+
+## bundle-lock: Refresh browsers.lock.json with the current Chrome for Testing stable release.
+bundle-lock:
+	go run ./tools/bundle lock
+
+## build: Build the binary with the embedded browser for the current platform into bin/ (SLIM=1 skips the browser).
+build: $(if $(SLIM),,bundle)
+	CGO_ENABLED=0 go build $(GOFLAGS) $(TAGS) -ldflags "$(LDFLAGS)" -o bin/$(BINARY) ./cmd/$(BINARY)
+
+## build-slim: Build a binary without the embedded browser (uses a system Chromium).
+build-slim:
+	$(MAKE) build SLIM=1
+
+## install: Install the binary with the embedded browser into GOPATH/bin.
+install: $(if $(SLIM),,bundle)
+	CGO_ENABLED=0 go install $(GOFLAGS) $(TAGS) -ldflags "$(LDFLAGS)" ./cmd/$(BINARY)
 
 ## run: Build and start the server with a developer friendly configuration.
 run: build
 	SURFMONKEY_LOGGING_LEVEL=debug SURFMONKEY_SECURITY_URL_POLICY_ALLOW_LOCALHOST=true ./bin/$(BINARY) serve
 
-## cross: Cross-compile every supported platform into dist/.
+## cross: Cross-compile every supported platform (with embedded browsers) into dist/.
 cross:
-	BUILT_BY=make scripts/build.sh $(VERSION)
+	BUILT_BY=make SLIM=$(SLIM) scripts/build.sh $(VERSION)
 
 ## test: Run unit and integration tests (integration tests skip without a browser).
 test:
 	go test -race -count=1 -timeout 15m ./...
+
+## test-bundled: Run the whole test suite against the embedded browser.
+test-bundled: bundle
+	go test -race -tags bundled -count=1 -timeout 20m ./...
 
 ## test-short: Run the fast tests only.
 test-short:
@@ -62,6 +87,7 @@ bench:
 lint:
 	@test -z "$$(gofmt -l . | grep -v '^docs/')" || (gofmt -l . && echo "run gofmt" && exit 1)
 	go vet ./...
+	@test -f internal/bundled/assets/$(GOOS)-$(GOARCH)/manifest.json && go vet -tags bundled ./... || true
 	@command -v golangci-lint >/dev/null && golangci-lint run ./... || echo "golangci-lint not installed; skipping"
 
 ## vuln: Run govulncheck.
@@ -124,8 +150,8 @@ docs:
 docs-dev:
 	cd docs && npm install && npm run dev
 
-## clean: Remove build artefacts.
+## clean: Remove build artefacts (keeps downloaded browser archives; run `go run ./tools/bundle clean` for those).
 clean:
 	rm -rf bin dist coverage.txt coverage.html docs/dist docs/.astro
 
-.PHONY: help build install run cross test test-short cover fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docs docs-dev clean
+.PHONY: help bundle bundle-all bundle-lock build build-slim install run cross test test-bundled test-short cover fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docs docs-dev clean

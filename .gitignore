@@ -55,3 +55,4 @@ Thumbs.db
 *.dmg
 *.wixobj
 *.wixpdb
+.bundle-cache/

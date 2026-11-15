@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Cross-compiles surfmonkey for every supported platform into ./dist.
-# Usage: scripts/build.sh [version] [os/arch ...]
+# Cross-compiles surfmonkey for every supported platform into ./dist. Each
+# binary embeds the Chromium build pinned in internal/bundled/browsers.lock.json
+# (downloaded on demand); set SLIM=1 to build without the embedded browser.
+# Usage: [SLIM=1] scripts/build.sh [version] [os/arch ...]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 VERSION="${1:-$(git describe --tags --always --dirty 2>/dev/null | sed 's/^v//' || echo 0.0.0-dev)}"
@@ -19,7 +21,12 @@ for target in "${TARGETS[@]}"; do
   bin="${out}/surfmonkey"
   [ "$os" = "windows" ] && bin="${bin}.exe"
   mkdir -p "$out"
+  tags=()
+  if [ "${SLIM:-}" != "1" ]; then
+    go run ./tools/bundle fetch --os "$os" --arch "$arch"
+    tags=(-tags bundled)
+  fi
   echo "building ${target} -> ${bin}"
-  CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags "$LDFLAGS" -o "$bin" ./cmd/surfmonkey
+  CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath ${tags[@]+"${tags[@]}"} -ldflags "$LDFLAGS" -o "$bin" ./cmd/surfmonkey
 done
 echo "version ${VERSION} built into dist/"

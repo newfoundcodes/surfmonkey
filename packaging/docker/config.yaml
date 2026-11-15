@@ -4,6 +4,9 @@ server:
   host: 0.0.0.0
   port: 9876
 browser:
+  # The Chromium build embedded in the binary is unpacked into the image at
+  # build time, so the container needs no writable browser directory.
+  bundleDir: /opt/surfmonkey/browser
   headless: true
   # The image runs as an unprivileged user, so the Chromium sandbox can stay on
   # when the kernel allows user namespaces. Set to true on hardened hosts.
