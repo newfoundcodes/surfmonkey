@@ -524,7 +524,7 @@ internal/imagediff/    visual comparison
 internal/ratelimit/    token buckets
 packaging/             nfpm, systemd, WiX, launchd, Homebrew, Docker assets
 scripts/               cross compilation
-docs/                  Astro/Starlight documentation site
+docs/                  Astro/Starlight documentation site (theme measured on linear.app and polar.sh)
 .github/workflows/     CI, builds, releases, fuzzing, security scanning, docs deployment, browser updates
 ```
 

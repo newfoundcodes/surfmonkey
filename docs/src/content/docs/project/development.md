@@ -93,4 +93,4 @@ npm run check      # astro check
 
 The generator (`docs/scripts/generate-api-reference.mjs`) turns `public/openapi.json` and `public/reference.json` into the endpoint reference, the catalogue pages and the project pages; `make openapi` refreshes those inputs from the Go code. Generated pages are gitignored.
 
-Content lives in `docs/src/content/docs/` as Markdown (Mermaid fences are rendered on the client); design in `docs/src/styles/theme.css` and the component overrides under `docs/src/components/`.
+Content lives in `docs/src/content/docs/` as Markdown (Mermaid fences are rendered on the client); design in `docs/src/styles/theme.css` and the component overrides under `docs/src/components/` — see [Documentation design](/project/documentation-design/) for where every token comes from.
