@@ -28,8 +28,10 @@ type JobRequest struct {
 // JobListResponse lists jobs.
 type JobListResponse struct {
 	Jobs  []*jobs.Job `json:"jobs" doc:"Jobs, newest first."`
-	Count int         `json:"count" doc:"Number of jobs returned."`
+	Count int         `json:"count" doc:"Number of jobs in this page."`
+	Total int         `json:"total" doc:"Jobs matching the filters."`
 	Stats jobs.Stats  `json:"stats" doc:"Queue counters."`
+	Page
 }
 
 // JobTypesResponse lists job types.
@@ -43,7 +45,7 @@ func (s *Server) registerJobRoutes(r *Router) {
 	}
 	tag := []string{"Jobs"}
 	r.Handle("POST", "/api/v1/jobs", s.handleCreateJob, openapi.Op{ID: "createJob", Idempotent: true, Summary: "Submit a job", Description: "Queues a one-shot operation for asynchronous execution. Poll the job or supply a callbackUrl to be notified. Binary results are fetched from /result.", Tags: tag, Request: JobRequest{}, RequestExample: map[string]any{"type": "pdf", "request": map[string]any{"url": "https://example.com", "format": "A4"}, "callbackUrl": "https://hooks.example.com/surfmonkey"}, Responses: []openapi.Resp{{Status: 202, Description: "Job accepted.", Body: jobs.Job{}}}})
-	r.Handle("GET", "/api/v1/jobs", s.handleListJobs, openapi.Op{ID: "listJobs", Summary: "List jobs", Tags: tag, Params: []openapi.Param{{Name: "status", Description: "Filter by status.", Enum: []string{"queued", "running", "succeeded", "failed", "canceled"}}, {Name: "type", Description: "Filter by type."}, {Name: "limit", Type: "integer", Description: "Maximum jobs (default 100)."}}, Responses: []openapi.Resp{{Status: 200, Description: "Jobs.", Body: JobListResponse{}}}})
+	r.Handle("GET", "/api/v1/jobs", s.handleListJobs, openapi.Op{ID: "listJobs", Summary: "List jobs", Description: "Jobs newest first, with cursor pagination and filters. Follow nextCursor until hasMore is false.", Tags: tag, Params: []openapi.Param{{Name: "status", Description: "Comma separated statuses to include.", Enum: []string{"queued", "running", "succeeded", "failed", "canceled"}}, {Name: "type", Description: "Comma separated job types to include."}, {Name: "q", Description: "Free text matched against id, type, callback URL, metadata and error."}, {Name: "createdAfter", Description: "Only jobs created after this RFC 3339 time."}, {Name: "createdBefore", Description: "Only jobs created before this RFC 3339 time."}, {Name: "limit", Type: "integer", Description: "Page size (default 100, at most 1000)."}, {Name: "cursor", Description: "Cursor from the previous page."}}, Responses: []openapi.Resp{{Status: 200, Description: "Jobs.", Body: JobListResponse{}}}})
 	r.Handle("GET", "/api/v1/jobs/types", func(c *Ctx) error { return c.OK(JobTypesResponse{Types: s.jobs.Types()}) }, openapi.Op{ID: "listJobTypes", Summary: "List job types", Tags: tag, Responses: []openapi.Resp{{Status: 200, Description: "Types.", Body: JobTypesResponse{}}}})
 	r.Handle("GET", "/api/v1/jobs/stats", func(c *Ctx) error { return c.OK(s.jobs.Stats()) }, openapi.Op{ID: "jobStats", Summary: "Job queue statistics", Tags: tag, Responses: []openapi.Resp{{Status: 200, Description: "Counters.", Body: jobs.Stats{}}}})
 	r.Handle("GET", "/api/v1/jobs/{jobId}", s.handleGetJob, openapi.Op{ID: "getJob", Summary: "Get a job", Tags: tag, Responses: []openapi.Resp{{Status: 200, Description: "Job.", Body: jobs.Job{}}}})
@@ -106,12 +108,76 @@ func (s *Server) handleCreateJob(c *Ctx) error {
 }
 
 func (s *Server) handleListJobs(c *Ctx) error {
-	limit, err := c.QueryInt("limit", 100)
+	limit, err := pageLimit(c, defaultPageLimit)
 	if err != nil {
 		return err
 	}
-	list := s.jobs.List(jobs.Status(c.Query("status")), c.Query("type"), limit)
-	return c.OK(JobListResponse{Jobs: list, Count: len(list), Stats: s.jobs.Stats()})
+	beforeTime, beforeID, hasCursor, err := timeCursor(c)
+	if err != nil {
+		return err
+	}
+	createdAfter, hasAfter, err := queryTime(c, "createdAfter")
+	if err != nil {
+		return err
+	}
+	createdBefore, hasBefore, err := queryTime(c, "createdBefore")
+	if err != nil {
+		return err
+	}
+	q := c.Query("q")
+	statuses := c.Query("status")
+	types := c.Query("type")
+	var matched []*jobs.Job
+	for _, j := range s.jobs.List("", "", 0) {
+		if !inList(statuses, string(j.Status)) || !inList(types, j.Type) {
+			continue
+		}
+		if hasAfter && !j.CreatedAt.After(createdAfter) {
+			continue
+		}
+		if hasBefore && !j.CreatedAt.Before(createdBefore) {
+			continue
+		}
+		if q != "" {
+			hay := []string{j.ID, j.Type, j.CallbackURL}
+			for k, v := range j.Metadata {
+				hay = append(hay, k, v)
+			}
+			if j.Error != nil {
+				hay = append(hay, j.Error.Code, j.Error.Message)
+			}
+			if !containsFold(q, hay...) {
+				continue
+			}
+		}
+		matched = append(matched, j)
+	}
+	total := len(matched)
+	// Newest first: the cursor marks the last job seen, continue with older ones.
+	start := 0
+	if hasCursor {
+		for i, j := range matched {
+			if j.CreatedAt.Before(beforeTime) || (j.CreatedAt.Equal(beforeTime) && j.ID < beforeID) {
+				start = i
+				break
+			}
+			start = i + 1
+		}
+	}
+	page := matched[start:]
+	resp := JobListResponse{Stats: s.jobs.Stats(), Total: total}
+	if len(page) > limit {
+		page = page[:limit]
+		last := page[len(page)-1]
+		resp.NextCursor = makeTimeCursor(last.CreatedAt, last.ID)
+		resp.HasMore = true
+	}
+	if page == nil {
+		page = []*jobs.Job{}
+	}
+	resp.Jobs = page
+	resp.Count = len(page)
+	return c.OK(resp)
 }
 
 func (s *Server) handleGetJob(c *Ctx) error {

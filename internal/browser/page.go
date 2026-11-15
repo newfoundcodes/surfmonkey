@@ -1198,12 +1198,30 @@ func (p *Page) ClearConsole() int {
 type NetworkFilter struct {
 	AfterSeq     int64
 	URLPattern   string
-	ResourceType string
-	Method       string
+	ResourceType string // comma separated list accepted
+	Method       string // comma separated list accepted
 	MinStatus    int
 	MaxStatus    int
 	FailedOnly   bool
+	Text         string // substring of the URL (case insensitive)
+	Since, Until time.Time
 	Limit        int
+	// Forward keeps the first Limit entries after AfterSeq (cursor
+	// pagination) instead of the newest Limit entries.
+	Forward bool
+}
+
+// matchList reports whether v is in a comma separated, case insensitive list.
+func matchList(list, v string) bool {
+	if list == "" {
+		return true
+	}
+	for _, item := range strings.Split(list, ",") {
+		if strings.EqualFold(strings.TrimSpace(item), v) {
+			return true
+		}
+	}
+	return false
 }
 
 // Network returns buffered network entries matching the filter.
@@ -1218,10 +1236,10 @@ func (p *Page) Network(f NetworkFilter) []NetworkEntry {
 		if f.URLPattern != "" && !globMatch(f.URLPattern, e.URL) {
 			continue
 		}
-		if f.ResourceType != "" && !strings.EqualFold(f.ResourceType, e.ResourceType) {
+		if !matchList(f.ResourceType, e.ResourceType) {
 			continue
 		}
-		if f.Method != "" && !strings.EqualFold(f.Method, e.Method) {
+		if !matchList(f.Method, e.Method) {
 			continue
 		}
 		if f.MinStatus > 0 && e.Status < f.MinStatus {
@@ -1233,10 +1251,63 @@ func (p *Page) Network(f NetworkFilter) []NetworkEntry {
 		if f.FailedOnly && !e.Failed {
 			continue
 		}
+		if f.Text != "" && !strings.Contains(strings.ToLower(e.URL), strings.ToLower(f.Text)) {
+			continue
+		}
+		if !f.Since.IsZero() && e.StartedAt.Before(f.Since) {
+			continue
+		}
+		if !f.Until.IsZero() && !e.StartedAt.Before(f.Until) {
+			continue
+		}
 		out = append(out, *e)
 	}
 	if f.Limit > 0 && len(out) > f.Limit {
-		out = out[len(out)-f.Limit:]
+		if f.Forward {
+			out = out[:f.Limit]
+		} else {
+			out = out[len(out)-f.Limit:]
+		}
+	}
+	return out
+}
+
+// ConsoleFilter selects console entries.
+type ConsoleFilter struct {
+	AfterSeq     int64
+	Types        string // comma separated
+	Text         string
+	Since, Until time.Time
+	Limit        int
+	Forward      bool
+}
+
+// ConsoleFiltered returns buffered console entries matching the filter.
+func (p *Page) ConsoleFiltered(f ConsoleFilter) []ConsoleEntry {
+	p.evMu.Lock()
+	defer p.evMu.Unlock()
+	out := make([]ConsoleEntry, 0, len(p.console))
+	for _, c := range p.console {
+		if c.Seq <= f.AfterSeq || !matchList(f.Types, c.Type) {
+			continue
+		}
+		if f.Text != "" && !strings.Contains(strings.ToLower(c.Text), strings.ToLower(f.Text)) {
+			continue
+		}
+		if !f.Since.IsZero() && c.Timestamp.Before(f.Since) {
+			continue
+		}
+		if !f.Until.IsZero() && !c.Timestamp.Before(f.Until) {
+			continue
+		}
+		out = append(out, c)
+	}
+	if f.Limit > 0 && len(out) > f.Limit {
+		if f.Forward {
+			out = out[:f.Limit]
+		} else {
+			out = out[len(out)-f.Limit:]
+		}
 	}
 	return out
 }

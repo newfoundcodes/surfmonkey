@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -193,15 +194,17 @@ type InterceptRulesResponse struct {
 
 // NetworkLogResponse lists requests.
 type NetworkLogResponse struct {
-	Requests []browser.NetworkEntry `json:"requests" doc:"Requests."`
+	Requests []browser.NetworkEntry `json:"requests" doc:"Requests, oldest first."`
 	Count    int                    `json:"count" doc:"Number of requests returned."`
 	Inflight int                    `json:"inflight" doc:"Requests still in flight."`
+	Page
 }
 
 // ConsoleLogResponse lists console entries.
 type ConsoleLogResponse struct {
-	Entries []browser.ConsoleEntry `json:"entries" doc:"Console messages."`
+	Entries []browser.ConsoleEntry `json:"entries" doc:"Console messages, oldest first."`
 	Count   int                    `json:"count" doc:"Number of entries."`
+	Page
 }
 
 // DialogsResponse lists dialogs.
@@ -416,7 +419,7 @@ func (s *Server) registerPageRoutes(r *Router) {
 	r.Handle("PUT", P+"/blocked-urls", s.handleSetBlockedURLs, openapi.Op{ID: "setBlockedUrls", Summary: "Block URL patterns", Tags: emu, Request: PatternsRequest{}, Heavy: true, Responses: []openapi.Resp{{Status: 200, Description: "Updated.", Body: OKResult{}}}})
 
 	// Network
-	r.Handle("GET", P+"/network/requests", s.handleNetworkRequests, openapi.Op{ID: "listRequests", Summary: "List recorded requests", Description: "Buffered request/response pairs with optional filters.", Tags: net, Params: []openapi.Param{{Name: "after", Type: "integer", Description: "Only entries with a sequence number greater than this."}, {Name: "url", Description: "Glob matched against the URL."}, {Name: "type", Description: "Resource type."}, {Name: "method", Description: "HTTP method."}, {Name: "minStatus", Type: "integer", Description: "Minimum status."}, {Name: "maxStatus", Type: "integer", Description: "Maximum status."}, {Name: "failed", Type: "boolean", Description: "Only failed requests."}, {Name: "limit", Type: "integer", Description: "Maximum entries (newest kept)."}}, Responses: []openapi.Resp{{Status: 200, Description: "Requests.", Body: NetworkLogResponse{}}}})
+	r.Handle("GET", P+"/network/requests", s.handleNetworkRequests, openapi.Op{ID: "listRequests", Summary: "List recorded requests", Description: "Buffered request/response pairs with optional filters. Without a cursor the newest `limit` entries are returned; with `after` or `cursor` the next `limit` entries follow in order and `nextCursor` continues the walk.", Tags: net, Params: []openapi.Param{{Name: "after", Type: "integer", Description: "Only entries with a sequence number greater than this."}, {Name: "cursor", Description: "Cursor from the previous page."}, {Name: "url", Description: "Glob matched against the URL."}, {Name: "q", Description: "Substring the URL must contain."}, {Name: "type", Description: "Comma separated resource types."}, {Name: "method", Description: "Comma separated HTTP methods."}, {Name: "minStatus", Type: "integer", Description: "Minimum status."}, {Name: "maxStatus", Type: "integer", Description: "Maximum status."}, {Name: "failed", Type: "boolean", Description: "Only failed requests."}, {Name: "since", Description: "Only requests started at or after this RFC 3339 time."}, {Name: "until", Description: "Only requests started before this RFC 3339 time."}, {Name: "limit", Type: "integer", Description: "Maximum entries (newest kept without a cursor)."}}, Responses: []openapi.Resp{{Status: 200, Description: "Requests.", Body: NetworkLogResponse{}}}})
 	r.Handle("DELETE", P+"/network/requests", s.handleClearNetwork, openapi.Op{ID: "clearRequests", Summary: "Clear the request log", Tags: net, Responses: []openapi.Resp{{Status: 200, Description: "Cleared.", Body: CountResult{}}}})
 	r.Handle("GET", P+"/network/requests/{requestId}", s.handleNetworkRequest, openapi.Op{ID: "getRequest", Summary: "Get one request", Tags: net, Responses: []openapi.Resp{{Status: 200, Description: "Request.", Body: browser.NetworkEntry{}}}})
 	r.Handle("GET", P+"/network/requests/{requestId}/body", s.handleResponseBody, openapi.Op{ID: "getResponseBody", Summary: "Get a response body", Description: "Returns the body of a recorded response while the page still holds it (bodies are released on navigation).", Tags: net, Responses: []openapi.Resp{{Status: 200, Description: "Body.", Body: browser.ResponseBody{}}}})
@@ -449,7 +452,7 @@ func (s *Server) registerPageRoutes(r *Router) {
 	r.Handle("POST", P+"/storage/clear-origin", s.handleClearOrigin, openapi.Op{ID: "clearOriginStorage", Summary: "Clear all storage of an origin", Description: "Cookies, local storage, IndexedDB, cache storage, service workers and more for one origin.", Tags: cs, Request: ClearOriginRequest{}, RequestOptional: true, Heavy: true, Responses: []openapi.Resp{{Status: 200, Description: "Cleared.", Body: OKResult{}}}})
 
 	// Console & dialogs
-	r.Handle("GET", P+"/console", s.handlePageConsole, openapi.Op{ID: "getConsole", Summary: "Get console messages", Tags: cd, Params: []openapi.Param{{Name: "after", Type: "integer", Description: "Only entries with a sequence number greater than this."}, {Name: "limit", Type: "integer", Description: "Maximum entries."}, {Name: "type", Description: "Only this message type (log, error, warning, exception, ...)."}}, Responses: []openapi.Resp{{Status: 200, Description: "Messages.", Body: ConsoleLogResponse{}}}})
+	r.Handle("GET", P+"/console", s.handlePageConsole, openapi.Op{ID: "getConsole", Summary: "Get console messages", Description: "Buffered console messages. Without a cursor the newest `limit` entries are returned; with `after` or `cursor` the next `limit` entries follow in order and `nextCursor` continues the walk.", Tags: cd, Params: []openapi.Param{{Name: "after", Type: "integer", Description: "Only entries with a sequence number greater than this."}, {Name: "cursor", Description: "Cursor from the previous page."}, {Name: "limit", Type: "integer", Description: "Maximum entries."}, {Name: "type", Description: "Comma separated message types (log, error, warning, exception, ...)."}, {Name: "q", Description: "Substring the message text must contain."}, {Name: "since", Description: "Only messages at or after this RFC 3339 time."}, {Name: "until", Description: "Only messages before this RFC 3339 time."}}, Responses: []openapi.Resp{{Status: 200, Description: "Messages.", Body: ConsoleLogResponse{}}}})
 	r.Handle("DELETE", P+"/console", s.handleClearConsole, openapi.Op{ID: "clearConsole", Summary: "Clear console messages", Tags: cd, Responses: []openapi.Resp{{Status: 200, Description: "Cleared.", Body: CountResult{}}}})
 	r.Handle("GET", P+"/dialogs", s.handleDialogs, openapi.Op{ID: "getDialogs", Summary: "Get recorded dialogs", Tags: cd, Responses: []openapi.Resp{{Status: 200, Description: "Dialogs and policy.", Body: DialogsResponse{}}}})
 	r.Handle("DELETE", P+"/dialogs", s.handleClearDialogs, openapi.Op{ID: "clearDialogs", Summary: "Clear recorded dialogs", Tags: cd, Responses: []openapi.Resp{{Status: 200, Description: "Cleared.", Body: CountResult{}}}})
@@ -1174,12 +1177,51 @@ func (s *Server) handleNetworkRequests(c *Ctx) error {
 	if err != nil {
 		return err
 	}
+	cursorSeq, hasCursor, err := seqCursor(c)
+	if err != nil {
+		return err
+	}
+	if hasCursor {
+		after = cursorSeq
+	}
 	minStatus, _ := c.QueryInt("minStatus", 0)
 	maxStatus, _ := c.QueryInt("maxStatus", 0)
 	failed, _ := c.QueryBool("failed", false)
 	limit, _ := c.QueryInt("limit", 0)
-	entries := pg.Network(browser.NetworkFilter{AfterSeq: after, URLPattern: c.Query("url"), ResourceType: c.Query("type"), Method: c.Query("method"), MinStatus: minStatus, MaxStatus: maxStatus, FailedOnly: failed, Limit: limit})
-	return c.OK(NetworkLogResponse{Requests: entries, Count: len(entries), Inflight: pg.InflightRequests()})
+	since, _, err := queryTime(c, "since")
+	if err != nil {
+		return err
+	}
+	until, _, err := queryTime(c, "until")
+	if err != nil {
+		return err
+	}
+	f := browser.NetworkFilter{AfterSeq: after, URLPattern: c.Query("url"), ResourceType: c.Query("type"), Method: c.Query("method"), MinStatus: minStatus, MaxStatus: maxStatus, FailedOnly: failed, Text: c.Query("q"), Since: since, Until: until}
+	// With a cursor (or an explicit after) results page forward; otherwise
+	// limit keeps the newest entries as before.
+	forward := hasCursor || c.Query("after") != ""
+	if forward && limit <= 0 {
+		limit = defaultPageLimit
+	}
+	if limit > maxPageLimit {
+		limit = maxPageLimit
+	}
+	f.Forward = forward
+	if forward {
+		f.Limit = limit + 1
+	} else {
+		f.Limit = limit
+	}
+	entries := pg.Network(f)
+	resp := NetworkLogResponse{Inflight: pg.InflightRequests()}
+	if forward && len(entries) > limit {
+		entries = entries[:limit]
+		resp.NextCursor = encodeCursor(strconv.FormatInt(entries[len(entries)-1].Seq, 10))
+		resp.HasMore = true
+	}
+	resp.Requests = entries
+	resp.Count = len(entries)
+	return c.OK(resp)
 }
 
 // WebSocketListResponse lists WebSocket connections.
@@ -1558,18 +1600,43 @@ func (s *Server) handlePageConsole(c *Ctx) error {
 	if err != nil {
 		return err
 	}
-	limit, _ := c.QueryInt("limit", 0)
-	entries := pg.Console(after, limit)
-	if t := c.Query("type"); t != "" {
-		filtered := entries[:0]
-		for _, e := range entries {
-			if strings.EqualFold(e.Type, t) {
-				filtered = append(filtered, e)
-			}
-		}
-		entries = filtered
+	cursorSeq, hasCursor, err := seqCursor(c)
+	if err != nil {
+		return err
 	}
-	return c.OK(ConsoleLogResponse{Entries: entries, Count: len(entries)})
+	if hasCursor {
+		after = cursorSeq
+	}
+	limit, _ := c.QueryInt("limit", 0)
+	since, _, err := queryTime(c, "since")
+	if err != nil {
+		return err
+	}
+	until, _, err := queryTime(c, "until")
+	if err != nil {
+		return err
+	}
+	forward := hasCursor || c.Query("after") != ""
+	if forward && limit <= 0 {
+		limit = defaultPageLimit
+	}
+	if limit > maxPageLimit {
+		limit = maxPageLimit
+	}
+	f := browser.ConsoleFilter{AfterSeq: after, Types: c.Query("type"), Text: c.Query("q"), Since: since, Until: until, Forward: forward, Limit: limit}
+	if forward {
+		f.Limit = limit + 1
+	}
+	entries := pg.ConsoleFiltered(f)
+	resp := ConsoleLogResponse{}
+	if forward && len(entries) > limit {
+		entries = entries[:limit]
+		resp.NextCursor = encodeCursor(strconv.FormatInt(entries[len(entries)-1].Seq, 10))
+		resp.HasMore = true
+	}
+	resp.Entries = entries
+	resp.Count = len(entries)
+	return c.OK(resp)
 }
 
 func (s *Server) handleClearConsole(c *Ctx) error {

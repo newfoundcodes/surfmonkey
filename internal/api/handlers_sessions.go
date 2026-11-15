@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/newfoundcodes/surfmonkey/internal/browser"
@@ -18,9 +19,11 @@ type SessionCreatedResponse struct {
 
 // SessionListResponse lists sessions.
 type SessionListResponse struct {
-	Sessions []browser.SessionInfo `json:"sessions" doc:"Sessions."`
-	Count    int                   `json:"count" doc:"Number of sessions."`
+	Sessions []browser.SessionInfo `json:"sessions" doc:"Sessions, oldest first."`
+	Count    int                   `json:"count" doc:"Number of sessions in this page."`
+	Total    int                   `json:"total" doc:"Sessions matching the filters."`
 	Max      int                   `json:"max" doc:"Configured maximum."`
+	Page
 }
 
 // SessionUpdateRequest changes session settings.
@@ -59,7 +62,7 @@ const pagePath = sessPath + "/pages/{pageId}"
 
 func (s *Server) registerSessionRoutes(r *Router) {
 	r.Handle("POST", "/api/v1/sessions", s.handleCreateSession, openapi.Op{ID: "createSession", Idempotent: true, Summary: "Create a session", Description: "Creates an isolated browser context with its own cookies, storage and cache. Sessions expire after being idle for their TTL. Optionally opens a first page and navigates it.", Tags: []string{"Sessions"}, Request: browser.SessionOptions{}, RequestOptional: true, Heavy: true, RequestExample: map[string]any{"name": "checkout", "ttl": 600000, "openPage": true, "url": "https://example.com", "emulation": map[string]any{"device": "iPhone 14 Pro"}}, Responses: []openapi.Resp{{Status: 201, Description: "Session created.", Body: SessionCreatedResponse{}}}})
-	r.Handle("GET", "/api/v1/sessions", s.handleListSessions, openapi.Op{ID: "listSessions", Summary: "List sessions", Tags: []string{"Sessions"}, Responses: []openapi.Resp{{Status: 200, Description: "Sessions.", Body: SessionListResponse{}}}})
+	r.Handle("GET", "/api/v1/sessions", s.handleListSessions, openapi.Op{ID: "listSessions", Summary: "List sessions", Description: "Sessions oldest first, with cursor pagination and filters. Follow nextCursor until hasMore is false.", Tags: []string{"Sessions"}, Params: []openapi.Param{{Name: "limit", Type: "integer", Description: "Page size (default 100, at most 1000)."}, {Name: "cursor", Description: "Cursor from the previous page."}, {Name: "q", Description: "Free text matched against id, name and metadata."}, {Name: "name", Description: "Substring of the session name."}, {Name: "metadata.<key>", Description: "Exact match on a metadata entry, e.g. metadata.tenant=acme."}, {Name: "createdAfter", Description: "Only sessions created after this RFC 3339 time."}, {Name: "createdBefore", Description: "Only sessions created before this RFC 3339 time."}}, Responses: []openapi.Resp{{Status: 200, Description: "Sessions.", Body: SessionListResponse{}}}})
 	r.Handle("GET", sessPath, s.handleGetSession, openapi.Op{ID: "getSession", Summary: "Get a session", Description: "Also refreshes the idle timer.", Tags: []string{"Sessions"}, Responses: []openapi.Resp{{Status: 200, Description: "Session.", Body: browser.SessionInfo{}}}})
 	r.Handle("PATCH", sessPath, s.handleUpdateSession, openapi.Op{ID: "updateSession", Summary: "Update a session", Description: "Change the label, idle TTL or metadata.", Tags: []string{"Sessions"}, Request: SessionUpdateRequest{}, Responses: []openapi.Resp{{Status: 200, Description: "Updated session.", Body: browser.SessionInfo{}}}})
 	r.Handle("DELETE", sessPath, s.handleDeleteSession, openapi.Op{ID: "deleteSession", Summary: "Close a session", Description: "Closes every page and disposes the browser context, cookies and storage.", Tags: []string{"Sessions"}, Responses: []openapi.Resp{{Status: 200, Description: "Closed.", Body: DeleteResult{}}}})
@@ -151,12 +154,88 @@ func (s *Server) handleCreateSession(c *Ctx) error {
 }
 
 func (s *Server) handleListSessions(c *Ctx) error {
-	sessions := s.engine.Sessions.List(false)
-	infos := make([]browser.SessionInfo, 0, len(sessions))
-	for _, sess := range sessions {
-		infos = append(infos, sess.Info())
+	limit, err := pageLimit(c, defaultPageLimit)
+	if err != nil {
+		return err
 	}
-	return c.OK(SessionListResponse{Sessions: infos, Count: len(infos), Max: s.cfg.Sessions.Max})
+	afterTime, afterID, hasCursor, err := timeCursor(c)
+	if err != nil {
+		return err
+	}
+	createdAfter, hasAfter, err := queryTime(c, "createdAfter")
+	if err != nil {
+		return err
+	}
+	createdBefore, hasBefore, err := queryTime(c, "createdBefore")
+	if err != nil {
+		return err
+	}
+	q := c.Query("q")
+	name := c.Query("name")
+	metaFilters := map[string]string{}
+	for key, vals := range c.R.URL.Query() {
+		if strings.HasPrefix(key, "metadata.") && len(vals) > 0 {
+			metaFilters[strings.TrimPrefix(key, "metadata.")] = vals[0]
+		}
+	}
+	var matched []browser.SessionInfo
+	for _, sess := range s.engine.Sessions.List(false) {
+		info := sess.Info()
+		if name != "" && !containsFold(name, info.Name) {
+			continue
+		}
+		if q != "" {
+			hay := []string{info.ID, info.Name}
+			for k, v := range info.Metadata {
+				hay = append(hay, k, v)
+			}
+			if !containsFold(q, hay...) {
+				continue
+			}
+		}
+		if hasAfter && !info.CreatedAt.After(createdAfter) {
+			continue
+		}
+		if hasBefore && !info.CreatedAt.Before(createdBefore) {
+			continue
+		}
+		skip := false
+		for k, v := range metaFilters {
+			if info.Metadata[k] != v {
+				skip = true
+				break
+			}
+		}
+		if skip {
+			continue
+		}
+		matched = append(matched, info)
+	}
+	total := len(matched)
+	start := 0
+	if hasCursor {
+		for i, info := range matched {
+			if info.CreatedAt.After(afterTime) || (info.CreatedAt.Equal(afterTime) && info.ID > afterID) {
+				start = i
+				break
+			}
+			start = i + 1
+		}
+	}
+	page := matched[start:]
+	resp := SessionListResponse{Max: s.cfg.Sessions.Max, Total: total}
+	if len(page) > limit {
+		page = page[:limit]
+		last := page[len(page)-1]
+		resp.NextCursor = makeTimeCursor(last.CreatedAt, last.ID)
+		resp.HasMore = true
+	}
+	if page == nil {
+		page = []browser.SessionInfo{}
+	}
+	resp.Sessions = page
+	resp.Count = len(page)
+	return c.OK(resp)
 }
 
 func (s *Server) handleGetSession(c *Ctx) error {

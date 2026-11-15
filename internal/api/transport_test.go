@@ -178,3 +178,96 @@ func TestAPIIdempotency(t *testing.T) {
 		t.Fatalf("no key: %d", resp.StatusCode)
 	}
 }
+
+func TestAPIPagination(t *testing.T) {
+	h := startAPI(t)
+	// Sessions: create five, page by two.
+	var ids []string
+	for i := 0; i < 5; i++ {
+		created := h.json("POST", "/api/v1/sessions", map[string]any{"name": "page-" + string(rune('a'+i)), "metadata": map[string]string{"tenant": map[bool]string{true: "acme", false: "other"}[i%2 == 0]}}, 201)
+		ids = append(ids, created["session"].(map[string]any)["id"].(string))
+	}
+	var seen []string
+	cursor := ""
+	for pages := 0; pages < 10; pages++ {
+		path := "/api/v1/sessions?limit=2"
+		if cursor != "" {
+			path += "&cursor=" + cursor
+		}
+		resp := h.json("GET", path, nil, 200)
+		for _, s := range resp["sessions"].([]any) {
+			seen = append(seen, s.(map[string]any)["id"].(string))
+		}
+		if resp["total"] != float64(5) {
+			t.Fatalf("total %v", resp["total"])
+		}
+		if resp["hasMore"] != true {
+			break
+		}
+		cursor = resp["nextCursor"].(string)
+		if cursor == "" {
+			t.Fatal("hasMore without cursor")
+		}
+	}
+	if strings.Join(seen, ",") != strings.Join(ids, ",") {
+		t.Fatalf("paged ids %v want %v", seen, ids)
+	}
+	// Filters.
+	if resp := h.json("GET", "/api/v1/sessions?metadata.tenant=acme", nil, 200); resp["count"] != float64(3) {
+		t.Fatalf("metadata filter: %v", resp["count"])
+	}
+	if resp := h.json("GET", "/api/v1/sessions?q=page-c", nil, 200); resp["count"] != float64(1) {
+		t.Fatalf("q filter: %v", resp["count"])
+	}
+	if resp := h.json("GET", "/api/v1/sessions?createdBefore=2000-01-01T00:00:00Z", nil, 200); resp["count"] != float64(0) {
+		t.Fatalf("createdBefore: %v", resp["count"])
+	}
+	r, data := h.do("GET", "/api/v1/sessions?cursor=!!!", nil)
+	if r.StatusCode != 400 {
+		t.Fatalf("bad cursor: %d %s", r.StatusCode, data)
+	}
+	// Console and network cursors on a page.
+	created := h.json("POST", "/api/v1/sessions", map[string]any{"url": h.site + "/", "openPage": true}, 201)
+	sid := created["session"].(map[string]any)["id"].(string)
+	pid := created["page"].(map[string]any)["id"].(string)
+	P := "/api/v1/sessions/" + sid + "/pages/" + pid
+	h.json("POST", P+"/evaluate", map[string]any{"expression": "for (let i = 0; i < 7; i++) console.log('msg ' + i); console.warn('careful'); true"}, 200)
+	first := h.json("GET", P+"/console?after=0&limit=3", nil, 200)
+	if first["count"] != float64(3) || first["hasMore"] != true {
+		t.Fatalf("console page 1: %v", first)
+	}
+	second := h.json("GET", P+"/console?limit=3&cursor="+first["nextCursor"].(string), nil, 200)
+	if second["count"] != float64(3) {
+		t.Fatalf("console page 2: %v", second)
+	}
+	firstSeq := first["entries"].([]any)[2].(map[string]any)["seq"].(float64)
+	secondSeq := second["entries"].([]any)[0].(map[string]any)["seq"].(float64)
+	if secondSeq <= firstSeq {
+		t.Fatalf("cursor did not advance: %v -> %v", firstSeq, secondSeq)
+	}
+	if warn := h.json("GET", P+"/console?type=warning&q=care", nil, 200); warn["count"] != float64(1) {
+		t.Fatalf("console filters: %v", warn)
+	}
+	net := h.json("GET", P+"/network/requests?after=0&limit=1", nil, 200)
+	if net["count"] != float64(1) || net["hasMore"] != true || net["nextCursor"] == nil {
+		t.Fatalf("network page: %v", net)
+	}
+	if docs := h.json("GET", P+"/network/requests?type=Document,XHR&q=/", nil, 200); docs["count"].(float64) < 1 {
+		t.Fatalf("network filters: %v", docs)
+	}
+	// Jobs newest first with cursor.
+	for i := 0; i < 3; i++ {
+		h.json("POST", "/api/v1/jobs", map[string]any{"type": "metadata", "request": map[string]any{"url": h.site + "/"}, "metadata": map[string]string{"n": string(rune('0' + i))}}, 202)
+	}
+	jobsPage := h.json("GET", "/api/v1/jobs?limit=2", nil, 200)
+	if jobsPage["count"] != float64(2) || jobsPage["hasMore"] != true || jobsPage["total"] != float64(3) {
+		t.Fatalf("jobs page 1: %v", jobsPage)
+	}
+	rest := h.json("GET", "/api/v1/jobs?limit=2&cursor="+jobsPage["nextCursor"].(string), nil, 200)
+	if rest["count"] != float64(1) || rest["hasMore"] != false {
+		t.Fatalf("jobs page 2: %v", rest)
+	}
+	if byMeta := h.json("GET", "/api/v1/jobs?q=metadata", nil, 200); byMeta["total"] != float64(3) {
+		t.Fatalf("jobs q: %v", byMeta["total"])
+	}
+}
