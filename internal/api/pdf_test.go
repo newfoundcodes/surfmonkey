@@ -1,0 +1,111 @@
+package api
+
+import (
+	"bytes"
+	"context"
+	"encoding/base64"
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/newfoundcodes/surfmonkey/internal/pdfx"
+)
+
+func TestAPIPDFFeatures(t *testing.T) {
+	h := startAPI(t)
+	// Metadata, page breaks and info on a one-shot print.
+	resp, data := h.do("POST", "/api/v1/pdf", map[string]any{
+		"html":             `<h1>One</h1><p>first</p><h1>Two</h1><p>second</p><h1>Three</h1><table><tr><td>x</td></tr></table>`,
+		"format":           "A4",
+		"pageBreakBefore":  []string{"h1"},
+		"avoidBreakInside": []string{"table"},
+		"metadata":         map[string]any{"title": "Chapters", "author": "Nathanne", "keywords": []string{"k1", "k2"}, "custom": map[string]string{"Dept": "R&D"}},
+		"info":             true,
+	})
+	if resp.StatusCode != 200 || !bytes.HasPrefix(data, []byte("%PDF")) {
+		t.Fatalf("pdf %d %s", resp.StatusCode, data[:min(len(data), 200)])
+	}
+	if resp.Header.Get("X-Surfmonkey-Pages") != "3" {
+		t.Fatalf("pages header %q", resp.Header.Get("X-Surfmonkey-Pages"))
+	}
+	info, err := pdfx.Describe(context.Background(), data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Pages != 3 || info.Title != "Chapters" || info.Author != "Nathanne" || len(info.Keywords) != 2 || info.Properties["Dept"] != "R&D" || info.Producer != "Surfmonkey" {
+		t.Fatalf("metadata: %+v", info)
+	}
+	// JSON envelope carries info.
+	env := h.json("POST", "/api/v1/pdf", map[string]any{"html": "<p>hi</p>", "encoding": "json", "info": true, "metadata": map[string]any{"subject": "s"}}, 200)
+	if env["pages"] != float64(1) || env["info"].(map[string]any)["subject"] != "s" {
+		t.Fatalf("envelope: %v", env)
+	}
+	// Title defaults to the document title when metadata is requested.
+	resp, data = h.do("POST", "/api/v1/pdf", map[string]any{"url": h.site + "/", "metadata": map[string]any{"author": "a"}})
+	if resp.StatusCode != 200 {
+		t.Fatalf("pdf url %d %s", resp.StatusCode, data)
+	}
+	if info, _ := pdfx.Describe(context.Background(), data); info == nil || info.Title != "API Test" {
+		t.Fatalf("default title: %+v", info)
+	}
+	// Header template from a URL.
+	resp, data = h.do("POST", "/api/v1/pdf", map[string]any{"html": "<p>body</p>", "headerTemplateUrl": h.site + "/other", "margin": "25mm"})
+	if resp.StatusCode != 200 || !bytes.HasPrefix(data, []byte("%PDF")) {
+		t.Fatalf("header url %d %s", resp.StatusCode, data)
+	}
+	// Merge: two rendered documents plus one uploaded PDF.
+	resp, merged := h.do("POST", "/api/v1/pdf/merge", map[string]any{
+		"documents": []map[string]any{
+			{"html": "<h1>A</h1>", "format": "A5"},
+			{"url": h.site + "/other", "format": "A4", "landscape": true},
+			{"pdfBase64": base64.StdEncoding.EncodeToString(data)},
+		},
+		"metadata": map[string]any{"title": "Merged doc", "author": "Nathanne"},
+	})
+	if resp.StatusCode != 200 || !bytes.HasPrefix(merged, []byte("%PDF")) {
+		t.Fatalf("merge %d %s", resp.StatusCode, merged[:min(len(merged), 300)])
+	}
+	minfo, err := pdfx.Describe(context.Background(), merged)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if minfo.Pages != 3 || minfo.Title != "Merged doc" || len(minfo.PageSizes) < 2 {
+		t.Fatalf("merged info: %+v", minfo)
+	}
+	// Info endpoint with JSON and raw bodies.
+	got := h.json("POST", "/api/v1/pdf/info", map[string]any{"pdfBase64": base64.StdEncoding.EncodeToString(merged)}, 200)
+	if got["pages"] != float64(3) || got["title"] != "Merged doc" {
+		t.Fatalf("info endpoint: %v", got)
+	}
+	req, _ := newRawRequest(h, "/api/v1/pdf/info", "application/pdf", merged)
+	raw, err := h.client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer raw.Body.Close()
+	if raw.StatusCode != 200 {
+		t.Fatalf("raw info %d", raw.StatusCode)
+	}
+	// Errors.
+	resp, data = h.do("POST", "/api/v1/pdf/info", map[string]any{"pdfBase64": base64.StdEncoding.EncodeToString([]byte("nope"))})
+	if resp.StatusCode != 400 || !strings.Contains(string(data), "not a PDF") {
+		t.Fatalf("junk info %d %s", resp.StatusCode, data)
+	}
+	resp, data = h.do("POST", "/api/v1/pdf/merge", map[string]any{"documents": []map[string]any{}})
+	if resp.StatusCode != 400 {
+		t.Fatalf("empty merge %d %s", resp.StatusCode, data)
+	}
+	resp, data = h.do("POST", "/api/v1/pdf", map[string]any{"html": "<p>x</p>", "pageBreakBefore": []string{"h1 { color: red }"}})
+	if resp.StatusCode != 400 {
+		t.Fatalf("bad selector %d %s", resp.StatusCode, data)
+	}
+}
+
+func newRawRequest(h *apiHarness, path, contentType string, body []byte) (*http.Request, error) {
+	req, err := http.NewRequest(http.MethodPost, h.base+path, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", contentType)
+	return req, nil
+}

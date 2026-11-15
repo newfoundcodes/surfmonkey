@@ -3,6 +3,8 @@ package browser
 import (
 	"encoding/json"
 	"time"
+
+	"github.com/newfoundcodes/surfmonkey/internal/pdfx"
 )
 
 // Millis is a duration expressed in milliseconds in JSON.
@@ -293,27 +295,34 @@ type ScreenshotOptions struct {
 
 // PDFOptions configure PDF generation.
 type PDFOptions struct {
-	Landscape           bool    `json:"landscape,omitempty" doc:"Landscape orientation."`
-	DisplayHeaderFooter bool    `json:"displayHeaderFooter,omitempty" doc:"Print header and footer templates."`
-	HeaderTemplate      string  `json:"headerTemplate,omitempty" doc:"HTML template for the header. Supports date, title, url, pageNumber and totalPages classes."`
-	FooterTemplate      string  `json:"footerTemplate,omitempty" doc:"HTML template for the footer."`
-	PrintBackground     *bool   `json:"printBackground,omitempty" doc:"Print background graphics (default true)."`
-	Scale               float64 `json:"scale,omitempty" doc:"Scale of the webpage rendering (0.1 - 2)." example:"1"`
-	Format              string  `json:"format,omitempty" doc:"Paper format." enum:"Letter,Legal,Tabloid,Ledger,A0,A1,A2,A3,A4,A5,A6" example:"A4"`
-	Width               string  `json:"width,omitempty" doc:"Paper width with unit (in, cm, mm, px). Overrides format." example:"8.5in"`
-	Height              string  `json:"height,omitempty" doc:"Paper height with unit." example:"11in"`
-	MarginTop           string  `json:"marginTop,omitempty" doc:"Top margin with unit." example:"1cm"`
-	MarginBottom        string  `json:"marginBottom,omitempty" doc:"Bottom margin with unit."`
-	MarginLeft          string  `json:"marginLeft,omitempty" doc:"Left margin with unit."`
-	MarginRight         string  `json:"marginRight,omitempty" doc:"Right margin with unit."`
-	Margin              string  `json:"margin,omitempty" doc:"Shorthand applied to all four margins." example:"10mm"`
-	PageRanges          string  `json:"pageRanges,omitempty" doc:"Pages to print, e.g. 1-5, 8, 11-13."`
-	PreferCSSPageSize   bool    `json:"preferCssPageSize,omitempty" doc:"Use the CSS @page size instead of the paper format."`
-	Tagged              bool    `json:"tagged,omitempty" doc:"Generate a tagged (accessible) PDF."`
-	Outline             bool    `json:"outline,omitempty" doc:"Generate a document outline from headings."`
-	EmulateMedia        string  `json:"emulateMedia,omitempty" doc:"CSS media type used when rendering." enum:"screen,print" example:"print"`
-	DelayMs             int     `json:"delayMs,omitempty" doc:"Pause right before printing."`
-	Encoding            string  `json:"encoding,omitempty" doc:"How the PDF is returned." enum:"binary,base64,json"`
+	Landscape           bool           `json:"landscape,omitempty" doc:"Landscape orientation."`
+	DisplayHeaderFooter bool           `json:"displayHeaderFooter,omitempty" doc:"Print header and footer templates."`
+	HeaderTemplate      string         `json:"headerTemplate,omitempty" doc:"HTML template for the header. Supports date, title, url, pageNumber and totalPages classes."`
+	FooterTemplate      string         `json:"footerTemplate,omitempty" doc:"HTML template for the footer."`
+	PrintBackground     *bool          `json:"printBackground,omitempty" doc:"Print background graphics (default true)."`
+	Scale               float64        `json:"scale,omitempty" doc:"Scale of the webpage rendering (0.1 - 2)." example:"1"`
+	Format              string         `json:"format,omitempty" doc:"Paper format." enum:"Letter,Legal,Tabloid,Ledger,A0,A1,A2,A3,A4,A5,A6" example:"A4"`
+	Width               string         `json:"width,omitempty" doc:"Paper width with unit (in, cm, mm, px). Overrides format." example:"8.5in"`
+	Height              string         `json:"height,omitempty" doc:"Paper height with unit." example:"11in"`
+	MarginTop           string         `json:"marginTop,omitempty" doc:"Top margin with unit." example:"1cm"`
+	MarginBottom        string         `json:"marginBottom,omitempty" doc:"Bottom margin with unit."`
+	MarginLeft          string         `json:"marginLeft,omitempty" doc:"Left margin with unit."`
+	MarginRight         string         `json:"marginRight,omitempty" doc:"Right margin with unit."`
+	Margin              string         `json:"margin,omitempty" doc:"Shorthand applied to all four margins." example:"10mm"`
+	PageRanges          string         `json:"pageRanges,omitempty" doc:"Pages to print, e.g. 1-5, 8, 11-13."`
+	PreferCSSPageSize   bool           `json:"preferCssPageSize,omitempty" doc:"Use the CSS @page size instead of the paper format."`
+	Tagged              bool           `json:"tagged,omitempty" doc:"Generate a tagged (accessible) PDF."`
+	Outline             bool           `json:"outline,omitempty" doc:"Generate a document outline from headings."`
+	EmulateMedia        string         `json:"emulateMedia,omitempty" doc:"CSS media type used when rendering." enum:"screen,print" example:"print"`
+	DelayMs             int            `json:"delayMs,omitempty" doc:"Pause right before printing."`
+	Encoding            string         `json:"encoding,omitempty" doc:"How the PDF is returned." enum:"binary,base64,json"`
+	HeaderTemplateURL   string         `json:"headerTemplateUrl,omitempty" doc:"Fetch the header template HTML from this URL (subject to the URL policy) instead of headerTemplate." example:"https://assets.example.com/pdf/header.html"`
+	FooterTemplateURL   string         `json:"footerTemplateUrl,omitempty" doc:"Fetch the footer template HTML from this URL."`
+	PageBreakBefore     []string       `json:"pageBreakBefore,omitempty" doc:"Selectors of elements that must start on a new page (CSS break-before: page is injected before printing)." example:"[\"h1\",\".chapter\"]"`
+	PageBreakAfter      []string       `json:"pageBreakAfter,omitempty" doc:"Selectors of elements after which a page break is forced."`
+	AvoidBreakInside    []string       `json:"avoidBreakInside,omitempty" doc:"Selectors of elements that should not be split across pages." example:"[\"table\",\"figure\"]"`
+	Metadata            *pdfx.Metadata `json:"metadata,omitempty" doc:"Document information written into the PDF (title, author, subject, keywords, creator, producer, dates, custom entries). Title defaults to the page title."`
+	Info                bool           `json:"info,omitempty" doc:"Return the page count and document information with JSON responses (and X-Surfmonkey-Pages for binary ones)."`
 }
 
 // WaitOptions describe a wait condition.

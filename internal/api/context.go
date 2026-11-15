@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/newfoundcodes/surfmonkey/internal/browser"
+	"github.com/newfoundcodes/surfmonkey/internal/pdfx"
 )
 
 // Ctx carries request scoped state into handlers.
@@ -198,12 +199,14 @@ type CaptureEnvelope struct {
 	DurationMs  int64                   `json:"durationMs" doc:"Capture time."`
 	URL         string                  `json:"url,omitempty" doc:"Page URL at capture time."`
 	Title       string                  `json:"title,omitempty" doc:"Page title at capture time."`
+	Pages       int                     `json:"pages,omitempty" doc:"Page count (PDFs printed with info=true)."`
+	Info        *pdfx.Info              `json:"info,omitempty" doc:"PDF document information (info=true)."`
 	Navigation  *browser.NavigateResult `json:"navigation,omitempty" doc:"Navigation details for one-shot requests."`
 }
 
 // envelope converts a capture into its JSON form.
 func envelope(cap *browser.Capture, nav *browser.NavigateResult) *CaptureEnvelope {
-	return &CaptureEnvelope{Data: base64.StdEncoding.EncodeToString(cap.Data), ContentType: cap.ContentType, Extension: cap.Extension, Width: cap.Width, Height: cap.Height, Size: cap.Size, DurationMs: cap.DurationMs, URL: cap.URL, Title: cap.Title, Navigation: nav}
+	return &CaptureEnvelope{Data: base64.StdEncoding.EncodeToString(cap.Data), ContentType: cap.ContentType, Extension: cap.Extension, Width: cap.Width, Height: cap.Height, Size: cap.Size, DurationMs: cap.DurationMs, URL: cap.URL, Title: cap.Title, Pages: cap.Pages, Info: cap.Info, Navigation: nav}
 }
 
 // Capture writes binary output honouring the requested encoding and the
@@ -230,6 +233,9 @@ func (c *Ctx) Capture(cap *browser.Capture, encoding string, nav *browser.Naviga
 	if cap.Width > 0 {
 		h.Set("X-Surfmonkey-Width", strconv.Itoa(cap.Width))
 		h.Set("X-Surfmonkey-Height", strconv.Itoa(cap.Height))
+	}
+	if cap.Pages > 0 {
+		h.Set("X-Surfmonkey-Pages", strconv.Itoa(cap.Pages))
 	}
 	switch enc {
 	case "json":

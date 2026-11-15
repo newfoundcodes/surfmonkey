@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"image/color"
+	"io"
 	"net/http"
 	"strings"
 	"sync"
@@ -14,6 +16,7 @@ import (
 	"github.com/newfoundcodes/surfmonkey/internal/browser"
 	"github.com/newfoundcodes/surfmonkey/internal/imagediff"
 	"github.com/newfoundcodes/surfmonkey/internal/openapi"
+	"github.com/newfoundcodes/surfmonkey/internal/pdfx"
 )
 
 // ScreenshotRequest captures an image of a URL or HTML.
@@ -342,6 +345,11 @@ func (s *Server) registerOneShotRoutes(r *Router) {
 	pdfGet.CodeSamples = curl(`curl 'http://localhost:9876/api/v1/pdf?url=https://example.com&format=Letter' -o example.pdf`)
 	r.Handle("GET", "/api/v1/pdf", s.handlePDF, pdfGet)
 
+	r.Handle("POST", "/api/v1/pdf/merge", s.handlePDFMerge, openapi.Op{ID: "pdfMerge", Summary: "Print several documents into one PDF", Description: "Renders each entry of `documents` (a URL or HTML with its own print options, or an existing PDF given as base64) and concatenates the results in order. `metadata` is written into the merged document.", Tags: []string{"Capture"}, Request: PDFMergeRequest{}, Heavy: true,
+		RequestExample: map[string]any{"documents": []map[string]any{{"url": "https://example.com", "format": "A4"}, {"html": "<h1>Appendix</h1>", "format": "A4", "landscape": true}}, "metadata": map[string]any{"title": "Report with appendix", "author": "Jane"}},
+		Responses:      []openapi.Resp{{Status: 200, Description: "The merged PDF.", Binary: true, BinaryTypes: []string{"application/pdf"}, Body: CaptureEnvelope{}}},
+		CodeSamples:    curl(`curl -X POST http://localhost:9876/api/v1/pdf/merge -H 'Content-Type: application/json' -d '{"documents":[{"url":"https://example.com"},{"url":"https://example.org"}]}' -o merged.pdf`)})
+	r.Handle("POST", "/api/v1/pdf/info", s.handlePDFInfo, openapi.Op{ID: "pdfInfo", Summary: "Describe a PDF", Description: "Returns the page count, page sizes, version and document information of a PDF posted as base64 JSON or as a raw application/pdf body.", Tags: []string{"Capture"}, Request: PDFInfoRequest{}, Responses: []openapi.Resp{{Status: 200, Description: "Document information.", Body: pdfx.Info{}}}})
 	r.Handle("POST", "/api/v1/mhtml", s.handleMHTML, openapi.Op{ID: "mhtml", Summary: "Archive a URL as MHTML", Description: "Captures the fully rendered page including sub-resources as a single MHTML file.", Tags: []string{"Capture"}, Request: RenderRequest{}, Heavy: true, Responses: []openapi.Resp{{Status: 200, Description: "The archive.", Binary: true, BinaryTypes: []string{"multipart/related"}, Body: CaptureEnvelope{}}}})
 	r.Handle("POST", "/api/v1/record", s.handleRecord, openapi.Op{ID: "record", Summary: "Record a video of a page", Description: "Loads the page and records the viewport for durationMs milliseconds (WebM). Requires a Chromium build with screen recording support.", Tags: []string{"Capture"}, Request: RecordRequest{}, Heavy: true, Responses: []openapi.Resp{{Status: 200, Description: "The video.", Binary: true, BinaryTypes: []string{"video/webm"}, Body: CaptureEnvelope{}}, {Status: 501, Description: "Recording unsupported by the browser.", Body: Problem{}}}})
 
@@ -408,6 +416,128 @@ func (s *Server) handlePDF(c *Ctx) error {
 		s.mOps.Inc("pdf")
 		return c.Capture(cap, req.Encoding, rc.navigation, filenameFor("document", rc))
 	})
+}
+
+// PDFMergeDocument is one input of a merge: a page to print or a PDF.
+type PDFMergeDocument struct {
+	RenderRequest
+	browser.PDFOptions
+	PDFBase64 string `json:"pdfBase64,omitempty" doc:"An existing PDF to include as is (base64) instead of printing a page."`
+}
+
+// PDFMergeRequest prints several documents into one PDF.
+type PDFMergeRequest struct {
+	Documents []PDFMergeDocument `json:"documents" doc:"Documents in output order (at most limits.maxActionsPerRequest)."`
+	Metadata  *pdfx.Metadata     `json:"metadata,omitempty" doc:"Document information written into the merged PDF."`
+	Encoding  string             `json:"encoding,omitempty" doc:"How the PDF is returned." enum:"binary,base64,json"`
+	Info      bool               `json:"info,omitempty" doc:"Include the page count and document information in JSON responses."`
+}
+
+// PDFInfoRequest carries a PDF to describe.
+type PDFInfoRequest struct {
+	PDFBase64 string `json:"pdfBase64" doc:"The PDF, base64 encoded."`
+}
+
+func (s *Server) handlePDFMerge(c *Ctx) error {
+	var req PDFMergeRequest
+	if err := c.Bind(&req, false); err != nil {
+		return err
+	}
+	if len(req.Documents) == 0 {
+		return BadRequest("documents are required")
+	}
+	if max := s.cfg.Limits.MaxActionsPerRequest; max > 0 && len(req.Documents) > max {
+		return BadRequest("at most %d documents can be merged", max)
+	}
+	start := time.Now()
+	docs := make([][]byte, 0, len(req.Documents))
+	var lastNav *browser.NavigateResult
+	for i := range req.Documents {
+		d := &req.Documents[i]
+		if d.PDFBase64 != "" {
+			data, err := base64.StdEncoding.DecodeString(d.PDFBase64)
+			if err != nil {
+				return BadRequest("documents[%d].pdfBase64 is not valid base64", i)
+			}
+			if int64(len(data)) > s.cfg.Server.MaxBodyBytes {
+				return BadRequest("documents[%d] exceeds the body limit", i)
+			}
+			docs = append(docs, data)
+			continue
+		}
+		d.PDFOptions.Encoding = ""
+		var captured []byte
+		err := s.withPage(c, &d.RenderRequest, func(rc *renderContext) error {
+			cap, err := rc.page.PDF(rc.ctx, d.PDFOptions)
+			if err != nil {
+				return err
+			}
+			captured = cap.Data
+			lastNav = rc.navigation
+			return nil
+		})
+		if err != nil {
+			var apiErr *APIError
+			if errors.As(err, &apiErr) {
+				apiErr.Message = fmt.Sprintf("documents[%d]: %s", i, apiErr.Message)
+				return apiErr
+			}
+			return err
+		}
+		docs = append(docs, captured)
+	}
+	merged, err := pdfx.Merge(c.R.Context(), docs)
+	if err != nil {
+		return BadRequest("merge: %v", err)
+	}
+	if req.Metadata != nil && !req.Metadata.IsZero() {
+		meta := *req.Metadata
+		if meta.Producer == "" {
+			meta.Producer = "Surfmonkey"
+		}
+		if merged, err = pdfx.SetMetadata(merged, meta); err != nil {
+			return Errorf(http.StatusInternalServerError, "internal_error", "write metadata: %v", err)
+		}
+	}
+	cap := &browser.Capture{Data: merged, ContentType: "application/pdf", Extension: "pdf", Size: len(merged), DurationMs: time.Since(start).Milliseconds()}
+	if req.Info {
+		if info, err := pdfx.Describe(c.R.Context(), merged); err == nil {
+			cap.Info, cap.Pages = info, info.Pages
+		}
+	}
+	s.mOps.Inc("pdf.merge")
+	return c.Capture(cap, req.Encoding, lastNav, "merged")
+}
+
+func (s *Server) handlePDFInfo(c *Ctx) error {
+	var data []byte
+	if ct := c.R.Header.Get("Content-Type"); strings.HasPrefix(ct, "application/pdf") {
+		body, err := io.ReadAll(io.LimitReader(c.R.Body, s.cfg.Server.MaxBodyBytes+1))
+		if err != nil {
+			return BadRequest("read body: %v", err)
+		}
+		if int64(len(body)) > s.cfg.Server.MaxBodyBytes {
+			return BadRequest("body exceeds %d bytes", s.cfg.Server.MaxBodyBytes)
+		}
+		data = body
+	} else {
+		var req PDFInfoRequest
+		if err := c.Bind(&req, false); err != nil {
+			return err
+		}
+		if req.PDFBase64 == "" {
+			return BadRequest("pdfBase64 is required (or post the PDF with Content-Type: application/pdf)")
+		}
+		var err error
+		if data, err = base64.StdEncoding.DecodeString(req.PDFBase64); err != nil {
+			return BadRequest("pdfBase64 is not valid base64")
+		}
+	}
+	info, err := pdfx.Describe(c.R.Context(), data)
+	if err != nil {
+		return BadRequest("%v", err)
+	}
+	return c.OK(info)
 }
 
 func (s *Server) handleMHTML(c *Ctx) error {

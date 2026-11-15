@@ -2,7 +2,10 @@ package browser
 
 import (
 	"context"
+	"io"
 	"math"
+	"net/http"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -14,19 +17,23 @@ import (
 	cdpio "github.com/chromedp/cdproto/io"
 	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/chromedp"
+
+	"github.com/newfoundcodes/surfmonkey/internal/pdfx"
 )
 
 // Capture is binary output with metadata.
 type Capture struct {
-	Data        []byte `json:"-"`
-	ContentType string `json:"contentType" doc:"MIME type of the data."`
-	Extension   string `json:"extension" doc:"Suggested file extension."`
-	Width       int    `json:"width,omitempty" doc:"Image width in pixels."`
-	Height      int    `json:"height,omitempty" doc:"Image height in pixels."`
-	Size        int    `json:"size" doc:"Size in bytes."`
-	DurationMs  int64  `json:"durationMs" doc:"Capture time."`
-	URL         string `json:"url,omitempty" doc:"Page URL at capture time."`
-	Title       string `json:"title,omitempty" doc:"Page title at capture time."`
+	Data        []byte     `json:"-"`
+	ContentType string     `json:"contentType" doc:"MIME type of the data."`
+	Extension   string     `json:"extension" doc:"Suggested file extension."`
+	Width       int        `json:"width,omitempty" doc:"Image width in pixels."`
+	Height      int        `json:"height,omitempty" doc:"Image height in pixels."`
+	Size        int        `json:"size" doc:"Size in bytes."`
+	DurationMs  int64      `json:"durationMs" doc:"Capture time."`
+	URL         string     `json:"url,omitempty" doc:"Page URL at capture time."`
+	Title       string     `json:"title,omitempty" doc:"Page title at capture time."`
+	Pages       int        `json:"pages,omitempty" doc:"Page count (PDF captures with info requested)."`
+	Info        *pdfx.Info `json:"info,omitempty" doc:"Document information (PDF captures with info requested)."`
 }
 
 // normaliseScreenshotOptions validates and fills defaults.
@@ -391,6 +398,35 @@ func (p *Page) PDF(ctx context.Context, o PDFOptions) (*Capture, error) {
 	default:
 		return nil, NewError(CodeInvalidArgument, "encoding must be binary, base64 or json")
 	}
+	for _, sel := range append(append(append([]string{}, o.PageBreakBefore...), o.PageBreakAfter...), o.AvoidBreakInside...) {
+		if strings.ContainsAny(sel, "{}") {
+			return nil, NewError(CodeInvalidArgument, "page break selectors must be plain CSS selectors")
+		}
+	}
+	if o.HeaderTemplateURL != "" {
+		tpl, err := p.fetchTemplate(ctx, o.HeaderTemplateURL)
+		if err != nil {
+			return nil, err
+		}
+		params.HeaderTemplate = tpl
+		params.DisplayHeaderFooter = ptr(true)
+	}
+	if o.FooterTemplateURL != "" {
+		tpl, err := p.fetchTemplate(ctx, o.FooterTemplateURL)
+		if err != nil {
+			return nil, err
+		}
+		params.FooterTemplate = tpl
+		params.DisplayHeaderFooter = ptr(true)
+	}
+	if *params.DisplayHeaderFooter {
+		if params.HeaderTemplate == "" {
+			params.HeaderTemplate = "<span></span>"
+		}
+		if params.FooterTemplate == "" {
+			params.FooterTemplate = "<span></span>"
+		}
+	}
 	var out *Capture
 	err = p.Do(ctx, 0, func(ctx context.Context) error {
 		start := time.Now()
@@ -398,6 +434,14 @@ func (p *Page) PDF(ctx context.Context, o PDFOptions) (*Capture, error) {
 			if _, err := call(ctx, p, emulation.SetEmulatedMedia, emulation.SetEmulatedMediaParams{Media: o.EmulateMedia}); err != nil {
 				return WrapError(CodeInvalidArgument, err, "emulate media")
 			}
+		}
+		if css := pdfBreakCSS(o); css != "" {
+			if _, err := p.callJS(ctx, jsInjectStyle, map[string]any{"css": css, "id": "surfmonkey-pdf-breaks"}); err != nil {
+				return err
+			}
+			defer func() {
+				_, _ = p.callJS(ctx, jsHide, map[string]any{"selectors": []string{"#surfmonkey-pdf-breaks"}, "mode": "remove"})
+			}()
 		}
 		if o.DelayMs > 0 {
 			if err := sleepCtx(ctx, time.Duration(o.DelayMs)*time.Millisecond); err != nil {
@@ -415,13 +459,87 @@ func (p *Page) PDF(ctx context.Context, o PDFOptions) (*Capture, error) {
 				return err
 			}
 		}
+		url, title := p.urlAndTitle()
+		if o.Metadata != nil && !o.Metadata.IsZero() {
+			meta := *o.Metadata
+			if meta.Title == "" && title != "" {
+				meta.Title = title
+			}
+			if meta.Producer == "" {
+				meta.Producer = "Surfmonkey"
+			}
+			data, err = pdfx.SetMetadata(data, meta)
+			if err != nil {
+				return WrapError(CodeInternal, err, "write pdf metadata")
+			}
+		}
 		p.engine.Stats.PDFs.Add(1)
 		p.engine.Stats.BytesCaptured.Add(int64(len(data)))
-		out = &Capture{Data: data, ContentType: "application/pdf", Extension: "pdf", Size: len(data), DurationMs: time.Since(start).Milliseconds()}
-		out.URL, out.Title = p.urlAndTitle()
+		out = &Capture{Data: data, ContentType: "application/pdf", Extension: "pdf", Size: len(data), DurationMs: time.Since(start).Milliseconds(), URL: url, Title: title}
+		if o.Info {
+			if info, err := pdfx.Describe(ctx, data); err == nil {
+				out.Info = info
+				out.Pages = info.Pages
+			} else {
+				p.engine.log.Debug("pdf info unavailable", "error", err)
+			}
+		}
 		return nil
 	})
 	return out, err
+}
+
+// fetchTemplate downloads a header/footer template, honouring the URL policy
+// and a modest size limit.
+func (p *Page) fetchTemplate(ctx context.Context, rawURL string) (string, error) {
+	if err := p.engine.policy.Check(ctx, rawURL); err != nil {
+		return "", err
+	}
+	u, err := url.Parse(rawURL)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
+		return "", NewError(CodeInvalidArgument, "template url must be http(s)")
+	}
+	fctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(fctx, http.MethodGet, rawURL, nil)
+	if err != nil {
+		return "", NewError(CodeInvalidArgument, "template url: %v", err)
+	}
+	req.Header.Set("User-Agent", "Surfmonkey")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return "", WrapError(CodeNavigationFailed, err, "fetch template %s", rawURL)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 400 {
+		return "", NewError(CodeHTTPError, "template %s returned %d", rawURL, resp.StatusCode)
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20+1))
+	if err != nil {
+		return "", WrapError(CodeNavigationFailed, err, "read template %s", rawURL)
+	}
+	if len(body) > 1<<20 {
+		return "", NewError(CodeLimitExceeded, "template %s exceeds 1 MiB", rawURL)
+	}
+	return string(body), nil
+}
+
+// pdfBreakCSS builds the stylesheet enforcing requested page breaks.
+func pdfBreakCSS(o PDFOptions) string {
+	var b strings.Builder
+	rule := func(selectors []string, decl string) {
+		if len(selectors) == 0 {
+			return
+		}
+		b.WriteString(strings.Join(selectors, ", "))
+		b.WriteString(" { ")
+		b.WriteString(decl)
+		b.WriteString(" }\n")
+	}
+	rule(o.PageBreakBefore, "break-before: page !important; page-break-before: always !important;")
+	rule(o.PageBreakAfter, "break-after: page !important; page-break-after: always !important;")
+	rule(o.AvoidBreakInside, "break-inside: avoid !important; page-break-inside: avoid !important;")
+	return b.String()
 }
 
 // pdfParams converts options into protocol parameters.
@@ -490,12 +608,6 @@ func pdfParams(o PDFOptions) (page.PrintToPDFParams, error) {
 	if *params.DisplayHeaderFooter {
 		params.HeaderTemplate = o.HeaderTemplate
 		params.FooterTemplate = o.FooterTemplate
-		if params.HeaderTemplate == "" {
-			params.HeaderTemplate = "<span></span>"
-		}
-		if params.FooterTemplate == "" {
-			params.FooterTemplate = "<span></span>"
-		}
 	}
 	return params, nil
 }
