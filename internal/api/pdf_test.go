@@ -133,6 +133,21 @@ func TestAPITemplatesAndFonts(t *testing.T) {
 	if resp.StatusCode != 400 {
 		t.Fatalf("templateData without html %d %s", resp.StatusCode, data)
 	}
+	// setContent on a session page renders templates too.
+	created := h.json("POST", "/api/v1/sessions", map[string]any{"url": h.site + "/", "openPage": true}, 201)
+	sid := created["session"].(map[string]any)["id"].(string)
+	pid := created["page"].(map[string]any)["id"].(string)
+	P := "/api/v1/sessions/" + sid + "/pages/" + pid
+	h.json("PUT", P+"/content", map[string]any{"html": `<h1 id="h">{{.title | upper}}</h1>`, "templateData": map[string]any{"title": "hello"}}, 200)
+	env = h.json("GET", P+"/text?selector=%23h", nil, 200)
+	if env["content"] != "HELLO" {
+		t.Fatalf("templated setContent: %v", env)
+	}
+	resp, data = h.do("PUT", P+"/content", map[string]any{"html": `{{.missing}}`, "templateData": map[string]any{}, "templateStrict": true})
+	if resp.StatusCode != 400 {
+		t.Fatalf("strict setContent template %d %s", resp.StatusCode, data)
+	}
+	h.json("DELETE", "/api/v1/sessions/"+sid, nil, 200)
 	// Fonts: upload DejaVu Sans Bold under a custom family and check it is used.
 	fontData, err := os.ReadFile("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf")
 	if err != nil {

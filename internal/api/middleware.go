@@ -203,7 +203,11 @@ func (s *Server) routeHandler(h HandlerFunc, op openapi.Op) http.Handler {
 			if !op.Sunset.IsZero() {
 				h.Set("Sunset", op.Sunset.UTC().Format(http.TimeFormat))
 			}
-			link := `<` + s.PublicURL() + `/docs/api/versioning/>; rel="deprecation"; type="text/html"`
+			policy := strings.TrimRight(s.cfg.Docs.ExternalURL, "/")
+			if policy == "" {
+				policy = s.PublicURL()
+			}
+			link := `<` + policy + `/api/versioning/>; rel="deprecation"; type="text/html"`
 			if op.Replacement != "" {
 				link += `, <` + s.PublicURL() + `/openapi.json#/operations/` + op.Replacement + `>; rel="successor-version"`
 			}

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/newfoundcodes/surfmonkey/internal/browser"
+	"github.com/newfoundcodes/surfmonkey/internal/htmltemplate"
 	"github.com/newfoundcodes/surfmonkey/internal/openapi"
 )
 
@@ -54,7 +56,9 @@ type PageContentResponse struct {
 
 // SetContentRequest replaces the document.
 type SetContentRequest struct {
-	HTML string `json:"html" doc:"Document HTML."`
+	HTML           string          `json:"html" doc:"Document HTML."`
+	TemplateData   json.RawMessage `json:"templateData,omitempty" doc:"When set, html is a Go html/template rendered with this JSON as the data (dot), with the same helpers as the one-shot endpoints."`
+	TemplateStrict bool            `json:"templateStrict,omitempty" doc:"Fail the request when the template references a missing key."`
 }
 
 // FindTextRequest searches text on a page.
@@ -695,6 +699,13 @@ func (s *Server) handleSetContent(c *Ctx) error {
 	}
 	if l := s.cfg.Limits.MaxHTMLLength; l > 0 && len(o.HTML) > l {
 		return BadRequest("html exceeds %d bytes", l)
+	}
+	if len(o.TemplateData) > 0 && !bytes.Equal(bytes.TrimSpace(o.TemplateData), []byte("null")) {
+		rendered, err := htmltemplate.Render(o.HTML, o.TemplateData, htmltemplate.Options{Strict: o.TemplateStrict, MaxOutput: int(s.cfg.Server.MaxBodyBytes)})
+		if err != nil {
+			return BadRequest("%v", err)
+		}
+		o.HTML = rendered
 	}
 	return s.pageOp(c, 0, func(ctx context.Context, pg *browser.Page) (any, error) {
 		return OKResult{OK: true}, pg.SetDocumentContent(ctx, o.HTML)
