@@ -44,17 +44,19 @@ const slug = (s: string) => s.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0
 		flex-direction: column;
 		gap: 0.35rem;
 		height: 100%;
-		padding: 0.9rem 1rem;
+		padding: 1rem 1.125rem;
 		border: 1px solid var(--sm-border);
-		border-radius: var(--sm-radius);
-		background: var(--sm-bg-subtle);
+		border-radius: var(--sm-radius-8);
+		background: var(--sm-bg-level-1);
 		text-decoration: none;
 		color: inherit;
-		transition: border-color 0.15s ease, background 0.15s ease;
+		transition:
+			border-color 0.15s ease,
+			background 0.15s ease;
 	}
 	.sm-tag-card:hover {
 		border-color: var(--sm-border-strong);
-		background: var(--sm-bg-elevated);
+		background: var(--sm-bg-level-2);
 	}
 	.sm-tag-card-head {
 		display: flex;
@@ -63,21 +65,21 @@ const slug = (s: string) => s.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0
 		gap: 0.5rem;
 	}
 	.sm-tag-card-title {
-		font-size: var(--sl-text-sm);
-		font-weight: 580;
+		font-size: var(--sl-text-base);
+		font-weight: var(--sm-weight-medium);
+		letter-spacing: -0.012em;
 		color: var(--sm-text);
 	}
 	.sm-tag-card-count {
-		font-family: var(--sm-font-mono);
-		font-size: 0.6875rem;
+		font-size: var(--sl-text-xs);
+		font-weight: var(--sm-weight-medium);
 		color: var(--sm-text-faint);
-		border: 1px solid var(--sm-border);
-		border-radius: 999px;
-		padding: 0 0.4rem;
+		font-variant-numeric: tabular-nums;
 	}
 	.sm-tag-card-desc {
-		font-size: var(--sl-text-xs);
+		font-size: var(--sl-text-sm);
 		line-height: 1.5;
+		letter-spacing: -0.013em;
 		color: var(--sm-text-muted);
 	}
 </style>

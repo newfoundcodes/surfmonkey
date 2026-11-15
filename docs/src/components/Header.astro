@@ -1,0 +1,147 @@
+---
+/**
+ * Header laid out like linear.app/docs: the first column is exactly as wide as
+ * the sidebar and holds the logo, a divider, the section name and a round
+ * search button; the main column carries the primary navigation; the right
+ * cluster is two round icon buttons (GitHub, theme) and the white pill CTA.
+ * Every dimension (64px bar, 32px controls, 13px/510 labels, 8px gaps) is the
+ * one measured on linear.app.
+ */
+import Search from '@astrojs/starlight/components/Search.astro';
+import ThemeSelect from '@astrojs/starlight/components/ThemeSelect.astro';
+import SiteTitle from './SiteTitle.astro';
+
+const pathname = Astro.url.pathname.replace(/\/+$/, '') + '/';
+const nav = [
+	{ label: 'Documentation', href: '/getting-started/introduction/', match: /^\/(getting-started|guides|concepts|configuration|operations)\// },
+	{ label: 'API reference', href: '/api/overview/', match: /^\/(api|reference)\// },
+	{ label: 'Deployment', href: '/deployment/overview/', match: /^\/deployment\// },
+	{ label: 'Changelog', href: '/project/changelog/', match: /^\/project\// },
+];
+const { hasSidebar } = Astro.locals.starlightRoute;
+---
+
+<div class="sm-header" data-has-sidebar={hasSidebar ? '' : undefined}>
+	<div class="sm-header-start">
+		<SiteTitle />
+		<div class="sm-header-search print:hidden"><Search /></div>
+	</div>
+
+	<nav class="sm-header-nav sl-hidden md:sl-flex print:hidden" aria-label="Primary">
+		{nav.map((item) => (
+			<a href={item.href} aria-current={item.match.test(pathname) ? 'page' : undefined}>{item.label}</a>
+		))}
+	</nav>
+
+	<div class="sm-header-end sl-hidden md:sl-flex print:hidden">
+		<a
+			class="sm-icon-button"
+			href="https://github.com/newfoundcodes/surfmonkey"
+			target="_blank"
+			rel="noopener noreferrer"
+			aria-label="Surfmonkey on GitHub"
+			title="GitHub"
+		>
+			<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2 0 1.9 1.2 1.9 1.2 1 1.8 2.8 1.3 3.5 1 0-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.2.5-2.3 1.3-3.1-.2-.4-.6-1.6 0-3.2 0 0 1-.3 3.4 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.6 1.6.2 2.8 0 3.2.9.8 1.3 1.9 1.3 3.1 0 4.6-2.8 5.6-5.5 5.9.5.4.9 1 .9 2.2v3.3c0 .3.1.7.8.6A12 12 0 0 0 12 .3Z" /></svg>
+		</a>
+		<ThemeSelect />
+		<a class="sm-button-primary" href="/getting-started/quick-start/">Get started</a>
+	</div>
+</div>
+
+<style>
+	.sm-header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
+		height: 100%;
+	}
+
+	.sm-header-start {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		min-width: 0;
+		flex: 0 1 auto;
+	}
+
+	/* On pages with a sidebar the first column matches the sidebar exactly, so
+	 * the search button sits where linear.app/docs puts it: 17px from the
+	 * sidebar's right edge. */
+	@media (min-width: 50rem) {
+		.sm-header[data-has-sidebar] .sm-header-start {
+			flex: 0 0 calc(var(--sl-sidebar-width) - var(--sl-nav-pad-x) - 1.0625rem);
+			width: calc(var(--sl-sidebar-width) - var(--sl-nav-pad-x) - 1.0625rem);
+		}
+	}
+
+	.sm-header-search {
+		display: flex;
+		align-items: center;
+		flex: none;
+	}
+
+	.sm-header-nav {
+		align-items: center;
+		gap: 0;
+		flex: 1 1 auto;
+		min-width: 0;
+		margin-inline-start: 0.5rem;
+		overflow: hidden;
+	}
+
+	.sm-header-nav a {
+		display: inline-flex;
+		align-items: center;
+		height: 2rem;
+		padding: 0 0.75rem;
+		border-radius: var(--sm-radius-rounded);
+		font-size: var(--sl-text-sm);
+		font-weight: var(--sm-weight-regular);
+		line-height: 1.5;
+		color: var(--sm-text-muted);
+		text-decoration: none;
+		white-space: nowrap;
+		transition:
+			color 0.1s ease,
+			background-color 0.1s ease;
+	}
+
+	.sm-header-nav a:hover {
+		color: var(--sm-text);
+		background: var(--sm-bg-translucent);
+	}
+
+	.sm-header-nav a[aria-current='page'] {
+		color: var(--sm-text);
+	}
+
+	.sm-header-end {
+		align-items: center;
+		gap: 0.5rem;
+		flex: none;
+	}
+
+	.sm-icon-button {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 2rem;
+		height: 2rem;
+		border-radius: var(--sm-radius-rounded);
+		border: 1px solid var(--sm-border-faint);
+		background: var(--sm-bg);
+		color: var(--sm-text-muted);
+		text-decoration: none;
+		transition:
+			color 0.1s ease,
+			border-color 0.1s ease;
+	}
+
+	.sm-icon-button:hover {
+		color: var(--sm-text);
+		border-color: var(--sm-border-strong);
+	}
+</style>

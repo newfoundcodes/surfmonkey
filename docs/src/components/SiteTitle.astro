@@ -1,57 +1,65 @@
 ---
+/**
+ * linear.app/docs title: a 20px logo, a 1px × 20px rounded divider and the
+ * section name at 17px / 510, with 12px between each part.
+ */
 import logo from '../assets/logo.svg';
-import reference from '../../public/reference.json';
 
 const { siteTitle, siteTitleHref } = Astro.locals.starlightRoute;
-const version = (reference as { version?: string }).version ?? 'dev';
-const label = version.startsWith('0.0.0') ? 'main' : `v${version}`;
 ---
 
-<a href={siteTitleHref} class="site-title sl-flex" aria-label={`${siteTitle} documentation home`}>
-	<img alt="" src={logo.src} width={logo.width} height={logo.height} class="mark" />
-	<span class="wordmark" translate="no">{siteTitle}</span>
-	<span class="docs">Docs</span>
-	<span class="version" title="Documentation version">{label}</span>
-</a>
+<div class="sm-site-title">
+	<a href={siteTitleHref} class="sm-brand" aria-label={`${siteTitle} home`}>
+		<img alt="" src={logo.src} width={logo.width} height={logo.height} class="sm-mark" />
+		<span class="sm-wordmark" translate="no">{siteTitle}</span>
+	</a>
+	<span class="sm-divider" aria-hidden="true"></span>
+	<a href="/getting-started/introduction/" class="sm-section">Docs</a>
+</div>
 
 <style>
-	.site-title {
+	.sm-site-title {
+		display: flex;
 		align-items: center;
-		gap: 0.6rem;
-		text-decoration: none;
-		color: var(--sm-text);
+		gap: 0.75rem;
 		min-width: 0;
 		white-space: nowrap;
 	}
-	.mark {
-		width: 1.625rem;
-		height: 1.625rem;
-		border-radius: 7px;
-		box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 6px 16px -8px rgba(94, 106, 210, 0.8);
+	.sm-brand,
+	.sm-section {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.625rem;
+		text-decoration: none;
+		font-size: 1.0625rem;
+		font-weight: var(--sm-weight-medium);
+		line-height: 1.6;
+		letter-spacing: -0.012em;
+		color: var(--sm-text);
+		transition: color 0.1s ease;
 	}
-	.wordmark {
-		font-weight: 620;
-		font-size: 1rem;
-		letter-spacing: -0.02em;
+	.sm-mark {
+		width: 1.25rem;
+		height: 1.25rem;
+		border-radius: 5px;
+		flex: none;
 	}
-	.docs {
-		font-weight: 450;
+	.sm-divider {
+		width: 1px;
+		height: 1.25rem;
+		border-radius: var(--sm-radius-rounded);
+		background: var(--sm-border-stronger);
+		flex: none;
+	}
+	.sm-section {
 		color: var(--sm-text-muted);
-		font-size: 0.9375rem;
-		letter-spacing: -0.01em;
 	}
-	.version {
-		font-family: var(--sm-font-mono);
-		font-size: 0.6875rem;
-		color: var(--sm-text-muted);
-		border: 1px solid var(--sm-border);
-		border-radius: 999px;
-		padding: 0.1rem 0.5rem;
-		background: var(--sm-bg-hover);
+	.sm-section:hover {
+		color: var(--sm-text);
 	}
 	@media (max-width: 30rem) {
-		.docs,
-		.version {
+		.sm-divider,
+		.sm-section {
 			display: none;
 		}
 	}

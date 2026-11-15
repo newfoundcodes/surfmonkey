@@ -4,7 +4,7 @@ description: Surfmonkey turns headless Chromium into a production-ready HTTP API
 template: splash
 hero:
   title: Headless Chromium, as an HTTP API.
-  tagline: One self-contained binary with the browser inside. Every language that speaks HTTP can render pages, capture screenshots and PDFs, scrape structured data, emulate devices, drive multi-step flows and watch the browser work — described end to end by a generated OpenAPI&nbsp;3.1 document.
+  tagline: One self-contained binary with the browser inside. Render, capture, scrape, emulate and automate from any language that speaks HTTP.
   actions:
     - text: Get started
       link: /getting-started/quick-start/
@@ -33,15 +33,15 @@ import openapi from '../../../public/openapi.json';
 
 export const operations = Object.values(openapi.paths).reduce((n, item) => n + ['get', 'post', 'put', 'patch', 'delete'].filter((m) => item[m]).length, 0);
 
-<Section eyebrow="Everything a browser can do" title="One API for capture, extraction, emulation and automation" description="Surfmonkey wraps the Chrome DevTools Protocol in a strongly typed HTTP surface. The same request shape works for one-off renders and for long-lived sessions.">
+<Section title="Capture, extract," muted="emulate, automate" description="Surfmonkey wraps the Chrome DevTools Protocol in a strongly typed HTTP surface. The same request shape works for one-off renders and for long-lived sessions.">
   <Features />
 </Section>
 
-<Section eyebrow="How a request flows" title="Validated, isolated, bounded" description="Every one-shot request runs in a fresh browser context with its own cookies, storage and cache. Nothing leaks between callers, and every stage has a deadline.">
+<Section title="Validated, isolated," muted="bounded" description="Every one-shot request runs in a fresh browser context with its own cookies, storage and cache. Nothing leaks between callers, and every stage has a deadline.">
   <Pipeline />
 </Section>
 
-<Section eyebrow="Your language, your stack" title="If it can send JSON, it can drive a browser">
+<Section title="If it speaks JSON," muted="it drives a browser" description="No SDK to install and no protocol to learn. The examples below are complete programs; every endpoint accepts the same JSON shape.">
 
 <Tabs syncKey="lang">
   <TabItem label="curl">
@@ -98,7 +98,7 @@ io.Copy(out, resp.Body)
 
 </Section>
 
-<Section eyebrow="API surface" title={`${operations} operations, grouped by what they do`} description="Each group below links to generated reference pages with parameters, schemas, examples and error codes.">
+<Section title={`${operations} operations,`} muted="grouped by purpose" description="Each group below links to generated reference pages with parameters, schemas, examples and error codes.">
   <EndpointIndex />
 </Section>
 

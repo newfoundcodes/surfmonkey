@@ -1,17 +1,29 @@
 ---
+/**
+ * Landing-page section header in linear.app's two-column form: a 48px / 510
+ * title on the left whose second clause is muted (#8a8f98), and a 24px / 400
+ * description in #d0d6e0 on the right. Stacks below 64rem.
+ */
 interface Props {
 	eyebrow?: string;
 	title: string;
+	/** Muted continuation of the title, rendered on its own line like Linear's "Intake / and integrations". */
+	muted?: string;
 	description?: string;
 	id?: string;
 }
-const { eyebrow, title, description, id } = Astro.props;
+const { eyebrow, title, muted, description, id } = Astro.props;
 ---
 
 <section class="sm-section not-content" {id}>
 	<header class="sm-section-head">
-		{eyebrow && <p class="sm-section-eyebrow">{eyebrow}</p>}
-		<h2 class="sm-section-title">{title}</h2>
+		<div class="sm-section-title-wrap">
+			{eyebrow && <p class="sm-section-eyebrow">{eyebrow}</p>}
+			<h2 class="sm-section-title">
+				{title}
+				{muted && <span class="sm-section-muted">{muted}</span>}
+			</h2>
+		</div>
 		{description && <p class="sm-section-desc">{description}</p>}
 	</header>
 	<slot />
@@ -19,38 +31,60 @@ const { eyebrow, title, description, id } = Astro.props;
 
 <style>
 	.sm-section {
-		padding-block: clamp(2.5rem, 6vw, 4.5rem);
+		padding-block: clamp(3.5rem, 8vw, 7rem);
 		border-top: 1px solid var(--sm-border);
 	}
 	.sm-section-head {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 1.25rem 4rem;
+		align-items: start;
+		margin-bottom: clamp(2rem, 4vw, 3rem);
+	}
+	@media (min-width: 64rem) {
+		.sm-section-head {
+			grid-template-columns: minmax(0, 34rem) minmax(0, 35.5rem);
+		}
+	}
+	.sm-section-title-wrap {
 		display: flex;
 		flex-direction: column;
-		gap: 0.6rem;
-		max-width: 44rem;
-		margin-bottom: 2rem;
+		gap: 1rem;
 	}
 	.sm-section-eyebrow {
 		margin: 0;
-		font-size: 0.6875rem;
-		font-weight: 600;
-		letter-spacing: 0.1em;
-		text-transform: uppercase;
-		color: var(--sm-accent-text);
+		font-size: var(--sl-text-sm);
+		font-weight: var(--sm-weight-medium);
+		letter-spacing: -0.01em;
+		color: var(--sm-text-faint);
 	}
 	.sm-section-title {
 		margin: 0;
-		font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2.125rem);
-		font-weight: 620;
-		letter-spacing: -0.03em;
-		line-height: 1.15;
+		font-size: clamp(2rem, 1.4rem + 2.2vw, 3rem);
+		font-weight: var(--sm-weight-medium);
+		letter-spacing: -0.022em;
+		line-height: 1;
 		color: var(--sm-text);
 		text-wrap: balance;
 	}
+	.sm-section-muted {
+		display: block;
+		color: var(--sm-text-muted);
+	}
 	.sm-section-desc {
 		margin: 0;
-		font-size: var(--sl-text-base);
-		line-height: 1.65;
-		color: var(--sm-text-muted);
+		font-size: clamp(1.125rem, 1rem + 0.6vw, 1.5rem);
+		line-height: 1.33;
+		letter-spacing: -0.012em;
+		color: var(--sm-text-secondary);
 		text-wrap: pretty;
+	}
+	@media (min-width: 64rem) {
+		.sm-section-desc {
+			padding-top: 0.25rem;
+		}
+		.sm-section-eyebrow + .sm-section-title ~ * {
+			margin-top: 0;
+		}
 	}
 </style>
