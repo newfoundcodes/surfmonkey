@@ -466,7 +466,7 @@ func (s *Server) handlePDFMerge(c *Ctx) error {
 			docs = append(docs, data)
 			continue
 		}
-		d.PDFOptions.Encoding = ""
+		d.Encoding = ""
 		var captured []byte
 		err := s.withPage(c, &d.RenderRequest, func(rc *renderContext) error {
 			cap, err := rc.page.PDF(rc.ctx, d.PDFOptions)

@@ -3,7 +3,6 @@ package browser
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"strings"
 	"time"
 
@@ -188,9 +187,4 @@ func (p *Page) AddBinding(ctx context.Context, name string) error {
 		}
 		return nil
 	})
-}
-
-// errIsContextCanceled reports whether err stems from ctx being done.
-func errIsContextCanceled(err error) bool {
-	return errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
 }

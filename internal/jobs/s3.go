@@ -138,7 +138,7 @@ func (s *s3Store) Put(ctx context.Context, id string, data []byte, contentType, 
 	if err != nil {
 		return "", fmt.Errorf("s3 put: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode >= 300 {
 		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
 		return "", fmt.Errorf("s3 put %s: %s: %s", key, resp.Status, strings.TrimSpace(string(msg)))
@@ -158,7 +158,7 @@ func (s *s3Store) Get(ctx context.Context, ref string) ([]byte, string, error) {
 	if err != nil {
 		return nil, "", fmt.Errorf("s3 get: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode == http.StatusNotFound {
 		return nil, "", ErrResultMissing
 	}
@@ -185,7 +185,7 @@ func (s *s3Store) Delete(ctx context.Context, ref string) error {
 	if err != nil {
 		return fmt.Errorf("s3 delete: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode >= 300 && resp.StatusCode != http.StatusNotFound {
 		return fmt.Errorf("s3 delete %s: %s", key, resp.Status)
 	}

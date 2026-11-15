@@ -214,14 +214,6 @@ func (p *Page) forgetWorld(fid cdp.FrameID) {
 	p.evMu.Unlock()
 }
 
-// mainWorld returns the page world of a frame when it is known.
-func (p *Page) mainWorld(fid cdp.FrameID) (runtime.ExecutionContextID, bool) {
-	p.evMu.Lock()
-	defer p.evMu.Unlock()
-	id, ok := p.frames.mains[fid]
-	return id, ok
-}
-
 // isStaleContextError recognises evaluations against a context that was
 // destroyed by a navigation.
 func isStaleContextError(err error) bool {

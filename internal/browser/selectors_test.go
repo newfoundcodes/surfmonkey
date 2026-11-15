@@ -475,14 +475,14 @@ func authProxy(t *testing.T, user, pass string, hits *int32) *httptest.Server {
 		// Plain HTTP forwarding.
 		req, err := http.NewRequest(r.Method, r.URL.String(), r.Body)
 		if err != nil {
-			http.Error(w, err.Error(), 502)
+			http.Error(w, err.Error(), http.StatusBadGateway)
 			return
 		}
 		req.Header = r.Header.Clone()
 		req.Header.Del("Proxy-Authorization")
 		resp, err := http.DefaultTransport.RoundTrip(req)
 		if err != nil {
-			http.Error(w, err.Error(), 502)
+			http.Error(w, err.Error(), http.StatusBadGateway)
 			return
 		}
 		defer resp.Body.Close()

@@ -91,7 +91,7 @@ func (s *Server) asyncAPI() ([]byte, error) {
 	schemaJSON := func(v any) json.RawMessage {
 		sch := gen.SchemaOf(v)
 		b, _ := json.Marshal(sch)
-		return json.RawMessage(bytes.ReplaceAll(b, []byte("#/components/schemas/"), []byte("#/components/schemas/")))
+		return json.RawMessage(b)
 	}
 	eventTypes := []string{"console", "exception", "request", "response", "requestFinished", "requestFailed", "websocket", "websocketFrame", "dialog", "navigation", "lifecycle", "download", "frame", "popup"}
 	base := s.PublicURL()

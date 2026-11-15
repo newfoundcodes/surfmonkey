@@ -750,7 +750,7 @@ func (p *Page) onEvent(ev any) {
 		p.evMu.Unlock()
 	case *network.EventWebSocketFrameError:
 		p.evMu.Lock()
-		p.onWebSocketError(e, now)
+		p.onWebSocketError(e)
 		p.evMu.Unlock()
 	case *network.EventWebSocketClosed:
 		p.evMu.Lock()

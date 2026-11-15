@@ -3,6 +3,7 @@ package jobs
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -37,7 +38,7 @@ func TestDirStore(t *testing.T) {
 	if err := store.Delete(context.Background(), ref); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := store.Get(context.Background(), ref); err != ErrResultMissing {
+	if _, _, err := store.Get(context.Background(), ref); !errors.Is(err, ErrResultMissing) {
 		t.Fatalf("after delete: %v", err)
 	}
 	if err := store.Delete(context.Background(), "job_none"); err != nil {
@@ -72,11 +73,11 @@ func (f *fakeS3) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	auth := r.Header.Get("Authorization")
 	if r.URL.Query().Get("X-Amz-Signature") == "" {
 		if !strings.HasPrefix(auth, "AWS4-HMAC-SHA256 Credential=AKIA/") || !strings.Contains(auth, "SignedHeaders=") || !strings.Contains(auth, "Signature=") {
-			http.Error(w, "bad auth: "+auth, 403)
+			http.Error(w, "bad auth: "+auth, http.StatusForbidden)
 			return
 		}
 		if r.Header.Get("x-amz-date") == "" || r.Header.Get("x-amz-content-sha256") == "" {
-			http.Error(w, "missing amz headers", 403)
+			http.Error(w, "missing amz headers", http.StatusForbidden)
 			return
 		}
 	}
@@ -146,7 +147,7 @@ func TestS3Store(t *testing.T) {
 	if err := store.Delete(context.Background(), ref); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := store.Get(context.Background(), ref); err != ErrResultMissing {
+	if _, _, err := store.Get(context.Background(), ref); !errors.Is(err, ErrResultMissing) {
 		t.Fatalf("after delete: %v", err)
 	}
 	// Virtual-host style puts the bucket in the host.

@@ -93,13 +93,15 @@ func Funcs() template.FuncMap {
 		"default":   defaultValue,
 		"coalesce":  coalesce,
 		"json":      toJSON,
-		"safeHTML":  func(s string) template.HTML { return template.HTML(s) },
-		"safeURL":   func(s string) template.URL { return template.URL(s) },
-		"safeCSS":   func(s string) template.CSS { return template.CSS(s) },
-		"safeJS":    func(s string) template.JS { return template.JS(s) },
-		"add":       func(a, b any) float64 { return num(a) + num(b) },
-		"sub":       func(a, b any) float64 { return num(a) - num(b) },
-		"mul":       func(a, b any) float64 { return num(a) * num(b) },
+		// The safe* helpers mark a value as trusted and skip escaping; that
+		// is their documented purpose, for HTML the template author built.
+		"safeHTML": func(s string) template.HTML { return template.HTML(s) }, //nolint:gosec // deliberate escape hatch
+		"safeURL":  func(s string) template.URL { return template.URL(s) },   //nolint:gosec // deliberate escape hatch
+		"safeCSS":  func(s string) template.CSS { return template.CSS(s) },   //nolint:gosec // deliberate escape hatch
+		"safeJS":   func(s string) template.JS { return template.JS(s) },     //nolint:gosec // deliberate escape hatch
+		"add":      func(a, b any) float64 { return num(a) + num(b) },
+		"sub":      func(a, b any) float64 { return num(a) - num(b) },
+		"mul":      func(a, b any) float64 { return num(a) * num(b) },
 		"div": func(a, b any) float64 {
 			if num(b) == 0 {
 				return math.NaN()
@@ -140,7 +142,8 @@ func Funcs() template.FuncMap {
 		"parseDate": parseDate,
 		"duration":  func(v any) string { return (time.Duration(num(v)) * time.Millisecond).String() },
 		"nl2br": func(s string) template.HTML {
-			return template.HTML(strings.ReplaceAll(template.HTMLEscapeString(s), "\n", "<br>"))
+			// Escaped first, so only the <br> tags are markup.
+			return template.HTML(strings.ReplaceAll(template.HTMLEscapeString(s), "\n", "<br>")) //nolint:gosec // input is escaped above
 		},
 		"truncate": truncate,
 		"ternary": func(cond bool, a, b any) any {
@@ -221,7 +224,9 @@ func toJSON(v any) template.JS {
 	if err != nil {
 		return "null"
 	}
-	return template.JS(b)
+	// encoding/json escapes <, > and & in strings, so the literal cannot
+	// close a <script> element or inject markup.
+	return template.JS(b) //nolint:gosec // JSON produced by encoding/json with HTML escaping
 }
 
 func num(v any) float64 {

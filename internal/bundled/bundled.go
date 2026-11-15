@@ -119,7 +119,6 @@ type LockPlatform struct {
 // FlavorNames lists the embeddable builds: the default first, then the
 // others sorted by name.
 func (l *Lock) FlavorNames() []string {
-	names := []string{l.Name}
 	extra := make([]string, 0, len(l.Flavors))
 	for k := range l.Flavors {
 		if k != l.Name {
@@ -127,6 +126,8 @@ func (l *Lock) FlavorNames() []string {
 		}
 	}
 	sort.Strings(extra)
+	names := make([]string, 0, 1+len(extra))
+	names = append(names, l.Name)
 	return append(names, extra...)
 }
 

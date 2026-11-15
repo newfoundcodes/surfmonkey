@@ -12,7 +12,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 	"unicode/utf16"
 
@@ -67,11 +66,14 @@ type PageSize struct {
 	Height float64 `json:"height" doc:"Height in points."`
 }
 
-var confOnce sync.Once
-
+// conf returns a stateless pdfcpu configuration: nothing is read from or
+// written to a configuration directory, which keeps the server free of
+// side effects on the host.
 func conf() *model.Configuration {
-	confOnce.Do(api.DisableConfigDir)
-	c := model.NewDefaultConfiguration()
+	c, err := api.LoadConfiguration(api.ConfigurationOptions{Mode: api.ConfigurationModeStateless})
+	if err != nil || c == nil {
+		c = model.NewStatelessConfiguration()
+	}
 	c.ValidationMode = model.ValidationRelaxed
 	return c
 }
@@ -231,8 +233,8 @@ func SetMetadata(data []byte, m Metadata) ([]byte, error) {
 		var body bytes.Buffer
 		writeEntry := func(offset int64, gen int) {
 			body.WriteByte(1)
-			body.Write([]byte{byte(offset >> 24), byte(offset >> 16), byte(offset >> 8), byte(offset)})
-			body.Write([]byte{byte(gen >> 8), byte(gen)})
+			body.Write([]byte{byte(offset >> 24 & 0xff), byte(offset >> 16 & 0xff), byte(offset >> 8 & 0xff), byte(offset & 0xff)})
+			body.Write([]byte{byte(gen >> 8 & 0xff), byte(gen & 0xff)})
 		}
 		writeEntry(int64(infoOffset), infoGen)
 		writeEntry(int64(xrefOffset), 0)

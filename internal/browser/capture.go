@@ -291,12 +291,6 @@ type elementRect struct {
 	Visible             bool
 }
 
-// elementRect returns the document coordinates of the first match in the
-// main frame.
-func (p *Page) elementRect(ctx context.Context, selector string, scroll bool) (*elementRect, error) {
-	return p.elementRectIn(ctx, ElementRef{Selector: selector}, scroll)
-}
-
 // imageSize decodes the dimensions of png, jpeg and webp data cheaply.
 func imageSize(data []byte) (int, int) {
 	n := len(data)
@@ -510,7 +504,7 @@ func (p *Page) fetchTemplate(ctx context.Context, rawURL string) (string, error)
 	if err != nil {
 		return "", WrapError(CodeNavigationFailed, err, "fetch template %s", rawURL)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode >= 400 {
 		return "", NewError(CodeHTTPError, "template %s returned %d", rawURL, resp.StatusCode)
 	}

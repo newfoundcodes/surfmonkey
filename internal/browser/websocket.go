@@ -241,7 +241,7 @@ func (p *Page) onWebSocketClosed(requestID network.RequestID, now time.Time) {
 }
 
 // onWebSocketError records a failure. Callers hold evMu.
-func (p *Page) onWebSocketError(e *network.EventWebSocketFrameError, now time.Time) {
+func (p *Page) onWebSocketError(e *network.EventWebSocketFrameError) {
 	entry, ok := p.wsIndex[e.RequestID]
 	if !ok {
 		return

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"net/url"
 	"sort"
@@ -94,12 +93,12 @@ func (s *Server) handleSessionWS(c *Ctx) error {
 		// Accept already wrote the failure response.
 		return nil
 	}
-	conn.SetReadLimit(int64(s.cfg.Server.MaxBodyBytes))
+	conn.SetReadLimit(s.cfg.Server.MaxBodyBytes)
 	w := &wsConn{s: s, c: conn, sess: sess, req: c.R, subs: map[string]func(){}, casts: map[string]func(){}}
 	ctx, cancel := context.WithCancel(c.R.Context())
 	defer cancel()
 	defer w.cleanup()
-	defer conn.Close(websocket.StatusNormalClosure, "bye")
+	defer func() { _ = conn.Close(websocket.StatusNormalClosure, "bye") }()
 
 	ops := s.wsOperations()
 	_ = w.send(ctx, WSEvent{Kind: "hello", Hello: &WSHello{Session: sess.Info(), Operations: ops, Protocol: 1}})
@@ -114,7 +113,7 @@ func (s *Server) handleSessionWS(c *Ctx) error {
 				return
 			case <-ticker.C:
 				if sess.Closed() {
-					conn.Close(websocket.StatusGoingAway, "session closed")
+					_ = conn.Close(websocket.StatusGoingAway, "session closed")
 					cancel()
 					return
 				}
@@ -124,6 +123,7 @@ func (s *Server) handleSessionWS(c *Ctx) error {
 
 	sem := make(chan struct{}, wsMaxConcurrent)
 	var wg sync.WaitGroup
+readLoop:
 	for {
 		_, data, err := conn.Read(ctx)
 		if err != nil {
@@ -138,7 +138,7 @@ func (s *Server) handleSessionWS(c *Ctx) error {
 		select {
 		case sem <- struct{}{}:
 		case <-ctx.Done():
-			break
+			break readLoop
 		}
 		wg.Add(1)
 		go func(cmd WSCommand) {
@@ -446,9 +446,4 @@ func (w *wsConn) startScreencast(ctx context.Context, cmd WSCommand) (int, *Prob
 // registerWebSocketRoute adds the session socket endpoint.
 func (s *Server) registerWebSocketRoute(r *Router) {
 	r.Handle("GET", sessPath+"/ws", s.handleSessionWS, openapi.Op{ID: "sessionWebSocket", Summary: "Open a WebSocket to a session", Description: "Upgrades to a bidirectional WebSocket bound to the session. Send JSON command frames `{\"id\":\"1\",\"op\":\"click\",\"pageId\":\"pg_…\",\"params\":{\"selector\":\"#go\"}}` where op is any REST operationId; results come back as `{\"kind\":\"result\",\"id\":\"1\",\"status\":200,\"result\":{…}}`. `subscribe` streams a page's events as `{\"kind\":\"event\"}` frames and `screencast.start` streams frames as `{\"kind\":\"frame\"}` frames on the same connection, so an interactive client needs one socket instead of one HTTP round trip per action. Browsers cannot set headers on WebSockets: pass the API key as the api_key query parameter (security.allowQueryKey). The AsyncAPI document at /asyncapi.json describes the frames.", Tags: []string{"Events"}, Responses: []openapi.Resp{{Status: 101, Description: "Switching protocols."}, {Status: 400, Description: "Not a WebSocket handshake.", Body: Problem{}}}})
-}
-
-// wsError builds a problem for socket level failures.
-func wsError(status int, format string, args ...any) *Problem {
-	return &Problem{Status: status, Title: http.StatusText(status), Detail: fmt.Sprintf(format, args...), Code: "websocket_error"}
 }
