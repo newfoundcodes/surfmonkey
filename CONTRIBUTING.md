@@ -5,18 +5,22 @@ Thanks for taking the time to contribute. This document explains how the project
 ## Development environment
 
 - Go 1.26 or newer (`go version`).
-- A Chromium based browser for the integration tests (Chromium, Chrome, Brave, Edge or `chromedp/headless-shell`). Set `SURFMONKEY_BROWSER_PATH` if it is not on `PATH`.
+- A browser for the integration tests: `make build` / `make test-bundled` download the pinned Chrome for Testing build (about 100 MB, cached under your user cache directory) and embed it, so nothing has to be installed. `make test` and `make build-slim` use an installed Chromium/Chrome/Brave/Edge instead; set `SURFMONKEY_BROWSER_PATH` if it is not on `PATH`.
 - Node.js 22 for the documentation site in `docs/`.
 - Optional: [`golangci-lint`](https://golangci-lint.run), [`nfpm`](https://nfpm.goreleaser.com) for Linux packages, WiX 5 for the Windows installer.
 
 ```sh
 git clone https://github.com/newfoundcodes/surfmonkey.git
 cd surfmonkey
-make build && ./bin/surfmonkey doctor
-make test
+make build && ./bin/surfmonkey doctor   # downloads and embeds the browser on first run
+make test-bundled                       # whole suite against the embedded browser
 ```
 
-`make help` lists every target.
+`make help` lists every target. Builds without the `bundled` tag (plain `go build ./cmd/surfmonkey`) are "slim" and look for an installed browser; `surfmonkey browser info` tells you which kind of binary you have.
+
+### Updating the embedded browser
+
+`internal/bundled/browsers.lock.json` pins the Chrome for Testing version with per platform URLs and SHA-256 checksums. `make bundle-lock` (or the *Embedded browser update* workflow, which runs weekly and opens a pull request) refreshes it to the current stable release; `go run ./tools/bundle lock --version 158.0.8127.36` pins a specific version. Never edit checksums by hand.
 
 ## Workflow
 

@@ -11,6 +11,10 @@ surfmonkey \- headless Chromium as an HTTP API
 Surfmonkey runs a Chromium browser pool and exposes screenshots, PDF rendering,
 content extraction, device emulation, stateful sessions and automation as a
 REST API documented by an OpenAPI 3.1 document at \fI/openapi.json\fR.
+The binary embeds its own Chromium build (Chrome for Testing
+chrome-headless-shell), which is unpacked into \fIbrowser.bundleDir\fR
+(\fI/var/cache/surfmonkey/browser\fR for the packaged service) on first start;
+no separate browser installation is required.
 .SH COMMANDS
 .TP
 .B serve
@@ -31,6 +35,9 @@ List device presets.
 .B doctor
 Check the environment.
 .TP
+.B browser info|install|path|verify|clean|lock
+Inspect, unpack or verify the embedded Chromium build.
+.TP
 .B health [--url URL]
 Probe a running server.
 .TP
@@ -46,6 +53,12 @@ Configuration file.
 .TP
 .I /etc/default/surfmonkey
 Environment overrides for the systemd service.
+.TP
+.I /var/cache/surfmonkey/browser
+Unpacked embedded browser (one directory per version).
+.TP
+.I /etc/apparmor.d/surfmonkey-browser
+AppArmor profile allowing the embedded browser's sandbox to create user namespaces.
 .SH ENVIRONMENT
 Every setting can be provided as \fBSURFMONKEY_\fISECTION\fB_\fIKEY\fR.
 .SH SEE ALSO

@@ -42,10 +42,11 @@ Screenshots, PDFs, scraping, device emulation, stateful browser sessions, networ
 
 ## Why Surfmonkey
 
-Browser automation libraries make you write code in one language and ship a browser with it. Surfmonkey turns the browser into a service: you run one binary next to a Chromium install and every language that can speak HTTP can render pages, capture screenshots, print PDFs, scrape structured data, emulate devices and drive multi-step flows. The API is documented by a generated **OpenAPI 3.1** document, errors follow **RFC 9457 problem details**, and the server is built for production from the start: connection pooling, isolated browser contexts, SSRF protection, rate limiting, authentication, metrics, graceful shutdown, native installers and a container image.
+Browser automation libraries make you write code in one language and ship a browser with it. Surfmonkey turns the browser into a service: you run one binary — the browser is inside it — and every language that can speak HTTP can render pages, capture screenshots, print PDFs, scrape structured data, emulate devices and drive multi-step flows. The API is documented by a generated **OpenAPI 3.1** document, errors follow **RFC 9457 problem details**, and the server is built for production from the start: connection pooling, isolated browser contexts, SSRF protection, rate limiting, authentication, metrics, graceful shutdown, native installers and a container image.
 
 ## Features
 
+- **Browser included** — release binaries and installers embed [Chrome for Testing](https://developer.chrome.com/blog/chrome-for-testing)'s `chrome-headless-shell`. There is no Chromium or Google Chrome to install, no version to match and no download at run time: the browser is unpacked from the executable itself on first start and verified against a checksum. A separately installed browser can still be used (`browser.path`) when you want one.
 - **Capture** — PNG/JPEG/WebP screenshots (viewport, full page, element or clip), PDFs with paper formats, margins, headers/footers and page ranges, MHTML archives and WebM screen recordings.
 - **Render from anything** — load a URL *or* raw HTML (with an optional base URL), use custom HTTP methods, bodies and headers for the document request, inject cookies, scripts and styles before the page loads.
 - **Extract** — rendered HTML, visible text, metadata (meta tags, Open Graph, Twitter cards, JSON-LD), links, images, tables, forms, headings, fonts, structured data (JSON-LD, microdata, RDFa), an SEO audit and a declarative scraper that turns repeated DOM structures into JSON records.
@@ -59,11 +60,13 @@ Browser automation libraries make you write code in one language and ship a brow
 ## Quick start
 
 ```sh
-# 1. install (see Installation for packages) or build from source
-go install github.com/newfoundcodes/surfmonkey/cmd/surfmonkey@latest
+# 1. install a release package or binary (see Installation); it contains the browser
+curl -LO https://github.com/newfoundcodes/surfmonkey/releases/latest/download/surfmonkey-linux-amd64.tar.gz
+tar xzf surfmonkey-linux-amd64.tar.gz
 
-# 2. make sure a Chromium based browser is installed, then start the server
-surfmonkey serve
+# 2. start the server – the embedded Chromium build is unpacked on first start
+./surfmonkey serve
+# unpacking embedded browser version=158.0.8127.36 ...
 # surfmonkey listening url=http://127.0.0.1:9876 operations=212
 
 # 3. take a screenshot
@@ -74,29 +77,29 @@ open http://localhost:9876/docs          # interactive reference
 curl http://localhost:9876/openapi.json  # machine readable
 ```
 
-`surfmonkey doctor` checks that a browser can be launched and renders a test page.
+`surfmonkey doctor` checks that the browser launches and renders a test page; `surfmonkey browser info` shows which Chromium build is embedded and where it is unpacked.
 
 ## Installation
 
 ### Packages
 
-Every release on the [releases page](https://github.com/newfoundcodes/surfmonkey/releases) ships:
+Every release on the [releases page](https://github.com/newfoundcodes/surfmonkey/releases) ships the artefacts below. **All of them embed the browser**; the only external requirements are Chromium's shared libraries on Linux (declared as package dependencies) and fonts.
 
 | Platform | Artifact | Notes |
 | --- | --- | --- |
-| Debian / Ubuntu | `surfmonkey_<version>-1_{amd64,arm64}.deb` | Installs a `surfmonkey` system user, `/etc/surfmonkey/config.yaml` and a hardened systemd unit (`systemctl start surfmonkey`). |
+| Debian / Ubuntu | `surfmonkey_<version>-1_{amd64,arm64}.deb` | Installs a `surfmonkey` system user, `/etc/surfmonkey/config.yaml`, a hardened systemd unit (`systemctl start surfmonkey`) and an AppArmor profile for the browser; the browser is unpacked into `/var/cache/surfmonkey/browser` during installation. |
 | Fedora / RHEL / openSUSE | `surfmonkey-<version>-1.{x86_64,aarch64}.rpm` | Same layout as the Debian package. |
-| Windows | `Surfmonkey-<version>-windows-{amd64,arm64}.msi` | Installs to `C:\Program Files\Surfmonkey`, adds it to `PATH`, registers the **Surfmonkey** Windows service and `C:\ProgramData\Surfmonkey\config.yaml`. |
-| macOS | `Surfmonkey-<version>-macos-{intel,apple-silicon,universal}.pkg` | Installs `/usr/local/bin/surfmonkey`, `/usr/local/etc/surfmonkey/config.yaml` and the `io.github.newfoundcodes.surfmonkey` launch daemon. |
-| Any | `surfmonkey-<version>-{linux,darwin,windows}-{amd64,arm64}.{tar.gz,zip}` | Static binaries. |
-| Docker | `ghcr.io/newfoundcodes/surfmonkey:<version>` | Debian based image with Chromium and fonts, runs unprivileged. |
+| Windows | `Surfmonkey-<version>-windows-{amd64,arm64}.msi` | Installs to `C:\Program Files\Surfmonkey`, adds it to `PATH`, registers the **Surfmonkey** Windows service and `C:\ProgramData\Surfmonkey\config.yaml`; the browser lives in `C:\ProgramData\Surfmonkey\browser`. The arm64 package runs the x64 browser through Windows' emulation layer. |
+| macOS | `Surfmonkey-<version>-macos-{intel,apple-silicon,universal}.pkg` | Installs `/usr/local/bin/surfmonkey`, `/usr/local/etc/surfmonkey/config.yaml` and the `io.github.newfoundcodes.surfmonkey` launch daemon; the browser is unpacked into `/usr/local/var/surfmonkey/browser`. |
+| Any | `surfmonkey-<version>-{linux,darwin,windows}-{amd64,arm64}.{tar.gz,zip}` | Self-contained binaries (about 120 MB, browser included). |
+| Docker | `ghcr.io/newfoundcodes/surfmonkey:<version>` | Debian based image with the embedded browser already unpacked, fonts, runs unprivileged and works with a read-only root filesystem. |
 
 ```sh
-# Debian / Ubuntu
-sudo dpkg -i surfmonkey_1.0.0-1_amd64.deb && sudo systemctl enable --now surfmonkey
+# Debian / Ubuntu (apt installs the shared libraries the browser needs)
+sudo apt install ./surfmonkey_1.0.0-1_amd64.deb && sudo systemctl enable --now surfmonkey
 
 # Fedora / RHEL
-sudo rpm -i surfmonkey-1.0.0-1.x86_64.rpm && sudo systemctl enable --now surfmonkey
+sudo dnf install ./surfmonkey-1.0.0-1.x86_64.rpm && sudo systemctl enable --now surfmonkey
 
 # macOS
 sudo installer -pkg Surfmonkey-1.0.0-macos-universal.pkg -target /
@@ -113,20 +116,37 @@ docker run -d --name surfmonkey -p 9876:9876 --shm-size=1g \
 
 ### From source
 
-Requires Go 1.26+ and a Chromium based browser (Chromium, Google Chrome, Brave, Microsoft Edge or `chromedp/headless-shell`).
+Requires Go 1.26+. `make build` downloads the pinned Chrome for Testing build for your platform (about 100 MB, cached) and compiles it into the binary with the `bundled` build tag.
 
 ```sh
 git clone https://github.com/newfoundcodes/surfmonkey.git
 cd surfmonkey
-make build            # bin/surfmonkey
-make test             # unit + integration tests (needs a browser)
-make cross            # dist/ for every platform
+make build            # bin/surfmonkey with the embedded browser
+make build-slim       # bin/surfmonkey without it (uses an installed Chromium)
+make test             # unit + integration tests against an installed browser
+make test-bundled     # the same suite against the embedded browser
+make cross            # dist/ for every platform, browsers included
 make deb rpm          # Linux packages (nfpm)
 ```
 
-### Browser detection
+`go install github.com/newfoundcodes/surfmonkey/cmd/surfmonkey@latest` produces a *slim* binary because the browser archives are not part of the Go module; it behaves exactly like a release binary once you point it at a browser or install one.
 
-Surfmonkey looks for a browser in this order: `browser.path` from the configuration, the `SURFMONKEY_BROWSER_PATH`, `CHROME_PATH`, `CHROMIUM_PATH`, `CHROME_BIN` or `PUPPETEER_EXECUTABLE_PATH` environment variables, well known executable names on `PATH`, then the usual install locations of each operating system.
+### The embedded browser
+
+Release binaries contain Chrome for Testing's **`chrome-headless-shell`** — the headless-only Chromium distribution Google publishes for automation — as a zstd compressed archive pinned in [`internal/bundled/browsers.lock.json`](internal/bundled/browsers.lock.json) (version, download URLs and SHA-256 per platform). On first start the archive is verified and unpacked into a versioned directory (`~/.cache/surfmonkey/browser` by default, `browser.bundleDir` to change it); later starts reuse it instantly, upgrades unpack the new version next to the old one, and `surfmonkey browser clean` removes leftovers.
+
+| Command | Purpose |
+| --- | --- |
+| `surfmonkey browser info` | Embedded version, integrity, unpack location and which browser `serve` would use. |
+| `surfmonkey browser install [--force]` | Unpack now (package installers do this for you). |
+| `surfmonkey browser path` | Print the executable `serve` would run. |
+| `surfmonkey browser verify` | Check the archive and the unpacked files. |
+| `surfmonkey browser clean` | Remove unpacked browsers of other versions. |
+| `surfmonkey browser lock` | Show the pinned versions for every platform. |
+
+`browser.source` decides what runs: `auto` (default) prefers the embedded browser and falls back to an installed one, `bundled` insists on the embedded browser, `system` only uses `browser.path` or an installed browser found through `SURFMONKEY_BROWSER_PATH`, `CHROME_PATH`, `CHROMIUM_PATH`, `CHROME_BIN`, `PUPPETEER_EXECUTABLE_PATH`, well known executable names on `PATH` and the usual install locations. Setting `browser.path` always selects that executable.
+
+On Linux the embedded browser needs the same shared libraries as any Chromium (`libnss3`, `libatk`, `libgbm1`, `libxkbcommon0`, …); the `.deb`/`.rpm` packages and the Docker image bring them in. Chromium's sandbox requires unprivileged user namespaces: the Debian package installs an AppArmor profile for Ubuntu 24.04+, and when the sandbox cannot be set up (for example as root) Surfmonkey starts the browser without it, logs a warning and reports `sandbox: false` in `/api/v1/system/info` (`browser.sandboxFallback: false` turns that into a hard error).
 
 ## Usage examples
 
@@ -366,7 +386,10 @@ The most important settings:
 | `server.requestTimeout` | `SURFMONKEY_SERVER_REQUEST_TIMEOUT` | `60s` | Default time budget of a browser operation. |
 | `server.tls.*` | `SURFMONKEY_SERVER_TLS_*` | off | Serve HTTPS with a certificate and key. |
 | `server.cors.*` | `SURFMONKEY_SERVER_CORS_*` | off | Allowed origins, methods, headers. |
-| `browser.path` | `SURFMONKEY_BROWSER_PATH` | auto | Browser executable. |
+| `browser.source` | `SURFMONKEY_BROWSER_SOURCE` | `auto` | `auto`, `bundled` (embedded browser only) or `system`. |
+| `browser.path` | `SURFMONKEY_BROWSER_PATH` | – | Executable of a separately installed browser; selects it over the embedded one. |
+| `browser.bundleDir` | `SURFMONKEY_BROWSER_BUNDLE_DIR` | user cache dir | Where the embedded browser is unpacked. |
+| `browser.sandboxFallback` | `SURFMONKEY_BROWSER_SANDBOX_FALLBACK` | `true` | Linux: retry without the sandbox when it cannot be set up. |
 | `browser.headless` / `noSandbox` / `disableGpu` | `SURFMONKEY_BROWSER_*` | `true` / `false` / `true` | Process flags. Containers running as root need `noSandbox`. |
 | `browser.poolSize` | `SURFMONKEY_BROWSER_POOL_SIZE` | `1` | Number of Chromium processes. |
 | `browser.recycleAfterPages` | `SURFMONKEY_BROWSER_RECYCLE_AFTER_PAGES` | `0` | Restart a process after N pages. |
@@ -389,7 +412,8 @@ The [configuration reference](https://newfoundcodes.github.io/surfmonkey/configu
 
 - **Authentication.** Set `security.apiKeys`; clients send `X-API-Key: <key>` (header name configurable) or `Authorization: Bearer <key>`. `security.adminKeys` protect the `/api/v1/admin` routes. Comparison is constant time.
 - **SSRF protection.** The URL policy rejects non-HTTP(S) schemes, credentials in URLs, denied hosts and any host that resolves to loopback, link-local, private, carrier-NAT, multicast or reserved ranges — on the initial request *and* on every redirect and frame, because Surfmonkey intercepts document requests inside the browser. Allow-lists, deny-lists and localhost exceptions are configurable.
-- **Isolation.** Every request or session runs in its own browser context. Raw DevTools access refuses methods that could close the browser, escape the context or alter download behaviour. Chromium's sandbox stays on unless `browser.noSandbox` is set.
+- **Isolation.** Every request or session runs in its own browser context. Raw DevTools access refuses methods that could close the browser, escape the context or alter download behaviour. Chromium's sandbox stays on unless `browser.noSandbox` is set or the environment cannot provide it (then the fallback is logged and visible in the system endpoints).
+- **Supply chain.** The embedded browser is downloaded at build time from Google's Chrome for Testing bucket, verified against the SHA-256 pinned in `browsers.lock.json`, repacked and verified again when it is unpacked; the binary never downloads anything at run time.
 - **Resource limits.** Browser slots, session and page caps, body size, script and HTML length, viewport size, timeouts, buffer sizes, job queue size and download size are all bounded and reported by `GET /api/v1/limits`.
 - **Hardened responses.** `nosniff`, `DENY` framing, `no-referrer`, `no-store` and a locked down CSP on every response; RFC 9457 error documents never leak stack traces.
 - **Deployment.** The systemd unit runs as an unprivileged user with `ProtectSystem=strict`, `NoNewPrivileges` and a minimal writable set; the container runs as UID 10001. See [SECURITY.md](SECURITY.md) for reporting vulnerabilities.
@@ -402,7 +426,20 @@ The [configuration reference](https://newfoundcodes.github.io/surfmonkey/configu
 sudo editor /etc/surfmonkey/config.yaml        # set security.apiKeys, server.host
 sudo systemctl enable --now surfmonkey
 sudo journalctl -u surfmonkey -f
+sudo -u surfmonkey surfmonkey browser info --config /etc/surfmonkey/config.yaml   # embedded browser status
 ```
+
+The unit grants the service `/var/cache/surfmonkey` (`CacheDirectory=`) for the unpacked browser and keeps namespaces available so Chromium's sandbox works; the package's AppArmor profile (`/etc/apparmor.d/surfmonkey-browser`) allows user namespaces for the unpacked browser on Ubuntu 24.04 and later.
+
+### Bare binary
+
+```sh
+tar xzf surfmonkey-1.0.0-linux-amd64.tar.gz
+./surfmonkey browser install                   # optional: unpack now instead of on first start
+./surfmonkey serve --server.host 0.0.0.0 --security.api-keys "$(openssl rand -hex 24)"
+```
+
+On Linux install Chromium's shared libraries once — on Debian and Ubuntu: `apt install libnss3 libnspr4 libatk1.0-0 libatk-bridge2.0-0 libatspi2.0-0 libdbus-1-3 libexpat1 libgbm1 libglib2.0-0 libudev1 libx11-6 libxcb1 libxcomposite1 libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2 libasound2 fonts-liberation` (`surfmonkey doctor` tells you when one is missing). macOS and Windows need nothing else.
 
 ### Docker / Compose
 
@@ -414,7 +451,7 @@ docker run -d -p 9876:9876 --shm-size=1g \
   ghcr.io/newfoundcodes/surfmonkey:latest
 ```
 
-Give the container at least 1 GiB of `/dev/shm` or keep the default `--disable-dev-shm-usage` flag, 2 GiB of memory and two CPUs for comfortable concurrency.
+Give the container at least 1 GiB of `/dev/shm` or keep the default `--disable-dev-shm-usage` flag, 2 GiB of memory and two CPUs for comfortable concurrency. The image contains the browser already unpacked under `/opt/surfmonkey/browser`, so it starts in well under a second and runs with `--read-only` (mount `tmpfs` on `/tmp` and `/var/lib/surfmonkey`, as `docker-compose.yml` does).
 
 ### Kubernetes
 
@@ -443,6 +480,8 @@ surfmonkey reference [--json] [-o file]
 surfmonkey config init|show|validate|env
 surfmonkey devices [query]          device presets
 surfmonkey doctor                   check browser, config and a test render
+surfmonkey browser <info|install|path|verify|clean|lock>
+                                    inspect or unpack the Chromium build embedded in the binary
 surfmonkey health [--url URL]       probe a running server (used by the Docker healthcheck)
 surfmonkey shot <url> [-o file] [--full] [--device NAME] [--width W --height H]
 surfmonkey pdf <url> [-o file] [--format A4]
@@ -473,6 +512,8 @@ cmd/surfmonkey/        CLI entry point, Windows service wrapper
 internal/api/          HTTP server, middleware, routes, handlers, automation steps
 internal/browser/      browser engine: pool, sessions, pages, navigation, capture, input, emulation, interception
 internal/browser/js/   JavaScript helpers evaluated inside pages
+internal/bundled/      the embedded Chromium build: lock file, go:embed stubs, verified unpacking
+tools/bundle/          downloads and repacks Chrome for Testing builds into embeddable archives
 internal/config/       configuration model and layered loading
 internal/devices/      device and network presets
 internal/openapi/      OpenAPI 3.1 builder and reflection based schema generator
@@ -484,7 +525,7 @@ internal/ratelimit/    token buckets
 packaging/             nfpm, systemd, WiX, launchd, Homebrew, Docker assets
 scripts/               cross compilation
 docs/                  Astro/Starlight documentation site
-.github/workflows/     CI, builds, releases, fuzzing, security scanning, docs deployment
+.github/workflows/     CI, builds, releases, fuzzing, security scanning, docs deployment, browser updates
 ```
 
 ## Contributing
