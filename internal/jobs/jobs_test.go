@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -240,5 +241,151 @@ func TestPurge(t *testing.T) {
 	}
 	if n := q.Purge(time.Now().Add(2 * time.Hour)); n != 1 {
 		t.Fatalf("expected 1 purged, got %d", n)
+	}
+}
+
+func TestSchedulingAndDeadlines(t *testing.T) {
+	q := newQueue(t, 1)
+	var started sync.Map
+	q.Register("quick", func(ctx context.Context, job *Job) (*Result, error) {
+		started.Store(job.ID, time.Now())
+		return &Result{JSON: json.RawMessage(`{"ok":true}`)}, nil
+	})
+	q.Register("slow", func(ctx context.Context, job *Job) (*Result, error) {
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(10 * time.Second):
+			return &Result{JSON: json.RawMessage(`{}`)}, nil
+		}
+	})
+	q.Start()
+	// notBefore delays the start.
+	soon := time.Now().Add(700 * time.Millisecond)
+	delayed, err := q.Submit(context.Background(), SubmitOptions{Type: "quick", Request: json.RawMessage(`{}`), NotBefore: &soon})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if delayed.NotBefore == nil {
+		t.Fatal("notBefore not recorded")
+	}
+	immediate, err := q.Submit(context.Background(), SubmitOptions{Type: "quick", Request: json.RawMessage(`{}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitStatus(t, q, immediate.ID, StatusSucceeded)
+	if j, _ := q.Get(delayed.ID); j.Status != StatusQueued {
+		t.Fatalf("delayed job ran early: %s", j.Status)
+	}
+	done := waitStatus(t, q, delayed.ID, StatusSucceeded)
+	if v, ok := started.Load(delayed.ID); !ok || v.(time.Time).Before(soon.Add(-50*time.Millisecond)) {
+		t.Fatalf("delayed job started too early: %v (notBefore %v)", v, soon)
+	}
+	if done.StartedAt == nil || done.StartedAt.Before(soon.Add(-50*time.Millisecond)) {
+		t.Fatalf("startedAt %v before notBefore %v", done.StartedAt, soon)
+	}
+	// A running job is interrupted at its deadline.
+	dl := time.Now().Add(400 * time.Millisecond)
+	slow, err := q.Submit(context.Background(), SubmitOptions{Type: "slow", Request: json.RawMessage(`{}`), Deadline: &dl})
+	if err != nil {
+		t.Fatal(err)
+	}
+	failed := waitStatus(t, q, slow.ID, StatusFailed)
+	if failed.Error == nil || failed.Error.Code != "deadline_exceeded" {
+		t.Fatalf("deadline error: %+v", failed.Error)
+	}
+	// A queued job whose deadline passes never starts.
+	blocker, _ := q.Submit(context.Background(), SubmitOptions{Type: "slow", Request: json.RawMessage(`{}`)})
+	time.Sleep(50 * time.Millisecond) // let the blocker occupy the single worker
+	short := time.Now().Add(300 * time.Millisecond)
+	stale, err := q.Submit(context.Background(), SubmitOptions{Type: "quick", Request: json.RawMessage(`{}`), Deadline: &short})
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(500 * time.Millisecond)
+	if _, err := q.Cancel(blocker.ID); err != nil {
+		t.Fatal(err)
+	}
+	expired := waitStatus(t, q, stale.ID, StatusFailed)
+	if expired.Error == nil || expired.Error.Code != "deadline_exceeded" || expired.StartedAt != nil {
+		t.Fatalf("expired job: %+v", expired)
+	}
+	// Validation.
+	past := time.Now().Add(-time.Second)
+	if _, err := q.Submit(context.Background(), SubmitOptions{Type: "quick", Request: json.RawMessage(`{}`), Deadline: &past}); err == nil {
+		t.Fatal("past deadline accepted")
+	}
+	far := time.Now().Add(48 * time.Hour)
+	if _, err := q.Submit(context.Background(), SubmitOptions{Type: "quick", Request: json.RawMessage(`{}`), NotBefore: &far}); err == nil {
+		t.Fatal("notBefore beyond maxDelay accepted")
+	}
+}
+
+func TestSignedCallbacks(t *testing.T) {
+	received := make(chan *http.Request, 1)
+	bodies := make(chan []byte, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		buf := make([]byte, 1<<16)
+		n, _ := r.Body.Read(buf)
+		bodies <- buf[:n]
+		received <- r
+		w.WriteHeader(204)
+	}))
+	defer srv.Close()
+	cfg := config.Default().Jobs
+	cfg.Workers = 1
+	cfg.WebhookSecret = "global-secret"
+	cfg.CallbackRetries = 0
+	q := New(cfg, nil, nil, "test")
+	defer func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		q.Stop(ctx)
+	}()
+	q.Register("quick", func(ctx context.Context, job *Job) (*Result, error) {
+		return &Result{JSON: json.RawMessage(`{"ok":true}`)}, nil
+	})
+	q.Start()
+	job, err := q.Submit(context.Background(), SubmitOptions{Type: "quick", Request: json.RawMessage(`{}`), CallbackURL: srv.URL, CallbackSecret: "per-job"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitStatus(t, q, job.ID, StatusSucceeded)
+	select {
+	case r := <-received:
+		body := <-bodies
+		sig := r.Header.Get("Surfmonkey-Signature")
+		if sig == "" || r.Header.Get("Surfmonkey-Webhook-Id") != job.ID+"-1" {
+			t.Fatalf("headers: %v", r.Header)
+		}
+		if err := Verify("per-job", sig, body, time.Now(), 5*time.Minute); err != nil {
+			t.Fatalf("verify with the job secret: %v", err)
+		}
+		if err := Verify("global-secret", sig, body, time.Now(), 5*time.Minute); err == nil {
+			t.Fatal("the global secret must not verify a per-job signature")
+		}
+		if err := Verify("per-job", sig, append(body, ' '), time.Now(), 5*time.Minute); err == nil {
+			t.Fatal("tampered body verified")
+		}
+		if err := Verify("per-job", sig, body, time.Now().Add(time.Hour), 5*time.Minute); err == nil {
+			t.Fatal("stale timestamp accepted")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("callback not delivered")
+	}
+	// Global secret applies when the job has none.
+	job2, _ := q.Submit(context.Background(), SubmitOptions{Type: "quick", Request: json.RawMessage(`{}`), CallbackURL: srv.URL})
+	waitStatus(t, q, job2.ID, StatusSucceeded)
+	select {
+	case r := <-received:
+		body := <-bodies
+		if err := Verify("global-secret", r.Header.Get("Surfmonkey-Signature"), body, time.Now(), time.Minute); err != nil {
+			t.Fatalf("global secret: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("second callback not delivered")
+	}
+	if got := Sign("s", 1700000000, []byte(`{"a":1}`)); !strings.HasPrefix(got, "t=1700000000,v1=") || len(got) != len("t=1700000000,v1=")+64 {
+		t.Fatalf("signature shape: %s", got)
 	}
 }

@@ -289,6 +289,8 @@ type JobsConfig struct {
 	CallbackTimeout  Duration `yaml:"callbackTimeout" json:"callbackTimeout" env:"CALLBACK_TIMEOUT" flag:"callback-timeout" doc:"Timeout for webhook callbacks."`
 	CallbackRetries  int      `yaml:"callbackRetries" json:"callbackRetries" env:"CALLBACK_RETRIES" flag:"callback-retries" doc:"Retries for failed webhook callbacks."`
 	AllowedCallbacks []string `yaml:"allowedCallbacks" json:"allowedCallbacks" env:"ALLOWED_CALLBACKS" flag:"allowed-callbacks" doc:"Glob patterns of hosts allowed as webhook targets. Falls back to the URL policy when empty."`
+	WebhookSecret    string   `yaml:"webhookSecret" json:"webhookSecret" env:"WEBHOOK_SECRET" flag:"webhook-secret" doc:"Secret used to sign webhook callbacks (Surfmonkey-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<body>\">). Jobs may override it with callbackSecret. Unsigned when empty."`
+	MaxDelay         Duration `yaml:"maxDelay" json:"maxDelay" env:"MAX_DELAY" flag:"max-delay" doc:"How far in the future a job's notBefore may lie."`
 }
 
 // LoggingConfig configures logging.
@@ -427,6 +429,7 @@ func Default() *Config {
 			MaxResultBytes:  64 << 20,
 			CallbackTimeout: Duration(15 * time.Second),
 			CallbackRetries: 3,
+			MaxDelay:        Duration(24 * time.Hour),
 		},
 		Logging: LoggingConfig{
 			Level:          "info",
@@ -630,6 +633,9 @@ func (c *Config) Redacted() *Config {
 	}
 	if out.Security.RateLimit.Redis.Password != "" {
 		out.Security.RateLimit.Redis.Password = "****"
+	}
+	if out.Jobs.WebhookSecret != "" {
+		out.Jobs.WebhookSecret = "****"
 	}
 	if out.Security.RateLimit.Redis.Address != "" {
 		out.Security.RateLimit.Redis.Address = redactURLUserInfo(out.Security.RateLimit.Redis.Address)

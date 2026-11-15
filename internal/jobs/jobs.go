@@ -5,7 +5,9 @@ package jobs
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -13,6 +15,8 @@ import (
 	"log/slog"
 	"net/http"
 	"sort"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -62,6 +66,8 @@ type Job struct {
 	Callback    *CallbackState    `json:"callback,omitempty" doc:"Webhook delivery state."`
 	Metadata    map[string]string `json:"metadata,omitempty" doc:"Client supplied metadata."`
 	Priority    int               `json:"priority,omitempty" doc:"Higher runs first."`
+	NotBefore   *time.Time        `json:"notBefore,omitempty" doc:"Earliest start time."`
+	Deadline    *time.Time        `json:"deadline,omitempty" doc:"The job fails with deadline_exceeded if it has not finished by then."`
 	CreatedAt   time.Time         `json:"createdAt" doc:"Submission time."`
 	StartedAt   *time.Time        `json:"startedAt,omitempty" doc:"Start time."`
 	FinishedAt  *time.Time        `json:"finishedAt,omitempty" doc:"Completion time."`
@@ -69,9 +75,10 @@ type Job struct {
 	DurationMs  int64             `json:"durationMs,omitempty" doc:"Run time."`
 	Attempt     int               `json:"attempt,omitempty" doc:"Execution attempt."`
 
-	data      []byte
-	cancel    context.CancelFunc
-	extension string
+	data           []byte
+	cancel         context.CancelFunc
+	extension      string
+	callbackSecret string
 }
 
 // CallbackState records webhook delivery.
@@ -207,11 +214,14 @@ func (q *Queue) Stop(ctx context.Context) {
 
 // SubmitOptions configure a submission.
 type SubmitOptions struct {
-	Type        string
-	Request     json.RawMessage
-	CallbackURL string
-	Metadata    map[string]string
-	Priority    int
+	Type           string
+	Request        json.RawMessage
+	CallbackURL    string
+	CallbackSecret string
+	Metadata       map[string]string
+	Priority       int
+	NotBefore      *time.Time
+	Deadline       *time.Time
 }
 
 // Submit enqueues a job.
@@ -231,7 +241,24 @@ func (q *Queue) Submit(ctx context.Context, o SubmitOptions) (*Job, error) {
 			return nil, fmt.Errorf("callback url rejected: %w", err)
 		}
 	}
-	job := &Job{ID: "job_" + randomID(12), Type: o.Type, Status: StatusQueued, Request: o.Request, CallbackURL: o.CallbackURL, Metadata: o.Metadata, Priority: o.Priority, CreatedAt: time.Now()}
+	now := time.Now()
+	if o.NotBefore != nil {
+		if max := q.cfg.MaxDelay.Std(); max > 0 && o.NotBefore.Sub(now) > max {
+			return nil, fmt.Errorf("notBefore is more than %s in the future", max)
+		}
+		if !o.NotBefore.After(now) {
+			o.NotBefore = nil
+		}
+	}
+	if o.Deadline != nil {
+		if !o.Deadline.After(now) {
+			return nil, errors.New("deadline is in the past")
+		}
+		if o.NotBefore != nil && !o.Deadline.After(*o.NotBefore) {
+			return nil, errors.New("deadline must be after notBefore")
+		}
+	}
+	job := &Job{ID: "job_" + randomID(12), Type: o.Type, Status: StatusQueued, Request: o.Request, CallbackURL: o.CallbackURL, Metadata: o.Metadata, Priority: o.Priority, NotBefore: o.NotBefore, Deadline: o.Deadline, CreatedAt: now, callbackSecret: o.CallbackSecret}
 	q.mu.Lock()
 	q.jobs[job.ID] = job
 	q.pending = append(q.pending, job)
@@ -382,24 +409,54 @@ func (q *Queue) worker() {
 	}
 }
 
+// next picks the first runnable job: highest priority whose notBefore has
+// passed. Jobs whose deadline passed while queued fail without running.
 func (q *Queue) next() *Job {
 	q.mu.Lock()
-	defer q.mu.Unlock()
-	if len(q.pending) == 0 {
-		return nil
-	}
-	job := q.pending[0]
-	q.pending = q.pending[1:]
-	job.Status = StatusRunning
 	now := time.Now()
-	job.StartedAt = &now
-	job.Attempt++
-	q.running++
+	var expired []*Job
+	var job *Job
+	kept := q.pending[:0]
+	for _, p := range q.pending {
+		switch {
+		case job == nil && p.Deadline != nil && !p.Deadline.After(now):
+			expired = append(expired, p)
+			continue
+		case job == nil && (p.NotBefore == nil || !p.NotBefore.After(now)):
+			job = p
+			continue
+		}
+		kept = append(kept, p)
+	}
+	q.pending = kept
+	var snapshots []*Job
+	for _, e := range expired {
+		e.finish(StatusFailed, nil, &ErrorInfo{Code: "deadline_exceeded", Message: "deadline passed before the job started"}, q.cfg.Retention.Std())
+		q.stats.Failed++
+		if e.CallbackURL != "" {
+			snapshots = append(snapshots, e.snapshot())
+		}
+	}
+	if job != nil {
+		job.Status = StatusRunning
+		job.StartedAt = &now
+		job.Attempt++
+		q.running++
+	}
+	q.mu.Unlock()
+	for i, snap := range snapshots {
+		go q.deliver(expired[i], snap)
+	}
 	return job
 }
 
 func (q *Queue) run(job *Job) {
 	ctx, cancel := context.WithCancel(context.Background())
+	if job.Deadline != nil {
+		var dcancel context.CancelFunc
+		ctx, dcancel = context.WithDeadline(ctx, *job.Deadline)
+		defer dcancel()
+	}
 	q.mu.Lock()
 	job.cancel = cancel
 	runner := q.runners[job.Type]
@@ -424,6 +481,9 @@ func (q *Queue) run(job *Job) {
 	case ctx.Err() != nil && errors.Is(ctx.Err(), context.Canceled) && err != nil:
 		job.finish(StatusCanceled, nil, &ErrorInfo{Code: "canceled", Message: "job canceled"}, retention)
 		q.stats.Canceled++
+	case ctx.Err() != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) && err != nil:
+		job.finish(StatusFailed, nil, &ErrorInfo{Code: "deadline_exceeded", Message: "deadline passed while the job was running"}, retention)
+		q.stats.Failed++
 	case err != nil:
 		job.finish(StatusFailed, nil, toErrorInfo(err), retention)
 		q.stats.Failed++
@@ -519,6 +579,11 @@ func (q *Queue) deliver(job *Job, snapshot *Job) {
 		req.Header.Set("User-Agent", q.userAgent)
 		req.Header.Set("X-Surfmonkey-Job", job.ID)
 		req.Header.Set("X-Surfmonkey-Event", "job."+string(snapshot.Status))
+		req.Header.Set("Surfmonkey-Webhook-Id", fmt.Sprintf("%s-%d", job.ID, i+1))
+		if secret := firstNonEmpty(job.callbackSecret, q.cfg.WebhookSecret); secret != "" {
+			ts := time.Now().Unix()
+			req.Header.Set("Surfmonkey-Signature", Sign(secret, ts, body))
+		}
 		resp, err := q.client.Do(req)
 		if err != nil {
 			q.recordCallback(job, 0, err)
@@ -593,4 +658,67 @@ func randomID(n int) string {
 		return fmt.Sprintf("%x", time.Now().UnixNano())[:n]
 	}
 	return hex.EncodeToString(b)[:n]
+}
+
+// Sign builds the Surfmonkey-Signature header value for a webhook body:
+// "t=<unix seconds>,v1=<hex HMAC-SHA256(secret, "<t>.<body>")>".
+func Sign(secret string, ts int64, body []byte) string {
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte(strconv.FormatInt(ts, 10)))
+	mac.Write([]byte("."))
+	mac.Write(body)
+	return fmt.Sprintf("t=%d,v1=%s", ts, hex.EncodeToString(mac.Sum(nil)))
+}
+
+// Verify checks a Surfmonkey-Signature header against body with secret,
+// rejecting timestamps further than tolerance from now. It is what a
+// receiver should run; the server uses it in tests.
+func Verify(secret, header string, body []byte, now time.Time, tolerance time.Duration) error {
+	var ts int64
+	var sigs []string
+	for _, part := range strings.Split(header, ",") {
+		k, v, ok := strings.Cut(strings.TrimSpace(part), "=")
+		if !ok {
+			continue
+		}
+		switch k {
+		case "t":
+			n, err := strconv.ParseInt(v, 10, 64)
+			if err != nil {
+				return errors.New("invalid timestamp")
+			}
+			ts = n
+		case "v1":
+			sigs = append(sigs, v)
+		}
+	}
+	if ts == 0 || len(sigs) == 0 {
+		return errors.New("signature header is incomplete")
+	}
+	if tolerance > 0 {
+		d := now.Sub(time.Unix(ts, 0))
+		if d < 0 {
+			d = -d
+		}
+		if d > tolerance {
+			return errors.New("timestamp outside tolerance")
+		}
+	}
+	want := Sign(secret, ts, body)
+	_, wantSig, _ := strings.Cut(want, ",v1=")
+	for _, sig := range sigs {
+		if hmac.Equal([]byte(sig), []byte(wantSig)) {
+			return nil
+		}
+	}
+	return errors.New("signature mismatch")
+}
+
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
 }

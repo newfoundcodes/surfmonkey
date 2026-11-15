@@ -2,8 +2,10 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/newfoundcodes/surfmonkey/internal/jobs"
 	"github.com/newfoundcodes/surfmonkey/internal/openapi"
@@ -11,11 +13,16 @@ import (
 
 // JobRequest submits a job.
 type JobRequest struct {
-	Type        string            `json:"type" doc:"Operation type (any one-shot endpoint name)." example:"screenshot"`
-	Request     json.RawMessage   `json:"request" doc:"Request body of that endpoint." example:"{\"url\":\"https://example.com\",\"fullPage\":true}"`
-	CallbackURL string            `json:"callbackUrl,omitempty" doc:"Webhook that receives the job document when it finishes." example:"https://hooks.example.com/surfmonkey"`
-	Metadata    map[string]string `json:"metadata,omitempty" doc:"Client metadata echoed in the job."`
-	Priority    int               `json:"priority,omitempty" doc:"Higher priority jobs run first."`
+	Type           string            `json:"type" doc:"Operation type (any one-shot endpoint name)." example:"screenshot"`
+	Request        json.RawMessage   `json:"request" doc:"Request body of that endpoint." example:"{\"url\":\"https://example.com\",\"fullPage\":true}"`
+	CallbackURL    string            `json:"callbackUrl,omitempty" doc:"Webhook that receives the job document when it finishes." example:"https://hooks.example.com/surfmonkey"`
+	CallbackSecret string            `json:"callbackSecret,omitempty" doc:"Secret used to sign this job's webhook instead of jobs.webhookSecret (Surfmonkey-Signature header)."`
+	Metadata       map[string]string `json:"metadata,omitempty" doc:"Client metadata echoed in the job."`
+	Priority       int               `json:"priority,omitempty" doc:"Higher priority jobs run first."`
+	NotBefore      *time.Time        `json:"notBefore,omitempty" doc:"Do not start before this time (RFC 3339)." example:"2026-11-16T08:00:00+08:00"`
+	DelayMs        int64             `json:"delayMs,omitempty" doc:"Shortcut for notBefore relative to now, in milliseconds." example:"60000"`
+	Deadline       *time.Time        `json:"deadline,omitempty" doc:"Fail with deadline_exceeded unless finished by this time (RFC 3339); the browser operation is interrupted when it passes."`
+	TimeoutMs      int64             `json:"timeoutMs,omitempty" doc:"Shortcut for deadline relative to the start time, in milliseconds (notBefore + timeoutMs when scheduled)."`
 }
 
 // JobListResponse lists jobs.
@@ -58,12 +65,40 @@ func (s *Server) handleCreateJob(c *Ctx) error {
 	if _, ok := s.batchHandlers()[req.Type]; !ok {
 		return BadRequest("unknown job type %q; see GET /api/v1/jobs/types", req.Type)
 	}
-	job, err := s.jobs.Submit(c.R.Context(), jobs.SubmitOptions{Type: req.Type, Request: req.Request, CallbackURL: req.CallbackURL, Metadata: req.Metadata, Priority: req.Priority})
+	opts := jobs.SubmitOptions{Type: req.Type, Request: req.Request, CallbackURL: req.CallbackURL, CallbackSecret: req.CallbackSecret, Metadata: req.Metadata, Priority: req.Priority, NotBefore: req.NotBefore, Deadline: req.Deadline}
+	if req.DelayMs < 0 || req.TimeoutMs < 0 {
+		return BadRequest("delayMs and timeoutMs must not be negative")
+	}
+	if req.DelayMs > 0 {
+		if req.NotBefore != nil {
+			return BadRequest("use either notBefore or delayMs")
+		}
+		t := time.Now().Add(time.Duration(req.DelayMs) * time.Millisecond)
+		opts.NotBefore = &t
+	}
+	if req.TimeoutMs > 0 {
+		if req.Deadline != nil {
+			return BadRequest("use either deadline or timeoutMs")
+		}
+		base := time.Now()
+		if opts.NotBefore != nil {
+			base = *opts.NotBefore
+		}
+		t := base.Add(time.Duration(req.TimeoutMs) * time.Millisecond)
+		opts.Deadline = &t
+	}
+	if req.CallbackSecret != "" && req.CallbackURL == "" {
+		return BadRequest("callbackSecret requires callbackUrl")
+	}
+	job, err := s.jobs.Submit(c.R.Context(), opts)
 	if err != nil {
 		if strings.Contains(err.Error(), "callback url rejected") {
 			return Errorf(http.StatusForbidden, "url_denied", "%s", err.Error())
 		}
-		return err
+		if errors.Is(err, jobs.ErrQueueFull) {
+			return err
+		}
+		return BadRequest("%s", err.Error())
 	}
 	c.W.Header().Set("Location", s.PublicURL()+"/api/v1/jobs/"+job.ID)
 	s.mOps.Inc("job.submit")
