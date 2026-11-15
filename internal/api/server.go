@@ -125,6 +125,13 @@ func New(opts Options) (*Server, error) {
 		s.jobs = jobs.New(opts.Config.Jobs, opts.Logger, func(ctx context.Context, u string) error {
 			return s.policy.CheckCallback(ctx, u, opts.Config.Jobs.AllowedCallbacks)
 		}, version.UserAgent())
+		store, err := newResultStore(opts.Config.Jobs.Results)
+		if err != nil {
+			return nil, fmt.Errorf("job result store: %w", err)
+		}
+		if store != nil {
+			s.jobs.SetResultStore(store, opts.Config.Jobs.Results.PresignTTL.Std())
+		}
 		s.registerJobRunners()
 	}
 	s.router = newRouter(s)
@@ -327,4 +334,23 @@ func (s *Server) slotClient(c *Ctx) string {
 		return "key:" + c.Key
 	}
 	return "ip:" + s.clientIP(c.R)
+}
+
+// newResultStore builds the configured job result backend; nil keeps the
+// queue's in-memory default.
+func newResultStore(cfg config.ResultsConfig) (jobs.ResultStore, error) {
+	switch strings.ToLower(cfg.Backend) {
+	case "", "memory":
+		return nil, nil
+	case "dir":
+		return jobs.NewDirStore(cfg.Dir)
+	case "s3":
+		return jobs.NewS3Store(jobs.S3Options{
+			Endpoint: cfg.S3.Endpoint, Region: cfg.S3.Region, Bucket: cfg.S3.Bucket, Prefix: cfg.S3.Prefix,
+			AccessKey: cfg.S3.AccessKey, SecretKey: cfg.S3.SecretKey, SessionToken: cfg.S3.SessionToken,
+			PathStyle: cfg.S3.PathStyle, PublicBase: cfg.S3.PublicBase,
+		})
+	default:
+		return nil, fmt.Errorf("unknown backend %q", cfg.Backend)
+	}
 }

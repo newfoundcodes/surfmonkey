@@ -281,16 +281,38 @@ type LimitsConfig struct {
 
 // JobsConfig configures the asynchronous job queue.
 type JobsConfig struct {
-	Enabled          bool     `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Enable the asynchronous jobs API."`
-	Workers          int      `yaml:"workers" json:"workers" env:"WORKERS" flag:"workers" doc:"Number of concurrent job workers."`
-	QueueSize        int      `yaml:"queueSize" json:"queueSize" env:"QUEUE_SIZE" flag:"queue-size" doc:"Maximum queued jobs before 429."`
-	Retention        Duration `yaml:"retention" json:"retention" env:"RETENTION" flag:"retention" doc:"How long finished jobs and their results are kept."`
-	MaxResultBytes   int64    `yaml:"maxResultBytes" json:"maxResultBytes" env:"MAX_RESULT_BYTES" flag:"max-result-bytes" doc:"Maximum stored result size per job."`
-	CallbackTimeout  Duration `yaml:"callbackTimeout" json:"callbackTimeout" env:"CALLBACK_TIMEOUT" flag:"callback-timeout" doc:"Timeout for webhook callbacks."`
-	CallbackRetries  int      `yaml:"callbackRetries" json:"callbackRetries" env:"CALLBACK_RETRIES" flag:"callback-retries" doc:"Retries for failed webhook callbacks."`
-	AllowedCallbacks []string `yaml:"allowedCallbacks" json:"allowedCallbacks" env:"ALLOWED_CALLBACKS" flag:"allowed-callbacks" doc:"Glob patterns of hosts allowed as webhook targets. Falls back to the URL policy when empty."`
-	WebhookSecret    string   `yaml:"webhookSecret" json:"webhookSecret" env:"WEBHOOK_SECRET" flag:"webhook-secret" doc:"Secret used to sign webhook callbacks (Surfmonkey-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<body>\">). Jobs may override it with callbackSecret. Unsigned when empty."`
-	MaxDelay         Duration `yaml:"maxDelay" json:"maxDelay" env:"MAX_DELAY" flag:"max-delay" doc:"How far in the future a job's notBefore may lie."`
+	Enabled          bool          `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Enable the asynchronous jobs API."`
+	Workers          int           `yaml:"workers" json:"workers" env:"WORKERS" flag:"workers" doc:"Number of concurrent job workers."`
+	QueueSize        int           `yaml:"queueSize" json:"queueSize" env:"QUEUE_SIZE" flag:"queue-size" doc:"Maximum queued jobs before 429."`
+	Retention        Duration      `yaml:"retention" json:"retention" env:"RETENTION" flag:"retention" doc:"How long finished jobs and their results are kept."`
+	MaxResultBytes   int64         `yaml:"maxResultBytes" json:"maxResultBytes" env:"MAX_RESULT_BYTES" flag:"max-result-bytes" doc:"Maximum stored result size per job."`
+	CallbackTimeout  Duration      `yaml:"callbackTimeout" json:"callbackTimeout" env:"CALLBACK_TIMEOUT" flag:"callback-timeout" doc:"Timeout for webhook callbacks."`
+	CallbackRetries  int           `yaml:"callbackRetries" json:"callbackRetries" env:"CALLBACK_RETRIES" flag:"callback-retries" doc:"Retries for failed webhook callbacks."`
+	AllowedCallbacks []string      `yaml:"allowedCallbacks" json:"allowedCallbacks" env:"ALLOWED_CALLBACKS" flag:"allowed-callbacks" doc:"Glob patterns of hosts allowed as webhook targets. Falls back to the URL policy when empty."`
+	WebhookSecret    string        `yaml:"webhookSecret" json:"webhookSecret" env:"WEBHOOK_SECRET" flag:"webhook-secret" doc:"Secret used to sign webhook callbacks (Surfmonkey-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<body>\">). Jobs may override it with callbackSecret. Unsigned when empty."`
+	MaxDelay         Duration      `yaml:"maxDelay" json:"maxDelay" env:"MAX_DELAY" flag:"max-delay" doc:"How far in the future a job's notBefore may lie."`
+	Results          ResultsConfig `yaml:"results" json:"results" doc:"Where binary job results (screenshots, PDFs, archives) are kept."`
+}
+
+// ResultsConfig selects the job result store.
+type ResultsConfig struct {
+	Backend    string          `yaml:"backend" json:"backend" env:"BACKEND" flag:"backend" doc:"memory keeps results in RAM (bounded by maxResultBytes and retention); dir writes them to a directory; s3 uploads them to an S3-compatible bucket and hands out pre-signed download links."`
+	Dir        string          `yaml:"dir" json:"dir" env:"DIR" flag:"dir" doc:"Directory for the dir backend."`
+	PresignTTL Duration        `yaml:"presignTtl" json:"presignTtl" env:"PRESIGN_TTL" flag:"presign-ttl" doc:"Lifetime of pre-signed result links (s3)."`
+	S3         ResultsS3Config `yaml:"s3" json:"s3" doc:"S3-compatible object storage settings."`
+}
+
+// ResultsS3Config configures the s3 result backend.
+type ResultsS3Config struct {
+	Endpoint     string `yaml:"endpoint" json:"endpoint" env:"ENDPOINT" flag:"endpoint" doc:"Service endpoint, e.g. https://s3.eu-central-1.amazonaws.com or http://minio:9000."`
+	Region       string `yaml:"region" json:"region" env:"REGION" flag:"region" doc:"Signing region (default us-east-1)."`
+	Bucket       string `yaml:"bucket" json:"bucket" env:"BUCKET" flag:"bucket" doc:"Bucket name."`
+	Prefix       string `yaml:"prefix" json:"prefix" env:"PREFIX" flag:"prefix" doc:"Key prefix inside the bucket." example:"surfmonkey/results"`
+	AccessKey    string `yaml:"accessKey" json:"accessKey" env:"ACCESS_KEY" flag:"access-key" doc:"Access key id."`
+	SecretKey    string `yaml:"secretKey" json:"secretKey" env:"SECRET_KEY" flag:"secret-key" doc:"Secret access key."`
+	SessionToken string `yaml:"sessionToken" json:"sessionToken" env:"SESSION_TOKEN" flag:"session-token" doc:"Session token for temporary credentials."`
+	PathStyle    bool   `yaml:"pathStyle" json:"pathStyle" env:"PATH_STYLE" flag:"path-style" doc:"Use path-style addressing (bucket in the path), needed by most self-hosted services."`
+	PublicBase   string `yaml:"publicBase" json:"publicBase" env:"PUBLIC_BASE" flag:"public-base" doc:"Scheme and host substituted into pre-signed links when clients reach the storage through a different address than the server does."`
 }
 
 // LoggingConfig configures logging.
@@ -430,6 +452,7 @@ func Default() *Config {
 			CallbackTimeout: Duration(15 * time.Second),
 			CallbackRetries: 3,
 			MaxDelay:        Duration(24 * time.Hour),
+			Results:         ResultsConfig{Backend: "memory", PresignTTL: Duration(time.Hour)},
 		},
 		Logging: LoggingConfig{
 			Level:          "info",
@@ -503,6 +526,22 @@ func (c *Config) Validate() error {
 	}
 	if c.Browser.MaxRSSMB < 0 {
 		add("browser.maxRssMb must not be negative")
+	}
+	switch strings.ToLower(c.Jobs.Results.Backend) {
+	case "", "memory":
+	case "dir":
+		if c.Jobs.Results.Dir == "" {
+			add("jobs.results.dir is required for the dir backend")
+		}
+	case "s3":
+		if c.Jobs.Results.S3.Endpoint == "" || c.Jobs.Results.S3.Bucket == "" {
+			add("jobs.results.s3.endpoint and bucket are required for the s3 backend")
+		}
+		if c.Jobs.Results.S3.AccessKey == "" || c.Jobs.Results.S3.SecretKey == "" {
+			add("jobs.results.s3.accessKey and secretKey are required for the s3 backend")
+		}
+	default:
+		add("jobs.results.backend must be memory, dir or s3")
 	}
 	for i, rule := range c.Browser.HostRules {
 		if !hostRuleRe.MatchString(strings.TrimSpace(rule)) {
@@ -636,6 +675,12 @@ func (c *Config) Redacted() *Config {
 	}
 	if out.Jobs.WebhookSecret != "" {
 		out.Jobs.WebhookSecret = "****"
+	}
+	if out.Jobs.Results.S3.SecretKey != "" {
+		out.Jobs.Results.S3.SecretKey = "****"
+	}
+	if out.Jobs.Results.S3.SessionToken != "" {
+		out.Jobs.Results.S3.SessionToken = "****"
 	}
 	if out.Security.RateLimit.Redis.Address != "" {
 		out.Security.RateLimit.Redis.Address = redactURLUserInfo(out.Security.RateLimit.Redis.Address)

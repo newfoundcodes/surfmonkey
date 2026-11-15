@@ -74,11 +74,13 @@ type Job struct {
 	ExpiresAt   *time.Time        `json:"expiresAt,omitempty" doc:"When the job and its result are purged."`
 	DurationMs  int64             `json:"durationMs,omitempty" doc:"Run time."`
 	Attempt     int               `json:"attempt,omitempty" doc:"Execution attempt."`
+	ResultURL   string            `json:"resultUrl,omitempty" doc:"Direct download link for the binary result when the result store can issue one (pre-signed object URL)."`
+	ResultStore string            `json:"resultStore,omitempty" doc:"Backend holding the binary result (memory, dir, s3)."`
 
-	data           []byte
 	cancel         context.CancelFunc
 	extension      string
 	callbackSecret string
+	resultRef      string
 }
 
 // CallbackState records webhook delivery.
@@ -104,6 +106,8 @@ type Queue struct {
 	check     CallbackChecker
 	client    *http.Client
 	userAgent string
+	store     ResultStore
+	presign   time.Duration
 
 	mu      sync.RWMutex
 	jobs    map[string]*Job
@@ -140,10 +144,33 @@ func New(cfg config.JobsConfig, log *slog.Logger, check CallbackChecker, userAge
 		check:     check,
 		client:    &http.Client{Timeout: cfg.CallbackTimeout.Std()},
 		userAgent: userAgent,
+		store:     NewMemoryStore(),
+		presign:   time.Hour,
 		jobs:      map[string]*Job{},
 		wake:      make(chan struct{}, 1),
 		stop:      make(chan struct{}),
 	}
+}
+
+// SetResultStore replaces the in-memory result store. presign is the
+// lifetime of download links for stores that can issue them.
+func (q *Queue) SetResultStore(store ResultStore, presign time.Duration) {
+	if store == nil {
+		return
+	}
+	q.mu.Lock()
+	q.store = store
+	if presign > 0 {
+		q.presign = presign
+	}
+	q.mu.Unlock()
+}
+
+// ResultStoreName reports the active backend.
+func (q *Queue) ResultStoreName() string {
+	q.mu.RLock()
+	defer q.mu.RUnlock()
+	return q.store.Name()
 }
 
 // Register adds a runner for a job type.
@@ -293,20 +320,46 @@ func (q *Queue) Get(id string) (*Job, error) {
 }
 
 // Result returns the binary result of a job.
-func (q *Queue) Result(id string) ([]byte, string, string, error) {
+func (q *Queue) Result(ctx context.Context, id string) ([]byte, string, string, error) {
 	q.mu.RLock()
-	defer q.mu.RUnlock()
 	j, ok := q.jobs[id]
 	if !ok {
+		q.mu.RUnlock()
 		return nil, "", "", ErrNotFound
 	}
 	if j.Status != StatusSucceeded {
-		return nil, "", "", fmt.Errorf("job is %s", j.Status)
+		status := j.Status
+		q.mu.RUnlock()
+		return nil, "", "", fmt.Errorf("job is %s", status)
 	}
-	if len(j.data) == 0 {
-		return j.Result, "application/json", "json", nil
+	if j.resultRef == "" {
+		res, ct, ext := j.Result, "application/json", "json"
+		q.mu.RUnlock()
+		return res, ct, ext, nil
 	}
-	return j.data, j.ResultType, j.extension, nil
+	ref, ct, ext, store := j.resultRef, j.ResultType, j.extension, q.store
+	q.mu.RUnlock()
+	data, storedType, err := store.Get(ctx, ref)
+	if err != nil {
+		return nil, "", "", fmt.Errorf("load result: %w", err)
+	}
+	if storedType != "" && ct == "" {
+		ct = storedType
+	}
+	return data, ct, ext, nil
+}
+
+// ResultURL returns a direct download link when the store supports it.
+func (q *Queue) ResultURL(ctx context.Context, id string) (string, bool) {
+	q.mu.RLock()
+	j, ok := q.jobs[id]
+	if !ok || j.resultRef == "" {
+		q.mu.RUnlock()
+		return "", false
+	}
+	ref, store, ttl := j.resultRef, q.store, q.presign
+	q.mu.RUnlock()
+	return store.URL(ctx, ref, ttl)
 }
 
 // List returns job snapshots, newest first.
@@ -376,7 +429,22 @@ func (q *Queue) Delete(id string) error {
 		}
 	}
 	delete(q.jobs, id)
+	if j.resultRef != "" {
+		go q.dropResult(j.resultRef)
+	}
 	return nil
+}
+
+// dropResult deletes a stored result, logging failures.
+func (q *Queue) dropResult(ref string) {
+	q.mu.RLock()
+	store := q.store
+	q.mu.RUnlock()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	if err := store.Delete(ctx, ref); err != nil {
+		q.log.Warn("could not delete stored job result", "ref", ref, "error", err)
+	}
 }
 
 // Stats returns queue counters.
@@ -474,6 +542,28 @@ func (q *Queue) run(job *Job) {
 		res, err = runner(ctx, job)
 	}()
 
+	// Persist binary results before publishing the final state so a client
+	// that sees "succeeded" can fetch them.
+	var resultRef string
+	if err == nil && res != nil && len(res.Data) > 0 {
+		q.mu.RLock()
+		store := q.store
+		max := q.cfg.MaxResultBytes
+		q.mu.RUnlock()
+		if max > 0 && int64(len(res.Data)+len(res.JSON)) > max {
+			err = &storeError{code: "result_too_large", msg: fmt.Sprintf("result exceeds %d bytes", max)}
+		} else {
+			sctx, scancel := context.WithTimeout(context.Background(), 2*time.Minute)
+			ref, perr := store.Put(sctx, job.ID, res.Data, res.ContentType, res.Extension)
+			scancel()
+			if perr != nil {
+				err = &storeError{code: "result_store_error", msg: perr.Error()}
+			} else {
+				resultRef = ref
+			}
+		}
+	}
+
 	q.mu.Lock()
 	q.running--
 	retention := q.cfg.Retention.Std()
@@ -488,11 +578,18 @@ func (q *Queue) run(job *Job) {
 		job.finish(StatusFailed, nil, toErrorInfo(err), retention)
 		q.stats.Failed++
 	default:
-		if res != nil && q.cfg.MaxResultBytes > 0 && int64(len(res.Data)+len(res.JSON)) > q.cfg.MaxResultBytes {
+		if res != nil && q.cfg.MaxResultBytes > 0 && int64(len(res.JSON)) > q.cfg.MaxResultBytes {
 			job.finish(StatusFailed, nil, &ErrorInfo{Code: "result_too_large", Message: fmt.Sprintf("result exceeds %d bytes", q.cfg.MaxResultBytes)}, retention)
 			q.stats.Failed++
 		} else {
 			job.finish(StatusSucceeded, res, nil, retention)
+			job.resultRef = resultRef
+			job.ResultStore = q.store.Name()
+			if resultRef != "" {
+				if u, ok := q.store.URL(context.Background(), resultRef, q.presign); ok {
+					job.ResultURL = u
+				}
+			}
 			q.stats.Succeeded++
 		}
 	}
@@ -502,6 +599,15 @@ func (q *Queue) run(job *Job) {
 		q.deliver(job, snapshot)
 	}
 }
+
+// storeError reports a result that could not be kept.
+type storeError struct {
+	code, msg string
+}
+
+func (e *storeError) Error() string     { return e.msg }
+func (e *storeError) ErrorCode() string { return e.code }
+func (e *storeError) ErrorDetails() any { return nil }
 
 // ErrorCoder lets runners surface structured errors.
 type ErrorCoder interface {
@@ -531,7 +637,6 @@ func (j *Job) finish(status Status, res *Result, errInfo *ErrorInfo, retention t
 	j.Error = errInfo
 	if res != nil {
 		j.Result = res.JSON
-		j.data = res.Data
 		j.extension = res.Extension
 		if len(res.Data) > 0 {
 			j.ResultType = res.ContentType
@@ -550,7 +655,6 @@ func (j *Job) finish(status Status, res *Result, errInfo *ErrorInfo, retention t
 func (j *Job) snapshot() *Job {
 	cp := *j
 	cp.cancel = nil
-	cp.data = nil
 	if j.Callback != nil {
 		cb := *j.Callback
 		cp.Callback = &cb
@@ -643,11 +747,18 @@ func (q *Queue) Purge(now time.Time) int {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	n := 0
+	var refs []string
 	for id, j := range q.jobs {
 		if j.ExpiresAt != nil && now.After(*j.ExpiresAt) && j.Status != StatusRunning {
 			delete(q.jobs, id)
+			if j.resultRef != "" {
+				refs = append(refs, j.resultRef)
+			}
 			n++
 		}
+	}
+	for _, ref := range refs {
+		go q.dropResult(ref)
 	}
 	return n
 }

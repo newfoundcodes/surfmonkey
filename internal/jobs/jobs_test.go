@@ -65,13 +65,13 @@ func TestSubmitAndSucceed(t *testing.T) {
 	if string(done.Result) != `{"a":1}` || done.Metadata["k"] != "v" || done.FinishedAt == nil || done.ExpiresAt == nil {
 		t.Fatalf("unexpected job %+v", done)
 	}
-	data, ct, ext, err := q.Result(j.ID)
+	data, ct, ext, err := q.Result(context.Background(), j.ID)
 	if err != nil || ct != "application/json" || ext != "json" || string(data) != `{"a":1}` {
 		t.Fatalf("result: %s %s %s %v", data, ct, ext, err)
 	}
 	b, _ := q.Submit(context.Background(), SubmitOptions{Type: "bin", Request: json.RawMessage(`{}`)})
 	waitStatus(t, q, b.ID, StatusSucceeded)
-	data, ct, ext, err = q.Result(b.ID)
+	data, ct, ext, err = q.Result(context.Background(), b.ID)
 	if err != nil || ct != "application/octet-stream" || ext != "bin" || len(data) != 3 {
 		t.Fatalf("binary result: %v %s %s", err, ct, ext)
 	}
@@ -112,7 +112,7 @@ func TestFailureAndCancel(t *testing.T) {
 	if done.Error == nil || done.Error.Code != "custom_code" || done.Error.Message != "boom" {
 		t.Fatalf("error info %+v", done.Error)
 	}
-	if _, _, _, err := q.Result(f.ID); err == nil {
+	if _, _, _, err := q.Result(context.Background(), f.ID); err == nil {
 		t.Fatal("result of failed job must error")
 	}
 	s, _ := q.Submit(context.Background(), SubmitOptions{Type: "slow", Request: json.RawMessage(`{}`)})

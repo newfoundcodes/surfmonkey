@@ -49,7 +49,7 @@ func (s *Server) registerJobRoutes(r *Router) {
 	r.Handle("GET", "/api/v1/jobs/types", func(c *Ctx) error { return c.OK(JobTypesResponse{Types: s.jobs.Types()}) }, openapi.Op{ID: "listJobTypes", Summary: "List job types", Tags: tag, Responses: []openapi.Resp{{Status: 200, Description: "Types.", Body: JobTypesResponse{}}}})
 	r.Handle("GET", "/api/v1/jobs/stats", func(c *Ctx) error { return c.OK(s.jobs.Stats()) }, openapi.Op{ID: "jobStats", Summary: "Job queue statistics", Tags: tag, Responses: []openapi.Resp{{Status: 200, Description: "Counters.", Body: jobs.Stats{}}}})
 	r.Handle("GET", "/api/v1/jobs/{jobId}", s.handleGetJob, openapi.Op{ID: "getJob", Summary: "Get a job", Tags: tag, Responses: []openapi.Resp{{Status: 200, Description: "Job.", Body: jobs.Job{}}}})
-	r.Handle("GET", "/api/v1/jobs/{jobId}/result", s.handleJobResult, openapi.Op{ID: "getJobResult", Summary: "Download a job result", Description: "Returns the binary result (image, PDF, archive) or the JSON result of a succeeded job. Returns 409 while the job is not finished.", Tags: tag, Responses: []openapi.Resp{{Status: 200, Description: "Result.", Binary: true, BinaryTypes: []string{"image/png", "image/jpeg", "image/webp", "application/pdf", "application/json"}}}})
+	r.Handle("GET", "/api/v1/jobs/{jobId}/result", s.handleJobResult, openapi.Op{ID: "getJobResult", Summary: "Download a job result", Description: "Returns the binary result (image, PDF, archive) or the JSON result of a succeeded job, streamed from the configured result store. Returns 409 while the job is not finished and 410 once the stored result is gone. With redirect=true and the s3 backend the response is a 302 to a pre-signed object URL (also available as resultUrl in the job document).", Tags: tag, Params: []openapi.Param{{Name: "redirect", Type: "boolean", Description: "Redirect to the store's direct download link when one exists."}}, Responses: []openapi.Resp{{Status: 200, Description: "Result.", Binary: true, BinaryTypes: []string{"image/png", "image/jpeg", "image/webp", "application/pdf", "application/json"}}, {Status: 302, Description: "Redirect to a pre-signed download link."}, {Status: 410, Description: "The stored result expired or was deleted.", Body: Problem{}}}})
 	r.Handle("DELETE", "/api/v1/jobs/{jobId}", s.handleDeleteJob, openapi.Op{ID: "deleteJob", Summary: "Cancel or delete a job", Description: "Cancels a queued or running job; deletes a finished job and its result.", Tags: tag, Responses: []openapi.Resp{{Status: 200, Description: "Job after the change.", Body: jobs.Job{}}}})
 }
 
@@ -199,8 +199,17 @@ func (s *Server) handleJobResult(c *Ctx) error {
 		}
 		return Errorf(http.StatusConflict, "conflict", "job is %s", job.Status)
 	}
-	data, ct, ext, err := s.jobs.Result(job.ID)
+	if redirect, _ := c.QueryBool("redirect", false); redirect {
+		if u, ok := s.jobs.ResultURL(c.R.Context(), job.ID); ok {
+			http.Redirect(c.W, c.R, u, http.StatusFound)
+			return nil
+		}
+	}
+	data, ct, ext, err := s.jobs.Result(c.R.Context(), job.ID)
 	if err != nil {
+		if errors.Is(err, jobs.ErrResultMissing) {
+			return Errorf(http.StatusGone, "not_found", "the job result is no longer available")
+		}
 		return err
 	}
 	c.W.Header().Set("Content-Type", ct)
