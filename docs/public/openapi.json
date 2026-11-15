@@ -17563,6 +17563,15 @@
             "type": "string",
             "description": "DevTools protocol version."
           },
+          "source": {
+            "type": "string",
+            "description": "bundled when the browser embedded in the Surfmonkey binary runs, system for a separately installed browser.",
+            "example": "bundled"
+          },
+          "sandbox": {
+            "type": "boolean",
+            "description": "The Chromium sandbox is active."
+          },
           "openPages": {
             "type": "integer",
             "format": "int64",
@@ -17573,6 +17582,7 @@
           "healthy",
           "instances",
           "alive",
+          "sandbox",
           "openPages"
         ]
       },
@@ -17706,6 +17716,14 @@
             "type": "string",
             "description": "Resolved browser binary."
           },
+          "browserRuntime": {
+            "description": "Where the browser executable comes from (embedded or system), sandbox state and embedded build details.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RuntimeInfo"
+              }
+            ]
+          },
           "instances": {
             "type": "array",
             "description": "Browser processes.",
@@ -17737,6 +17755,7 @@
           "goroutines",
           "memory",
           "browser",
+          "browserRuntime",
           "authRequired",
           "operations",
           "capabilities"
@@ -17770,6 +17789,143 @@
           "sysBytes",
           "numGc",
           "heapObjects"
+        ]
+      },
+      "RuntimeInfo": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "description": "bundled when the browser embedded in the Surfmonkey binary is used, system for a separately installed browser.",
+            "example": "bundled"
+          },
+          "executable": {
+            "type": "string",
+            "description": "Resolved browser executable."
+          },
+          "product": {
+            "type": "string",
+            "description": "Browser product string reported by the DevTools protocol.",
+            "example": "HeadlessChrome/158.0.8127.36"
+          },
+          "sandbox": {
+            "type": "boolean",
+            "description": "The Chromium sandbox is active."
+          },
+          "sandboxFallback": {
+            "type": "boolean",
+            "description": "The sandbox was disabled automatically because the environment does not support it."
+          },
+          "embedded": {
+            "description": "Details of the embedded browser when source is bundled.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Manifest"
+              }
+            ]
+          },
+          "installDir": {
+            "type": "string",
+            "description": "Directory the embedded browser was unpacked into."
+          }
+        },
+        "required": [
+          "source",
+          "sandbox",
+          "sandboxFallback"
+        ]
+      },
+      "Manifest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Browser build name (chrome-headless-shell)."
+          },
+          "version": {
+            "type": "string",
+            "description": "Chromium version of the embedded browser.",
+            "example": "158.0.8127.36"
+          },
+          "revision": {
+            "type": "string",
+            "description": "Chromium revision."
+          },
+          "channel": {
+            "type": "string",
+            "description": "Chrome for Testing release channel.",
+            "example": "Stable"
+          },
+          "platform": {
+            "type": "string",
+            "description": "Chrome for Testing platform identifier.",
+            "example": "linux64"
+          },
+          "os": {
+            "type": "string",
+            "description": "Operating system the browser was built for."
+          },
+          "arch": {
+            "type": "string",
+            "description": "CPU architecture the Surfmonkey binary targets."
+          },
+          "emulated": {
+            "type": "boolean",
+            "description": "The browser runs through CPU emulation on this architecture (Windows on Arm)."
+          },
+          "executable": {
+            "type": "string",
+            "description": "Executable path relative to the installation directory."
+          },
+          "source": {
+            "type": "string",
+            "description": "URL the browser archive was downloaded from."
+          },
+          "sourceSha256": {
+            "type": "string",
+            "description": "SHA-256 of the downloaded archive."
+          },
+          "archive": {
+            "type": "string",
+            "description": "Embedded archive file name."
+          },
+          "archiveSha256": {
+            "type": "string",
+            "description": "SHA-256 of the embedded archive."
+          },
+          "archiveSize": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Size of the embedded archive in bytes."
+          },
+          "unpackedSize": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Total size of the unpacked files in bytes."
+          },
+          "files": {
+            "type": "integer",
+            "description": "Number of files in the archive."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the archive was produced."
+          }
+        },
+        "required": [
+          "name",
+          "version",
+          "platform",
+          "os",
+          "arch",
+          "executable",
+          "archive",
+          "archiveSha256",
+          "archiveSize",
+          "unpackedSize",
+          "files",
+          "createdAt"
         ]
       },
       "InstanceInfo": {
@@ -31538,17 +31694,29 @@
       "BrowserConfig": {
         "type": "object",
         "properties": {
+          "source": {
+            "type": "string",
+            "description": "Which browser to run: auto uses the Chromium build embedded in the Surfmonkey binary when present and falls back to a system installation; bundled requires the embedded browser; system only uses browser.path or an installed browser."
+          },
           "path": {
             "type": "string",
-            "description": "Path to the Chromium/Chrome executable. Auto-detected when empty."
+            "description": "Path to a Chromium/Chrome executable. Selects a system browser instead of the embedded one when set; auto-detected when empty and no browser is embedded."
+          },
+          "bundleDir": {
+            "type": "string",
+            "description": "Directory the embedded browser is unpacked into on first start. Defaults to the per user cache directory (for example ~/.cache/surfmonkey/browser)."
           },
           "headless": {
             "type": "boolean",
-            "description": "Run the browser without a visible window."
+            "description": "Run the browser without a visible window. The embedded browser is always headless."
           },
           "noSandbox": {
             "type": "boolean",
             "description": "Disable the Chromium sandbox (required when running as root, e.g. in containers)."
+          },
+          "sandboxFallback": {
+            "type": "boolean",
+            "description": "Linux only: when the browser fails to start with the sandbox enabled (running as root, user namespaces restricted), retry once without it. The fallback is logged and reported by the system endpoints."
           },
           "disableGpu": {
             "type": "boolean",
@@ -31643,9 +31811,12 @@
           }
         },
         "required": [
+          "source",
           "path",
+          "bundleDir",
           "headless",
           "noSandbox",
+          "sandboxFallback",
           "disableGpu",
           "ignoreCertificateErrors",
           "userDataDir",

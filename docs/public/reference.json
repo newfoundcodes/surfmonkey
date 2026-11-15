@@ -3210,10 +3210,26 @@
       "default": "10m0s"
     },
     {
+      "path": "browser.source",
+      "env": "SURFMONKEY_BROWSER_SOURCE",
+      "flag": "browser.source",
+      "doc": "Which browser to run: auto uses the Chromium build embedded in the Surfmonkey binary when present and falls back to a system installation; bundled requires the embedded browser; system only uses browser.path or an installed browser.",
+      "type": "string",
+      "default": "auto"
+    },
+    {
       "path": "browser.path",
       "env": "SURFMONKEY_BROWSER_PATH",
       "flag": "browser.path",
-      "doc": "Path to the Chromium/Chrome executable. Auto-detected when empty.",
+      "doc": "Path to a Chromium/Chrome executable. Selects a system browser instead of the embedded one when set; auto-detected when empty and no browser is embedded.",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "browser.bundleDir",
+      "env": "SURFMONKEY_BROWSER_BUNDLE_DIR",
+      "flag": "browser.bundle-dir",
+      "doc": "Directory the embedded browser is unpacked into on first start. Defaults to the per user cache directory (for example ~/.cache/surfmonkey/browser).",
       "type": "string",
       "default": ""
     },
@@ -3221,7 +3237,7 @@
       "path": "browser.headless",
       "env": "SURFMONKEY_BROWSER_HEADLESS",
       "flag": "browser.headless",
-      "doc": "Run the browser without a visible window.",
+      "doc": "Run the browser without a visible window. The embedded browser is always headless.",
       "type": "bool",
       "default": "true"
     },
@@ -3232,6 +3248,14 @@
       "doc": "Disable the Chromium sandbox (required when running as root, e.g. in containers).",
       "type": "bool",
       "default": "false"
+    },
+    {
+      "path": "browser.sandboxFallback",
+      "env": "SURFMONKEY_BROWSER_SANDBOX_FALLBACK",
+      "flag": "browser.sandbox-fallback",
+      "doc": "Linux only: when the browser fails to start with the sandbox enabled (running as root, user namespaces restricted), retry once without it. The fallback is logged and reported by the system endpoints.",
+      "type": "bool",
+      "default": "true"
     },
     {
       "path": "browser.disableGpu",
