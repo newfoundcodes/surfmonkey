@@ -12,7 +12,9 @@ import (
 
 	"github.com/chromedp/cdproto/browser"
 	"github.com/chromedp/cdproto/cdp"
+	"github.com/chromedp/cdproto/css"
 	"github.com/chromedp/cdproto/fetch"
+	"github.com/chromedp/cdproto/heapprofiler"
 	cdpio "github.com/chromedp/cdproto/io"
 	cdplog "github.com/chromedp/cdproto/log"
 	"github.com/chromedp/cdproto/network"
@@ -107,7 +109,9 @@ type Page struct {
 	popups        []*Page
 	popupSeq      int
 	// temporary marks helper pages opened for internal work.
-	temporary bool
+	temporary      bool
+	heapChunks     []string
+	heapCollecting bool
 
 	dialogPolicy DialogPolicy
 
@@ -118,6 +122,7 @@ type Page struct {
 	viewport        Viewport
 	injectedScripts map[string]page.ScriptIdentifier
 	recording       bool
+	coverage        coverageState
 	recordingStream cdpio.StreamHandle
 	tracingActive   bool
 
@@ -825,6 +830,16 @@ func (p *Page) onEvent(ev any) {
 		if p.traceDone != nil {
 			close(p.traceDone)
 			p.traceDone = nil
+		}
+		p.evMu.Unlock()
+	case *css.EventStyleSheetAdded:
+		if e.Header != nil {
+			p.onStyleSheetAdded(e.Header.StyleSheetID, e.Header.SourceURL)
+		}
+	case *heapprofiler.EventAddHeapSnapshotChunk:
+		p.evMu.Lock()
+		if p.heapCollecting {
+			p.heapChunks = append(p.heapChunks, e.Chunk)
 		}
 		p.evMu.Unlock()
 	case *runtime.EventExecutionContextCreated:

@@ -756,3 +756,121 @@ caches.open('assets-v1').then(c => c.put('/cached.txt', new Response('hello', {h
 		t.Fatalf("bypass: %v", err)
 	}
 }
+
+func TestIntegrationCoverageAndHeap(t *testing.T) {
+	eng := testEngine(t)
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		fmt.Fprint(w, `<!doctype html><html><head><link rel="stylesheet" href="/style.css"><style>.used { color: red } .unused-inline { color: blue }</style></head>
+<body><p class="used" id="p">x</p><button id="b">go</button><script src="/app.js"></script></body></html>`)
+	})
+	mux.HandleFunc("/style.css", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/css")
+		fmt.Fprint(w, `body { margin: 0 } .never { display: none } #p { font-weight: bold }`)
+	})
+	mux.HandleFunc("/app.js", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/javascript")
+		fmt.Fprint(w, `function used() { return 1; }
+function unused() { return 2; }
+document.getElementById('b').addEventListener('click', () => { window.__clicked = used(); });
+used();`)
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	_, pg := newTestPage(t, eng)
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	if err := pg.StartCoverage(ctx, CoverageOptions{IncludeSource: true}); err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	if err := pg.StartCoverage(ctx, CoverageOptions{}); err == nil || AsError(err).Code != CodeConflict {
+		t.Fatalf("double start: %v", err)
+	}
+	if _, err := pg.Navigate(ctx, NavigateOptions{URL: srv.URL + "/"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pg.Click(ctx, ClickOptions{Selector: "#b"}); err != nil {
+		t.Fatal(err)
+	}
+	report, err := pg.StopCoverage(ctx)
+	if err != nil {
+		t.Fatalf("stop: %v", err)
+	}
+	var js, cssFile, cssInline *CoverageEntry
+	for i := range report.Entries {
+		e := &report.Entries[i]
+		switch {
+		case e.Type == "js" && strings.HasSuffix(e.URL, "/app.js"):
+			js = e
+		case e.Type == "css" && strings.HasSuffix(e.URL, "/style.css"):
+			cssFile = e
+		case e.Type == "css" && e.URL == "" || (e.Type == "css" && strings.HasSuffix(e.URL, "/")):
+			cssInline = e
+		}
+	}
+	if js == nil || cssFile == nil {
+		t.Fatalf("entries missing: %+v", report.Entries)
+	}
+	if js.Length == 0 || js.UsedBytes == 0 || js.UnusedBytes == 0 || !strings.Contains(js.Source, "function unused") {
+		t.Fatalf("js coverage: %+v", js)
+	}
+	// "unused" must fall into an uncovered range.
+	idx := strings.Index(js.Source, "function unused")
+	inUnused := false
+	for _, r := range js.UnusedRanges {
+		if idx >= r.Start && idx < r.End {
+			inUnused = true
+		}
+	}
+	if !inUnused {
+		t.Fatalf("unused function not reported as uncovered: %+v", js.UnusedRanges)
+	}
+	if cssFile.UsedBytes == 0 || cssFile.UnusedBytes == 0 || !strings.Contains(cssFile.Source, ".never") {
+		t.Fatalf("css coverage: %+v", cssFile)
+	}
+	if cssInline != nil && cssInline.UsedBytes == 0 {
+		t.Fatalf("inline css: %+v", cssInline)
+	}
+	if report.TotalBytes == 0 || report.UsedPercent <= 0 || report.UsedPercent > 100 {
+		t.Fatalf("totals: %+v", report)
+	}
+	if _, err := pg.StopCoverage(ctx); err == nil || AsError(err).Code != CodeConflict {
+		t.Fatalf("double stop: %v", err)
+	}
+	// Heap.
+	usage, err := pg.HeapUsage(ctx)
+	if err != nil || usage.UsedBytes <= 0 || usage.TotalBytes < usage.UsedBytes {
+		t.Fatalf("heap usage: %+v %v", usage, err)
+	}
+	snap, err := pg.HeapSnapshot(ctx, HeapSnapshotOptions{})
+	if err != nil {
+		t.Fatalf("heap snapshot: %v", err)
+	}
+	var parsed struct {
+		Snapshot struct {
+			NodeCount int `json:"node_count"`
+		} `json:"snapshot"`
+	}
+	if err := json.Unmarshal(snap, &parsed); err != nil || parsed.Snapshot.NodeCount == 0 {
+		t.Fatalf("snapshot json: %v (%d bytes)", err, len(snap))
+	}
+}
+
+func TestFlattenCoverage(t *testing.T) {
+	// Whole script executed once, inner function never: nested range wins.
+	covered, unused, used := flattenCoverage([]CoverageRange{{0, 100, 1}, {20, 40, 0}, {60, 70, 3}}, 100)
+	if used != 80 {
+		t.Fatalf("used %d", used)
+	}
+	if len(unused) != 1 || unused[0].Start != 20 || unused[0].End != 40 {
+		t.Fatalf("unused %+v", unused)
+	}
+	if len(covered) != 4 || covered[1].Start != 40 || covered[1].End != 60 || covered[2].Count != 3 || covered[3].Start != 70 {
+		t.Fatalf("covered %+v", covered)
+	}
+	covered, unused, used = flattenCoverage(nil, 10)
+	if used != 0 || len(covered) != 0 || len(unused) != 1 {
+		t.Fatalf("empty: %+v %+v %d", covered, unused, used)
+	}
+}
