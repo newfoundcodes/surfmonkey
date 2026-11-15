@@ -12,8 +12,11 @@ DIST := dist
 GOOS ?= $(shell go env GOOS)
 GOARCH ?= $(shell go env GOARCH)
 # Release builds embed Chrome for Testing's chrome-headless-shell (see
-# internal/bundled). Set SLIM=1 to build a binary that uses a system browser.
+# internal/bundled). Set SLIM=1 to build a binary that uses a system browser,
+# or FLAVOR=chrome to embed the full Chrome build (new headless mode, visible
+# windows with browser.headless=false; about 60% larger).
 TAGS := $(if $(SLIM),,-tags bundled)
+FLAVOR ?= chrome-headless-shell
 
 .DEFAULT_GOAL := help
 
@@ -21,13 +24,13 @@ TAGS := $(if $(SLIM),,-tags bundled)
 help:
 	@grep -E '^## ' $(MAKEFILE_LIST) | sed -e 's/^## //' -e 's/: /\t/' | column -t -s $$'\t'
 
-## bundle: Download the pinned Chromium build for the host platform into internal/bundled/assets.
+## bundle: Download the pinned Chromium build (FLAVOR=chrome-headless-shell|chrome) for the host platform into internal/bundled/assets.
 bundle:
-	go run ./tools/bundle fetch --os $(GOOS) --arch $(GOARCH)
+	go run ./tools/bundle fetch --os $(GOOS) --arch $(GOARCH) --flavor $(FLAVOR)
 
 ## bundle-all: Download the pinned Chromium build for every release platform.
 bundle-all:
-	go run ./tools/bundle fetch --all
+	go run ./tools/bundle fetch --all --flavor $(FLAVOR)
 
 ## bundle-lock: Refresh browsers.lock.json with the current Chrome for Testing stable release.
 bundle-lock:
@@ -51,7 +54,7 @@ run: build
 
 ## cross: Cross-compile every supported platform (with embedded browsers) into dist/.
 cross:
-	BUILT_BY=make SLIM=$(SLIM) scripts/build.sh $(VERSION)
+	BUILT_BY=make SLIM=$(SLIM) FLAVOR=$(FLAVOR) scripts/build.sh $(VERSION)
 
 ## test: Run unit and integration tests (integration tests skip without a browser).
 test:

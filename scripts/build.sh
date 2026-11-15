@@ -23,7 +23,7 @@ for target in "${TARGETS[@]}"; do
   mkdir -p "$out"
   tags=()
   if [ "${SLIM:-}" != "1" ]; then
-    go run ./tools/bundle fetch --os "$os" --arch "$arch"
+    go run ./tools/bundle fetch --os "$os" --arch "$arch" --flavor "${FLAVOR:-chrome-headless-shell}"
     tags=(-tags bundled)
   fi
   echo "building ${target} -> ${bin}"

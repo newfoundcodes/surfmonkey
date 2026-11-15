@@ -3,13 +3,15 @@
 //
 //	go run ./tools/bundle fetch --os linux --arch amd64   # download + repack one platform
 //	go run ./tools/bundle fetch --all                     # every platform in browsers.lock.json
+//	go run ./tools/bundle fetch --flavor chrome           # the full Chrome build instead of the shell
 //	go run ./tools/bundle pack --os linux --arch amd64 --from /path/to/chromium --version 158.0.0.0
-//	go run ./tools/bundle lock [--channel Stable] [--version X.Y.Z.W]
+//	go run ./tools/bundle lock [--channel Stable] [--version X.Y.Z.W] [--flavors chrome-headless-shell,chrome]
 //	go run ./tools/bundle verify
 //	go run ./tools/bundle clean
 //
-// fetch downloads the Chrome for Testing chrome-headless-shell archive pinned
-// in internal/bundled/browsers.lock.json, verifies its checksum, converts it
+// fetch downloads the Chrome for Testing archive pinned in
+// internal/bundled/browsers.lock.json (chrome-headless-shell by default, the
+// full chrome build with --flavor chrome), verifies its checksum, converts it
 // into a zstd compressed tar archive and writes it together with a manifest
 // into internal/bundled/assets/<goos>-<goarch>/. Building with -tags bundled
 // then embeds the archive into the binary.
@@ -47,13 +49,20 @@ const (
 	defaultLock   = "internal/bundled/browsers.lock.json"
 	defaultAssets = "internal/bundled/assets"
 	cftVersions   = "https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions-with-downloads.json"
-	cftDownload   = "https://storage.googleapis.com/chrome-for-testing-public/%s/%s/chrome-headless-shell-%s.zip"
+	cftDownload   = "https://storage.googleapis.com/chrome-for-testing-public/%s/%s/%s-%s.zip" // version, platform, flavour, platform
 	browserName   = "chrome-headless-shell"
+	chromeFlavor  = "chrome"
 )
 
+// knownFlavors are the Chrome for Testing builds Surfmonkey can embed: the
+// headless-only shell (default, smaller) and the full browser (new headless
+// mode, extensions, a visible window when browser.headless=false).
+var knownFlavors = []string{browserName, chromeFlavor}
+
 // platforms maps "<goos>-<goarch>" to the Chrome for Testing platform.
-// Windows on Arm has no native build; the x64 build runs through the
-// operating system's emulation layer.
+// Windows on Arm has no native build yet; the x64 build runs through the
+// operating system's emulation layer. `lock` switches it to win-arm64
+// automatically once Chrome for Testing publishes that platform.
 var platforms = map[string]bundled.LockPlatform{
 	"linux-amd64":   {Platform: "linux64"},
 	"linux-arm64":   {Platform: "linux-arm64"},
@@ -61,6 +70,36 @@ var platforms = map[string]bundled.LockPlatform{
 	"darwin-arm64":  {Platform: "mac-arm64"},
 	"windows-amd64": {Platform: "win64"},
 	"windows-arm64": {Platform: "win64", Emulated: true},
+}
+
+// executableFor returns the browser executable's path inside an archive of
+// the given flavour, relative to the stripped archive root.
+func executableFor(flavor, goos string) string {
+	switch flavor {
+	case chromeFlavor:
+		switch goos {
+		case "windows":
+			return "chrome.exe"
+		case "darwin":
+			return "Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing"
+		default:
+			return "chrome"
+		}
+	default:
+		if goos == "windows" {
+			return browserName + ".exe"
+		}
+		return browserName
+	}
+}
+
+func validFlavor(f string) error {
+	for _, k := range knownFlavors {
+		if k == f {
+			return nil
+		}
+	}
+	return fmt.Errorf("unknown flavour %q (known: %s)", f, strings.Join(knownFlavors, ", "))
 }
 
 func main() {
@@ -103,9 +142,9 @@ func usage() {
 	fmt.Fprint(os.Stderr, `usage: go run ./tools/bundle <command> [flags]
 
 commands:
-  fetch   download the pinned chrome-headless-shell build and write the embeddable archive
+  fetch   download the pinned build (chrome-headless-shell, or chrome with --flavor) and write the embeddable archive
   pack    build an embeddable archive from a local browser directory
-  lock    resolve the latest Chrome for Testing version and refresh browsers.lock.json
+  lock    resolve the latest Chrome for Testing version and refresh browsers.lock.json for every flavour
   verify  check the archives in internal/bundled/assets against the lock file
   clean   remove internal/bundled/assets/*/ and the download cache
 
@@ -151,24 +190,32 @@ func cmdFetch(ctx context.Context, args []string) error {
 	cache := flags.String("cache", cacheDir(), "download cache directory")
 	force := flags.Bool("force", false, "rebuild the archive even when it is up to date")
 	level := flags.Int("level", 4, "zstd level: 1 fastest, 2 default, 3 better, 4 best")
+	flavor := flags.String("flavor", envOr("SURFMONKEY_BUNDLE_FLAVOR", browserName), "browser build to embed: chrome-headless-shell (default) or chrome")
 	_ = flags.Parse(args)
 
+	if err := validFlavor(*flavor); err != nil {
+		return err
+	}
 	lock, err := readLock(*lockPath)
 	if err != nil {
 		return err
+	}
+	plats, ok := lock.PlatformsFor(*flavor)
+	if !ok {
+		return fmt.Errorf("%s has no entry for flavour %s (run: go run ./tools/bundle lock)", *lockPath, *flavor)
 	}
 	keys := []string{bundled.Key(*goos, *goarch)}
 	if *all {
 		keys = lock.Keys()
 	}
 	for _, key := range keys {
-		lp, ok := lock.Platforms[key]
+		lp, ok := plats[key]
 		if !ok {
 			return fmt.Errorf("no entry for %s in %s (supported: %s)", key, *lockPath, strings.Join(lock.Keys(), ", "))
 		}
 		dest := filepath.Join(*out, key)
-		if !*force && upToDate(dest, lock, lp) {
-			fmt.Printf("%s: up to date (%s %s)\n", key, lock.Name, lock.Version)
+		if !*force && upToDate(dest, lock, *flavor, lp) {
+			fmt.Printf("%s: up to date (%s %s)\n", key, *flavor, lock.Version)
 			continue
 		}
 		zipPath, err := download(ctx, *cache, lock.Version, lp)
@@ -177,7 +224,7 @@ func cmdFetch(ctx context.Context, args []string) error {
 		}
 		parts := strings.SplitN(key, "-", 2)
 		m := bundled.Manifest{
-			Name:         lock.Name,
+			Name:         *flavor,
 			Version:      lock.Version,
 			Revision:     lock.Revision,
 			Channel:      lock.Channel,
@@ -195,8 +242,15 @@ func cmdFetch(ctx context.Context, args []string) error {
 	return nil
 }
 
+func envOr(key, def string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return def
+}
+
 // upToDate reports whether dest already holds an archive for this lock entry.
-func upToDate(dest string, lock *bundled.Lock, lp bundled.LockPlatform) bool {
+func upToDate(dest string, lock *bundled.Lock, flavor string, lp bundled.LockPlatform) bool {
 	data, err := os.ReadFile(filepath.Join(dest, "manifest.json"))
 	if err != nil {
 		return false
@@ -205,7 +259,7 @@ func upToDate(dest string, lock *bundled.Lock, lp bundled.LockPlatform) bool {
 	if json.Unmarshal(data, &m) != nil {
 		return false
 	}
-	if m.Version != lock.Version || m.Platform != lp.Platform || !strings.EqualFold(m.SourceSHA256, lp.SHA256) {
+	if m.Name != flavor || m.Version != lock.Version || m.Platform != lp.Platform || !strings.EqualFold(m.SourceSHA256, lp.SHA256) {
 		return false
 	}
 	st, err := os.Stat(filepath.Join(dest, m.Archive))
@@ -234,7 +288,7 @@ func download(ctx context.Context, cache, version string, lp bundled.LockPlatfor
 	}
 	name := path.Base(lp.URL)
 	if name == "" || name == "." || name == "/" {
-		name = fmt.Sprintf("%s-%s.zip", browserName, lp.Platform)
+		name = fmt.Sprintf("%s-%s-%s.zip", browserName, version, lp.Platform)
 	}
 	dest := filepath.Join(dir, name)
 	if st, err := os.Stat(dest); err == nil && st.Size() > 0 {
@@ -377,7 +431,7 @@ func repackZip(ctx context.Context, zipPath, dest string, m bundled.Manifest, le
 }
 
 // stripCommonRoot removes a single top-level directory shared by every entry
-// (Chrome for Testing archives wrap their files in chrome-headless-shell-<platform>/).
+// (Chrome for Testing archives wrap their files in <flavour>-<platform>/).
 func stripCommonRoot(entries []entry) {
 	if len(entries) == 0 {
 		return
@@ -402,9 +456,9 @@ func stripCommonRoot(entries []entry) {
 // writeArchive produces dest/bundle.tar.zst and dest/manifest.json.
 func writeArchive(ctx context.Context, entries []entry, dest string, m bundled.Manifest, level zstd.EncoderLevel) error {
 	sort.Slice(entries, func(i, j int) bool { return entries[i].name < entries[j].name })
-	exe := browserName
-	if m.OS == "windows" {
-		exe += ".exe"
+	exe := m.Executable
+	if exe == "" {
+		exe = executableFor(m.Name, m.OS)
 	}
 	found := false
 	for _, e := range entries {
@@ -533,7 +587,8 @@ func cmdPack(ctx context.Context, args []string) error {
 	goarch := flags.String("arch", runtime.GOARCH, "target GOARCH")
 	from := flags.String("from", "", "directory containing the browser (required)")
 	version := flags.String("version", "", "browser version to record (required)")
-	name := flags.String("name", browserName, "browser build name")
+	name := flags.String("name", browserName, "browser build name (chrome-headless-shell, chrome or a custom label)")
+	executable := flags.String("executable", "", "executable path relative to --from (default: derived from --name and --os)")
 	out := flags.String("out", defaultAssets, "assets directory")
 	level := flags.Int("level", 4, "zstd level: 1 fastest, 2 default, 3 better, 4 best")
 	_ = flags.Parse(args)
@@ -573,7 +628,7 @@ func cmdPack(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	m := bundled.Manifest{Name: *name, Version: *version, Platform: "custom", OS: *goos, Arch: *goarch, Source: "file://" + root}
+	m := bundled.Manifest{Name: *name, Version: *version, Platform: "custom", OS: *goos, Arch: *goarch, Source: "file://" + root, Executable: filepath.ToSlash(*executable)}
 	return writeArchive(ctx, entries, filepath.Join(*out, bundled.Key(*goos, *goarch)), m, encoderLevel(*level))
 }
 
@@ -597,10 +652,25 @@ func cmdLock(ctx context.Context, args []string) error {
 	version := flags.String("version", "", "pin this exact version instead of the channel's current one")
 	lockPath := flags.String("lock", defaultLock, "lock file to write")
 	cache := flags.String("cache", cacheDir(), "download cache directory")
+	flavorList := flags.String("flavors", strings.Join(knownFlavors, ","), "comma separated builds to pin")
 	_ = flags.Parse(args)
 
-	lock := &bundled.Lock{Name: browserName, Channel: *channel, Version: *version, Platforms: map[string]bundled.LockPlatform{}}
-	urls := map[string]string{}
+	var flavors []string
+	for _, f := range strings.Split(*flavorList, ",") {
+		f = strings.TrimSpace(f)
+		if f == "" {
+			continue
+		}
+		if err := validFlavor(f); err != nil {
+			return err
+		}
+		flavors = append(flavors, f)
+	}
+	if len(flavors) == 0 {
+		return errors.New("no flavours selected")
+	}
+	lock := &bundled.Lock{Name: browserName, Channel: *channel, Version: *version, Platforms: map[string]bundled.LockPlatform{}, Flavors: map[string]bundled.LockFlavor{}}
+	urls := map[string]map[string]string{} // flavour -> platform -> url
 	if *version == "" {
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, cftVersions, nil)
 		if err != nil {
@@ -623,33 +693,66 @@ func cmdLock(ctx context.Context, args []string) error {
 			return fmt.Errorf("channel %q not found", *channel)
 		}
 		lock.Version, lock.Revision = ch.Version, ch.Revision
-		for _, d := range ch.Downloads[browserName] {
-			urls[d.Platform] = d.URL
+		for _, f := range flavors {
+			urls[f] = map[string]string{}
+			for _, d := range ch.Downloads[f] {
+				urls[f][d.Platform] = d.URL
+			}
 		}
 	}
-	fmt.Printf("pinning %s %s (%s)\n", browserName, lock.Version, *channel)
-	for _, key := range sortedKeys(platforms) {
-		p := platforms[key]
-		url := urls[p.Platform]
-		if url == "" {
-			url = fmt.Sprintf(cftDownload, lock.Version, p.Platform, p.Platform)
+	// Native Windows on Arm builds replace the emulated x64 one as soon as
+	// Chrome for Testing publishes them.
+	targets := map[string]bundled.LockPlatform{}
+	for k, v := range platforms {
+		targets[k] = v
+	}
+	if u := urls[browserName]["win-arm64"]; u != "" {
+		targets["windows-arm64"] = bundled.LockPlatform{Platform: "win-arm64"}
+		fmt.Println("Chrome for Testing publishes win-arm64: pinning the native Windows on Arm build")
+	}
+	for _, flavor := range flavors {
+		fmt.Printf("pinning %s %s (%s)\n", flavor, lock.Version, *channel)
+		plats := map[string]bundled.LockPlatform{}
+		for _, key := range sortedKeys(targets) {
+			p := targets[key]
+			url := urls[flavor][p.Platform]
+			if url == "" {
+				url = fmt.Sprintf(cftDownload, lock.Version, p.Platform, flavor, p.Platform)
+			}
+			lp := bundled.LockPlatform{Platform: p.Platform, URL: url, Emulated: p.Emulated}
+			zipPath, err := download(ctx, *cache, lock.Version, lp)
+			if err != nil {
+				return err
+			}
+			sum, err := fileSHA256(zipPath)
+			if err != nil {
+				return err
+			}
+			st, err := os.Stat(zipPath)
+			if err != nil {
+				return err
+			}
+			lp.SHA256, lp.Size = sum, st.Size()
+			plats[key] = lp
+			fmt.Printf("  %-14s %s  %d MB  %s\n", key, p.Platform, lp.Size>>20, sum[:16])
 		}
-		lp := bundled.LockPlatform{Platform: p.Platform, URL: url, Emulated: p.Emulated}
-		zipPath, err := download(ctx, *cache, lock.Version, lp)
-		if err != nil {
-			return err
+		if flavor == browserName {
+			lock.Platforms = plats
+		} else {
+			lock.Flavors[flavor] = bundled.LockFlavor{Platforms: plats}
 		}
-		sum, err := fileSHA256(zipPath)
-		if err != nil {
-			return err
+	}
+	if len(lock.Flavors) == 0 {
+		lock.Flavors = nil
+	}
+	if len(lock.Platforms) == 0 {
+		// Only alternative flavours were pinned: keep the default's entries.
+		if old, err := readLock(*lockPath); err == nil {
+			lock.Platforms = old.Platforms
+			if old.Version != lock.Version {
+				return fmt.Errorf("refusing to pin %s %s next to %s %s: pin every flavour in one run", flavors[0], lock.Version, old.Name, old.Version)
+			}
 		}
-		st, err := os.Stat(zipPath)
-		if err != nil {
-			return err
-		}
-		lp.SHA256, lp.Size = sum, st.Size()
-		lock.Platforms[key] = lp
-		fmt.Printf("  %-14s %s  %d MB  %s\n", key, p.Platform, lp.Size>>20, sum[:16])
 	}
 	lock.UpdatedAt = time.Now().UTC().Truncate(time.Second)
 	data, err := json.MarshalIndent(lock, "", "  ")
@@ -699,6 +802,7 @@ func cmdVerify(args []string) error {
 			continue
 		}
 		sum, err := fileSHA256(filepath.Join(dir, m.Archive))
+		plats, known := lock.PlatformsFor(m.Name)
 		switch {
 		case err != nil:
 			fmt.Printf("%-14s archive unreadable: %v\n", key, err)
@@ -708,6 +812,9 @@ func cmdVerify(args []string) error {
 			failed++
 		case m.Version != lock.Version:
 			fmt.Printf("%-14s version %s differs from lock %s\n", key, m.Version, lock.Version)
+			failed++
+		case m.Platform != "custom" && known && !strings.EqualFold(plats[key].SHA256, m.SourceSHA256):
+			fmt.Printf("%-14s source checksum differs from the lock entry for %s\n", key, m.Name)
 			failed++
 		default:
 			fmt.Printf("%-14s ok (%s %s, %d MB)\n", key, m.Name, m.Version, m.ArchiveSize>>20)

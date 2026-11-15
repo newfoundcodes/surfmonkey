@@ -3,7 +3,7 @@
   "channel": "Stable",
   "version": "158.0.8127.36",
   "revision": "1727472",
-  "updatedAt": "2026-11-18T22:23:05Z",
+  "updatedAt": "2026-11-19T02:51:17Z",
   "platforms": {
     "darwin-amd64": {
       "platform": "mac-x64",
@@ -41,6 +41,49 @@
       "sha256": "9655950dfeddf565561cd64cfe8ee716ccd6482fa3798503b632219efc65a71e",
       "size": 127876264,
       "emulated": true
+    }
+  },
+  "flavors": {
+    "chrome": {
+      "platforms": {
+        "darwin-amd64": {
+          "platform": "mac-x64",
+          "url": "https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.36/mac-x64/chrome-mac-x64.zip",
+          "sha256": "1390e9b1386a1fd8ec2c4940b9ff59cbbda71b896b85182d7efbd73c58213802",
+          "size": 213549680
+        },
+        "darwin-arm64": {
+          "platform": "mac-arm64",
+          "url": "https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.36/mac-arm64/chrome-mac-arm64.zip",
+          "sha256": "b86d3b393def1f87d369b022abff0a51acb015d6fcb79ddfd1c379c9d72fbbe2",
+          "size": 200339070
+        },
+        "linux-amd64": {
+          "platform": "linux64",
+          "url": "https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.36/linux64/chrome-linux64.zip",
+          "sha256": "dba9cc838e1ce269c33ea68170881127bd15d078fc3ca5891c90802819a4d7c7",
+          "size": 208062943
+        },
+        "linux-arm64": {
+          "platform": "linux-arm64",
+          "url": "https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.36/linux-arm64/chrome-linux-arm64.zip",
+          "sha256": "f811b64a50cbc73f94fda7b3f3b3bf62be5d9409b3207e6ead9b61e6706afffe",
+          "size": 205790900
+        },
+        "windows-amd64": {
+          "platform": "win64",
+          "url": "https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.36/win64/chrome-win64.zip",
+          "sha256": "6a8ad290952cc612c7777ffb3eb62f345539a2a1a8d440cfac190c6d36b34d2c",
+          "size": 214927656
+        },
+        "windows-arm64": {
+          "platform": "win64",
+          "url": "https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.36/win64/chrome-win64.zip",
+          "sha256": "6a8ad290952cc612c7777ffb3eb62f345539a2a1a8d440cfac190c6d36b34d2c",
+          "size": 214927656,
+          "emulated": true
+        }
+      }
     }
   }
 }

@@ -88,13 +88,22 @@ type Installation struct {
 }
 
 // Lock mirrors browsers.lock.json: the pinned browser version and per
-// platform download details used by tools/bundle and release builds.
+// platform download details used by tools/bundle and release builds. Name
+// and Platforms describe the default flavour (chrome-headless-shell); Flavors
+// holds the other builds of the same version that can be embedded instead,
+// such as the full "chrome" build with the new headless mode.
 type Lock struct {
 	Name      string                  `json:"name"`
 	Channel   string                  `json:"channel"`
 	Version   string                  `json:"version"`
 	Revision  string                  `json:"revision"`
 	UpdatedAt time.Time               `json:"updatedAt"`
+	Platforms map[string]LockPlatform `json:"platforms"`
+	Flavors   map[string]LockFlavor   `json:"flavors,omitempty"`
+}
+
+// LockFlavor pins the downloads of an alternative browser build.
+type LockFlavor struct {
 	Platforms map[string]LockPlatform `json:"platforms"`
 }
 
@@ -105,6 +114,30 @@ type LockPlatform struct {
 	SHA256   string `json:"sha256"`
 	Size     int64  `json:"size"`
 	Emulated bool   `json:"emulated,omitempty"`
+}
+
+// FlavorNames lists the embeddable builds: the default first, then the
+// others sorted by name.
+func (l *Lock) FlavorNames() []string {
+	names := []string{l.Name}
+	extra := make([]string, 0, len(l.Flavors))
+	for k := range l.Flavors {
+		if k != l.Name {
+			extra = append(extra, k)
+		}
+	}
+	sort.Strings(extra)
+	return append(names, extra...)
+}
+
+// PlatformsFor returns the per platform downloads of a flavour ("" selects the
+// default) and whether the lock file knows it.
+func (l *Lock) PlatformsFor(flavor string) (map[string]LockPlatform, bool) {
+	if flavor == "" || flavor == l.Name {
+		return l.Platforms, true
+	}
+	f, ok := l.Flavors[flavor]
+	return f.Platforms, ok
 }
 
 //go:embed browsers.lock.json
