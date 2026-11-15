@@ -799,6 +799,13 @@ mobile-starlight-toc summary {
 	text-wrap: balance;
 }
 
+/* Invisible anchors inside tables (error codes) land below the sticky header too. */
+.sl-markdown-content .sm-anchor-target {
+	display: block;
+	height: 0;
+	scroll-margin-top: calc(var(--sl-nav-height) + 1.5rem);
+}
+
 .sl-markdown-content h1 {
 	letter-spacing: -0.022em;
 	line-height: 1.125;

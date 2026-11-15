@@ -2,6 +2,7 @@
 const PAGE_TITLE_ID = '_top';
 import openapi from '../../public/openapi.json';
 import reference from '../../public/reference.json';
+import { withBase } from '../site';
 
 const { entry } = Astro.locals.starlightRoute;
 const { data } = entry;
@@ -60,9 +61,9 @@ const rest = split > 0 ? headline.slice(split + 1).trim() : '';
 		{tagline && <p class="sm-tagline" set:html={tagline} />}
 		{actions.length > 0 && (
 			<div class="sm-actions">
-				{actions.map(({ attrs: { class: className, ...attrs } = {}, link: href, text, variant }) => (
+				{actions.map(({ attrs: { class: className, ...attrs } = {}, link, text, variant }) => (
 					<a
-						{href}
+						href={withBase(link)}
 						class:list={[
 							variant === 'primary' ? 'sm-button-primary sm-button-lg' : variant === 'secondary' ? 'sm-button-secondary sm-button-lg' : 'sm-hero-link',
 							className,

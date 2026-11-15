@@ -97,3 +97,9 @@ npm run check      # astro check
 The generator (`docs/scripts/generate-api-reference.mjs`) turns `public/openapi.json` and `public/reference.json` into the endpoint reference, the catalogue pages and the project pages; `make openapi` refreshes those inputs from the Go code. Generated pages are gitignored.
 
 Content lives in `docs/src/content/docs/` as Markdown (Mermaid fences are rendered on the client); design in `docs/src/styles/theme.css` and the component overrides under `docs/src/components/` — see [Documentation design](/project/documentation-design/) for where every token comes from.
+
+### Where the site is served
+
+The site is published by the *Docs* workflow as a GitHub Pages **project site**, `https://newfoundcodes.github.io/surfmonkey`, so Astro builds it with `site: https://newfoundcodes.github.io` and `base: /surfmonkey`. Write links in content as root-relative paths (`[Waiting](/guides/waiting/)`): the `base-links` mdast plugin prefixes the base when the page is rendered, the components go through `withBase()` from `src/site.ts`, and the Markdown mirrors, sitemap, feed and `llms.txt` use the absolute URL. `npm run dev` serves the site under the same base (`http://localhost:4321/surfmonkey/`).
+
+To build for another location set both variables: `SITE_URL=https://docs.example.com SITE_BASE=/ npm run build` for a custom domain at the root, or `SITE_URL=https://user.github.io SITE_BASE=/fork npm run build` for a fork's project site. The error-type URIs in problem documents (`/errors/<code>`) are static redirects to the error code reference and follow the same base.

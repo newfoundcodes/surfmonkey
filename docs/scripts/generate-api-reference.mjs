@@ -580,7 +580,11 @@ function generateReferencePages() {
 			'',
 			'| Code | HTTP status | Meaning |',
 			'| --- | --- | --- |',
-			...ref.errorCodes.map((e) => `| ${code(e.code)} | ${e.status} | ${cell(md(e.description))} |`),
+			// Each row carries the code as its anchor: the `type` URI of a problem
+			// document (<site>/errors/<code>) redirects here.
+			...ref.errorCodes.map((e) => `| <a id="${e.code}" class="sm-anchor-target"></a>${code(e.code)} | ${e.status} | ${cell(md(e.description))} |`),
+			'',
+			'The `type` member of every problem document is `https://newfoundcodes.github.io/surfmonkey/errors/<code>`, which resolves to the matching row of this table.',
 		];
 		pages['error-codes.md'] = page({ title: 'Error codes', description: 'Stable machine readable error codes and the HTTP statuses they map to.', order: 13, keywords: ['errors', 'problem details', 'rfc 9457', 'status codes'], body });
 	}

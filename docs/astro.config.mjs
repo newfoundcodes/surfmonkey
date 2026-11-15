@@ -4,10 +4,26 @@ import starlight from '@astrojs/starlight';
 import starlightLlmsTxt from 'starlight-llms-txt';
 import { satteri } from '@astrojs/markdown-satteri';
 import { mermaidPlugin } from './src/plugins/mermaid.mjs';
+import { baseLinksPlugin } from './src/plugins/base-links.mjs';
 import { seoAssets } from './src/integrations/seo-assets.mjs';
+import reference from './public/reference.json' with { type: 'json' };
 
-const site = process.env.SITE_URL || 'https://newfoundcodes.github.io/surfmonkey';
-const base = process.env.SITE_BASE || '/';
+// The site is a GitHub Pages project site: the origin belongs to the
+// organisation and the documentation lives under /surfmonkey. SITE_URL and
+// SITE_BASE override both for previews, forks or a custom domain (set
+// SITE_BASE=/ when the site is served from the root of a host).
+const site = process.env.SITE_URL || 'https://newfoundcodes.github.io';
+const base = (process.env.SITE_BASE ?? '/surfmonkey').replace(/\/+$/, '') || '/';
+const siteUrl = `${site.replace(/\/+$/, '')}${base === '/' ? '' : base}`;
+/** @param {string} path */
+const withBase = (path) => (base === '/' ? path : `${base}${path}`);
+
+// RFC 9457 error documents name their type as <site>/errors/<code>; those
+// URLs resolve to the error code reference so a client can follow them.
+// Astro prefixes the base to redirect sources but not to destinations.
+const errorRedirects = Object.fromEntries(
+	(reference.errorCodes ?? []).map((e) => [`/errors/${e.code}`, withBase(`/reference/error-codes/#${e.code}`)]),
+);
 
 /** @type {import('@astrojs/starlight/types').StarlightUserConfig['sidebar']} */
 const sidebar = [
@@ -39,6 +55,7 @@ export default defineConfig({
 	base,
 	trailingSlash: 'ignore',
 	compressHTML: true,
+	redirects: errorRedirects,
 	build: {
 		format: 'directory',
 		inlineStylesheets: 'auto',
@@ -48,7 +65,7 @@ export default defineConfig({
 		defaultStrategy: 'viewport',
 	},
 	markdown: {
-		processor: satteri({ mdastPlugins: [mermaidPlugin] }),
+		processor: satteri({ mdastPlugins: [mermaidPlugin, baseLinksPlugin(base)] }),
 	},
 	vite: {
 		build: {
@@ -70,7 +87,7 @@ export default defineConfig({
 			favicon: '/favicon.svg',
 			social: [
 				{ icon: 'github', label: 'GitHub', href: 'https://github.com/newfoundcodes/surfmonkey' },
-				{ icon: 'seti:json', label: 'OpenAPI document', href: `${site}/openapi.json` },
+				{ icon: 'seti:json', label: 'OpenAPI document', href: `${siteUrl}/openapi.json` },
 			],
 			editLink: {
 				baseUrl: 'https://github.com/newfoundcodes/surfmonkey/edit/main/docs/',
@@ -168,21 +185,21 @@ export default defineConfig({
 				{ tag: 'meta', attrs: { name: 'robots', content: 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1' } },
 				{ tag: 'meta', attrs: { name: 'application-name', content: 'Surfmonkey Docs' } },
 				{ tag: 'meta', attrs: { name: 'apple-mobile-web-app-title', content: 'Surfmonkey' } },
-				{ tag: 'meta', attrs: { property: 'og:image', content: `${site}/og.png` } },
+				{ tag: 'meta', attrs: { property: 'og:image', content: `${siteUrl}/og.png` } },
 				{ tag: 'meta', attrs: { property: 'og:image:width', content: '1200' } },
 				{ tag: 'meta', attrs: { property: 'og:image:height', content: '630' } },
 				{ tag: 'meta', attrs: { property: 'og:image:alt', content: 'Surfmonkey — headless Chromium as an HTTP API' } },
-				{ tag: 'meta', attrs: { name: 'twitter:image', content: `${site}/og.png` } },
+				{ tag: 'meta', attrs: { name: 'twitter:image', content: `${siteUrl}/og.png` } },
 				{ tag: 'meta', attrs: { name: 'twitter:site', content: '@nthnn_' } },
-				{ tag: 'link', attrs: { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' } },
-				{ tag: 'link', attrs: { rel: 'apple-touch-icon', sizes: '180x180', href: '/apple-touch-icon.png' } },
-				{ tag: 'link', attrs: { rel: 'manifest', href: '/site.webmanifest' } },
-				{ tag: 'link', attrs: { rel: 'sitemap', type: 'application/xml', href: '/sitemap.xml' } },
-				{ tag: 'link', attrs: { rel: 'alternate', type: 'application/atom+xml', title: 'Surfmonkey releases', href: '/feed.xml' } },
-				{ tag: 'link', attrs: { rel: 'service-desc', type: 'application/openapi+json;version=3.1', href: '/openapi.json' } },
-				{ tag: 'link', attrs: { rel: 'alternate', type: 'text/plain', title: 'llms.txt', href: '/llms.txt' } },
-				{ tag: 'link', attrs: { rel: 'alternate', type: 'text/plain', title: 'llms-full.txt', href: '/llms-full.txt' } },
-				{ tag: 'link', attrs: { rel: 'author', href: '/humans.txt' } },
+				{ tag: 'link', attrs: { rel: 'icon', type: 'image/svg+xml', href: withBase('/favicon.svg') } },
+				{ tag: 'link', attrs: { rel: 'apple-touch-icon', sizes: '180x180', href: withBase('/apple-touch-icon.png') } },
+				{ tag: 'link', attrs: { rel: 'manifest', href: withBase('/site.webmanifest') } },
+				{ tag: 'link', attrs: { rel: 'sitemap', type: 'application/xml', href: withBase('/sitemap.xml') } },
+				{ tag: 'link', attrs: { rel: 'alternate', type: 'application/atom+xml', title: 'Surfmonkey releases', href: withBase('/feed.xml') } },
+				{ tag: 'link', attrs: { rel: 'service-desc', type: 'application/openapi+json;version=3.1', href: withBase('/openapi.json') } },
+				{ tag: 'link', attrs: { rel: 'alternate', type: 'text/plain', title: 'llms.txt', href: withBase('/llms.txt') } },
+				{ tag: 'link', attrs: { rel: 'alternate', type: 'text/plain', title: 'llms-full.txt', href: withBase('/llms-full.txt') } },
+				{ tag: 'link', attrs: { rel: 'author', href: withBase('/humans.txt') } },
 				{ tag: 'link', attrs: { rel: 'license', href: 'https://github.com/newfoundcodes/surfmonkey/blob/main/LICENSE' } },
 			],
 			sidebar,
@@ -204,9 +221,9 @@ export default defineConfig({
 						'- Every page of this documentation is also available as Markdown by appending .md to its path (for example /guides/screenshots.md), and the machine readable OpenAPI document is at /openapi.json.',
 					].join('\n'),
 					optionalLinks: [
-						{ label: 'OpenAPI 3.1 document (JSON)', url: `${site}/openapi.json`, description: 'Machine readable description of every endpoint, schema and error.' },
-						{ label: 'OpenAPI 3.1 document (YAML)', url: `${site}/openapi.yaml` },
-						{ label: 'Reference catalogue (JSON)', url: `${site}/reference.json`, description: 'Devices, network presets, automation steps, error codes, configuration fields and metrics as JSON.' },
+						{ label: 'OpenAPI 3.1 document (JSON)', url: `${siteUrl}/openapi.json`, description: 'Machine readable description of every endpoint, schema and error.' },
+						{ label: 'OpenAPI 3.1 document (YAML)', url: `${siteUrl}/openapi.yaml` },
+						{ label: 'Reference catalogue (JSON)', url: `${siteUrl}/reference.json`, description: 'Devices, network presets, automation steps, error codes, configuration fields and metrics as JSON.' },
 						{ label: 'Source code', url: 'https://github.com/newfoundcodes/surfmonkey' },
 						{ label: 'Releases and installers', url: 'https://github.com/newfoundcodes/surfmonkey/releases' },
 					],
@@ -225,6 +242,6 @@ export default defineConfig({
 				}),
 			],
 		}),
-		seoAssets({ site }),
+		seoAssets({ site: siteUrl }),
 	],
 });

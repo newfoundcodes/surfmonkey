@@ -1,11 +1,12 @@
 ---
+import { withBase } from '../../site';
 ---
 
 <div class="sm-cta not-content">
 	<h2>Start rendering in a minute.</h2>
 	<p>Install a package or unpack the binary — the browser is inside — and send your first request. The whole API is one <code>curl</code> away.</p>
 	<div class="sm-cta-actions">
-		<a href="/getting-started/quick-start/" class="sm-button-primary sm-button-lg">Quick start</a>
+		<a href={withBase('/getting-started/quick-start/')} class="sm-button-primary sm-button-lg">Quick start</a>
 		<a href="https://github.com/newfoundcodes/surfmonkey" class="sm-button-secondary sm-button-lg" target="_blank" rel="noopener noreferrer">Star on GitHub</a>
 	</div>
 </div>

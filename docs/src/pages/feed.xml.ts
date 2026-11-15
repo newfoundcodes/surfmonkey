@@ -1,10 +1,9 @@
 import type { APIRoute } from 'astro';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { SITE_URL as SITE } from '../site';
 
 export const prerender = true;
-
-const SITE = 'https://newfoundcodes.github.io/surfmonkey';
 
 const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 

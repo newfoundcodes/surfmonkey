@@ -28,7 +28,7 @@ Every error is an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem det
 
 | Field | Meaning |
 | --- | --- |
-| `type` | URI identifying the error class: `https://newfoundcodes.github.io/surfmonkey/errors/<code>` |
+| `type` | URI identifying the error class: `https://newfoundcodes.github.io/surfmonkey/errors/<code>`, which resolves to the code's row in the [error code reference](/reference/error-codes/) |
 | `title` | The HTTP status text |
 | `status` | HTTP status code |
 | `detail` | Human readable explanation of this occurrence — for logs, not for matching |

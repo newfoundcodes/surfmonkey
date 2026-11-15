@@ -7,11 +7,16 @@ import path from 'node:path';
  * robots.txt, .well-known/security.txt and humans.txt. They are produced at
  * build time so previews and forks get correct absolute URLs.
  *
+ * `site` is the absolute URL of the site root including any base path
+ * (`https://newfoundcodes.github.io/surfmonkey`); the files use it for every
+ * absolute link and allow crawling of that path.
+ *
  * @param {{ site: string }} options
  * @returns {import('astro').AstroIntegration}
  */
 export function seoAssets({ site }) {
 	const origin = site.replace(/\/+$/, '');
+	const sitePath = `${new URL(`${origin}/`).pathname}`;
 	return {
 		name: 'surfmonkey-seo-assets',
 		hooks: {
@@ -26,11 +31,11 @@ export function seoAssets({ site }) {
 					`# is available at ${origin}/llms.txt and ${origin}/llms-full.txt.`,
 					'',
 					'User-agent: *',
-					'Allow: /',
+					`Allow: ${sitePath}`,
 					'',
 					'# Explicitly allow common AI and search crawlers',
 					...['GPTBot', 'ChatGPT-User', 'OAI-SearchBot', 'ClaudeBot', 'anthropic-ai', 'Claude-Web', 'PerplexityBot', 'Google-Extended', 'Applebot-Extended', 'Bytespider', 'CCBot', 'cohere-ai', 'Amazonbot', 'DuckAssistBot', 'meta-externalagent', 'Googlebot', 'Bingbot'].flatMap(
-						(ua) => [`User-agent: ${ua}`, 'Allow: /', ''],
+						(ua) => [`User-agent: ${ua}`, `Allow: ${sitePath}`, ''],
 					),
 					`Sitemap: ${origin}/sitemap.xml`,
 					`Sitemap: ${origin}/sitemap-index.xml`,

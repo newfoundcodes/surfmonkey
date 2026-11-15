@@ -10,10 +10,9 @@ import remarkStringify from 'remark-stringify';
 import { remove } from 'unist-util-remove';
 import { matches, select, selectAll } from 'hast-util-select';
 import type { RootContent } from 'hast';
+import { SITE_ORIGIN, SITE_URL as SITE, withBase } from '../site';
 
 export const prerender = true;
-
-const SITE = 'https://newfoundcodes.github.io/surfmonkey';
 
 type Entry = CollectionEntry<'docs'>;
 
@@ -75,16 +74,28 @@ const pipeline = unified()
 
 let container: experimental_AstroContainer | undefined;
 
+/**
+ * Root-relative links are made absolute so the mirror can be read anywhere:
+ * `/guides/waiting/` → `https://…/surfmonkey/guides/waiting/`. Links that
+ * already carry the base path (HTML rendered by Astro) are not prefixed twice.
+ */
+function absolutizeLinks(markdown: string): string {
+	const abs = (url: string) => (url.startsWith('//') ? url : SITE_ORIGIN + withBase(url));
+	return markdown
+		.replace(/\]\((\/[^)\s]*)\)/g, (_, url: string) => `](${abs(url)})`)
+		.replace(/\b(href|src)=(["'])(\/[^"']*)\2/g, (_, attr: string, quote: string, url: string) => `${attr}=${quote}${abs(url)}${quote}`);
+}
+
 async function toMarkdown(entry: Entry, context: Parameters<APIRoute>[0]): Promise<string> {
 	const isMdx = entry.filePath?.endsWith('.mdx');
 	if (!isMdx && entry.body) {
-		return entry.body.trim();
+		return absolutizeLinks(entry.body.trim());
 	}
 	container ??= await experimental_AstroContainer.create({ renderers: [{ name: 'astro:jsx', ssr: mdxServer }] });
 	const { Content } = await render(entry);
 	const html = await container.renderToString(Content, context);
 	const file = await pipeline.process(html);
-	return String(file).trim();
+	return absolutizeLinks(String(file).trim());
 }
 
 export const GET: APIRoute = async (context) => {

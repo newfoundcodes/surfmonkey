@@ -2,10 +2,9 @@ import type { APIRoute } from 'astro';
 import { getCollection } from 'astro:content';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
+import { SITE_URL as SITE } from '../site';
 
 export const prerender = true;
-
-const SITE = 'https://newfoundcodes.github.io/surfmonkey';
 
 function priorityFor(id: string): string {
 	if (id === 'index' || id === '') return '1.0';

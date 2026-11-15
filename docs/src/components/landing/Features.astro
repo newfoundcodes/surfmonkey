@@ -1,4 +1,6 @@
 ---
+import { withBase } from '../../site';
+
 const features = [
 	{
 		title: 'Browser included',
@@ -66,7 +68,7 @@ const features = [
 <ul class="sm-features not-content">
 	{features.map((f) => (
 		<li>
-			<a href={f.href} class="sm-feature">
+			<a href={withBase(f.href)} class="sm-feature">
 				<span class="sm-feature-icon" aria-hidden="true">
 					<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d={f.icon} /></svg>
 				</span>

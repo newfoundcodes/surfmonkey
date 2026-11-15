@@ -4,6 +4,7 @@
  * section name at 17px / 510, with 12px between each part.
  */
 import logo from '../assets/logo.svg';
+import { withBase } from '../site';
 
 const { siteTitle, siteTitleHref } = Astro.locals.starlightRoute;
 ---
@@ -14,7 +15,7 @@ const { siteTitle, siteTitleHref } = Astro.locals.starlightRoute;
 		<span class="sm-wordmark" translate="no">{siteTitle}</span>
 	</a>
 	<span class="sm-divider" aria-hidden="true"></span>
-	<a href="/getting-started/introduction/" class="sm-section">Docs</a>
+	<a href={withBase('/getting-started/introduction/')} class="sm-section">Docs</a>
 </div>
 
 <style>

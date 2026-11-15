@@ -1,5 +1,6 @@
 ---
 import openapi from '../../../public/openapi.json';
+import { withBase } from '../../site';
 
 interface Operation {
 	tags?: string[];
@@ -19,7 +20,7 @@ const slug = (s: string) => s.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0
 <ul class="sm-tags-grid not-content">
 	{spec.tags.map((t) => (
 		<li>
-			<a href={`/api/endpoints/${slug(t.name)}/`} class="sm-tag-card">
+			<a href={withBase(`/api/endpoints/${slug(t.name)}/`)} class="sm-tag-card">
 				<span class="sm-tag-card-head">
 					<span class="sm-tag-card-title">{t.name}</span>
 					<span class="sm-tag-card-count">{counts.get(t.name) ?? 0}</span>

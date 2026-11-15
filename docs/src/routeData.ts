@@ -1,4 +1,5 @@
 import { defineRouteMiddleware } from '@astrojs/starlight/route-data';
+import { SITE_URL, withBase } from './site';
 
 const SITE_NAME = 'Surfmonkey';
 const AUTHOR = { '@type': 'Person', name: 'Nathanne Isip', url: 'https://github.com/nthnn' };
@@ -30,11 +31,13 @@ const SECTION_LABELS: Record<string, string> = {
 export const onRequest = defineRouteMiddleware((context) => {
 	const route = context.locals.starlightRoute;
 	const { entry, head, lastUpdated } = route;
-	const site = context.site ?? new URL('https://newfoundcodes.github.io/surfmonkey');
+	const site = context.site ?? new URL('https://newfoundcodes.github.io');
+	// The site root including the base path, with a trailing slash.
+	const home = `${SITE_URL}/`;
 	const pathname = context.url.pathname.replace(/\/+$/, '');
 	const canonical = new URL(`${pathname}/`, site).href.replace(/\/\/$/, '/');
 	const isIndex = entry.id === 'index' || entry.id === '';
-	const markdownPath = isIndex ? '/index.md' : `${pathname}.md`;
+	const markdownPath = isIndex ? withBase('/index.md') : `${pathname}.md`;
 	const markdownUrl = new URL(markdownPath, site).href;
 	const description = entry.data.description ?? '';
 	const keywords = [
@@ -68,11 +71,11 @@ export const onRequest = defineRouteMiddleware((context) => {
 
 	// Breadcrumbs: Home → Section → Page.
 	const segments = entry.id.split('/').filter(Boolean);
-	const crumbs: Array<{ name: string; item: string }> = [{ name: 'Documentation', item: site.href }];
+	const crumbs: Array<{ name: string; item: string }> = [{ name: 'Documentation', item: home }];
 	if (!isIndex) {
 		const section = segments[0] ?? '';
 		if (segments.length > 1 && SECTION_LABELS[section]) {
-			crumbs.push({ name: SECTION_LABELS[section]!, item: new URL(`/${section}/`, site).href });
+			crumbs.push({ name: SECTION_LABELS[section]!, item: `${home}${section}/` });
 		}
 		crumbs.push({ name: entry.data.title, item: canonical });
 	}
@@ -80,8 +83,8 @@ export const onRequest = defineRouteMiddleware((context) => {
 	const graph: Record<string, unknown>[] = [
 		{
 			'@type': 'WebSite',
-			'@id': `${site.href}#website`,
-			url: site.href,
+			'@id': `${home}#website`,
+			url: home,
 			name: `${SITE_NAME} Documentation`,
 			description:
 				'Documentation for Surfmonkey, the Go server that exposes headless Chromium as a comprehensive HTTP API.',
@@ -90,7 +93,7 @@ export const onRequest = defineRouteMiddleware((context) => {
 		},
 		{
 			'@type': 'SoftwareApplication',
-			'@id': `${site.href}#software`,
+			'@id': `${home}#software`,
 			name: SITE_NAME,
 			applicationCategory: 'DeveloperApplication',
 			operatingSystem: 'Linux, macOS, Windows',
@@ -116,8 +119,8 @@ export const onRequest = defineRouteMiddleware((context) => {
 			description,
 			url: canonical,
 			inLanguage: 'en',
-			isPartOf: { '@id': `${site.href}#website` },
-			about: { '@id': `${site.href}#software` },
+			isPartOf: { '@id': `${home}#website` },
+			about: { '@id': `${home}#software` },
 			author: AUTHOR,
 			publisher: PUBLISHER,
 			...(lastUpdated ? { dateModified: lastUpdated.toISOString() } : {}),

@@ -7,6 +7,7 @@
  * 14px / 510, with a 16px icon (Linear) and an arrow for external links (Polar).
  */
 import Default from '@astrojs/starlight/components/Sidebar.astro';
+import { withBase } from '../site';
 
 const links = [
 	{
@@ -59,7 +60,7 @@ const links = [
 	<ul>
 		{links.map((l) => (
 			<li>
-				<a href={l.href} {...(l.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
+				<a href={withBase(l.href)} {...(l.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
 					<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={l.icon} /></svg>
 					<span>{l.label}</span>
 					{l.external && (

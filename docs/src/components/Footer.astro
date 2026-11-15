@@ -3,6 +3,7 @@ import EditLink from '@astrojs/starlight/components/EditLink.astro';
 import LastUpdated from '@astrojs/starlight/components/LastUpdated.astro';
 import Pagination from '@astrojs/starlight/components/Pagination.astro';
 import logo from '../assets/logo.svg';
+import { withBase } from '../site';
 
 const year = new Date().getFullYear();
 const columns = [
@@ -54,7 +55,7 @@ const columns = [
 
 	<div class="sm-footer-grid not-content">
 		<div class="sm-footer-brand">
-			<a href="/" aria-label="Surfmonkey home"><img alt="" src={logo.src} width="20" height="20" /></a>
+			<a href={withBase('/')} aria-label="Surfmonkey home"><img alt="" src={logo.src} width="20" height="20" /></a>
 		</div>
 		{columns.map((col) => (
 			<div class="sm-footer-col">
@@ -62,7 +63,7 @@ const columns = [
 				<ul>
 					{col.links.map((l) => (
 						<li>
-							<a href={l.href} {...(l.href.startsWith('http') ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{l.label}</a>
+							<a href={withBase(l.href)} {...(l.href.startsWith('http') ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{l.label}</a>
 						</li>
 					))}
 				</ul>
