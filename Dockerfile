@@ -52,10 +52,15 @@ COPY --from=build /out/surfmonkey /usr/local/bin/surfmonkey
 COPY packaging/docker/config.yaml /etc/surfmonkey/config.yaml
 
 # Unpack the embedded browser into the image layer so containers start
-# instantly and can run with a read-only root filesystem.
+# instantly and can run with a read-only root filesystem. The font cache is
+# built system-wide and the browser is started once as the runtime user, so
+# the first request does not pay Chromium's first-run costs (measured at
+# 10+ seconds on a fresh host with the CJK and emoji fonts above).
 RUN /usr/local/bin/surfmonkey browser install --browser.bundle-dir /opt/surfmonkey/browser \
  && chmod -R a+rX /opt/surfmonkey \
- && /usr/local/bin/surfmonkey browser verify --browser.bundle-dir /opt/surfmonkey/browser
+ && /usr/local/bin/surfmonkey browser verify --browser.bundle-dir /opt/surfmonkey/browser \
+ && fc-cache -f >/dev/null 2>&1 \
+ && runuser -u surfmonkey -- /usr/local/bin/surfmonkey browser install --warm --browser.bundle-dir /opt/surfmonkey/browser --browser.no-sandbox
 
 ENV SURFMONKEY_CONFIG=/etc/surfmonkey/config.yaml \
     SURFMONKEY_SERVER_HOST=0.0.0.0 \

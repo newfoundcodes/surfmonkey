@@ -7,8 +7,13 @@ chown -R surfmonkey:surfmonkey /var/lib/surfmonkey /var/cache/surfmonkey
 if [ -f /etc/apparmor.d/surfmonkey-browser ] && command -v apparmor_parser >/dev/null 2>&1 && [ -d /sys/kernel/security/apparmor ]; then
   apparmor_parser -r -T -W /etc/apparmor.d/surfmonkey-browser >/dev/null 2>&1 || true
 fi
-# Unpack the browser embedded in the binary now so the first start is instant.
-if runuser -u surfmonkey -- /usr/bin/surfmonkey browser install --config /etc/surfmonkey/config.yaml >/dev/null 2>&1; then
+# Unpack the browser embedded in the binary now and start it once as the
+# service user so the first request does not pay Chromium's first-run costs
+# (font cache construction can take 10+ seconds on a fresh host).
+if command -v fc-cache >/dev/null 2>&1; then
+  fc-cache -f >/dev/null 2>&1 || true
+fi
+if runuser -u surfmonkey -- /usr/bin/surfmonkey browser install --warm --config /etc/surfmonkey/config.yaml >/dev/null 2>&1; then
   :
 else
   echo "surfmonkey: the embedded browser will be unpacked on first start" >&2

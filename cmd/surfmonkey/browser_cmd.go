@@ -26,7 +26,7 @@ commands:
   info      Describe the embedded browser, where it is unpacked and which browser would run
   install   Unpack the embedded browser now (done automatically on first start)
   path      Print the browser executable that serve would use (unpacking it if needed)
-  verify    Check the embedded archive and the unpacked installation
+  verify    Hash the embedded archive and check the unpacked installation
   clean     Remove unpacked browsers of other versions and leftover temporary files
   lock      Print the pinned browser versions (browsers.lock.json)
 
@@ -34,6 +34,9 @@ flags accepted by every command:
   --config <path>                 Configuration file
   --browser.bundle-dir <dir>      Where the browser is unpacked (default: user cache directory)
   --json                          Machine readable output (info, verify, path, lock)
+  --force                         install: unpack again even when the installation is valid
+  --warm                          install: start the browser once afterwards so font and
+                                  shader caches are built now instead of on the first request
 `
 
 // browserInfo is the JSON shape of `surfmonkey browser info`.
@@ -51,6 +54,8 @@ type browserInfo struct {
 	Installations []bundled.Marker     `json:"installations,omitempty"`
 	Build         version.Info         `json:"build"`
 	Error         string               `json:"error,omitempty"`
+	Verified      bool                 `json:"verified"`
+	VerifiedAt    *time.Time           `json:"verifiedAt,omitempty"`
 	Platform      string               `json:"platform"`
 	Notes         []string             `json:"notes,omitempty"`
 	Runtime       *browser.RuntimeInfo `json:"-"`
@@ -66,6 +71,7 @@ func cmdBrowser(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	asJSON := fs.Bool("json", false, "machine readable output")
 	force := fs.Bool("force", false, "install: unpack again even when the installation is valid")
+	warm := fs.Bool("warm", false, "install: launch the browser once afterwards to build its caches")
 	cfg, _, err := loadConfig(fs, rest)
 	if err != nil {
 		fmt.Fprintf(stderr, "configuration error: %v\n", err)
@@ -100,14 +106,36 @@ func cmdBrowser(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stderr, "install: %v\n", err)
 			return 1
 		}
+		var warmErr error
+		var warmTook time.Duration
+		if *warm {
+			start := time.Now()
+			warmErr = browser.WarmUp(ctx, inst.Executable, cfg.Browser.NoSandbox)
+			warmTook = time.Since(start).Round(time.Millisecond)
+		}
 		if *asJSON {
-			return printJSON(stdout, inst)
+			out := map[string]any{"installation": inst}
+			if *warm {
+				out["warmedUp"] = warmErr == nil
+				out["warmUpMs"] = warmTook.Milliseconds()
+				if warmErr != nil {
+					out["warmUpError"] = warmErr.Error()
+				}
+			}
+			return printJSON(stdout, out)
 		}
 		state := "already installed"
 		if inst.Extracted {
 			state = fmt.Sprintf("unpacked in %s", inst.Duration.Round(time.Millisecond))
 		}
 		fmt.Fprintf(stdout, "%s %s (%s): %s\n%s\n", inst.Manifest.Name, inst.Manifest.Version, inst.Manifest.Platform, state, inst.Executable)
+		if *warm {
+			if warmErr != nil {
+				fmt.Fprintf(stderr, "warm up failed: %v\n", warmErr)
+				return 1
+			}
+			fmt.Fprintf(stdout, "warmed up in %s\n", warmTook)
+		}
 		return 0
 
 	case "path", "which":
@@ -145,6 +173,11 @@ func cmdBrowser(args []string, stdout, stderr io.Writer) int {
 			default:
 				result["installation"] = "ok"
 				result["executable"] = inst.Executable
+				// Remember the successful check so `browser info` can report it
+				// without hashing the archive again.
+				if err := bundled.RecordVerification(dir); err == nil {
+					result["verifiedAt"] = time.Now().UTC().Format(time.RFC3339)
+				}
 			}
 		}
 		if *asJSON {
@@ -224,11 +257,18 @@ func collectBrowserInfo(dir, configuredPath string) browserInfo {
 	}
 	info.Embedded = true
 	info.ArchiveBytes = bundled.ArchiveSize()
-	m, err := bundled.Verify()
+	// Cheap check: size against the manifest plus the verification stamp
+	// written at unpack time. `surfmonkey browser verify` hashes the archive.
+	integrity, err := bundled.Check(dir)
 	if err != nil {
 		info.Error = err.Error()
 	}
-	info.Manifest = m
+	info.Manifest = integrity.Manifest
+	info.Verified = integrity.Verified
+	if integrity.Verified && !integrity.VerifiedAt.IsZero() {
+		t := integrity.VerifiedAt
+		info.VerifiedAt = &t
+	}
 	inst, ok, err := bundled.Locate(dir)
 	if err == nil {
 		info.Installed = ok
@@ -241,7 +281,7 @@ func collectBrowserInfo(dir, configuredPath string) browserInfo {
 	default:
 		info.Source = "bundled"
 	}
-	if m != nil && m.Emulated {
+	if info.Manifest != nil && info.Manifest.Emulated {
 		info.Notes = append(info.Notes, "no native build exists for this architecture; the x64 browser runs through the operating system's emulation layer")
 	}
 	return info
@@ -259,10 +299,13 @@ func printBrowserInfo(w io.Writer, info browserInfo) {
 	} else {
 		fmt.Fprintln(w, "embedded browser  none")
 	}
-	if info.Error != "" {
+	switch {
+	case info.Error != "":
 		fmt.Fprintf(w, "integrity         FAILED: %s\n", info.Error)
-	} else if info.Embedded {
-		fmt.Fprintln(w, "integrity         ok")
+	case info.Embedded && info.Verified && info.VerifiedAt != nil:
+		fmt.Fprintf(w, "integrity         ok (checksum verified %s; run `surfmonkey browser verify` to check again)\n", info.VerifiedAt.Local().Format("2006-01-02 15:04"))
+	case info.Embedded:
+		fmt.Fprintln(w, "integrity         size ok, checksum not verified yet (verified at first unpack or by `surfmonkey browser verify`)")
 	}
 	fmt.Fprintf(w, "install dir       %s\n", info.InstallDir)
 	if info.Embedded {

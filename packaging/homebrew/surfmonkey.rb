@@ -35,8 +35,9 @@ class Surfmonkey < Formula
   def caveats
     <<~EOS
       Surfmonkey embeds its own Chromium build; no browser installation is needed.
-      It is unpacked into #{var}/surfmonkey/browser on first start, or now with:
-        surfmonkey browser install --browser.bundle-dir #{var}/surfmonkey/browser
+      It is unpacked into #{var}/surfmonkey/browser on first start, or now (with a
+      one-off warm-up so the first request is instant) with:
+        surfmonkey browser install --warm --browser.bundle-dir #{var}/surfmonkey/browser
     EOS
   end
 

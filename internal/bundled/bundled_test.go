@@ -445,3 +445,78 @@ func TestContextCancellation(t *testing.T) {
 		t.Fatalf("temporary files left behind: %v", left)
 	}
 }
+
+func TestCheckAndRecordVerification(t *testing.T) {
+	buildArchive(t, defaultEntries())
+	dir := t.TempDir()
+	// Before unpacking: size matches, nothing verified yet.
+	res, err := Check(dir)
+	if err != nil {
+		t.Fatalf("Check: %v", err)
+	}
+	if !res.SizeOK || res.Verified {
+		t.Fatalf("unexpected integrity before install: %+v", res)
+	}
+	if _, err := Install(context.Background(), dir, nil); err != nil {
+		t.Fatalf("Install: %v", err)
+	}
+	res, err = Check(dir)
+	if err != nil {
+		t.Fatalf("Check after install: %v", err)
+	}
+	if !res.Verified || res.VerifiedAt.IsZero() {
+		t.Fatalf("install should record a verification: %+v", res)
+	}
+	first := res.VerifiedAt
+	time.Sleep(10 * time.Millisecond)
+	if err := RecordVerification(dir); err != nil {
+		t.Fatalf("RecordVerification: %v", err)
+	}
+	res, _ = Check(dir)
+	if !res.VerifiedAt.After(first) {
+		t.Fatalf("verification time should advance: %v -> %v", first, res.VerifiedAt)
+	}
+	// A size mismatch is reported without hashing.
+	m, _ := Get()
+	m.ArchiveSize++
+	mj, _ := json.Marshal(m)
+	setEmbedded(t, archive, mj)
+	if _, err := Check(dir); !errors.Is(err, ErrCorrupt) {
+		t.Fatalf("expected ErrCorrupt for a size mismatch, got %v", err)
+	}
+}
+
+func TestCleanStale(t *testing.T) {
+	buildArchive(t, defaultEntries())
+	dir := t.TempDir()
+	if _, err := Install(context.Background(), dir, nil); err != nil {
+		t.Fatalf("Install: %v", err)
+	}
+	old := filepath.Join(dir, ".tmp-old-123")
+	fresh := filepath.Join(dir, ".tmp-fresh-456")
+	other := filepath.Join(dir, "chrome-headless-shell-1.0.0-linux-amd64")
+	for _, d := range []string{old, fresh, other} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stale := time.Now().Add(-2 * StaleTempAge)
+	if err := os.Chtimes(old, stale, stale); err != nil {
+		t.Fatal(err)
+	}
+	removed, err := CleanStale(dir)
+	if err != nil {
+		t.Fatalf("CleanStale: %v", err)
+	}
+	if len(removed) != 1 || removed[0] != old {
+		t.Fatalf("expected only the stale directory to be removed, got %v", removed)
+	}
+	for _, d := range []string{fresh, other} {
+		if _, err := os.Stat(d); err != nil {
+			t.Fatalf("%s should survive: %v", d, err)
+		}
+	}
+	if _, err := CleanStale(filepath.Join(dir, "missing")); err != nil {
+		t.Fatalf("missing dir should not fail: %v", err)
+	}
+}

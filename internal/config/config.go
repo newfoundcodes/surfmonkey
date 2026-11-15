@@ -127,7 +127,8 @@ type BrowserConfig struct {
 	Source                  string         `yaml:"source" json:"source" env:"SOURCE" flag:"source" doc:"Which browser to run: auto uses the Chromium build embedded in the Surfmonkey binary when present and falls back to a system installation; bundled requires the embedded browser; system only uses browser.path or an installed browser."`
 	Path                    string         `yaml:"path" json:"path" env:"PATH" flag:"path" doc:"Path to a Chromium/Chrome executable. Selects a system browser instead of the embedded one when set; auto-detected when empty and no browser is embedded."`
 	BundleDir               string         `yaml:"bundleDir" json:"bundleDir" env:"BUNDLE_DIR" flag:"bundle-dir" doc:"Directory the embedded browser is unpacked into on first start. Defaults to the per user cache directory (for example ~/.cache/surfmonkey/browser)."`
-	Headless                bool           `yaml:"headless" json:"headless" env:"HEADLESS" flag:"headless" doc:"Run the browser without a visible window. The embedded browser is always headless."`
+	CleanOnStart            bool           `yaml:"cleanOnStart" json:"cleanOnStart" env:"CLEAN_ON_START" flag:"clean-on-start" doc:"After a successful start, remove temporary unpack directories older than an hour left behind by interrupted starts (bundleDir/.tmp-*). Other browser versions are kept; surfmonkey browser clean removes those."`
+	Headless                bool           `yaml:"headless" json:"headless" env:"HEADLESS" flag:"headless" doc:"Run the browser without a visible window. The embedded chrome-headless-shell cannot show a window: with headless=false a system browser is used when one is installed, otherwise start-up fails with a hint."`
 	NoSandbox               bool           `yaml:"noSandbox" json:"noSandbox" env:"NO_SANDBOX" flag:"no-sandbox" doc:"Disable the Chromium sandbox (required when running as root, e.g. in containers)."`
 	SandboxFallback         bool           `yaml:"sandboxFallback" json:"sandboxFallback" env:"SANDBOX_FALLBACK" flag:"sandbox-fallback" doc:"Linux only: when the browser fails to start with the sandbox enabled (running as root, user namespaces restricted), retry once without it. The fallback is logged and reported by the system endpoints."`
 	DisableGPU              bool           `yaml:"disableGpu" json:"disableGpu" env:"DISABLE_GPU" flag:"disable-gpu" doc:"Disable GPU hardware acceleration."`
@@ -302,6 +303,7 @@ func Default() *Config {
 			Source:             "auto",
 			Headless:           true,
 			SandboxFallback:    true,
+			CleanOnStart:       true,
 			DisableGPU:         true,
 			Language:           "en-US,en",
 			PoolSize:           1,

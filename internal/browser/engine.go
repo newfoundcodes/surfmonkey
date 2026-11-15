@@ -177,10 +177,16 @@ func ResolveExecutable(ctx context.Context, cfg config.BrowserConfig, log *slog.
 		}
 		return inst.Executable, "bundled", inst, nil
 	}
+	// The embedded chrome-headless-shell has no window; a request for a visible
+	// browser must go to a full build.
+	headfulWanted := !cfg.Headless && !bundledSupportsHeadful()
 	switch strings.ToLower(strings.TrimSpace(cfg.Source)) {
 	case "bundled", "embedded":
 		if !bundled.Available() {
 			return "", "", nil, bundled.ErrNotBundled
+		}
+		if headfulWanted {
+			return "", "", nil, errHeadfulNotEmbedded
 		}
 		return useBundled()
 	case "system":
@@ -192,6 +198,14 @@ func ResolveExecutable(ctx context.Context, cfg config.BrowserConfig, log *slog.
 			return p, "system", nil, err
 		}
 		if bundled.Available() {
+			if headfulWanted {
+				p, err := FindExecutable("")
+				if err != nil {
+					return "", "", nil, errHeadfulNotEmbedded
+				}
+				log.Warn("browser.headless=false: the embedded browser is headless-only, using the system browser instead", "executable", p)
+				return p, "system", nil, nil
+			}
 			return useBundled()
 		}
 		p, err := FindExecutable("")
@@ -201,6 +215,27 @@ func ResolveExecutable(ctx context.Context, cfg config.BrowserConfig, log *slog.
 		log.Warn("this build has no embedded browser; using a system installation", "executable", p)
 		return p, "system", nil, nil
 	}
+}
+
+// errHeadfulNotEmbedded explains why browser.headless=false cannot use the
+// embedded browser.
+var errHeadfulNotEmbedded = errors.New("browser.headless=false needs a full browser: the embedded chrome-headless-shell cannot show a window and no system browser was found; set browser.path to a Chrome/Chromium executable or embed the chrome flavour (go run ./tools/bundle fetch --flavor chrome)")
+
+// bundledSupportsHeadful reports whether the embedded browser, if any, can
+// show a window (the full chrome flavour can, chrome-headless-shell cannot).
+func bundledSupportsHeadful() bool {
+	m, err := bundled.Get()
+	return err == nil && m.Name != "chrome-headless-shell"
+}
+
+// bundledFlavor returns the embedded browser's name ("chrome-headless-shell",
+// "chrome") or "" when none is embedded.
+func bundledFlavor() string {
+	m, err := bundled.Get()
+	if err != nil {
+		return ""
+	}
+	return m.Name
 }
 
 // DownloadDir returns the directory used for downloads.
@@ -234,8 +269,12 @@ func (e *Engine) Start(ctx context.Context) error {
 		e.sandboxFallback.Store(true)
 		e.log.Warn("running as root: the Chromium sandbox is disabled", "hint", "run Surfmonkey as an unprivileged user to keep the sandbox, or set browser.noSandbox=true to acknowledge this")
 	}
-	if source == "bundled" && !e.cfg.Headless {
-		e.log.Warn("browser.headless=false is ignored: the embedded browser is headless only")
+	if source == "bundled" && e.cfg.CleanOnStart {
+		if removed, err := bundled.CleanStale(e.cfg.BundleDir); err != nil {
+			e.log.Warn("could not remove stale browser unpack directories", "error", err)
+		} else if len(removed) > 0 {
+			e.log.Info("removed stale browser unpack directories", "count", len(removed))
+		}
 	}
 
 	if e.cfg.DownloadDir != "" {
@@ -306,8 +345,13 @@ func (e *Engine) allocatorOptions(instance int) []chromedp.ExecAllocatorOption {
 		chromedp.Flag("autoplay-policy", "no-user-gesture-required"),
 		chromedp.Flag("font-render-hinting", "none"),
 	)
-	if !e.cfg.Headless {
+	switch {
+	case !e.cfg.Headless:
 		opts = append(opts, chromedp.Flag("headless", false))
+	case e.source == "bundled" && bundledFlavor() == "chrome":
+		// The full Chrome build implements the new headless mode; the shell
+		// only understands the bare switch set by DefaultExecAllocatorOptions.
+		opts = append(opts, chromedp.Flag("headless", "new"))
 	}
 	if e.noSandbox.Load() {
 		opts = append(opts, chromedp.NoSandbox)

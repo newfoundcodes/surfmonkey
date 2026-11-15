@@ -72,6 +72,10 @@ type Marker struct {
 	Manifest
 	InstalledAt time.Time `json:"installedAt" doc:"When the browser was unpacked."`
 	InstalledBy string    `json:"installedBy,omitempty" doc:"Surfmonkey version that unpacked the browser."`
+	// VerifiedAt records when the embedded archive's checksum was last
+	// confirmed against the manifest (always at unpack time, again by
+	// `surfmonkey browser verify`). Lets cheap status checks skip hashing.
+	VerifiedAt time.Time `json:"verifiedAt,omitempty" doc:"When the embedded archive checksum was last verified."`
 }
 
 // Installation describes an unpacked browser.
@@ -168,6 +172,53 @@ func Verify() (*Manifest, error) {
 	return m, nil
 }
 
+// Integrity is the cheap integrity report produced by Check.
+type Integrity struct {
+	Manifest   *Manifest `json:"manifest,omitempty"`
+	SizeOK     bool      `json:"sizeOk" doc:"The embedded archive has the size recorded in the manifest."`
+	Verified   bool      `json:"verified" doc:"The archive checksum was confirmed at unpack time or by an explicit verify."`
+	VerifiedAt time.Time `json:"verifiedAt,omitempty" doc:"When the checksum was last confirmed."`
+}
+
+// Check reports the integrity of the embedded archive without hashing it:
+// the size is compared with the manifest, and the installation marker in dir
+// (written only after a successful, checksum-verified unpack) supplies the
+// last verification time. Verify performs the full checksum.
+func Check(dir string) (Integrity, error) {
+	m, err := Get()
+	if err != nil {
+		return Integrity{}, err
+	}
+	res := Integrity{Manifest: m, SizeOK: int64(len(archive)) == m.ArchiveSize}
+	if mk, err := readMarker(filepath.Join(Dir(dir), m.DirName())); err == nil && strings.EqualFold(mk.ArchiveSHA, m.ArchiveSHA) {
+		res.Verified = true
+		res.VerifiedAt = mk.VerifiedAt
+		if res.VerifiedAt.IsZero() {
+			res.VerifiedAt = mk.InstalledAt
+		}
+	}
+	if !res.SizeOK {
+		return res, fmt.Errorf("%w: size %d, manifest says %d", ErrCorrupt, len(archive), m.ArchiveSize)
+	}
+	return res, nil
+}
+
+// RecordVerification stamps the current time into the installation marker in
+// dir after Verify succeeded, so Check can report it later.
+func RecordVerification(dir string) error {
+	m, err := Get()
+	if err != nil {
+		return err
+	}
+	target := filepath.Join(Dir(dir), m.DirName())
+	mk, err := readMarker(target)
+	if err != nil {
+		return err
+	}
+	mk.VerifiedAt = time.Now().UTC()
+	return writeMarker(target, *mk)
+}
+
 // DefaultDir returns the directory the browser is unpacked into when
 // browser.bundleDir is not configured: the per user cache directory
 // (~/.cache/surfmonkey/browser on Linux, ~/Library/Caches/surfmonkey/browser
@@ -252,7 +303,8 @@ func install(ctx context.Context, dir string, log *slog.Logger, force bool) (*In
 		cleanup()
 		return nil, fmt.Errorf("unpack embedded browser: executable %s missing from archive", m.Executable)
 	}
-	marker := Marker{Manifest: *m, InstalledAt: time.Now().UTC(), InstalledBy: installedBy}
+	now := time.Now().UTC()
+	marker := Marker{Manifest: *m, InstalledAt: now, InstalledBy: installedBy, VerifiedAt: now}
 	if err := writeMarker(tmp, marker); err != nil {
 		cleanup()
 		return nil, err
@@ -314,6 +366,42 @@ func Clean(dir string) ([]string, error) {
 			continue
 		}
 		p := filepath.Join(root, name)
+		if err := os.RemoveAll(p); err != nil {
+			return removed, fmt.Errorf("remove %s: %w", p, err)
+		}
+		removed = append(removed, p)
+	}
+	return removed, nil
+}
+
+// StaleTempAge is how old a temporary unpack directory must be before
+// CleanStale removes it; younger ones may belong to a concurrent unpack.
+const StaleTempAge = time.Hour
+
+// CleanStale removes temporary unpack directories (".tmp-*") below dir that
+// are older than StaleTempAge — leftovers of interrupted first starts. Other
+// browser versions are kept (Clean removes those). It returns the removed
+// paths and never fails when dir does not exist.
+func CleanStale(dir string) ([]string, error) {
+	root := Dir(dir)
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	cutoff := time.Now().Add(-StaleTempAge)
+	var removed []string
+	for _, e := range entries {
+		if !e.IsDir() || !strings.HasPrefix(e.Name(), ".tmp-") {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil || info.ModTime().After(cutoff) {
+			continue
+		}
+		p := filepath.Join(root, e.Name())
 		if err := os.RemoveAll(p); err != nil {
 			return removed, fmt.Errorf("remove %s: %w", p, err)
 		}

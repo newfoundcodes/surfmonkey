@@ -695,6 +695,26 @@ func TestResolveExecutableSources(t *testing.T) {
 			t.Fatalf("got %q %q %v %v", p, source, inst, err)
 		}
 	})
+	t.Run("headful rejects the embedded shell", func(t *testing.T) {
+		if !bundled.Available() || bundledSupportsHeadful() {
+			t.Skip("binary embeds no headless-only browser")
+		}
+		cfg := config.Default().Browser
+		cfg.Source, cfg.BundleDir, cfg.Headless = "bundled", t.TempDir(), false
+		if _, _, _, err := ResolveExecutable(ctx, cfg, log); !errors.Is(err, errHeadfulNotEmbedded) {
+			t.Fatalf("expected errHeadfulNotEmbedded, got %v", err)
+		}
+		// auto falls back to a system browser when one exists, otherwise explains.
+		cfg.Source = "auto"
+		p, source, _, err := ResolveExecutable(ctx, cfg, log)
+		if sys, serr := FindExecutable(""); serr == nil {
+			if err != nil || source != "system" || p != sys {
+				t.Fatalf("auto+headful should use the system browser %s, got %q %q %v", sys, p, source, err)
+			}
+		} else if !errors.Is(err, errHeadfulNotEmbedded) {
+			t.Fatalf("auto+headful without a system browser should fail with a hint, got %v", err)
+		}
+	})
 }
 
 // TestSandboxFallback wraps the real browser in a script that only starts

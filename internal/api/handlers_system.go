@@ -28,14 +28,24 @@ type HealthResponse struct {
 
 // BrowserHealth summarises the pool.
 type BrowserHealth struct {
-	Healthy   bool   `json:"healthy" doc:"At least one browser process answers."`
-	Instances int    `json:"instances" doc:"Configured processes."`
-	Alive     int    `json:"alive" doc:"Processes alive."`
-	Product   string `json:"product,omitempty" doc:"Browser product string."`
-	Protocol  string `json:"protocolVersion,omitempty" doc:"DevTools protocol version."`
-	Source    string `json:"source,omitempty" doc:"bundled when the browser embedded in the Surfmonkey binary runs, system for a separately installed browser." example:"bundled"`
-	Sandbox   bool   `json:"sandbox" doc:"The Chromium sandbox is active."`
-	OpenPages int64  `json:"openPages" doc:"Open pages."`
+	Healthy   bool             `json:"healthy" doc:"At least one browser process answers."`
+	Instances int              `json:"instances" doc:"Configured processes."`
+	Alive     int              `json:"alive" doc:"Processes alive."`
+	Product   string           `json:"product,omitempty" doc:"Browser product string."`
+	Protocol  string           `json:"protocolVersion,omitempty" doc:"DevTools protocol version."`
+	Source    string           `json:"source,omitempty" doc:"bundled when the browser embedded in the Surfmonkey binary runs, system for a separately installed browser." example:"bundled"`
+	Sandbox   bool             `json:"sandbox" doc:"The Chromium sandbox is active."`
+	OpenPages int64            `json:"openPages" doc:"Open pages."`
+	Embedded  *EmbeddedSummary `json:"embedded,omitempty" doc:"Summary of the embedded browser when source is bundled."`
+}
+
+// EmbeddedSummary is the short description of the embedded browser build
+// carried by health responses (the full manifest is in /api/v1/system/info).
+type EmbeddedSummary struct {
+	Name     string `json:"name" doc:"Browser build name." example:"chrome-headless-shell"`
+	Version  string `json:"version" doc:"Chromium version." example:"158.0.8127.36"`
+	Platform string `json:"platform" doc:"Chrome for Testing platform of the embedded build." example:"linux64"`
+	Emulated bool   `json:"emulated,omitempty" doc:"The build runs through CPU emulation on this architecture (Windows on Arm)."`
 }
 
 // SlotHealth reports browser slot usage.
@@ -175,6 +185,9 @@ func (s *Server) health() HealthResponse {
 	bh.Product, bh.Protocol = v.Product, v.ProtocolVersion
 	rt := s.engine.Runtime()
 	bh.Source, bh.Sandbox = rt.Source, rt.Sandbox
+	if rt.Embedded != nil {
+		bh.Embedded = &EmbeddedSummary{Name: rt.Embedded.Name, Version: rt.Embedded.Version, Platform: rt.Embedded.Platform, Emulated: rt.Embedded.Emulated}
+	}
 	checks := map[string]string{"browser": "ok", "sessions": "ok", "slots": "ok"}
 	status := "ok"
 	if !bh.Healthy {
