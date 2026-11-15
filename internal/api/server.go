@@ -15,6 +15,7 @@ import (
 
 	"github.com/newfoundcodes/surfmonkey/internal/browser"
 	"github.com/newfoundcodes/surfmonkey/internal/config"
+	"github.com/newfoundcodes/surfmonkey/internal/fairqueue"
 	"github.com/newfoundcodes/surfmonkey/internal/jobs"
 	"github.com/newfoundcodes/surfmonkey/internal/metrics"
 	"github.com/newfoundcodes/surfmonkey/internal/openapi"
@@ -30,8 +31,9 @@ type Server struct {
 	log        *slog.Logger
 	policy     *urlpolicy.Policy
 	jobs       *jobs.Queue
-	limiter    *ratelimit.Limiter
-	slots      chan struct{}
+	limiter    ratelimit.Allower
+	closers    []func() error
+	slots      *fairqueue.Queue
 	router     *Router
 	spec       *openapi.Spec
 	specJSON   []byte
@@ -85,10 +87,34 @@ func New(opts Options) (*Server, error) {
 	if slots <= 0 {
 		slots = 4
 	}
-	s.slots = make(chan struct{}, slots)
+	s.slots = fairqueue.New(slots, opts.Config.Security.MaxConcurrentPerClient)
 	if opts.Config.Security.RateLimit.Enabled {
 		rl := opts.Config.Security.RateLimit
-		s.limiter = ratelimit.New(rl.RequestsPerSecond, rl.Burst, rl.MaxClients)
+		local := ratelimit.New(rl.RequestsPerSecond, rl.Burst, rl.MaxClients)
+		if rl.Redis.Enabled {
+			ropts := ratelimit.RedisOptions{
+				Address:   rl.Redis.Address,
+				Username:  rl.Redis.Username,
+				Password:  rl.Redis.Password,
+				DB:        rl.Redis.DB,
+				KeyPrefix: rl.Redis.KeyPrefix,
+				TLS:       rl.Redis.TLS,
+				Timeout:   rl.Redis.Timeout.Std(),
+				FailOpen:  rl.Redis.FailOpen,
+			}
+			if rl.Redis.FailOpen {
+				ropts.Fallback = local
+			}
+			shared, err := ratelimit.NewRedis(context.Background(), rl.RequestsPerSecond, rl.Burst, ropts)
+			if err != nil {
+				return nil, err
+			}
+			s.limiter = shared
+			s.closers = append(s.closers, shared.Close)
+			s.log.Info("rate limiter shared through redis", "address", redactAddress(rl.Redis.Address), "failOpen", rl.Redis.FailOpen)
+		} else {
+			s.limiter = local
+		}
 	}
 	s.setupMetrics()
 	if opts.Config.Jobs.Enabled {
@@ -181,7 +207,22 @@ func (s *Server) Shutdown(ctx context.Context) error {
 	if err := s.engine.Stop(ctx); err != nil {
 		errs = append(errs, err)
 	}
+	for _, c := range s.closers {
+		if err := c(); err != nil {
+			errs = append(errs, err)
+		}
+	}
 	return errors.Join(errs...)
+}
+
+// redactAddress hides credentials embedded in a redis:// style URL.
+func redactAddress(addr string) string {
+	if i := strings.Index(addr, "://"); i >= 0 {
+		if at := strings.LastIndex(addr, "@"); at > i {
+			return addr[:i+3] + "***@" + addr[at+1:]
+		}
+	}
+	return addr
 }
 
 // PublicURL returns the externally visible base URL.
@@ -227,7 +268,8 @@ func (s *Server) setupMetrics() {
 		}
 		return float64(n)
 	})
-	r.GaugeFunc("surfmonkey_browser_slots_in_use", "Browser slots currently in use.", func() float64 { return float64(len(s.slots)) })
+	r.GaugeFunc("surfmonkey_browser_slots_in_use", "Browser slots currently in use.", func() float64 { return float64(s.slots.InUse()) })
+	r.GaugeFunc("surfmonkey_browser_slot_queue_length", "Requests waiting for a browser slot.", func() float64 { return float64(s.slots.Waiting()) })
 	r.GaugeFunc("surfmonkey_browser_pages_opened_total", "Pages opened since start.", func() float64 { return float64(s.engine.Stats.PagesOpened.Load()) })
 	r.GaugeFunc("surfmonkey_browser_navigations_total", "Navigations since start.", func() float64 { return float64(s.engine.Stats.Navigations.Load()) })
 	r.GaugeFunc("surfmonkey_browser_screenshots_total", "Screenshots since start.", func() float64 { return float64(s.engine.Stats.Screenshots.Load()) })
@@ -249,22 +291,36 @@ func (s *Server) setupMetrics() {
 	})
 }
 
-// acquireSlot waits for a browser slot.
-func (s *Server) acquireSlot(ctx context.Context) (func(), error) {
+// acquireSlot waits for a browser slot. Waiting requests are served
+// round-robin between clients (API key, or IP without keys) so one busy
+// caller cannot starve the others; security.maxConcurrentPerClient
+// additionally caps the slots a single client may hold.
+func (s *Server) acquireSlot(ctx context.Context, client string) (func(), error) {
 	start := time.Now()
 	wait := s.cfg.Security.QueueTimeout.Std()
 	if wait <= 0 {
 		wait = 30 * time.Second
 	}
-	timer := time.NewTimer(wait)
-	defer timer.Stop()
-	select {
-	case s.slots <- struct{}{}:
+	release, err := s.slots.Acquire(ctx, client, wait)
+	switch {
+	case err == nil:
 		s.mSlotWait.Observe(time.Since(start).Seconds())
-		return func() { <-s.slots }, nil
-	case <-timer.C:
-		return nil, Errorf(http.StatusServiceUnavailable, browser.CodeBrowserUnavailable, "all %d browser slots are busy; retry later", cap(s.slots))
-	case <-ctx.Done():
+		return release, nil
+	case errors.Is(err, fairqueue.ErrTimeout):
+		if s.cfg.Security.MaxConcurrentPerClient > 0 && s.slots.Held(client) >= s.cfg.Security.MaxConcurrentPerClient {
+			return nil, Errorf(http.StatusTooManyRequests, "too_many_concurrent", "this client already holds %d of its %d browser slots; wait for a request to finish", s.slots.Held(client), s.cfg.Security.MaxConcurrentPerClient)
+		}
+		return nil, Errorf(http.StatusServiceUnavailable, browser.CodeBrowserUnavailable, "all %d browser slots are busy; retry later", s.slots.Capacity())
+	default:
 		return nil, Errorf(499, browser.CodeCanceled, "request canceled while waiting for a browser slot")
 	}
+}
+
+// slotClient identifies the caller for fair queuing: the API key when there
+// is one, the client IP otherwise.
+func (s *Server) slotClient(c *Ctx) string {
+	if c.Key != "" {
+		return "key:" + c.Key
+	}
+	return "ip:" + s.clientIP(c.R)
 }

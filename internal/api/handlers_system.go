@@ -50,8 +50,9 @@ type EmbeddedSummary struct {
 
 // SlotHealth reports browser slot usage.
 type SlotHealth struct {
-	Used  int `json:"used" doc:"Slots in use."`
-	Total int `json:"total" doc:"Total slots."`
+	Used    int `json:"used" doc:"Slots in use."`
+	Total   int `json:"total" doc:"Total slots."`
+	Waiting int `json:"waiting" doc:"Requests queued for a slot."`
 }
 
 // SystemInfo describes the running server.
@@ -201,10 +202,10 @@ func (s *Server) health() HealthResponse {
 		checks["sessions"] = "session limit reached"
 		status = "degraded"
 	}
-	if len(s.slots) >= cap(s.slots) {
+	if s.slots.InUse() >= s.slots.Capacity() {
 		checks["slots"] = "all browser slots busy"
 	}
-	return HealthResponse{Status: status, Version: version.Version, UptimeSeconds: time.Since(s.started).Seconds(), Browser: bh, Sessions: s.engine.Sessions.Count(), Slots: SlotHealth{Used: len(s.slots), Total: cap(s.slots)}, Checks: checks, Time: time.Now().UTC()}
+	return HealthResponse{Status: status, Version: version.Version, UptimeSeconds: time.Since(s.started).Seconds(), Browser: bh, Sessions: s.engine.Sessions.Count(), Slots: SlotHealth{Used: s.slots.InUse(), Total: s.slots.Capacity(), Waiting: s.slots.Waiting()}, Checks: checks, Time: time.Now().UTC()}
 }
 
 func (s *Server) handleHealth(c *Ctx) error {
@@ -262,7 +263,7 @@ func (s *Server) handleSystemInfo(c *Ctx) error {
 }
 
 func (s *Server) handleStats(c *Ctx) error {
-	resp := StatsResponse{Engine: s.engine.Stats.Snapshot(), Sessions: s.engine.Sessions.Count(), Slots: SlotHealth{Used: len(s.slots), Total: cap(s.slots)}, Uptime: time.Since(s.started).Seconds()}
+	resp := StatsResponse{Engine: s.engine.Stats.Snapshot(), Sessions: s.engine.Sessions.Count(), Slots: SlotHealth{Used: s.slots.InUse(), Total: s.slots.Capacity(), Waiting: s.slots.Waiting()}, Uptime: time.Since(s.started).Seconds()}
 	if s.jobs != nil {
 		st := s.jobs.Stats()
 		resp.Jobs = &st

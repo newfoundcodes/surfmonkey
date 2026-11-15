@@ -1033,7 +1033,7 @@ func (s *Server) handleBatch(c *Ctx) error {
 		sub.R.Header = c.R.Header.Clone()
 		sub.R.Header.Set("Content-Type", "application/json")
 		sub.R.URL.RawQuery = "encoding=json"
-		release, err := s.acquireSlot(c.R.Context())
+		release, err := s.acquireSlot(c.R.Context(), s.slotClient(c))
 		if err != nil {
 			p := toProblem(err, c.R.URL.Path, c.RequestID)
 			res.Status, res.Error = p.Status, p
@@ -1119,7 +1119,9 @@ func (s *Server) registerJobRunners() {
 			req.Header.Set("Content-Type", "application/json")
 			req.URL.RawQuery = "encoding=binary"
 			c := &Ctx{W: rec, R: req, Server: s, Start: time.Now(), RequestID: job.ID, op: "job." + typ}
-			release, err := s.acquireSlot(ctx)
+			// Jobs queue as one client so they cannot crowd out interactive
+			// requests, and interactive requests cannot starve the workers.
+			release, err := s.acquireSlot(ctx, "jobs")
 			if err != nil {
 				return nil, err
 			}

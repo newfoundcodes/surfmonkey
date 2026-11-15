@@ -1,7 +1,9 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -9,6 +11,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/newfoundcodes/surfmonkey/internal/browser"
 	"github.com/newfoundcodes/surfmonkey/internal/config"
@@ -547,4 +550,65 @@ func TestClientIPTrustedProxies(t *testing.T) {
 	if ip := srv.clientIP(req); ip != "198.51.100.7" {
 		t.Fatalf("untrusted proxy must not be honoured: %q", ip)
 	}
+}
+
+func TestFairSlotQueue(t *testing.T) {
+	srv := newTestServer(t, func(c *config.Config) {
+		c.Security.MaxConcurrentRequests = 1
+		c.Security.MaxConcurrentPerClient = 1
+		c.Security.QueueTimeout = config.Duration(50 * time.Millisecond)
+	})
+	ctx := context.Background()
+	release, err := srv.acquireSlot(ctx, "key:a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The same client is capped and told so with a 429.
+	_, err = srv.acquireSlot(ctx, "key:a")
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) || apiErr.Status != http.StatusTooManyRequests || apiErr.Code != "too_many_concurrent" {
+		t.Fatalf("expected too_many_concurrent, got %v", err)
+	}
+	// Another client waits for the single slot and gets a 503 when it times out.
+	_, err = srv.acquireSlot(ctx, "key:b")
+	if !errors.As(err, &apiErr) || apiErr.Status != http.StatusServiceUnavailable {
+		t.Fatalf("expected 503 for a busy pool, got %v", err)
+	}
+	release()
+	rel2, err := srv.acquireSlot(ctx, "key:b")
+	if err != nil {
+		t.Fatalf("slot should be free: %v", err)
+	}
+	rel2()
+	h := srv.health()
+	if h.Slots.Total != 1 || h.Slots.Used != 0 || h.Slots.Waiting != 0 {
+		t.Fatalf("unexpected slot health %+v", h.Slots)
+	}
+}
+
+func TestRedisRateLimitConfig(t *testing.T) {
+	cfg := config.Default()
+	cfg.Security.RateLimit.Enabled = true
+	cfg.Security.RateLimit.Redis.Enabled = true
+	if err := cfg.Validate(); err == nil || !strings.Contains(err.Error(), "redis.address") {
+		t.Fatalf("expected a validation error for the missing address, got %v", err)
+	}
+	cfg.Security.RateLimit.Redis.Address = "redis://:secret@localhost:1/0"
+	cfg.Security.RateLimit.Redis.Password = "secret"
+	red := cfg.Redacted()
+	if strings.Contains(red.Security.RateLimit.Redis.Address, "secret") || red.Security.RateLimit.Redis.Password != "****" {
+		t.Fatalf("redis credentials leaked: %+v", red.Security.RateLimit.Redis)
+	}
+	if _, err := New(Options{Config: cfg, Engine: mustEngine(t, cfg), Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}); err == nil {
+		t.Fatal("an unreachable redis must fail server construction")
+	}
+}
+
+func mustEngine(t *testing.T, cfg *config.Config) *browser.Engine {
+	t.Helper()
+	eng, err := browser.New(browser.Options{Browser: cfg.Browser, Limits: cfg.Limits, Sessions: cfg.Sessions, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return eng
 }

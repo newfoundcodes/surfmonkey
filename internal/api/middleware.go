@@ -215,7 +215,7 @@ func (s *Server) routeHandler(h HandlerFunc, op openapi.Op) http.Handler {
 			}
 		}
 		if op.Heavy {
-			release, err := s.acquireSlot(r.Context())
+			release, err := s.acquireSlot(r.Context(), s.slotClient(c))
 			if err != nil {
 				s.writeError(c, err)
 				return

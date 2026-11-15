@@ -176,18 +176,19 @@ type SessionsConfig struct {
 
 // SecurityConfig configures authentication and abuse protection.
 type SecurityConfig struct {
-	APIKeys               []string        `yaml:"apiKeys" json:"apiKeys" env:"API_KEYS" flag:"api-keys" doc:"API keys accepted for regular endpoints. Anonymous access is allowed when empty."`
-	AdminKeys             []string        `yaml:"adminKeys" json:"adminKeys" env:"ADMIN_KEYS" flag:"admin-keys" doc:"API keys accepted for admin endpoints. Falls back to apiKeys when empty."`
-	APIKeyHeader          string          `yaml:"apiKeyHeader" json:"apiKeyHeader" env:"API_KEY_HEADER" flag:"api-key-header" doc:"Header carrying the API key. Authorization: Bearer is always accepted too."`
-	AllowQueryKey         bool            `yaml:"allowQueryKey" json:"allowQueryKey" env:"ALLOW_QUERY_KEY" flag:"allow-query-key" doc:"Also accept the API key as the api_key query parameter (useful for EventSource clients)."`
-	DisableAdminAPI       bool            `yaml:"disableAdminApi" json:"disableAdminApi" env:"DISABLE_ADMIN_API" flag:"disable-admin-api" doc:"Do not register the /api/v1/admin endpoints."`
-	DisableRawCDP         bool            `yaml:"disableRawCdp" json:"disableRawCdp" env:"DISABLE_RAW_CDP" flag:"disable-raw-cdp" doc:"Do not register the raw Chrome DevTools Protocol passthrough endpoints."`
-	DisableEvaluate       bool            `yaml:"disableEvaluate" json:"disableEvaluate" env:"DISABLE_EVALUATE" flag:"disable-evaluate" doc:"Reject requests that execute client supplied JavaScript."`
-	SecureHeaders         bool            `yaml:"secureHeaders" json:"secureHeaders" env:"SECURE_HEADERS" flag:"secure-headers" doc:"Add defensive HTTP response headers."`
-	MaxConcurrentRequests int             `yaml:"maxConcurrentRequests" json:"maxConcurrentRequests" env:"MAX_CONCURRENT_REQUESTS" flag:"max-concurrent-requests" doc:"Maximum browser operations executed at the same time."`
-	QueueTimeout          Duration        `yaml:"queueTimeout" json:"queueTimeout" env:"QUEUE_TIMEOUT" flag:"queue-timeout" doc:"How long a request may wait for a free browser slot before 503."`
-	URLPolicy             URLPolicyConfig `yaml:"urlPolicy" json:"urlPolicy" doc:"Rules deciding which URLs pages may open."`
-	RateLimit             RateLimitConfig `yaml:"rateLimit" json:"rateLimit" doc:"Token bucket rate limiting."`
+	APIKeys                []string        `yaml:"apiKeys" json:"apiKeys" env:"API_KEYS" flag:"api-keys" doc:"API keys accepted for regular endpoints. Anonymous access is allowed when empty."`
+	AdminKeys              []string        `yaml:"adminKeys" json:"adminKeys" env:"ADMIN_KEYS" flag:"admin-keys" doc:"API keys accepted for admin endpoints. Falls back to apiKeys when empty."`
+	APIKeyHeader           string          `yaml:"apiKeyHeader" json:"apiKeyHeader" env:"API_KEY_HEADER" flag:"api-key-header" doc:"Header carrying the API key. Authorization: Bearer is always accepted too."`
+	AllowQueryKey          bool            `yaml:"allowQueryKey" json:"allowQueryKey" env:"ALLOW_QUERY_KEY" flag:"allow-query-key" doc:"Also accept the API key as the api_key query parameter (useful for EventSource clients)."`
+	DisableAdminAPI        bool            `yaml:"disableAdminApi" json:"disableAdminApi" env:"DISABLE_ADMIN_API" flag:"disable-admin-api" doc:"Do not register the /api/v1/admin endpoints."`
+	DisableRawCDP          bool            `yaml:"disableRawCdp" json:"disableRawCdp" env:"DISABLE_RAW_CDP" flag:"disable-raw-cdp" doc:"Do not register the raw Chrome DevTools Protocol passthrough endpoints."`
+	DisableEvaluate        bool            `yaml:"disableEvaluate" json:"disableEvaluate" env:"DISABLE_EVALUATE" flag:"disable-evaluate" doc:"Reject requests that execute client supplied JavaScript."`
+	SecureHeaders          bool            `yaml:"secureHeaders" json:"secureHeaders" env:"SECURE_HEADERS" flag:"secure-headers" doc:"Add defensive HTTP response headers."`
+	MaxConcurrentRequests  int             `yaml:"maxConcurrentRequests" json:"maxConcurrentRequests" env:"MAX_CONCURRENT_REQUESTS" flag:"max-concurrent-requests" doc:"Maximum browser operations executed at the same time."`
+	MaxConcurrentPerClient int             `yaml:"maxConcurrentPerClient" json:"maxConcurrentPerClient" env:"MAX_CONCURRENT_PER_CLIENT" flag:"max-concurrent-per-client" doc:"Browser slots one client (API key, or IP without keys) may hold at the same time; zero means no cap. Waiting requests are served round-robin between clients either way, so one busy caller cannot starve the others."`
+	QueueTimeout           Duration        `yaml:"queueTimeout" json:"queueTimeout" env:"QUEUE_TIMEOUT" flag:"queue-timeout" doc:"How long a request may wait for a free browser slot before 503."`
+	URLPolicy              URLPolicyConfig `yaml:"urlPolicy" json:"urlPolicy" doc:"Rules deciding which URLs pages may open."`
+	RateLimit              RateLimitConfig `yaml:"rateLimit" json:"rateLimit" doc:"Token bucket rate limiting."`
 }
 
 // URLPolicyConfig restricts navigable URLs (SSRF protection).
@@ -204,11 +205,25 @@ type URLPolicyConfig struct {
 
 // RateLimitConfig configures rate limiting.
 type RateLimitConfig struct {
-	Enabled           bool    `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Enable rate limiting."`
-	RequestsPerSecond float64 `yaml:"requestsPerSecond" json:"requestsPerSecond" env:"REQUESTS_PER_SECOND" flag:"requests-per-second" doc:"Sustained requests per second per client."`
-	Burst             int     `yaml:"burst" json:"burst" env:"BURST" flag:"burst" doc:"Burst capacity per client."`
-	PerAPIKey         bool    `yaml:"perApiKey" json:"perApiKey" env:"PER_API_KEY" flag:"per-api-key" doc:"Key buckets by API key instead of client IP when a key is present."`
-	MaxClients        int     `yaml:"maxClients" json:"maxClients" env:"MAX_CLIENTS" flag:"max-clients" doc:"Maximum tracked clients before the oldest buckets are evicted."`
+	Enabled           bool           `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Enable rate limiting."`
+	RequestsPerSecond float64        `yaml:"requestsPerSecond" json:"requestsPerSecond" env:"REQUESTS_PER_SECOND" flag:"requests-per-second" doc:"Sustained requests per second per client."`
+	Burst             int            `yaml:"burst" json:"burst" env:"BURST" flag:"burst" doc:"Burst capacity per client."`
+	PerAPIKey         bool           `yaml:"perApiKey" json:"perApiKey" env:"PER_API_KEY" flag:"per-api-key" doc:"Key buckets by API key instead of client IP when a key is present."`
+	MaxClients        int            `yaml:"maxClients" json:"maxClients" env:"MAX_CLIENTS" flag:"max-clients" doc:"Maximum tracked clients before the oldest buckets are evicted (in-process limiter)."`
+	Redis             RateLimitRedis `yaml:"redis" json:"redis" doc:"Share the limiter between replicas through Redis. Without it every process enforces the limit on its own, so N replicas allow N times the configured rate."`
+}
+
+// RateLimitRedis configures the Redis backed limiter.
+type RateLimitRedis struct {
+	Enabled   bool     `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Keep token buckets in Redis so the limit applies across all replicas."`
+	Address   string   `yaml:"address" json:"address" env:"ADDRESS" flag:"address" doc:"Redis host:port or a redis:// / rediss:// URL." example:"redis://cache.internal:6379/0"`
+	Username  string   `yaml:"username" json:"username" env:"USERNAME" flag:"username" doc:"Redis ACL user (optional)."`
+	Password  string   `yaml:"password" json:"password" env:"PASSWORD" flag:"password" doc:"Redis password (optional)."`
+	DB        int      `yaml:"db" json:"db" env:"DB" flag:"db" doc:"Logical database."`
+	KeyPrefix string   `yaml:"keyPrefix" json:"keyPrefix" env:"KEY_PREFIX" flag:"key-prefix" doc:"Prefix of the bucket keys." example:"surfmonkey:ratelimit:"`
+	TLS       bool     `yaml:"tls" json:"tls" env:"TLS" flag:"tls" doc:"Connect with TLS (implied by rediss:// URLs)."`
+	Timeout   Duration `yaml:"timeout" json:"timeout" env:"TIMEOUT" flag:"timeout" doc:"Per decision timeout; slower answers count as Redis failures."`
+	FailOpen  bool     `yaml:"failOpen" json:"failOpen" env:"FAIL_OPEN" flag:"fail-open" doc:"When Redis is unreachable, fall back to the in-process limiter instead of rejecting requests."`
 }
 
 // LimitsConfig contains protective limits for browser operations.
@@ -345,6 +360,7 @@ func Default() *Config {
 				RequestsPerSecond: 20,
 				Burst:             40,
 				MaxClients:        10000,
+				Redis:             RateLimitRedis{KeyPrefix: "surfmonkey:ratelimit:", Timeout: Duration(200 * time.Millisecond), FailOpen: true},
 			},
 		},
 		Limits: LimitsConfig{
@@ -492,6 +508,15 @@ func (c *Config) Validate() error {
 		if c.Security.RateLimit.Burst <= 0 {
 			add("security.rateLimit.burst must be positive when rate limiting is enabled")
 		}
+		if c.Security.RateLimit.Redis.Enabled && strings.TrimSpace(c.Security.RateLimit.Redis.Address) == "" {
+			add("security.rateLimit.redis.address is required when the Redis limiter is enabled")
+		}
+	}
+	if c.Security.MaxConcurrentPerClient < 0 {
+		add("security.maxConcurrentPerClient must not be negative")
+	}
+	if c.Security.MaxConcurrentPerClient > 0 && c.Security.MaxConcurrentRequests > 0 && c.Security.MaxConcurrentPerClient > c.Security.MaxConcurrentRequests {
+		add("security.maxConcurrentPerClient cannot exceed security.maxConcurrentRequests")
 	}
 	if c.Limits.MaxViewportWidth <= 0 || c.Limits.MaxViewportHeight <= 0 {
 		add("limits.maxViewportWidth and limits.maxViewportHeight must be positive")
@@ -555,6 +580,12 @@ func (c *Config) Redacted() *Config {
 	out.Security.AdminKeys = mask(out.Security.AdminKeys)
 	if out.Browser.Proxy != "" {
 		out.Browser.Proxy = redactURLUserInfo(out.Browser.Proxy)
+	}
+	if out.Security.RateLimit.Redis.Password != "" {
+		out.Security.RateLimit.Redis.Password = "****"
+	}
+	if out.Security.RateLimit.Redis.Address != "" {
+		out.Security.RateLimit.Redis.Address = redactURLUserInfo(out.Security.RateLimit.Redis.Address)
 	}
 	return out
 }

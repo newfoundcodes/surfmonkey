@@ -56,6 +56,7 @@ Stack traces of the server are never included. The browser's own error text (`ne
 | `assertion_failed` | 422 | An `assert` step was falsy | No |
 | `step_failed` | 422 | An automation step failed; `details` has the step index and its error | Depends |
 | `rate_limited` | 429 | Token bucket exhausted; `Retry-After` set | Yes, after `Retry-After` |
+| `too_many_concurrent` | 429 | The client already holds `security.maxConcurrentPerClient` browser slots | Yes, when one of its requests finishes |
 | `limit_exceeded` | 429 | A capacity limit was hit: sessions, pages, rules, job queue, subscribers | Yes, later |
 | `internal_error` | 500 | Unexpected failure; check the server log with the request id | Maybe |
 | `protocol_error` | 500 | The DevTools protocol returned an error for a raw or internal command | Depends |

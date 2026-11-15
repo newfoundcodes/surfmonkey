@@ -91,6 +91,7 @@ var errorCodes = []ErrorCodeInfo{
 	{"assertion_failed", 422, "An assert step evaluated to false."},
 	{"step_failed", 422, "An automation step failed."},
 	{"rate_limited", 429, "The client exceeded the rate limit."},
+	{"too_many_concurrent", 429, "The client already holds its maximum number of browser slots (security.maxConcurrentPerClient)."},
 	{browser.CodeLimitExceeded, 429, "A capacity limit (sessions, pages, rules, queue) was reached."},
 	{browser.CodeInternal, 500, "Unexpected failure."},
 	{browser.CodeUnsupported, 501, "The feature is disabled or unsupported by the browser."},
