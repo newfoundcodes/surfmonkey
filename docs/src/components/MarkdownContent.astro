@@ -148,9 +148,12 @@ import '@astrojs/starlight/style/markdown.css';
 		pane.className = 'sm-lightbox-pane';
 		const clone = source.cloneNode(true) as SVGSVGElement;
 		const box = clone.viewBox.baseVal;
+		const natural = { width: 0, height: 0 };
 		if (box && box.width > 0) {
-			clone.setAttribute('width', String(Math.round(box.width)));
-			clone.setAttribute('height', String(Math.round(box.height)));
+			natural.width = Math.round(box.width);
+			natural.height = Math.round(box.height);
+			clone.setAttribute('width', String(natural.width));
+			clone.setAttribute('height', String(natural.height));
 		}
 		clone.style.maxWidth = 'none';
 		// Mermaid scopes its styles to the diagram id; give the clone its own.
@@ -161,7 +164,86 @@ import '@astrojs/starlight/style/markdown.css';
 			style.textContent = (style.textContent ?? '').split(`#${oldId}`).join(`#${newId}`);
 		}
 		pane.appendChild(clone);
-		dialog.append(close, pane);
+
+		// Zoom and pan: buttons, wheel/trackpad, pinch and drag.
+		const tools = document.createElement('div');
+		tools.className = 'sm-lightbox-tools';
+		tools.innerHTML =
+			'<button type="button" data-zoom="fit">Fit</button><button type="button" data-zoom="1">100%</button><button type="button" data-zoom="out" aria-label="Zoom out">−</button><output>100%</output><button type="button" data-zoom="in" aria-label="Zoom in">+</button>';
+		const output = tools.querySelector('output')!;
+		let scale = 1;
+		const applyScale = (next: number) => {
+			scale = Math.min(6, Math.max(0.1, next));
+			clone.style.width = natural.width ? `${natural.width * scale}px` : '';
+			clone.style.height = natural.height ? `${natural.height * scale}px` : '';
+			output.value = `${Math.round(scale * 100)}%`;
+			for (const b of tools.querySelectorAll<HTMLButtonElement>('[data-zoom]')) b.setAttribute('aria-pressed', 'false');
+		};
+		const fit = () => {
+			if (!natural.width) return;
+			const available = pane.clientWidth - 80;
+			applyScale(Math.min(1, available / natural.width));
+			tools.querySelector('[data-zoom="fit"]')?.setAttribute('aria-pressed', 'true');
+		};
+		tools.addEventListener('click', (event) => {
+			const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-zoom]');
+			if (!button) return;
+			const mode = button.dataset.zoom;
+			if (mode === 'fit') fit();
+			else if (mode === 'in') applyScale(scale * 1.25);
+			else if (mode === 'out') applyScale(scale / 1.25);
+			else applyScale(1);
+		});
+		pane.addEventListener(
+			'wheel',
+			(event) => {
+				if (!event.ctrlKey && !event.metaKey) return;
+				event.preventDefault();
+				applyScale(scale * (event.deltaY < 0 ? 1.1 : 0.9));
+			},
+			{ passive: false },
+		);
+		// Drag to pan (mouse) and pinch to zoom (two pointers).
+		const pointers = new Map<number, { x: number; y: number }>();
+		let pinchStart = 0;
+		let pinchScale = 1;
+		let dragStart: { x: number; y: number; left: number; top: number } | null = null;
+		pane.addEventListener('pointerdown', (event) => {
+			pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+			pane.setPointerCapture(event.pointerId);
+			if (pointers.size === 1) {
+				dragStart = { x: event.clientX, y: event.clientY, left: pane.scrollLeft, top: pane.scrollTop };
+				pane.classList.add('is-dragging');
+			} else if (pointers.size === 2) {
+				const [a, b] = [...pointers.values()];
+				pinchStart = Math.hypot(a.x - b.x, a.y - b.y);
+				pinchScale = scale;
+				dragStart = null;
+			}
+		});
+		pane.addEventListener('pointermove', (event) => {
+			if (!pointers.has(event.pointerId)) return;
+			pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+			if (pointers.size === 2 && pinchStart > 0) {
+				const [a, b] = [...pointers.values()];
+				applyScale((pinchScale * Math.hypot(a.x - b.x, a.y - b.y)) / pinchStart);
+			} else if (dragStart) {
+				pane.scrollLeft = dragStart.left - (event.clientX - dragStart.x);
+				pane.scrollTop = dragStart.top - (event.clientY - dragStart.y);
+			}
+		});
+		const release = (event: PointerEvent) => {
+			pointers.delete(event.pointerId);
+			if (pointers.size < 2) pinchStart = 0;
+			if (pointers.size === 0) {
+				dragStart = null;
+				pane.classList.remove('is-dragging');
+			}
+		};
+		pane.addEventListener('pointerup', release);
+		pane.addEventListener('pointercancel', release);
+
+		dialog.append(tools, close, pane);
 		document.body.appendChild(dialog);
 		const teardown = () => dialog.remove();
 		close.addEventListener('click', () => dialog.close());
@@ -170,6 +252,9 @@ import '@astrojs/starlight/style/markdown.css';
 		});
 		dialog.addEventListener('close', teardown);
 		dialog.showModal();
+		// Phones start fitted to the pane, desktops at natural size.
+		if (natural.width && natural.width > pane.clientWidth - 80 && window.innerWidth < 900) fit();
+		else applyScale(1);
 	}
 
 	render();

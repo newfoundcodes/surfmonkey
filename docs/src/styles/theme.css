@@ -1211,6 +1211,22 @@ starlight-tabs [role='tab'][aria-selected='true'] {
 	border-radius: var(--sm-radius-8);
 }
 
+/* Touch devices get no hover reveal, so the button stays visible: keep it
+ * small and quiet instead of Expressive Code's 40px default. */
+@media (hover: none) {
+	.expressive-code .copy button {
+		width: 1.75rem;
+		height: 1.75rem;
+		opacity: 0.6;
+	}
+	.expressive-code .copy button div {
+		opacity: 0 !important;
+	}
+	.expressive-code .copy button::before {
+		border-color: var(--sm-border-strong);
+	}
+}
+
 /* Pagination */
 .pagination-links a {
 	border: 1px solid var(--sm-border);
@@ -1370,11 +1386,66 @@ starlight-tabs [role='tab'][aria-selected='true'] {
 	padding: 2.5rem;
 	display: grid;
 	place-items: start center;
+	cursor: grab;
+	touch-action: none;
+	overscroll-behavior: contain;
+}
+
+.sm-lightbox-pane.is-dragging {
+	cursor: grabbing;
+	user-select: none;
 }
 
 .sm-lightbox-pane svg {
 	max-width: none;
 	font-family: var(--sm-font-sans);
+	transform-origin: 0 0;
+}
+
+/* Zoom controls: fit / 100% / − / + pills in the lightbox's top-left */
+.sm-lightbox-tools {
+	position: absolute;
+	top: 0.75rem;
+	left: 0.75rem;
+	z-index: 1;
+	display: inline-flex;
+	align-items: center;
+	gap: 0.25rem;
+	padding: 0.25rem;
+	border: 1px solid var(--sm-border-strong);
+	border-radius: var(--sm-radius-rounded);
+	background: var(--sm-bg);
+}
+
+.sm-lightbox-tools button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 1.75rem;
+	height: 1.75rem;
+	padding: 0 0.5rem;
+	border: 0;
+	border-radius: var(--sm-radius-rounded);
+	background: transparent;
+	color: var(--sm-text-muted);
+	font: inherit;
+	font-size: var(--sl-text-xs);
+	font-weight: var(--sm-weight-medium);
+	cursor: pointer;
+}
+
+.sm-lightbox-tools button:hover,
+.sm-lightbox-tools button[aria-pressed='true'] {
+	color: var(--sm-text);
+	background: var(--sm-bg-translucent);
+}
+
+.sm-lightbox-tools output {
+	min-width: 3rem;
+	text-align: center;
+	font-size: var(--sl-text-xs);
+	color: var(--sm-text-faint);
+	font-variant-numeric: tabular-nums;
 }
 
 .sm-lightbox-close {

@@ -38,6 +38,23 @@ const links = [
 
 <Default {...Astro.props}><slot /></Default>
 
+<script>
+	// Starlight keeps the sidebar scroll position between in-site navigations
+	// only; on a cold load deep inside a long section the current page can sit
+	// below the fold. Centre it once, without animation, unless Starlight
+	// already restored a position for this session.
+	(() => {
+		const pane = document.getElementById('starlight__sidebar');
+		const current = pane?.querySelector<HTMLElement>('a[aria-current="page"]');
+		if (!pane || !current) return;
+		if (sessionStorage.getItem('sl-sidebar-scroll') !== null && history.state?.slRestored) return;
+		const paneRect = pane.getBoundingClientRect();
+		const rect = current.getBoundingClientRect();
+		if (rect.top >= paneRect.top && rect.bottom <= paneRect.bottom) return;
+		pane.scrollTop += rect.top - paneRect.top - paneRect.height / 2 + rect.height / 2;
+	})();
+</script>
+
 <div class="sm-sidebar-footer not-content">
 	<ul>
 		{links.map((l) => (

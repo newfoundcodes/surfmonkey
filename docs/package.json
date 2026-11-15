@@ -8,7 +8,7 @@
     "dev": "npm run generate && astro dev",
     "start": "astro dev",
     "generate": "node scripts/generate-api-reference.mjs",
-    "build": "npm run generate && astro build --force",
+    "build": "npm run generate && astro build",
     "preview": "astro preview",
     "check": "astro check",
     "astro": "astro"
