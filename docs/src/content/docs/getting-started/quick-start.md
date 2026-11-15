@@ -7,7 +7,7 @@ keywords: [quick start, install, first request, screenshot, tutorial]
 ---
 
 
-You need a Chromium based browser on the machine (Chromium, Google Chrome, Brave, Microsoft Edge or [`chromedp/headless-shell`](https://hub.docker.com/r/chromedp/headless-shell)). The Docker image ships with Chromium already installed.
+There is nothing to install besides Surfmonkey itself: every release binary, installer and the Docker image contains its own Chromium build ([how that works](/concepts/embedded-browser/)). On Linux the browser needs Chromium's shared libraries, which the packages and the image bring along.
 
 ## 1. Install
 
@@ -15,7 +15,7 @@ Pick whichever fits; all of them give you the same `surfmonkey` binary.
 
 ```sh title="Debian / Ubuntu"
 curl -LO https://github.com/newfoundcodes/surfmonkey/releases/latest/download/surfmonkey_1.0.0-1_amd64.deb
-sudo dpkg -i surfmonkey_1.0.0-1_amd64.deb
+sudo apt install ./surfmonkey_1.0.0-1_amd64.deb
 ```
 
 ```sh title="macOS"
@@ -32,11 +32,16 @@ msiexec /i surfmonkey.msi /qn
 docker run -d --name surfmonkey -p 9876:9876 --shm-size=1g ghcr.io/newfoundcodes/surfmonkey:latest
 ```
 
-```sh title="Go toolchain"
-go install github.com/newfoundcodes/surfmonkey/cmd/surfmonkey@latest
+```sh title="Bare binary (any platform)"
+curl -LO https://github.com/newfoundcodes/surfmonkey/releases/latest/download/surfmonkey-1.0.0-linux-amd64.tar.gz
+tar xzf surfmonkey-1.0.0-linux-amd64.tar.gz && sudo mv surfmonkey /usr/local/bin/
 ```
 
-Replace `1.0.0` with the version shown on the [releases page](https://github.com/newfoundcodes/surfmonkey/releases). The Linux and Windows packages install a system service that is enabled but **not started** until you start it (the macOS package starts its launch daemon when a browser is found); the commands below run the server in the foreground instead so you can see what happens.
+Replace `1.0.0` with the version shown on the [releases page](https://github.com/newfoundcodes/surfmonkey/releases). The Linux and Windows packages install a system service that is enabled but **not started** until you start it (the macOS package starts its launch daemon right away); the commands below run the server in the foreground instead so you can see what happens.
+
+:::tip[Building from source?]
+`make build` downloads the pinned browser and embeds it. A plain `go install github.com/newfoundcodes/surfmonkey/cmd/surfmonkey@latest` gives you a *slim* binary that uses an installed Chromium, Chrome, Brave or Edge instead — see [Installation](/getting-started/installation/#from-source).
+:::
 
 ## 2. Check the environment
 
@@ -45,16 +50,17 @@ surfmonkey doctor
 ```
 
 ```text
-surfmonkey 1.0.0 (abc1234, 2026-11-18T10:00:00Z, go1.26.0)
+surfmonkey 1.0.0 (abc1234) built 2026-11-18T10:00:00Z with go1.26.0 for linux/amd64
 [ OK ] config         defaults (no file found)
 [ OK ] validate       configuration is valid
-[ OK ] browser        /usr/bin/chromium
-[ OK ] launch         Chrome/142.0.7444.52 (protocol 1.3, V8 14.2.231.14)
+[ OK ] embedded       chrome-headless-shell 158.0.8127.36 (linux64), unpacks into /home/you/.cache/surfmonkey/browser
+[ OK ] browser        /home/you/.cache/surfmonkey/browser/chrome-headless-shell-158.0.8127.36-linux-amd64/chrome-headless-shell (bundled)
+[ OK ] launch         HeadlessChrome/158.0.8127.36 (protocol 1.3, V8 15.8.62.31)
 [ OK ] render         rendered a test document
-[ OK ] screenshot     1280x800 png, 14216 bytes
+[ OK ] screenshot     1280x800 png, 8514 bytes
 ```
 
-`doctor` finds the browser, launches it, renders a page and exits. If it cannot find a browser, set `SURFMONKEY_BROWSER_PATH=/path/to/chrome` or `browser.path` in the configuration file. In a container running as root you also need `SURFMONKEY_BROWSER_NO_SANDBOX=true`.
+`doctor` verifies the embedded browser, unpacks it on the first run (under a second), launches it, renders a page and exits. When something is missing — typically a shared library on a minimal Linux — it prints the exact package list to install. Running as root (for example inside a plain container) is fine: Chromium cannot use its sandbox as root, so Surfmonkey starts it without the sandbox and says so with a `[WARN] sandbox` line.
 
 ## 3. Start the server
 
@@ -63,6 +69,7 @@ surfmonkey serve
 ```
 
 ```text
+INFO browser pool started executable=…/chrome-headless-shell source=bundled instances=1 version=HeadlessChrome/158.0.8127.36 sandbox=true
 INFO surfmonkey listening url=http://127.0.0.1:9876 version=1.0.0 operations=212 auth=false
 ```
 

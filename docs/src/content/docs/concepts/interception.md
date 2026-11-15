@@ -2,7 +2,7 @@
 title: Interception
 description: The Fetch-domain pipeline behind rules, document overrides, HTML rendering, HTTP authentication and the URL policy — in the order decisions are made, and what it costs.
 sidebar:
-  order: 6
+  order: 7
 keywords: [interception, fetch domain, request paused, rules, override, html fulfil, auth, internals]
 ---
 

@@ -36,10 +36,12 @@ Follow the layers from the outside in; each one assumes the previous may fail.
 
 ## 5. Browser sandboxing
 
-- Run as an unprivileged user with the Chromium sandbox **on** (`browser.noSandbox: false`): system user on Linux, UID 10001 in the container, a service account on Windows.
-- Where user namespaces are blocked, prefer enabling them (`sysctl kernel.unprivileged_userns_clone=1`, `seccompProfile: Unconfined` in Kubernetes) over disabling the sandbox.
+- Run as an unprivileged user with the Chromium sandbox **on** (`browser.noSandbox: false`): system user on Linux, UID 10001 in the container, a service account on Windows. Chromium cannot sandbox as root.
+- Where user namespaces are blocked, prefer enabling them (`sysctl kernel.unprivileged_userns_clone=1`, `seccompProfile: Unconfined` in Kubernetes, the packaged AppArmor profile on Ubuntu 24.04+) over disabling the sandbox.
+- Decide what should happen when the sandbox is unavailable: the default `browser.sandboxFallback: true` keeps the service running without it and reports `sandbox: false` in `/api/v1/system/info`; set it to `false` in environments where an unsandboxed browser is unacceptable, so the service refuses to start instead. Alert on `sandboxFallback: true` either way.
 - Keep `ignoreCertificateErrors` off; use per request `ignoreHttpsErrors` for known test hosts only.
-- Keep Chromium current: distribution updates, image rebuilds on a schedule (the nightly CI tests against stable, beta and canary).
+- Keep the browser current by keeping Surfmonkey current: each release embeds a pinned Chrome for Testing build (`surfmonkey version` prints it) and the weekly update workflow tracks Chrome's stable channel. If you run a system browser through `browser.path`, its updates are your responsibility (the nightly CI tests against stable, beta and canary).
+- Prefer `browser.source: bundled` on hardened hosts so a stray system Chrome can never be picked up.
 
 ## 6. Resource limits
 

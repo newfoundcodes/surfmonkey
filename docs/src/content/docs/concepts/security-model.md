@@ -2,7 +2,7 @@
 title: Security model
 description: What Surfmonkey protects against and how — the URL policy against server-side request forgery, authentication, isolation between callers, resource limits, hardened defaults and the parts you must deploy correctly.
 sidebar:
-  order: 8
+  order: 9
 keywords: [security, ssrf, url policy, isolation, threat model, hardening, private networks]
 ---
 
@@ -20,7 +20,7 @@ A browser automation server is an attractive target: it fetches arbitrary URLs f
 | Credential leakage | Keys compared in constant time, redacted in config output and logs; URLs with embedded credentials rejected (use `credentials`) |
 | Clickjacking / sniffing of API responses in browsers | `X-Frame-Options: DENY`, `nosniff`, restrictive CSP, `no-store` on every response |
 
-Out of scope: a compromised host, a malicious administrator, and vulnerabilities in Chromium itself (keep it updated — Surfmonkey uses whatever browser is installed).
+Out of scope: a compromised host, a malicious administrator, and vulnerabilities in Chromium itself (keep Surfmonkey updated — each release embeds a current Chrome for Testing build, and a system browser configured through `browser.path` is yours to update).
 
 ## URL policy
 
@@ -77,13 +77,15 @@ Every limit is configurable and reported by `GET /api/v1/limits`:
 | `file:` / `data:` URLs | Reading local files through the browser | `security.urlPolicy.allowFileUrls`, `allowDataUrls` (off) |
 | `allowLocalhost`, `blockPrivateNetworks: false` | SSRF into your network | Keep defaults; use `allowedHosts` for allow-lists |
 | `browser.noSandbox` | Renderer exploits reach the host user | Run as an unprivileged user with user namespaces instead (the container image does) |
+| `browser.sandboxFallback` (default on) | The service keeps running without the sandbox when it cannot be set up, instead of failing | Alert on `sandboxFallback: true` in `/api/v1/system/info`; set it to `false` where the sandbox is mandatory |
 | `ignoreHttpsErrors` / `browser.ignoreCertificateErrors` | MITM of the pages you render | Per request only when needed |
 | `?api_key=` (`allowQueryKey`) | Keys in logs and referrers | Off by default |
 
 ## Hardened defaults in the packages
 
-- systemd unit: dedicated user, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `NoNewPrivileges`, kernel protections, writable only `/var/lib/surfmonkey`.
-- Container: non-root UID 10001, `tini` init, health check, Chromium sandbox on (needs user namespaces; `security_opt: seccomp=unconfined` or a Chromium seccomp profile in Compose/Kubernetes).
+- systemd unit: dedicated user, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `NoNewPrivileges`, kernel protections, writable only `/var/lib/surfmonkey` and the browser cache `/var/cache/surfmonkey`; an AppArmor profile keeps the sandbox available on Ubuntu 24.04+.
+- Embedded browser: downloaded only at build time from Google's Chrome for Testing bucket, pinned by SHA-256, verified again before every unpack, never fetched at run time — see [Embedded browser](/concepts/embedded-browser/#supply-chain).
+- Container: non-root UID 10001, `tini` init, health check, read-only root filesystem friendly, Chromium sandbox on (needs user namespaces; `security_opt: seccomp=unconfined` or a Chromium seccomp profile in Compose/Kubernetes).
 - Windows service: automatic (delayed) start with restart-on-failure; configuration and logs under `ProgramData\Surfmonkey`.
 - macOS launch daemon: `KeepAlive`, dedicated log file, configuration under `/usr/local/etc`.
 

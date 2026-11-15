@@ -2,7 +2,7 @@
 title: Resilience
 description: How Surfmonkey copes with crashing browsers, stuck pages, slow clients, leaked sessions, panics and shutdown.
 sidebar:
-  order: 10
+  order: 11
 keywords: [resilience, crash recovery, restart, graceful shutdown, reaper, panic recovery]
 ---
 

@@ -1,6 +1,6 @@
 ---
 title: macOS
-description: Installing the .pkg for Intel, Apple Silicon or Universal, the launch daemon, logs, browser detection and Homebrew.
+description: Installing the .pkg for Intel, Apple Silicon or Universal, the launch daemon, logs, the embedded browser and Homebrew.
 sidebar:
   order: 6
 keywords: [macos, pkg, launchd, launch daemon, apple silicon, universal binary, homebrew]
@@ -12,7 +12,7 @@ keywords: [macos, pkg, launchd, launch daemon, apple silicon, universal binary, 
 sudo installer -pkg Surfmonkey-1.0.0-macos-universal.pkg -target /
 ```
 
-Pick `intel` (x86_64), `apple-silicon` (arm64) or `universal` (both, built with `lipo`). The installer puts the binary at `/usr/local/bin/surfmonkey`, the configuration at `/usr/local/etc/surfmonkey/config.yaml` (a `.default` copy is always installed; the live file is kept on upgrade), state under `/usr/local/var/surfmonkey` and the launch daemon at `/Library/LaunchDaemons/io.github.newfoundcodes.surfmonkey.plist`. When a Chromium based browser is found in `/Applications`, the daemon is loaded immediately; otherwise the post-install script tells you how to load it after installing a browser.
+Pick `intel` (x86_64), `apple-silicon` (arm64) or `universal` (both, built with `lipo`). The installer puts the binary at `/usr/local/bin/surfmonkey`, the configuration at `/usr/local/etc/surfmonkey/config.yaml` (a `.default` copy is always installed; the live file is kept on upgrade), state under `/usr/local/var/surfmonkey` and the launch daemon at `/Library/LaunchDaemons/io.github.newfoundcodes.surfmonkey.plist`. The post-install script unpacks the embedded browser into `/usr/local/var/surfmonkey/browser` and loads the daemon right away; nothing has to be present in `/Applications`. The universal package is a fat binary whose Intel and Apple Silicon slices each carry the matching native browser, so no Rosetta is involved on either architecture.
 
 The installer is a standard signed-ready flat package; organisations can distribute it through MDM.
 
@@ -43,7 +43,9 @@ tail -f /usr/local/var/log/surfmonkey.log
 
 ## Browser
 
-Google Chrome, Chromium, Chrome Canary, Brave and Microsoft Edge are detected in `/Applications` and `~/Applications`. On Apple Silicon use a native (arm64) browser build; Rosetta builds work but are slower. Set `browser.path` to the executable inside the bundle if detection picks the wrong one:
+The daemon runs the Chromium build embedded in `/usr/local/bin/surfmonkey` (`sudo surfmonkey browser info --config /usr/local/etc/surfmonkey/config.yaml` shows version and location). It is Google's signed Chrome for Testing build; because Surfmonkey writes the files itself, Gatekeeper's quarantine does not apply and no prompt appears. Upgrading the package upgrades the browser.
+
+To run Google Chrome, Chromium, Chrome Canary, Brave or Microsoft Edge from `/Applications` or `~/Applications` instead, set `browser.path` to the executable inside the bundle (or `browser.source: system` for detection). On Apple Silicon prefer a native arm64 build; Rosetta builds work but are slower:
 
 ```yaml
 browser:
@@ -61,7 +63,7 @@ surfmonkey shot http://localhost:3000 --full -o local.png --security.url-policy.
 
 ## Homebrew
 
-A formula template is included in the repository under `packaging/homebrew/surfmonkey.rb` for maintainers of a tap. It installs the binary and a `brew services` definition that mirrors the launch daemon.
+A formula template is included in the repository under `packaging/homebrew/surfmonkey.rb` for maintainers of a tap. It installs the release binary (browser included), unpacks it under `$(brew --prefix)/var/surfmonkey/browser` on first start and provides a `brew services` definition that mirrors the launch daemon.
 
 ## Uninstall
 

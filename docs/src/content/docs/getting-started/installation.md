@@ -1,42 +1,45 @@
 ---
 title: Installation
-description: Packages for Linux, macOS and Windows, the Docker image, building from source and how Surfmonkey finds a browser.
+description: Packages for Linux, macOS and Windows, the Docker image and building from source. Every artifact embeds its own Chromium build, so there is no browser to install.
 sidebar:
   order: 3
-keywords: [installation, deb, rpm, msi, pkg, docker, homebrew, build from source, chromium]
+keywords: [installation, deb, rpm, msi, pkg, docker, homebrew, build from source, embedded browser, chrome for testing]
 ---
 
-Surfmonkey is a single static binary. The release pipeline builds it for six targets and wraps it in native installers; a container image bundles Chromium so you do not have to install a browser yourself.
+Surfmonkey is a single self-contained binary: the Chromium build it drives — Chrome for Testing's `chrome-headless-shell` — is compiled into the executable and unpacked on first start. **You do not install Chromium or Google Chrome.** The release pipeline builds the binary for six targets and wraps it in native installers; the container image ships the browser already unpacked.
+
+:::note[What "embedded" means]
+The executable carries a verified, zstd compressed archive of the browser (about 100 MB). On the first start it is unpacked into a versioned directory — `~/.cache/surfmonkey/browser` by default, a system directory when installed by a package — and reused from then on. [How the embedded browser works](/concepts/embedded-browser/) explains the mechanism, the checksums and the sandbox.
+:::
 
 ## Release artifacts
 
 | Platform | Artifact | Installs |
 | --- | --- | --- |
-| Debian, Ubuntu and derivatives | `surfmonkey_<version>-1_amd64.deb`, `…_arm64.deb` | `/usr/bin/surfmonkey`, `/etc/surfmonkey/config.yaml`, `/etc/default/surfmonkey`, a hardened systemd unit, man page, the `surfmonkey` system user and `/var/lib/surfmonkey` |
+| Debian, Ubuntu and derivatives | `surfmonkey_<version>-1_amd64.deb`, `…_arm64.deb` | `/usr/bin/surfmonkey`, `/etc/surfmonkey/config.yaml`, `/etc/default/surfmonkey`, a hardened systemd unit, an AppArmor profile for the browser, man page, the `surfmonkey` system user, `/var/lib/surfmonkey` and `/var/cache/surfmonkey/browser` (the unpacked browser) |
 | Fedora, RHEL, Rocky, Alma, openSUSE | `surfmonkey-<version>-1.x86_64.rpm`, `…aarch64.rpm` | Same layout as the Debian package |
-| Windows 10/11, Server 2019+ | `Surfmonkey-<version>-windows-amd64.msi`, `…arm64.msi` | `C:\Program Files\Surfmonkey\surfmonkey.exe` (added to `PATH`), the **Surfmonkey** Windows service (automatic, delayed start), `C:\ProgramData\Surfmonkey\config.yaml` |
-| macOS 12+ | `Surfmonkey-<version>-macos-intel.pkg`, `…apple-silicon.pkg`, `…universal.pkg` | `/usr/local/bin/surfmonkey`, `/usr/local/etc/surfmonkey/config.yaml`, the `io.github.newfoundcodes.surfmonkey` launch daemon |
-| Any | `surfmonkey-<version>-<os>-<arch>.tar.gz` / `.zip` | The bare binary plus `LICENSE` and `README.md` |
-| Containers | `ghcr.io/newfoundcodes/surfmonkey:<version>`, `:latest`, `:edge` | Debian based image with Chromium, fonts and `tini`; runs as UID 10001 |
+| Windows 10/11, Server 2019+ | `Surfmonkey-<version>-windows-amd64.msi`, `…arm64.msi` | `C:\Program Files\Surfmonkey\surfmonkey.exe` (added to `PATH`), the **Surfmonkey** Windows service (automatic, delayed start), `C:\ProgramData\Surfmonkey\config.yaml`, `…\browser` for the unpacked browser |
+| macOS 12+ | `Surfmonkey-<version>-macos-intel.pkg`, `…apple-silicon.pkg`, `…universal.pkg` | `/usr/local/bin/surfmonkey`, `/usr/local/etc/surfmonkey/config.yaml`, `/usr/local/var/surfmonkey/browser`, the `io.github.newfoundcodes.surfmonkey` launch daemon |
+| Any | `surfmonkey-<version>-<os>-<arch>.tar.gz` / `.zip` | The self-contained binary plus `LICENSE` and `README.md` |
+| Containers | `ghcr.io/newfoundcodes/surfmonkey:<version>`, `:latest`, `:edge` | Debian based image with the browser unpacked, fonts and `tini`; runs as UID 10001 |
 
-Every release ships a `SHA256SUMS` file. Verify downloads with `sha256sum -c SHA256SUMS --ignore-missing`.
+Every release ships a `SHA256SUMS` file. Verify downloads with `sha256sum -c SHA256SUMS --ignore-missing`. The release notes name the exact Chromium version embedded in that release; `surfmonkey version` prints it too.
 
 ## Linux packages
 
 ```sh title="Debian / Ubuntu"
-sudo apt install ./surfmonkey_1.0.0-1_amd64.deb   # pulls in chromium as a recommended package
+sudo apt install ./surfmonkey_1.0.0-1_amd64.deb   # apt resolves the shared libraries the browser needs
 sudo systemctl enable --now surfmonkey
 ```
 
 ```sh title="Fedora / RHEL"
 sudo dnf install ./surfmonkey-1.0.0-1.x86_64.rpm
-sudo dnf install chromium                          # if no browser is installed yet
 sudo systemctl enable --now surfmonkey
 ```
 
-The package declares `chromium | chromium-browser | google-chrome-stable` as a recommendation, so `apt` installs Chromium unless you turned recommendations off. Any Chromium based browser works; set `browser.path` if several are present and auto-detection picks the wrong one.
+The packages depend on the shared libraries Chromium links against (`libnss3`, `libatk-bridge2.0-0`, `libgbm1`, `libxkbcommon0`, `libasound2`, …) and recommend the Liberation and Noto fonts. Nothing browser-shaped is pulled in: the browser is inside `/usr/bin/surfmonkey`. During installation it is unpacked into `/var/cache/surfmonkey/browser` as the `surfmonkey` user, so the first `systemctl start` is instant; if that step is skipped (for example in a container without the service user) the service does it on its first start.
 
-The service reads `/etc/surfmonkey/config.yaml` and the environment file `/etc/default/surfmonkey`. It runs as the unprivileged `surfmonkey` user with a restricted filesystem view (`ProtectSystem=strict`, `PrivateTmp`, `NoNewPrivileges`); downloads and the browser profile live under `/var/lib/surfmonkey`. See [Linux with systemd](/deployment/linux-systemd/).
+The service reads `/etc/surfmonkey/config.yaml` and the environment file `/etc/default/surfmonkey`. It runs as the unprivileged `surfmonkey` user with a restricted filesystem view (`ProtectSystem=strict`, `PrivateTmp`, `NoNewPrivileges`, `CacheDirectory=surfmonkey`); downloads and the browser profile live under `/var/lib/surfmonkey`. On Ubuntu 24.04 and later the shipped AppArmor profile `/etc/apparmor.d/surfmonkey-browser` lets the unpacked browser create the user namespaces its sandbox needs. See [Linux with systemd](/deployment/linux-systemd/).
 
 ## Windows
 
@@ -46,18 +49,17 @@ sc query Surfmonkey                                     # service state
 sc start Surfmonkey
 ```
 
-The installer registers the service with automatic (delayed) start and restart-on-failure, but leaves it stopped so you can edit `C:\ProgramData\Surfmonkey\config.yaml` first. The packaged configuration sets `logging.file` to `C:\ProgramData\Surfmonkey\logs\surfmonkey.log` because a service has no console. Google Chrome, Chromium, Microsoft Edge and Brave are detected automatically. See [Windows service](/deployment/windows-service/).
+The installer registers the service with automatic (delayed) start and restart-on-failure, but leaves it stopped so you can edit `C:\ProgramData\Surfmonkey\config.yaml` first. The packaged configuration sets `browser.bundleDir` to `C:\ProgramData\Surfmonkey\browser` (the first start unpacks the browser there, which takes a few seconds) and `logging.file` to `C:\ProgramData\Surfmonkey\logs\surfmonkey.log` because a service has no console. The arm64 installer contains the x64 browser, which Windows on Arm runs through its emulation layer; Chrome for Testing publishes no native arm64 headless shell. See [Windows service](/deployment/windows-service/).
 
 ## macOS
 
 ```sh
 sudo installer -pkg Surfmonkey-1.0.0-macos-universal.pkg -target /
-sudo launchctl bootstrap system /Library/LaunchDaemons/io.github.newfoundcodes.surfmonkey.plist
 ```
 
-Three installers are published: **intel** (x86_64), **apple-silicon** (arm64) and **universal** (a fat binary containing both, built with `lipo`). Google Chrome, Chromium, Chrome Canary, Brave and Edge in `/Applications` (and `~/Applications`) are detected. The launch daemon logs to `/usr/local/var/log/surfmonkey.log`. See [macOS](/deployment/macos/).
+Three installers are published: **intel** (x86_64), **apple-silicon** (arm64) and **universal** (a fat binary containing both, built with `lipo`; each slice carries the browser for its architecture). The post-install script unpacks the browser into `/usr/local/var/surfmonkey/browser` and loads the launch daemon, which logs to `/usr/local/var/log/surfmonkey.log`. Nothing needs to be present in `/Applications`. See [macOS](/deployment/macos/).
 
-A Homebrew formula template lives at `packaging/homebrew/surfmonkey.rb` in the repository for anyone maintaining a tap.
+A Homebrew formula template lives at `packaging/homebrew/surfmonkey.rb` in the repository for anyone maintaining a tap; it installs the release tarball, whose binary embeds the browser as well.
 
 ## Docker
 
@@ -72,12 +74,24 @@ docker run -d --name surfmonkey \
 The image:
 
 - is built for `linux/amd64` and `linux/arm64`;
-- contains Chromium, common fonts (Liberation, DejaVu, Noto core, Noto CJK and Noto colour emoji) and `tini` as PID 1;
-- runs as a non-root user with `browser.noSandbox` **off** — Chromium's sandbox works because the user is unprivileged;
+- contains the embedded browser **already unpacked** under `/opt/surfmonkey/browser`, common fonts (Liberation, DejaVu, Noto core, Noto CJK and Noto colour emoji) and `tini` as PID 1 — no browser package from the distribution;
+- runs as a non-root user with `browser.noSandbox` **off** — Chromium's sandbox works because the user is unprivileged (when the host forbids user namespaces, Surfmonkey falls back to running without the sandbox and logs it);
+- works with a read-only root filesystem (`--read-only` plus `tmpfs` for `/tmp` and `/var/lib/surfmonkey`);
 - listens on `0.0.0.0:9876` inside the container and ships a `HEALTHCHECK` that runs `surfmonkey health`;
 - reads `/etc/surfmonkey/config.yaml` (mount your own) and honours every `SURFMONKEY_*` variable.
 
 Give the container at least 1 GiB of shared memory (`--shm-size`) or Chromium will crash on large pages. A `docker-compose.yml` with sensible limits is in the repository; see [Docker](/deployment/docker/).
+
+## Bare binary
+
+```sh
+tar xzf surfmonkey-1.0.0-linux-amd64.tar.gz
+./surfmonkey browser info        # which Chromium build is inside, where it will be unpacked
+./surfmonkey browser install     # optional: unpack now (otherwise the first serve does it)
+./surfmonkey serve
+```
+
+On Linux the browser needs the same shared libraries as any Chromium. Debian and Ubuntu: `apt install libnss3 libnspr4 libatk1.0-0 libatk-bridge2.0-0 libatspi2.0-0 libdbus-1-3 libexpat1 libgbm1 libglib2.0-0 libudev1 libx11-6 libxcb1 libxcomposite1 libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2 libasound2 fonts-liberation`. When one is missing the browser fails to start and `surfmonkey doctor` prints the list for your distribution. macOS and Windows need nothing else.
 
 ## From source
 
@@ -86,38 +100,38 @@ Requires Go 1.26 or newer.
 ```sh
 git clone https://github.com/newfoundcodes/surfmonkey.git
 cd surfmonkey
-make build            # bin/surfmonkey with version information from git
-make test             # unit and integration tests (needs a browser)
-make cross            # dist/surfmonkey-<os>-<arch>/ for all six targets
+make build            # downloads the pinned browser (~100 MB, cached) and embeds it: bin/surfmonkey
+make build-slim       # a binary without the browser that uses an installed Chromium
+make test-bundled     # unit and integration tests against the embedded browser
+make cross            # dist/surfmonkey-<os>-<arch>/ for all six targets, browsers included
 make deb rpm          # Linux packages (needs nfpm)
 ```
 
-`go install github.com/newfoundcodes/surfmonkey/cmd/surfmonkey@latest` also works and places the binary in `$GOBIN`. Version information is injected with `-ldflags`; a `go install` build reports its module version from the Go build info instead.
+`make build` runs `go run ./tools/bundle fetch`, which downloads the Chrome for Testing archive pinned in `internal/bundled/browsers.lock.json` for your platform, verifies its SHA-256, repacks it as `internal/bundled/assets/<os>-<arch>/bundle.tar.zst` and then compiles with `-tags bundled`. `go install github.com/newfoundcodes/surfmonkey/cmd/surfmonkey@latest` produces a *slim* binary because the archives are not part of the Go module; a slim binary behaves like a release binary once it finds an installed browser (see below).
 
-## Browser detection
+## Which browser runs
 
-At start-up Surfmonkey resolves the browser executable in this order and stops at the first match:
+At start-up Surfmonkey resolves the browser executable according to `browser.source`:
 
-1. `browser.path` from the configuration (file, `SURFMONKEY_BROWSER_PATH`, or `--browser.path`).
-2. The environment variables `CHROME_PATH`, `CHROMIUM_PATH`, `CHROME_BIN` and `PUPPETEER_EXECUTABLE_PATH`.
-3. Executables on `PATH`, in this order: `chromium`, `chromium-browser`, `chrome`, `google-chrome`, `google-chrome-stable`, `google-chrome-beta`, `google-chrome-unstable`, `headless_shell`, `headless-shell`, `brave-browser`, `brave`, `microsoft-edge`, `microsoft-edge-stable`, `msedge`, `thorium`, `vivaldi`.
-4. Platform install locations, for example `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome` and the Chromium, Canary, Brave and Edge bundles on macOS; `chrome.exe`, `msedge.exe` and `brave.exe` under `Program Files`, `Program Files (x86)` and `LocalAppData` on Windows; `/usr/bin/chromium`, `/usr/lib/chromium/chromium`, `/snap/bin/chromium`, `/opt/google/chrome/chrome`, `/headless-shell/headless-shell` and friends on Linux.
+1. **`auto`** (default): when `browser.path` is set, that executable is used. Otherwise the embedded browser is unpacked (if needed) and used. A slim binary without an embedded browser falls back to detection (step 3) and logs a warning.
+2. **`bundled`**: the embedded browser or nothing — the server refuses to start with a slim binary. Use it when you want to be sure no unexpected system browser is ever launched.
+3. **`system`**: `browser.path` if set, then the environment variables `SURFMONKEY_BROWSER_PATH`, `CHROME_PATH`, `CHROMIUM_PATH`, `CHROME_BIN` and `PUPPETEER_EXECUTABLE_PATH`, then executables on `PATH` (`chromium`, `chromium-browser`, `chrome`, `google-chrome`, `google-chrome-stable`, `google-chrome-beta`, `google-chrome-unstable`, `headless_shell`, `headless-shell`, `brave-browser`, `brave`, `microsoft-edge`, `microsoft-edge-stable`, `msedge`, `thorium`, `vivaldi`), then the usual install locations of each operating system (`/Applications/*.app` on macOS, `Program Files` on Windows, `/usr/bin`, `/opt/google/chrome`, `/snap/bin` on Linux).
 
-`surfmonkey doctor` prints which executable was chosen and the browser version it reports over the protocol. Surfmonkey works with any Chromium that speaks the DevTools Protocol version 1.3; the integration suite runs against the current stable, beta and canary channels nightly.
+`surfmonkey browser info` prints which browser `serve` would use; `surfmonkey doctor` launches it and renders a test page; `/api/v1/system/info` reports the source (`bundled` or `system`), the executable and the sandbox state at run time. Surfmonkey works with any Chromium that speaks DevTools Protocol 1.3; the integration suite runs nightly against the current stable, beta and canary channels of Google Chrome in system mode.
 
 ## Upgrading
 
-Packages upgrade in place (`dpkg -i`, `rpm -U`, `msiexec /i`, `installer -pkg`); configuration files marked as `noreplace` are kept. The OpenAPI document version follows the binary version, so clients generated from `/openapi.json` should be regenerated after upgrading. Breaking changes are listed in the [changelog](/project/changelog/).
+Packages upgrade in place (`apt install`, `dnf upgrade`, `msiexec /i`, `installer -pkg`); configuration files marked as `noreplace` are kept. A new release usually embeds a newer Chromium, which is unpacked next to the previous one on first start; `surfmonkey browser clean` removes old versions. The OpenAPI document version follows the binary version, so clients generated from `/openapi.json` should be regenerated after upgrading. Breaking changes are listed in the [changelog](/project/changelog/).
 
 ## Uninstalling
 
 ```sh
-sudo apt remove surfmonkey          # or: sudo dnf remove surfmonkey
+sudo apt remove surfmonkey          # or: sudo dnf remove surfmonkey  (removes /var/cache/surfmonkey as well)
 sudo rm -rf /var/lib/surfmonkey /etc/surfmonkey   # optional: state and configuration
 ```
 
 ```powershell
-msiexec /x Surfmonkey-1.0.0-windows-amd64.msi /qn
+msiexec /x Surfmonkey-1.0.0-windows-amd64.msi /qn   # removes the unpacked browser too
 ```
 
 ```sh
@@ -126,3 +140,5 @@ sudo rm /Library/LaunchDaemons/io.github.newfoundcodes.surfmonkey.plist /usr/loc
 sudo rm -rf /usr/local/etc/surfmonkey /usr/local/var/surfmonkey /usr/local/var/log/surfmonkey.log
 sudo pkgutil --forget io.github.newfoundcodes.surfmonkey
 ```
+
+For a bare binary, delete the executable and the unpack directory (`surfmonkey browser info` shows it; `~/.cache/surfmonkey/browser` by default).

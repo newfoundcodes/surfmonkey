@@ -2,7 +2,7 @@
 title: Sessions and pages
 description: Browser contexts as sessions, tabs as pages, the event listener and ring buffers behind the console, network, dialog and download logs, SSE fan-out, TTLs and the reaper.
 sidebar:
-  order: 4
+  order: 5
 keywords: [sessions, pages, browser context, event listener, ring buffer, sse, ttl, reaper, internals]
 ---
 

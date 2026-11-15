@@ -2,7 +2,7 @@
 title: JavaScript bridge
 description: The embedded helper library that runs inside pages, how it is injected and called, how client-supplied expressions are wrapped and evaluated, and what the sandboxing rules are.
 sidebar:
-  order: 7
+  order: 8
 keywords: [javascript, evaluate, helpers, embedded scripts, runtime, isolated world, internals]
 ---
 

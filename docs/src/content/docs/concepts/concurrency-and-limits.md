@@ -2,7 +2,7 @@
 title: Concurrency and limits
 description: Browser slots, queue timeouts, per-page serialisation, worker pools, timeout composition and how backpressure surfaces to clients.
 sidebar:
-  order: 9
+  order: 10
 keywords: [concurrency, slots, backpressure, throughput, timeouts, workers, capacity planning]
 ---
 

@@ -10,9 +10,17 @@ Start with `surfmonkey doctor` on the host (as the service user when possible) a
 
 ## Start-up
 
-**`no Chromium based browser found`** — Install Chromium/Chrome or set `browser.path` / `SURFMONKEY_BROWSER_PATH`. Under systemd, `PATH` is minimal; use an absolute path. Snap Chromium on Ubuntu is confined and often fails under services — install Google Chrome's `.deb` instead.
+**`no Chromium based browser found … this build has no embedded browser`** — You are running a *slim* binary (`go install`, `make build-slim`); release binaries embed the browser and never print this. Either use a release build, or install Chromium/Chrome and set `browser.path` / `SURFMONKEY_BROWSER_PATH`. Under systemd, `PATH` is minimal; use an absolute path. Snap Chromium on Ubuntu is confined and often fails under services. `surfmonkey browser info` tells you which kind of binary you have.
 
-**`browser failed to start within 45s`** — Run the executable by hand as the service user: `sudo -u surfmonkey /usr/bin/chromium --headless --disable-gpu --dump-dom about:blank`. Common causes: running as root without `browser.noSandbox` ("Running as root without --no-sandbox is not supported"), missing shared libraries in minimal images (`ldd $(which chromium) | grep not`), no writable `HOME`/`XDG_*` (the unit sets them to `/var/lib/surfmonkey`), a read-only filesystem for the profile (`browser.userDataDir`). Raise `browser.startupTimeout` on slow disks.
+**`this build does not embed a browser`** with `browser.source: bundled` — Same cause: the binary is slim. Rebuild with `make build` or switch `browser.source` to `auto`/`system`.
+
+**`prepare embedded browser: create browser directory … permission denied`** — The service user cannot write `browser.bundleDir`. The packages create `/var/cache/surfmonkey/browser` (systemd `CacheDirectory=`), `C:\ProgramData\Surfmonkey\browser` and `/usr/local/var/surfmonkey/browser` with the right owner; for a bare binary pick a writable directory (`--browser.bundle-dir`) or unpack it beforehand as an administrator with `surfmonkey browser install --browser.bundle-dir <dir>` followed by `chmod -R a+rX <dir>`. Directories mounted `noexec` (some `/tmp`) cannot run the browser.
+
+**`embedded browser archive does not match its manifest`** — The executable is corrupt or was modified. Re-download the release and compare with `SHA256SUMS`; `surfmonkey browser verify` reproduces the check.
+
+**`browser failed to start within 45s`** or **`chrome failed to start`** — The log and `surfmonkey doctor` print a hint for the usual causes. Run the executable by hand as the service user (`surfmonkey browser path` prints it): `sudo -u surfmonkey "$(surfmonkey browser path)" --headless --disable-gpu --dump-dom about:blank`. Common causes: missing shared libraries in minimal images (`error while loading shared libraries: libnss3.so` — the hint lists the `apt`/`dnf` packages), user namespaces unavailable with `browser.sandboxFallback: false` (`Failed to move to new namespace`), no writable `HOME`/`XDG_*` (the unit sets them to `/var/lib/surfmonkey`), a read-only filesystem for the profile (`browser.userDataDir`). Raise `browser.startupTimeout` on slow disks.
+
+**`running without the Chromium sandbox`** in the log — Not an error: Surfmonkey is running as root, or the sandbox failed and `browser.sandboxFallback` relaunched the browser without it. Run as an unprivileged user with user namespaces enabled (on Ubuntu 24.04+ the Debian package's AppArmor profile handles the restriction; for a bare binary copy `/etc/apparmor.d/surfmonkey-browser` from the package and adapt the path) to get the sandbox back, or set `browser.noSandbox: true` to acknowledge the state and silence the warning.
 
 **`address already in use`** — Another instance or process owns the port; change `server.port`.
 
@@ -70,9 +78,9 @@ Start with `surfmonkey doctor` on the host (as the service user when possible) a
 
 ## Platform specifics
 
-**Windows**: the service runs as `LocalSystem` and cannot see per-user Chrome installs — install machine-wide or set `browser.path`. Logs are in `C:\ProgramData\Surfmonkey\logs`. Antivirus scanning of the profile directory slows start-up; exclude `%TEMP%` of the service or set `browser.userDataDir`.
+**Windows**: the embedded browser is unpacked into `C:\ProgramData\Surfmonkey\browser` on the first service start — allow a few seconds before the first health check. When using a system browser, remember the service runs as `LocalSystem` and cannot see per-user Chrome installs — install machine-wide or set `browser.path`. Logs are in `C:\ProgramData\Surfmonkey\logs`. Antivirus scanning of the profile directory slows start-up; exclude `%TEMP%` of the service or set `browser.userDataDir`.
 
-**macOS**: Gatekeeper may quarantine a manually downloaded binary (`xattr -d com.apple.quarantine surfmonkey`). The daemon logs to `/usr/local/var/log/surfmonkey.log`. Use native arm64 browsers on Apple Silicon.
+**macOS**: Gatekeeper may quarantine a manually downloaded binary (`xattr -d com.apple.quarantine surfmonkey`); the browser it unpacks is not quarantined because Surfmonkey writes it itself. The daemon logs to `/usr/local/var/log/surfmonkey.log`. The embedded browser is native on both Intel and Apple Silicon; if you use a system browser, prefer a native arm64 build on Apple Silicon.
 
 **Docker**: `--shm-size`, sandbox vs seccomp (see [Docker](/deployment/docker/)), `pids-limit` too low (Chromium spawns many threads), missing `tini` when using a custom image (zombie processes).
 

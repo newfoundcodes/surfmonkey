@@ -12,7 +12,7 @@ The engine (`internal/browser.Engine`) owns `browser.poolSize` Chromium processe
 
 ```mermaid
 flowchart LR
-    A["FindExecutable<br/>config · env · PATH · known paths"] --> B["for i in poolSize: launch(i)"]
+    A["ResolveExecutable<br/>embedded browser (unpacked on demand)<br/>or browser.path / system detection"] --> B["for i in poolSize: launch(i)"]
     B --> C["chromedp.NewExecAllocator<br/>flags + profile dir"]
     C --> D["chromedp.NewContext + first command<br/>(binds browser lifetime)"]
     D --> E["Browser.getVersion<br/>record product, protocol, V8"]
@@ -20,7 +20,9 @@ flowchart LR
     F --> G["go watch(instance)"]
 ```
 
-`Engine.Start` fails fast when no instance comes up within `browser.startupTimeout` (45 s); the CLI reports that as a start-up error with the browser's stderr in the log when `logging.browserLogging` is on.
+The executable comes from the [embedded browser](/concepts/embedded-browser/) unless `browser.path` or `browser.source: system` selects an installed one; `Engine.Runtime()` records the choice (`source`, executable, sandbox state) for `/api/v1/system/info`. `Engine.Start` fails fast when no instance comes up within `browser.startupTimeout` (45 s); the CLI reports that as a start-up error together with a hint for the common causes (missing shared libraries, sandbox restrictions) and the browser's stderr in the log when `logging.level` is `debug`.
+
+On Linux the first launch doubles as a sandbox probe: when the process cannot set up Chromium's sandbox (running as root, user namespaces unavailable) and `browser.sandboxFallback` is on, the engine relaunches once with `--no-sandbox`, logs a warning and flags `sandboxFallback: true` in the runtime information.
 
 ## Launch flags
 
@@ -28,13 +30,13 @@ Each process is started with chromedp's defaults plus:
 
 | Flag | Why |
 | --- | --- |
-| `--headless` (unless `browser.headless: false`) | No display needed |
+| `--headless` (unless `browser.headless: false`; the embedded browser is always headless) | No display needed |
 | `--window-size=<defaultViewport>` | Initial window matches the default viewport |
 | `--mute-audio`, `--autoplay-policy=no-user-gesture-required` | Media plays silently without blocking |
 | `--no-default-browser-check`, `--disable-search-engine-choice-screen`, `--disable-component-update`, `--disable-domain-reliability`, `--no-pings`, `--disable-notifications` | No first-run UI, background traffic or prompts |
 | `--font-render-hinting=none` | Consistent text rendering across machines (important for visual comparison) |
 | `--hide-scrollbars=false` | Scrollbars stay unless a request hides them |
-| `--no-sandbox` when `browser.noSandbox` | Required when running as root (containers without user namespaces) |
+| `--no-sandbox` when `browser.noSandbox`, when running as root, or after the sandbox fallback | Chromium cannot sandbox as root or without user namespaces |
 | `--disable-gpu` when `browser.disableGpu` (default) | Software rendering is the stable choice on servers |
 | `--ignore-certificate-errors` when `browser.ignoreCertificateErrors` | Global TLS leniency (prefer per-request `ignoreHttpsErrors`) |
 | `--user-agent`, `--lang`, `--accept-lang` | From `browser.userAgent` and `browser.language` |

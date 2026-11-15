@@ -56,7 +56,7 @@ make docs-dev         # documentation with live reload
 ## Tests
 
 - **Unit tests** cover configuration, the OpenAPI generator, URL policy, rate limiting, metrics, image diffing, the job queue, query decoding, problem mapping and step parsing. They run everywhere.
-- **Integration tests** (`internal/browser`, `internal/api`) launch a real browser against a local HTTP test server. They skip automatically when no browser is found or `SURFMONKEY_SKIP_BROWSER_TESTS=1` is set. Point them at a specific binary with `SURFMONKEY_BROWSER_PATH`. They pass with `-race`.
+- **Integration tests** (`internal/browser`, `internal/api`) launch a real browser against a local HTTP test server. With `-tags bundled` (`make test-bundled`) they use the embedded browser — this is what CI runs on Linux, macOS and Windows; without the tag they use an installed browser (`SURFMONKEY_BROWSER_PATH` points them at a specific one) and skip automatically when none is found or `SURFMONKEY_SKIP_BROWSER_TESTS=1` is set. They pass with `-race`. `internal/bundled` has its own tests for verified unpacking, concurrency, corrupt archives and path traversal, plus `TestEmbeddedArchive` (tag `bundled`) that unpacks and starts the real archive.
 - **Fuzz targets** (`Fuzz*` functions) exercise the configuration parsers, URL policy, query decoder, step parser, glob matcher, image header parser, YAML rendering and more. `make fuzz` runs each for `FUZZTIME`; CI runs them on pull requests briefly and nightly for longer.
 - **Benchmarks** exist for hot paths (schema generation, URL checks, metrics, glob matching, query decoding, image comparison).
 

@@ -2,7 +2,7 @@
 title: OpenAPI generation
 description: How the OpenAPI 3.1 document is derived from Go types and route registrations at start-up — struct tags, schema naming, standard responses, security and vendor extensions.
 sidebar:
-  order: 11
+  order: 12
 keywords: [openapi, code generation, reflection, struct tags, schema, internals]
 ---
 

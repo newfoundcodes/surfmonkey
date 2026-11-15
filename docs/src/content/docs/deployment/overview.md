@@ -6,16 +6,16 @@ sidebar:
 keywords: [deployment, production, sizing, checklist, systemd, docker, kubernetes]
 ---
 
-Surfmonkey is one process plus the Chromium processes it spawns. It has no external dependencies — no database, no message broker — which keeps deployment simple: run the binary where a browser is installed, give it a configuration, and put a reverse proxy in front if the internet can reach it.
+Surfmonkey is one process plus the Chromium processes it spawns from the browser build embedded in its own binary. It has no external dependencies — no database, no message broker, no browser to install — which keeps deployment simple: run the binary, give it a configuration, and put a reverse proxy in front if the internet can reach it. On Linux the host needs Chromium's shared libraries (the packages and the image declare them); macOS and Windows need nothing.
 
 ## Models
 
 | Model | Best for | Page |
 | --- | --- | --- |
-| Native package + systemd | Linux servers and VMs; lowest overhead; browser from the distribution | [Linux with systemd](/deployment/linux-systemd/) |
-| Container | Reproducible builds, orchestration, no browser install on the host | [Docker](/deployment/docker/) |
+| Native package + systemd | Linux servers and VMs; lowest overhead; the embedded browser is unpacked into `/var/cache/surfmonkey` | [Linux with systemd](/deployment/linux-systemd/) |
+| Container | Reproducible builds, orchestration, nothing on the host; the image ships the browser unpacked | [Docker](/deployment/docker/) |
 | Kubernetes | Autoscaling render fleets, per-tenant isolation with namespaces | [Kubernetes](/deployment/kubernetes/) |
-| Windows service | Windows-only environments, Edge/Chrome already present | [Windows service](/deployment/windows-service/) |
+| Windows service | Windows-only environments | [Windows service](/deployment/windows-service/) |
 | macOS launch daemon | Build machines and design tooling on Macs | [macOS](/deployment/macos/) |
 
 In every model the recommendations are the same: terminate TLS and authenticate at a [reverse proxy](/deployment/reverse-proxy/) or with API keys, keep the URL policy on, and size by concurrent browser slots.
@@ -38,7 +38,7 @@ Rules of thumb: 150–400 MB per open page depending on the sites, 100–200 MB 
 - [ ] `server.trustedProxies` set when a proxy forwards traffic; `server.publicUrl` set.
 - [ ] Timeouts aligned: client timeout > proxy timeout > `server.requestTimeout`/`limits.maxOperationTimeout` + `security.queueTimeout`.
 - [ ] `browser.poolSize`, `security.maxConcurrentRequests`, `sessions.max` sized to the host; memory limits in the service manager leave headroom for Chromium.
-- [ ] Browser kept up to date (distribution package, image rebuilds).
+- [ ] Surfmonkey kept up to date — each release embeds a current Chromium (`surfmonkey version` shows which); run `surfmonkey browser clean` after upgrades to drop old unpacked versions.
 - [ ] `/metrics` scraped; alerts on restarts, slot waits, 5xx rate and health (see [Observability](/operations/observability/)).
 - [ ] Logs shipped (`logging.format: json`), log rotation configured when `logging.file` is used.
 - [ ] Features not needed disabled: `disableRawCdp`, `disableEvaluate`, `disableAdminApi`, `docs.enabled: false`.
@@ -53,4 +53,4 @@ Rules of thumb: 150–400 MB per open page depending on the sites, 100–200 MB 
 | Service | `surfmonkey.service` (user `surfmonkey`, hardened) | `Surfmonkey` service, delayed auto start, restart on failure | `io.github.newfoundcodes.surfmonkey` launch daemon, `KeepAlive` | `tini` + `HEALTHCHECK` |
 | State | `/var/lib/surfmonkey` (downloads, profile) | `C:\ProgramData\Surfmonkey\downloads`, `…\logs` | `/usr/local/var/surfmonkey` | `/var/lib/surfmonkey` |
 | Logs | journald | `C:\ProgramData\Surfmonkey\logs\surfmonkey.log` | `/usr/local/var/log/surfmonkey.log` | stdout/stderr |
-| Browser | Recommends `chromium` | Detects Chrome/Edge/Brave | Detects Chrome/Chromium/Brave/Edge | Bundled Chromium |
+| Browser | Embedded, unpacked to `/var/cache/surfmonkey/browser` | Embedded, unpacked to `C:\ProgramData\Surfmonkey\browser` | Embedded, unpacked to `/usr/local/var/surfmonkey/browser` | Embedded, pre-unpacked in `/opt/surfmonkey/browser` |

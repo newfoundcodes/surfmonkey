@@ -148,8 +148,9 @@ curl -s localhost:9876/health | jq .
 
 - **Probes.** `/livez` only checks the process; `/readyz` requires a healthy browser. Using `/readyz` for liveness would restart pods during a browser relaunch for no reason.
 - **Shared memory.** The `/dev/shm` `emptyDir` with `medium: Memory` replaces `--shm-size`; keep `--disable-dev-shm-usage` as a belt-and-braces measure.
-- **Sandbox.** `seccompProfile: Unconfined` lets Chromium create user namespaces for its own sandbox. If cluster policy forbids it, set `SURFMONKEY_BROWSER_NO_SANDBOX=true` instead and rely on the pod security boundary.
-- **Read-only root.** The image needs writable `/tmp` and `/var/lib/surfmonkey`; both are provided as `emptyDir`s.
+- **Sandbox.** `seccompProfile: Unconfined` lets Chromium create user namespaces for its own sandbox. If cluster policy forbids it, set `SURFMONKEY_BROWSER_NO_SANDBOX=true` explicitly and rely on the pod security boundary (without it, `browser.sandboxFallback` does the same thing after the first failed launch and reports `sandbox: false`).
+- **Browser.** The image carries the browser already unpacked in `/opt/surfmonkey/browser`; pods need no init container, no download and no image rebuild to update Chromium other than moving to the next Surfmonkey tag.
+- **Read-only root.** The image needs writable `/tmp` and `/var/lib/surfmonkey`; both are provided as `emptyDir`s, so `readOnlyRootFilesystem: true` works.
 - **Graceful termination.** `terminationGracePeriodSeconds` must exceed `server.shutdownTimeout` (20 s) plus the preStop sleep.
 - **Sessions and scaling.** Sessions live in one pod. Route session traffic consistently (cookie or header based affinity on your ingress using the session id in the path) or keep sessions out of autoscaled deployments; one-shot requests balance freely. See [Scaling](/deployment/scaling/).
 - **Ingress timeouts.** Set the ingress read/send timeouts above `limits.maxOperationTimeout`; disable response buffering for `/api/v1/sessions/*/pages/*/events` (SSE). Example annotations for ingress-nginx: `nginx.ingress.kubernetes.io/proxy-read-timeout: "330"`, `proxy-send-timeout: "330"`, `proxy-buffering: "off"`.

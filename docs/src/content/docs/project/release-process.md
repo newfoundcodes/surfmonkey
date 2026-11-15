@@ -10,12 +10,13 @@ keywords: [ci, github actions, release, workflows, artifacts, installers]
 
 | Workflow | Trigger | What it does |
 | --- | --- | --- |
-| **CI** (`ci.yml`) | push to `main`, pull requests | gofmt, `go vet`, golangci-lint; tests on Linux (race + coverage), macOS and Windows with a real Chrome; cross-compilation for six targets; OpenAPI freshness; a CLI smoke test that starts the server and takes a screenshot |
-| **Build installers** (`build.yml`) | push, pull requests touching packaging, `workflow_call`, manual | Static binaries (`tar.gz`/`zip`), `.deb`/`.rpm` for amd64 and arm64 (installed and started on the runner), `.msi` for x64 and arm64 (installed and verified), `.pkg` for Intel, Apple Silicon and Universal (installed and verified); everything uploaded as artifacts |
-| **Release** (`release.yml`) | tags `v*.*.*` | Calls the build workflow, collects installers and archives, writes `SHA256SUMS`, extracts the changelog section, publishes a GitHub release and the container image |
+| **CI** (`ci.yml`) | push to `main`, pull requests | gofmt, `go vet`, golangci-lint; tests on Linux (race + coverage), macOS and Windows against an installed Chrome; an *Embedded browser* job on all three operating systems that fetches the pinned Chromium build, vets and tests with `-tags bundled`, builds the binary and runs `browser info/install/verify`, `doctor` and a screenshot without any system browser; cross-compilation of all six targets with embedded browsers; OpenAPI freshness; a CLI smoke test that starts the server from the embedded browser and checks `/api/v1/system/info` reports `source: bundled` |
+| **Build installers** (`build.yml`) | push, pull requests touching packaging, `workflow_call`, manual | Self-contained binaries (`tar.gz`/`zip`) smoke-tested without a system browser, `.deb`/`.rpm` for amd64 and arm64 (installed, service started, system info and a screenshot verified on the runner), `.msi` for x64 and arm64 (installed, service started and verified), `.pkg` for Intel, Apple Silicon and Universal (installed and verified); browser archives are cached per lock file hash; everything uploaded as artifacts |
+| **Release** (`release.yml`) | tags `v*.*.*` | Calls the build workflow, collects installers and archives, writes `SHA256SUMS`, extracts the changelog section, names the embedded Chromium version, publishes a GitHub release and the container image |
+| **Embedded browser update** (`browser-update.yml`) | weekly, manual (channel or exact version) | Runs `tools/bundle lock` against Chrome for Testing, builds and tests Linux with the new browser and opens a `chore: update embedded Chromium to …` pull request with the refreshed `browsers.lock.json` |
 | **Docker** (`docker.yml`) | push to `main`, release | Multi-arch image to `ghcr.io/newfoundcodes/surfmonkey` with `latest`, semver, `edge` and `sha-*` tags; smoke test on pull requests |
 | **Fuzz** (`fuzz.yml`) | nightly, pull requests, manual | Discovers every `Fuzz*` target and runs each in a matrix job (30 s on PRs, 5 min nightly); uploads crashers |
-| **Nightly integration** (`integration.yml`) | nightly | Integration suite against Chrome stable, beta and canary on Linux and macOS, against `chromedp/headless-shell`, plus a 200-request concurrency soak |
+| **Nightly integration** (`integration.yml`) | nightly | Integration suite in system-browser mode against Chrome stable, beta and canary on Linux and macOS, plus a 200-request concurrency soak |
 | **CodeQL** (`codeql.yml`) | push, PR, weekly | Static analysis for Go and JavaScript |
 | **Vulnerability scan** (`govulncheck.yml`) | push, PR, daily | `govulncheck` and Trivy (filesystem, secrets, misconfigurations) with SARIF upload |
 | **OpenAPI** (`openapi.yml`) | changes to the API | Regenerates the document, diffs it against the committed copy, lints with Redocly and `openapi-spec-validator` |
@@ -29,7 +30,7 @@ Dependabot keeps Go modules, npm packages (docs), GitHub Actions and the Docker 
 ## Cutting a release
 
 1. Update `CHANGELOG.md`: move entries from *Unreleased* under a new `## [X.Y.Z] - YYYY-MM-DD` heading.
-2. Run `make openapi` and commit if anything changed (`docs: update openapi document`).
+2. Run `make openapi` and commit if anything changed (`docs: update openapi document`). Check that `internal/bundled/browsers.lock.json` pins the Chromium you want to ship (merge the latest *Embedded browser update* pull request, or run `make bundle-lock`).
 3. Tag and push:
 
    ```sh
@@ -44,4 +45,8 @@ Pre-releases use a hyphenated version (`v1.1.0-rc.1`) and are marked as such aut
 
 ## Version information
 
-`scripts/build.sh` and the Makefile inject `Version`, `Commit`, `Date` and `BuiltBy` into `internal/version` with `-ldflags`. `go install` builds report the module version from the Go build info instead.
+`scripts/build.sh` and the Makefile inject `Version`, `Commit`, `Date` and `BuiltBy` into `internal/version` with `-ldflags`. `go install` builds report the module version from the Go build info instead. The embedded browser's version comes from its manifest, not from `-ldflags`: `surfmonkey version` prints both.
+
+## The embedded browser in releases
+
+Every release artifact is built from the same `browsers.lock.json`, so all of them embed the same Chromium version. `scripts/build.sh` calls `go run ./tools/bundle fetch` for each target right before compiling it; the downloaded archives are verified against the pinned SHA-256 and cached between workflow runs under a key derived from the lock file. A release therefore needs network access to `storage.googleapis.com` at build time only. See [Embedded browser](/concepts/embedded-browser/).

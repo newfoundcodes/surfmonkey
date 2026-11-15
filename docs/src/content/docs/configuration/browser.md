@@ -10,10 +10,20 @@ keywords: [browser, chromium path, no sandbox, pool size, user data dir, proxy, 
 
 ```yaml
 browser:
-  path: ""   # auto-detect; or /usr/bin/chromium, /Applications/Google Chrome.app/Contents/MacOS/Google Chrome, C:\Program Files\Google\Chrome\Application\chrome.exe
+  source: auto      # auto | bundled | system
+  path: ""          # a separately installed browser, e.g. /usr/bin/chromium or C:\Program Files\Google\Chrome\Application\chrome.exe
+  bundleDir: ""     # where the embedded browser is unpacked; user cache directory when empty
 ```
 
-Leave empty to let Surfmonkey [find a browser](/getting-started/installation/#browser-detection). Set it when several browsers are installed or the binary lives somewhere unusual. `surfmonkey doctor` shows the resolved path and version.
+Release binaries contain their own Chromium build (Chrome for Testing's `chrome-headless-shell`, see [Embedded browser](/concepts/embedded-browser/)), so the defaults need no attention: with `source: auto` the embedded browser is unpacked into `bundleDir` on first start and used from then on.
+
+- `source: auto` — use `path` when it is set, otherwise the embedded browser, otherwise (slim builds without one) an installed browser found by [detection](/getting-started/installation/#which-browser-runs).
+- `source: bundled` — only the embedded browser; the server refuses to start when the binary has none. Cannot be combined with `path`.
+- `source: system` — only `path` or detection; the embedded browser is ignored.
+- `path` — an explicit executable. Setting it always selects that browser, which is how you run a full Chrome, Brave or Edge instead of the headless shell.
+- `bundleDir` — the unpack directory. Defaults to `~/.cache/surfmonkey/browser` (Linux), `~/Library/Caches/surfmonkey/browser` (macOS) or `%LocalAppData%\surfmonkey\browser` (Windows); the packages set `/var/cache/surfmonkey/browser`, `/usr/local/var/surfmonkey/browser` and `C:\ProgramData\Surfmonkey\browser`. It must be writable by the service user unless the browser was unpacked there beforehand (`surfmonkey browser install`), and it must not be mounted `noexec`. Environment variables in the value are expanded.
+
+`surfmonkey browser info` shows what `serve` would use; `surfmonkey doctor` launches it; `/api/v1/system/info` reports `browserRuntime.source`, the executable and the embedded build at run time.
 
 ## Process flags
 
@@ -21,14 +31,16 @@ Leave empty to let Surfmonkey [find a browser](/getting-started/installation/#br
 browser:
   headless: true
   noSandbox: false
+  sandboxFallback: true
   disableGpu: true
   ignoreCertificateErrors: false
   args: ["--disable-dev-shm-usage", "--lang=en-US"]
   env: ["TZ=UTC"]
 ```
 
-- `headless: false` opens real windows — only useful on a desktop for debugging.
-- `noSandbox: true` is required when Chromium runs as **root** or where user namespaces are unavailable (some container runtimes, older kernels). Prefer running as an unprivileged user with the sandbox on; the official image does.
+- `headless: false` opens real windows — only useful on a desktop for debugging, and only with a system browser: the embedded headless shell has no windows and ignores the setting.
+- `noSandbox: true` disables Chromium's sandbox explicitly. It is implied when Surfmonkey runs as **root** (Chromium refuses to sandbox as root) and is also what the fallback below switches on. Prefer running as an unprivileged user with the sandbox on; the packages and the official image do.
+- `sandboxFallback` (Linux only, default `true`): when the browser fails to start with the sandbox enabled — user namespaces disabled or restricted by AppArmor, as on Ubuntu 24.04 without a profile — retry once with `--no-sandbox`, log a warning and report `sandbox: false`, `sandboxFallback: true` in `/health` and `/api/v1/system/info`. Set it to `false` to fail instead, which is the right choice when the sandbox is a hard requirement of your threat model.
 - `disableGpu` keeps rendering on the CPU, which is the stable choice on servers without a GPU. Turn it off on machines with a working GPU stack if you need WebGL performance.
 - `ignoreCertificateErrors` is global; per request `ignoreHttpsErrors` is safer.
 - `args` are passed verbatim; `--disable-dev-shm-usage` is useful in containers with a small `/dev/shm`. Avoid flags that conflict with what Surfmonkey sets (window size, headless, remote debugging).

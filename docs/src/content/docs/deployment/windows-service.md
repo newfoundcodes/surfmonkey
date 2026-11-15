@@ -1,6 +1,6 @@
 ---
 title: Windows service
-description: Installing the MSI, configuring and controlling the Surfmonkey service, logs, firewall, browser detection and unattended installation.
+description: Installing the MSI, configuring and controlling the Surfmonkey service, logs, firewall, the embedded browser and unattended installation.
 sidebar:
   order: 5
 keywords: [windows, msi, service, wix, event log, firewall]
@@ -20,10 +20,10 @@ The installer:
 
 - copies `surfmonkey.exe`, `LICENSE.txt` and `README.md` to `C:\Program Files\Surfmonkey` and adds the folder to the system `PATH`;
 - registers the **Surfmonkey** Windows service (automatic, delayed start; restarted 5 seconds after a failure, up to three times a day) running `surfmonkey serve --config "C:\ProgramData\Surfmonkey\config.yaml"`;
-- creates `C:\ProgramData\Surfmonkey\config.yaml` (never overwritten on upgrade), `…\downloads` and `…\logs`;
+- creates `C:\ProgramData\Surfmonkey\config.yaml` (never overwritten on upgrade), `…\downloads`, `…\logs` and `…\browser` (where the embedded browser is unpacked on the first start);
 - leaves the service **stopped** on first install so you can edit the configuration first. Pass `STARTSERVICE=1` to start it immediately in unattended installations where the configuration is provisioned beforehand.
 
-An `arm64` installer is published for Windows on ARM.
+No browser has to be installed: `surfmonkey.exe` contains Chrome for Testing's `chrome-headless-shell` and unpacks it in a few seconds on the first start (`surfmonkey browser install` does it ahead of time). An `arm64` installer is published for Windows on ARM; it carries the x64 browser, which Windows runs through its emulation layer because no native arm64 headless shell exists.
 
 ## Configure and start
 
@@ -36,7 +36,7 @@ Get-Service Surfmonkey
 Invoke-RestMethod http://127.0.0.1:9876/health
 ```
 
-The packaged configuration binds to `127.0.0.1:9876`, sets `browser.downloadDir` to `C:\ProgramData\Surfmonkey\downloads` and `logging.file` to `C:\ProgramData\Surfmonkey\logs\surfmonkey.log`. Environment variables for the service can be set system-wide (`[Environment]::SetEnvironmentVariable("SURFMONKEY_SECURITY_API_KEYS", "…", "Machine")`) followed by a service restart.
+The packaged configuration binds to `127.0.0.1:9876`, sets `browser.bundleDir` to `C:\ProgramData\Surfmonkey\browser`, `browser.downloadDir` to `C:\ProgramData\Surfmonkey\downloads` and `logging.file` to `C:\ProgramData\Surfmonkey\logs\surfmonkey.log`. Environment variables for the service can be set system-wide (`[Environment]::SetEnvironmentVariable("SURFMONKEY_SECURITY_API_KEYS", "…", "Machine")`) followed by a service restart.
 
 ## Service control
 
@@ -51,9 +51,11 @@ The binary detects when it is started by the Service Control Manager and reports
 
 ## Browser
 
-Google Chrome, Microsoft Edge (preinstalled on Windows 10/11 and Server 2022), Chromium and Brave are auto-detected in `Program Files`, `Program Files (x86)` and `LocalAppData`. The service runs as `LocalSystem` by default, whose profile differs from your user's: per-user Chrome installs under *your* `LocalAppData` are not visible to it. Install the browser machine-wide or set `browser.path`.
+The service runs the embedded browser from `C:\ProgramData\Surfmonkey\browser`. `surfmonkey browser info --config C:\ProgramData\Surfmonkey\config.yaml` shows the version and whether it has been unpacked; `surfmonkey doctor` launches it. Upgrading the MSI upgrades the browser (the new version is unpacked on the next start) and uninstalling removes the folder.
 
-To run the service under a dedicated account: `sc.exe config Surfmonkey obj= ".\svc-surfmonkey" password= "…"` and grant that account modify rights on `C:\ProgramData\Surfmonkey`.
+To use Google Chrome, Microsoft Edge (preinstalled on Windows 10/11 and Server 2022), Chromium or Brave instead, set `browser.path` or `browser.source: system`; the detection looks in `Program Files`, `Program Files (x86)` and `LocalAppData`. The service runs as `LocalSystem` by default, whose profile differs from your user's: per-user Chrome installs under *your* `LocalAppData` are not visible to it, so install such a browser machine-wide.
+
+To run the service under a dedicated account: `sc.exe config Surfmonkey obj= ".\svc-surfmonkey" password= "…"` and grant that account modify rights on `C:\ProgramData\Surfmonkey` (including the `browser` folder, which it must be able to write on the first start).
 
 ## Logs
 
@@ -75,4 +77,4 @@ Run the newer MSI; it upgrades in place, keeps the configuration, stops the serv
 msiexec /x Surfmonkey-1.0.0-windows-amd64.msi /qn
 ```
 
-Configuration and data under `C:\ProgramData\Surfmonkey` are kept; delete the folder to remove them.
+The unpacked browser is removed; configuration and data under `C:\ProgramData\Surfmonkey` are kept — delete the folder to remove them.

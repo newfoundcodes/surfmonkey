@@ -23,7 +23,7 @@ The server reports its version in `GET /version`, `GET /health`, the start-up lo
 1. Read the changelog entries between your version and the target.
 2. Regenerate clients from the new `/openapi.json` if you use generated code (run the new binary with `surfmonkey openapi`).
 3. Validate your configuration against the new binary: `surfmonkey config validate --config …` exits non-zero with precise messages when keys changed.
-4. Check the browser requirement (minimum Chromium version) noted in the release if one exists.
+4. Note the Chromium version embedded in the release (release notes, or `surfmonkey version` on the new binary). Rendering can change between Chromium versions, so visual-comparison baselines may need refreshing. If you run a system browser through `browser.path`, check the minimum Chromium version noted in the release instead.
 
 ## Performing the upgrade
 
@@ -36,11 +36,11 @@ The server reports its version in `GET /version`, `GET /health`, the start-up lo
 | Docker/Compose | `docker compose pull && docker compose up -d` | Container replaced |
 | Kubernetes | `kubectl set image deploy/surfmonkey surfmonkey=ghcr.io/newfoundcodes/surfmonkey:<v>` | Rolling, none with `maxUnavailable: 0` |
 
-In-flight requests get `server.shutdownTimeout` to finish; sessions and jobs are lost on restart. For zero downtime run at least two instances behind a load balancer and upgrade one at a time; drain sessions by lowering `sessions.maxTtl` ahead of the maintenance window or by routing new sessions elsewhere.
+The first start after an upgrade unpacks the new embedded browser next to the previous one (well under a second on Linux and macOS, a few seconds on Windows; the Linux and macOS packages do it during installation). Run `surfmonkey browser clean` afterwards to reclaim the roughly 300 MB used by each old version. In-flight requests get `server.shutdownTimeout` to finish; sessions and jobs are lost on restart. For zero downtime run at least two instances behind a load balancer and upgrade one at a time; drain sessions by lowering `sessions.maxTtl` ahead of the maintenance window or by routing new sessions elsewhere.
 
 ## Rolling back
 
-Install the previous package or image. Configuration files are not rewritten by upgrades, so rolling back the binary is sufficient unless you adopted new configuration keys, in which case remove them (older versions reject unknown keys).
+Install the previous package or image. Configuration files are not rewritten by upgrades, so rolling back the binary is sufficient unless you adopted new configuration keys, in which case remove them (older versions reject unknown keys). The previous browser version is still unpacked unless you ran `surfmonkey browser clean`, so the rolled-back binary starts immediately; otherwise it unpacks its own browser again.
 
 ## Staying informed
 

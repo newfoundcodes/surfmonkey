@@ -21,8 +21,9 @@ Tags: `latest` (latest release), `1`, `1.0`, `1.0.0` (immutable), `edge` (main b
 
 ## What is inside
 
-- Debian bookworm-slim, Chromium from Debian with the matching sandbox helper, fonts (Liberation, DejaVu, Noto core/CJK/colour emoji), `tini`, `tzdata`, CA certificates.
-- `/usr/local/bin/surfmonkey`, `/etc/surfmonkey/config.yaml` (binds `0.0.0.0:9876`, JSON logs), `/var/lib/surfmonkey` owned by UID 10001.
+- Debian bookworm-slim with only the shared libraries Chromium needs (no browser package), fonts (Liberation, DejaVu, Noto core/CJK/colour emoji), `tini`, `tzdata`, CA certificates.
+- `/usr/local/bin/surfmonkey` with the [embedded browser](/concepts/embedded-browser/), already unpacked into `/opt/surfmonkey/browser` at image build time so containers start instantly and the root filesystem can be read-only.
+- `/etc/surfmonkey/config.yaml` (binds `0.0.0.0:9876`, JSON logs, `browser.bundleDir: /opt/surfmonkey/browser`), `/var/lib/surfmonkey` owned by UID 10001.
 - `ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/surfmonkey"]`, `CMD ["serve"]`, `HEALTHCHECK` running `surfmonkey health` every 30 s.
 - Runs as the unprivileged `surfmonkey` user; the Chromium sandbox stays on when the runtime allows user namespaces.
 
@@ -35,7 +36,7 @@ The sandbox needs user namespaces. On Docker with the default seccomp profile, `
 - run with a Chromium-aware seccomp profile or `--security-opt seccomp=unconfined` (keeps the sandbox, drops Docker's syscall filter), or
 - set `SURFMONKEY_BROWSER_NO_SANDBOX=true` (drops Chromium's sandbox, keeps Docker's filter).
 
-Both are common; the first is preferable when the pages you render are untrusted.
+Both are common; the first is preferable when the pages you render are untrusted. When neither is configured, the browser fails to sandbox on the first launch and Surfmonkey's `browser.sandboxFallback` relaunches it without the sandbox, logging a warning and reporting `sandbox: false` in `/api/v1/system/info` — so the container works out of the box, but check that field before relying on the sandbox. Set `SURFMONKEY_BROWSER_SANDBOX_FALLBACK=false` to fail instead.
 
 ## Configuration
 
@@ -49,7 +50,7 @@ docker run -d -p 9876:9876 --shm-size=1g \
   ghcr.io/newfoundcodes/surfmonkey:1.0.0
 ```
 
-Downloads and the browser profile live in `/var/lib/surfmonkey`; mount a volume there if sessions download large files. Everything else is stateless.
+Downloads and the browser profile live in `/var/lib/surfmonkey`; mount a volume there if sessions download large files. Everything else is stateless, and the image runs with `--read-only` when `/tmp` and `/var/lib/surfmonkey` are `tmpfs` mounts (the compose file below does this).
 
 ## Compose
 
@@ -65,6 +66,10 @@ services:
       SURFMONKEY_SESSIONS_MAX: "32"
       SURFMONKEY_LOGGING_FORMAT: json
     shm_size: 1gb
+    read_only: true            # the browser is pre-unpacked in the image; only /tmp and the state dir need to be writable
+    tmpfs:
+      - /tmp:size=1g
+      - /var/lib/surfmonkey:uid=10001,gid=10001,size=1g
     security_opt: ["seccomp=unconfined"]
     cap_drop: [ALL]
     cap_add: [SYS_ADMIN]       # only needed by the Chromium sandbox on some runtimes; drop it with noSandbox
@@ -93,7 +98,7 @@ Set a memory limit with headroom for Chromium (2 GB for 4–6 slots, 4 GB for 8�
 ```sh
 docker exec -it surfmonkey surfmonkey doctor
 docker exec -it surfmonkey surfmonkey config show
-docker exec -it surfmonkey sh -c 'chromium --version'
+docker exec -it surfmonkey surfmonkey browser info
 docker logs surfmonkey 2>&1 | jq -r 'select(.level=="ERROR")'
 ```
 
@@ -105,10 +110,19 @@ The repository `Dockerfile` is a two-stage build (Go builder → Debian runtime)
 docker build -t surfmonkey:dev --build-arg VERSION=dev .
 ```
 
-For a different base (Alpine, distroless) note that Chromium needs glibc-compatible builds, fonts and a sandbox helper; `chromedp/headless-shell` is a lean alternative base whose binary Surfmonkey auto-detects at `/headless-shell/headless-shell`:
+The build stage runs `go run ./tools/bundle fetch` for the target architecture and compiles with `-tags bundled`, so the image never depends on a distribution browser; the runtime stage then runs `surfmonkey browser install --browser.bundle-dir /opt/surfmonkey/browser` to unpack it into the image. Multi-arch builds cross-compile Go on the build platform and only run the unpack step under emulation.
+
+For a different base, keep three things: glibc (the embedded browser is Google's build; Alpine's musl does not work), the shared libraries listed in the repository `Dockerfile`, and fonts. A minimal custom image is:
 
 ```dockerfile
-FROM chromedp/headless-shell:latest
-COPY surfmonkey /usr/local/bin/surfmonkey
-ENTRYPOINT ["/usr/local/bin/surfmonkey", "serve", "--server.host", "0.0.0.0"]
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ca-certificates libasound2 libatk-bridge2.0-0 libatk1.0-0 libatspi2.0-0 libdbus-1-3 libexpat1 \
+      libgbm1 libglib2.0-0 libnspr4 libnss3 libudev1 libx11-6 libxcb1 libxcomposite1 libxdamage1 \
+      libxext6 libxfixes3 libxkbcommon0 libxrandr2 fonts-liberation \
+    && rm -rf /var/lib/apt/lists/*
+COPY surfmonkey /usr/local/bin/surfmonkey            # a release binary, browser included
+RUN surfmonkey browser install --browser.bundle-dir /opt/surfmonkey/browser
+USER 10001
+ENTRYPOINT ["/usr/local/bin/surfmonkey", "serve", "--server.host", "0.0.0.0", "--browser.bundle-dir", "/opt/surfmonkey/browser"]
 ```

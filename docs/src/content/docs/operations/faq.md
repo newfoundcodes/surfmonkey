@@ -10,13 +10,21 @@ keywords: [faq, questions, comparison, puppeteer, playwright, browserless]
 
 For many tasks, yes: rendering, capturing, scraping, emulation and scripted flows are covered by HTTP calls from any language. Puppeteer and Playwright remain better when you need to write intricate, highly dynamic automation in JavaScript/Python with full access to every browser API in-process. Surfmonkey's raw CDP endpoint closes much of the gap for one-off needs.
 
+## Do I need to install Chrome?
+
+No. Release binaries, installers and the container image embed Chrome for Testing's `chrome-headless-shell`, which is unpacked from the executable on first start and verified against a pinned checksum. On Linux the host only needs Chromium's shared libraries and fonts (the packages declare them). See [Embedded browser](/concepts/embedded-browser/). Only a *slim* build (`go install …@latest`, `make build-slim`) relies on an installed browser.
+
 ## Which browsers work?
 
-Any Chromium based browser that speaks DevTools Protocol 1.3: Chromium, Google Chrome (stable/beta/dev/canary), Brave, Microsoft Edge, Thorium, Vivaldi and `chromedp/headless-shell`. Firefox and WebKit are not supported.
+The embedded one, or any Chromium based browser that speaks DevTools Protocol 1.3 through `browser.path`: Chromium, Google Chrome (stable/beta/dev/canary), Brave, Microsoft Edge, Thorium, Vivaldi and `chromedp/headless-shell`. Firefox and WebKit are not supported.
+
+## How big is the binary, and why?
+
+About 120 MB: roughly 20 MB of Go and 100 MB of zstd compressed Chromium. Unpacked, the browser takes around 300 MB on disk, once per version. A slim build without the browser is about 20 MB.
 
 ## Does it run on ARM?
 
-Yes: Linux arm64 (`.deb`/`.rpm`, container image), Apple Silicon (`.pkg`) and Windows on ARM (`.msi`).
+Yes: Linux arm64 (`.deb`/`.rpm`, container image) and Apple Silicon (`.pkg`) with native embedded browsers, and Windows on ARM (`.msi`) where the embedded x64 browser runs through Windows' emulation layer because Chrome for Testing publishes no native arm64 headless shell.
 
 ## Can I render pages that need a login?
 

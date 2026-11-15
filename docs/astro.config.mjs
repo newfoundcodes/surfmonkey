@@ -53,7 +53,7 @@ export default defineConfig({
 		starlight({
 			title: 'Surfmonkey',
 			description:
-				'Surfmonkey turns headless Chromium into a production-ready HTTP API: screenshots, PDFs, scraping, device emulation, stateful browser sessions, network interception and scripted automation through 200+ documented endpoints.',
+				'Surfmonkey turns headless Chromium into a production-ready HTTP API with the browser embedded in the binary: screenshots, PDFs, scraping, device emulation, stateful browser sessions, network interception and scripted automation through 200+ documented endpoints.',
 			logo: {
 				src: './src/assets/logo.svg',
 				alt: 'Surfmonkey',
@@ -139,7 +139,7 @@ export default defineConfig({
 				starlightLlmsTxt({
 					projectName: 'Surfmonkey',
 					description:
-						'Surfmonkey is a Go server that drives headless Chromium through a comprehensive REST API (200+ endpoints): screenshots, PDFs, HTML/text/metadata extraction, declarative scraping, device and network emulation, stateful browser sessions with pages, input, waits, cookies, storage, network interception, Server-Sent Events, an automation step language, batches and asynchronous jobs. It ships as a single binary with Linux, Windows and macOS installers and a Docker image, and is described by an OpenAPI 3.1 document served at /openapi.json.',
+						'Surfmonkey is a Go server that drives headless Chromium through a comprehensive REST API (200+ endpoints): screenshots, PDFs, HTML/text/metadata extraction, declarative scraping, device and network emulation, stateful browser sessions with pages, input, waits, cookies, storage, network interception, Server-Sent Events, an automation step language, batches and asynchronous jobs. It ships as a single self-contained binary that embeds its own Chromium build (Chrome for Testing chrome-headless-shell, unpacked on first start, so no browser installation is required), with Linux, Windows and macOS installers and a Docker image, and is described by an OpenAPI 3.1 document served at /openapi.json.',
 					details: [
 						'Key facts for working with Surfmonkey:',
 						'',
@@ -149,6 +149,7 @@ export default defineConfig({
 						'- Durations in request bodies are milliseconds. GET variants accept the same fields as query parameters with dots for nested objects (viewport.width=800).',
 						'- Authentication uses the X-API-Key header (or Authorization: Bearer) when security.apiKeys is configured; admin endpoints need an admin key.',
 						'- Configuration is layered: defaults, YAML/JSON file, SURFMONKEY_<SECTION>_<KEY> environment variables, --section.key flags.',
+						'- Release binaries embed the browser; browser.source (auto|bundled|system), browser.path and browser.bundleDir control which browser runs and where the embedded one is unpacked. `surfmonkey browser info` and GET /api/v1/system/info (browserRuntime) report it.',
 						'- Every page of this documentation is also available as Markdown by appending .md to its path (for example /guides/screenshots.md), and the machine readable OpenAPI document is at /openapi.json.',
 					].join('\n'),
 					optionalLinks: [
@@ -161,7 +162,7 @@ export default defineConfig({
 					customSets: [
 						{ label: 'Getting started', description: 'Installation, first requests and core ideas.', paths: ['getting-started/**'] },
 						{ label: 'Guides', description: 'Task oriented guides for every feature.', paths: ['guides/**'] },
-						{ label: 'Concepts and architecture', description: 'How the server, browser pool, sessions, pages and interception work.', paths: ['concepts/**'] },
+						{ label: 'Concepts and architecture', description: 'How the server, the embedded browser, the browser pool, sessions, pages and interception work.', paths: ['concepts/**'] },
 						{ label: 'Configuration', description: 'Every configuration option and how to set it.', paths: ['configuration/**', 'reference/configuration'] },
 						{ label: 'Deployment', description: 'systemd, Docker, Kubernetes, Windows, macOS and reverse proxies.', paths: ['deployment/**', 'operations/**'] },
 						{ label: 'API reference', description: 'Every endpoint with parameters, schemas and examples.', paths: ['api/**'] },

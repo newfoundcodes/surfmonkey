@@ -2,7 +2,7 @@
 title: Navigation and waiting
 description: How a navigation is issued, how lifecycle events are matched to the right loader, how the navigation result is assembled and how explicit waits and timeouts are implemented.
 sidebar:
-  order: 5
+  order: 6
 keywords: [navigation, lifecycle events, loader id, networkidle, waits, internals]
 ---
 

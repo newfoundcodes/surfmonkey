@@ -10,15 +10,17 @@ keywords: [compatibility, supported platforms, browsers, requirements]
 
 | OS | Architectures | Packages |
 | --- | --- | --- |
-| Linux (glibc 2.31+ distributions; static binary runs on musl too) | amd64, arm64 | `.deb`, `.rpm`, `tar.gz`, container image |
+| Linux (glibc 2.31+ distributions; the embedded browser needs glibc and Chromium's shared libraries, so musl systems need a system browser) | amd64, arm64 | `.deb`, `.rpm`, `tar.gz`, container image |
 | macOS 12 Monterey or newer | Intel (x86_64), Apple Silicon (arm64), Universal | `.pkg`, `tar.gz` |
-| Windows 10 / 11, Windows Server 2019 or newer | amd64 (x64), arm64 | `.msi`, `zip` |
+| Windows 10 / 11, Windows Server 2019 or newer | amd64 (x64), arm64 (runs the x64 browser through emulation) | `.msi`, `zip` |
 
-Other platforms Go supports (FreeBSD, OpenBSD, Linux on other architectures) build from source with `go build ./cmd/surfmonkey` and work wherever a Chromium build exists; they are not tested in CI.
+Other platforms Go supports (FreeBSD, OpenBSD, Linux on other architectures) build from source with `go build ./cmd/surfmonkey` as slim binaries and work wherever a Chromium build exists; they are not tested in CI.
 
 ## Browsers
 
-Any Chromium based browser speaking DevTools Protocol 1.3. Tested nightly against Google Chrome **stable, beta and canary** on Linux and macOS and against the current `chromedp/headless-shell` image. Known to work: Chromium, Google Chrome, Brave, Microsoft Edge, Thorium, Vivaldi.
+**Embedded (default).** Every release embeds Chrome for Testing's `chrome-headless-shell` for `linux64`, `linux-arm64`, `mac-x64`, `mac-arm64` and `win64`; the exact version is pinned in `internal/bundled/browsers.lock.json`, printed by `surfmonkey version` and listed in the release notes. It is the configuration the test suite runs against in CI on all three operating systems. See [Embedded browser](/concepts/embedded-browser/).
+
+**System browsers.** Any Chromium based browser speaking DevTools Protocol 1.3 works through `browser.path`. Tested nightly against Google Chrome **stable, beta and canary** on Linux and macOS. Known to work: Chromium, Google Chrome, Brave, Microsoft Edge, Thorium, Vivaldi.
 
 Features that depend on the browser version:
 
@@ -32,7 +34,7 @@ Firefox and WebKit are **not** supported.
 
 ## Go
 
-Building requires Go 1.26 or newer. Dependencies: chromedp and cdproto, `gopkg.in/yaml.v3`, `golang.org/x/image`, `golang.org/x/sys`, `golang.org/x/time`.
+Building requires Go 1.26 or newer. Dependencies: chromedp and cdproto, `github.com/klauspost/compress` (zstd for the embedded browser archive), `gopkg.in/yaml.v3`, `golang.org/x/image`, `golang.org/x/sys`, `golang.org/x/time`. Release builds additionally need network access at build time to download the pinned browser archives (`go run ./tools/bundle fetch`).
 
 ## API and protocol
 

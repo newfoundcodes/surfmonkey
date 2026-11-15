@@ -6,7 +6,7 @@ sidebar:
 keywords: [introduction, overview, headless browser, chromium, rest api]
 ---
 
-Surfmonkey is a server written in Go that launches and supervises headless Chromium and exposes everything the browser can do as an HTTP API. You run one binary (or one container) next to a Chromium install and talk to it with plain JSON requests from any language.
+Surfmonkey is a server written in Go that launches and supervises headless Chromium and exposes everything the browser can do as an HTTP API. You run one binary (or one container) — the browser is embedded in it, nothing else has to be installed — and talk to it with plain JSON requests from any language.
 
 ## What it does
 
@@ -34,6 +34,7 @@ Browser automation libraries such as Puppeteer and Playwright are excellent when
 - **Shared infrastructure.** One pool of browsers serves many callers with authentication, rate limiting, concurrency control and metrics, instead of every service bundling its own Chromium.
 - **Operational boundaries.** Chromium is a large, memory hungry, occasionally crashing process. Running it behind a supervised service with health checks, bounded resources and automatic restarts keeps it out of your application's process space.
 - **Declarative use.** Most rendering and scraping tasks fit in a single JSON document. Surfmonkey's request model (navigate, emulate, wait, act, capture) covers them without writing code.
+- **No browser to manage.** Release binaries embed a pinned Chrome for Testing build that is unpacked on first start and verified against a checksum. There is no version to match, no package to install on the host and no download at run time; see [Embedded browser](/concepts/embedded-browser/).
 
 ## How it is built
 
@@ -61,7 +62,7 @@ The [Concepts](/concepts/architecture/) section walks through every layer from t
 ## Where to go next
 
 - [Quick start](/getting-started/quick-start/) — install, run, make the first request in two minutes.
-- [Installation](/getting-started/installation/) — packages for every platform, Docker, building from source, browser detection.
+- [Installation](/getting-started/installation/) — packages for every platform, Docker, building from source, which browser runs.
 - [Guides](/guides/screenshots/) — one guide per capability, with complete request bodies.
 - [Configuration](/configuration/overview/) — every option, how settings are layered and validated.
 - [Deployment](/deployment/overview/) — systemd, Docker, Kubernetes, Windows, macOS, reverse proxies, hardening.

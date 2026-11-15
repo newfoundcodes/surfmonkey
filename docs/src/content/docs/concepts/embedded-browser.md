@@ -1,0 +1,161 @@
+---
+title: Embedded browser
+description: How a complete Chromium build lives inside the Surfmonkey binary - the lock file, the build tag, the archive format, verified unpacking, upgrades and the sandbox fallback.
+sidebar:
+  order: 4
+keywords: [embedded browser, bundled chromium, chrome for testing, chrome-headless-shell, browsers.lock.json, go:embed, sandbox fallback, apparmor]
+---
+
+Surfmonkey does not depend on a browser being installed. Release binaries contain Chrome for Testing's **`chrome-headless-shell`** — the headless-only Chromium distribution that Google builds for automation tooling — and unpack it themselves. This page explains the whole mechanism, from the pinned download to the process that eventually renders your pages.
+
+## Why chrome-headless-shell
+
+Google publishes two automation-oriented Chromium builds per version under the [Chrome for Testing](https://developer.chrome.com/blog/chrome-for-testing) programme: the full `chrome` binary (what Puppeteer and Playwright call "new headless") and `chrome-headless-shell`, the dedicated headless implementation. Surfmonkey embeds the shell because it
+
+- is what a rendering server needs: screenshots, PDFs, DOM access, emulation, interception and the complete DevTools Protocol 1.3, without any desktop integration;
+- is smaller (about 100 MB compressed per platform) and links against fewer system libraries (no GTK, no Wayland, no desktop services);
+- is built, signed and versioned by Google for every platform Surfmonkey ships: `linux64`, `linux-arm64`, `mac-x64`, `mac-arm64` and `win64`;
+- behaves identically everywhere, so a screenshot produced on a developer's Mac matches the one produced by the Debian package.
+
+The trade-off is that the shell is headless only: `browser.headless: false` is ignored for the embedded browser. Point `browser.path` at a full Chrome when you need a visible window.
+
+## The lock file
+
+`internal/bundled/browsers.lock.json` pins exactly which build goes into a release:
+
+```json title="internal/bundled/browsers.lock.json (abbreviated)"
+{
+  "name": "chrome-headless-shell",
+  "channel": "Stable",
+  "version": "158.0.8127.36",
+  "revision": "1727472",
+  "platforms": {
+    "linux-amd64":   { "platform": "linux64",     "url": "https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.36/linux64/chrome-headless-shell-linux64.zip", "sha256": "2d3a2301…", "size": 132087165 },
+    "linux-arm64":   { "platform": "linux-arm64", "url": "…", "sha256": "…", "size": 129938239 },
+    "darwin-amd64":  { "platform": "mac-x64",     "url": "…", "sha256": "…", "size": 112306247 },
+    "darwin-arm64":  { "platform": "mac-arm64",   "url": "…", "sha256": "…", "size": 105057133 },
+    "windows-amd64": { "platform": "win64",       "url": "…", "sha256": "…", "size": 127876264 },
+    "windows-arm64": { "platform": "win64",       "url": "…", "sha256": "…", "size": 127876264, "emulated": true }
+  }
+}
+```
+
+The lock is embedded in every binary — slim ones included — so `surfmonkey browser lock` can always tell you which browser a release build would contain. `go run ./tools/bundle lock` refreshes it from Chrome for Testing's `last-known-good-versions-with-downloads.json` feed, downloading each archive to compute the checksums; the weekly *Embedded browser update* workflow does the same and opens a pull request, which CI then builds and tests on every platform before it can be merged. Checksums are never edited by hand.
+
+Windows on Arm has no native headless shell, so the arm64 Windows build carries the x64 browser; Windows runs it through its x64 emulation layer, and the manifest marks it `emulated` so `surfmonkey browser info` can say so.
+
+## Build time
+
+```mermaid
+flowchart LR
+    L["browsers.lock.json<br/>version · URL · sha256"] --> F["tools/bundle fetch<br/>download, verify sha256"]
+    F --> R["repack<br/>zip → tar.zst (zstd best, 64 MiB window)"]
+    R --> A["internal/bundled/assets/&lt;os&gt;-&lt;arch&gt;/<br/>bundle.tar.zst + manifest.json"]
+    A --> G["go build -tags bundled<br/>//go:embed per platform"]
+    G --> B["surfmonkey binary<br/>≈ 20 MB Go + ≈ 100 MB browser"]
+```
+
+`tools/bundle fetch --os linux --arch amd64` downloads the pinned zip (cached under your user cache directory), checks it against the lock, strips the top-level directory, normalises permissions (the executable and `.exe` files keep their execute bit, everything else becomes read-only data) and writes a deterministic tar archive compressed with zstd. Next to it goes `manifest.json`:
+
+```json title="internal/bundled/assets/linux-amd64/manifest.json"
+{
+  "name": "chrome-headless-shell",
+  "version": "158.0.8127.36",
+  "platform": "linux64",
+  "os": "linux",
+  "arch": "amd64",
+  "executable": "chrome-headless-shell",
+  "source": "https://storage.googleapis.com/…/chrome-headless-shell-linux64.zip",
+  "sourceSha256": "2d3a2301…",
+  "archive": "bundle.tar.zst",
+  "archiveSha256": "7283404a…",
+  "archiveSize": 103475922,
+  "unpackedSize": 295584662,
+  "files": 287
+}
+```
+
+The package `internal/bundled` has one tiny file per platform (`embed_linux_amd64.go`, `embed_darwin_arm64.go`, …) guarded by the `bundled` build tag and Go's file name constraints, each holding a `//go:embed` directive for its own archive and manifest. Cross-compiling therefore picks the right browser automatically, and all six archives can sit in `assets/` at the same time — `scripts/build.sh` fetches each target's archive right before building it. Without the tag (`make build-slim`, `go install …@latest`) the variables are empty and the binary is *slim*: it looks for an installed browser instead.
+
+Archives are never committed; `assets/.gitignore` excludes them and the `.deb`, `.rpm`, `.msi`, `.pkg`, tarballs and the container image are all produced from the same lock file in CI, so every artifact of a release embeds the same Chromium.
+
+## Run time
+
+```mermaid
+sequenceDiagram
+    participant S as surfmonkey serve
+    participant B as internal/bundled
+    participant FS as bundleDir
+    participant C as chrome-headless-shell
+    S->>B: ResolveExecutable(browser.source, browser.path)
+    B->>FS: read <dir>/.surfmonkey-bundle.json
+    alt marker matches archive sha256 and executable exists
+        B-->>S: executable path (fast path, ~1 ms)
+    else first start, upgrade or damaged installation
+        B->>B: sha256(embedded archive) == manifest.archiveSha256
+        B->>FS: unpack into .tmp-<name>-<random>/ (zstd → tar, path checks)
+        B->>FS: write marker, rename .tmp-… → <name>-<version>-<os>-<arch>/
+        B-->>S: executable path
+    end
+    S->>C: launch with hardened flags (see Browser pool)
+    C-->>S: DevTools websocket
+```
+
+1. **Resolution.** `browser.source` decides between the embedded browser and a system installation (`auto` prefers the embedded one, `bundled` requires it, `system` ignores it; an explicit `browser.path` always wins). Resolution happens once in `Engine.Start`, before any process is launched.
+2. **Fast path.** The installation directory is `<bundleDir>/<name>-<version>-<os>-<arch>`, for example `/var/cache/surfmonkey/browser/chrome-headless-shell-158.0.8127.36-linux-amd64`. It contains a marker file, `.surfmonkey-bundle.json`, recording the manifest and when and by which Surfmonkey version it was unpacked. When the marker's `archiveSha256` matches the embedded archive and the executable exists, the browser is used as is.
+3. **Verified unpacking.** Otherwise the embedded bytes are hashed and compared with the manifest first — a mismatch means a corrupt or tampered executable and is a hard error (`embedded browser archive does not match its manifest`). The archive is then streamed through the zstd decoder and the tar reader into a temporary sibling directory. Entry names are cleaned and confined to that directory (absolute paths, `..` segments and symbolic links escaping the tree are rejected), device nodes and other exotic entry types are refused, and the total size is bounded by the manifest. Executable bits are restored; on macOS no quarantine attribute is involved because the files are written by Surfmonkey itself, not downloaded by a browser.
+4. **Atomic publication.** The marker is written last and the temporary directory is renamed into place. Concurrent starts (several instances sharing a cache, a package post-install racing a service start) each unpack into their own temporary directory; whoever renames first wins and the others discard their copy after checking the winner's marker. An interrupted unpack leaves only a `.tmp-…` directory that the next start replaces and `surfmonkey browser clean` removes.
+5. **Launch.** From here on the embedded browser is an ordinary executable for the [browser pool](/concepts/browser-pool/): the same flags, supervision, restarts and recycling apply.
+
+Unpacking the 280 MB tree takes well under a second on an SSD and less than 100 MB of memory for the decoder window and buffers; it happens once per version. Package post-install scripts (`.deb`, `.rpm`, `.pkg`) run `surfmonkey browser install` as the service user so even the first start is instant, and the container image ships the tree already unpacked so containers can run with a read-only root filesystem.
+
+### Where it is unpacked
+
+| Context | Directory | Set by |
+| --- | --- | --- |
+| Default (bare binary, Homebrew, developers) | `os.UserCacheDir()/surfmonkey/browser` — `~/.cache/surfmonkey/browser` on Linux, `~/Library/Caches/surfmonkey/browser` on macOS, `%LocalAppData%\surfmonkey\browser` on Windows; `$TMPDIR/surfmonkey-browser-<uid>` when no home directory exists | built in |
+| Debian / RPM packages | `/var/cache/surfmonkey/browser` (systemd `CacheDirectory=surfmonkey`) | packaged `config.yaml` |
+| Windows service | `C:\ProgramData\Surfmonkey\browser` | packaged `config.yaml` |
+| macOS daemon | `/usr/local/var/surfmonkey/browser` | packaged `config.yaml` |
+| Container image | `/opt/surfmonkey/browser` (read-only, unpacked at image build) | `packaging/docker/config.yaml` |
+
+`browser.bundleDir` (`SURFMONKEY_BROWSER_BUNDLE_DIR`, `--browser.bundle-dir`) changes it. The directory must be writable by the user that runs Surfmonkey unless the browser was unpacked there beforehand, and it must be on a filesystem that allows executables (`noexec` mounts such as some `/tmp` configurations do not work).
+
+## Upgrades and clean-up
+
+A new Surfmonkey release normally embeds a newer Chromium. Because installation directories are versioned, the new browser is unpacked next to the old one on first start and the old one stays until `surfmonkey browser clean` deletes it (the Debian and RPM packages remove `/var/cache/surfmonkey` entirely when the package is removed, the MSI removes `C:\ProgramData\Surfmonkey\browser` on uninstall). Downgrading works the same way in reverse. `surfmonkey browser info` lists other unpacked versions.
+
+## The sandbox
+
+Chromium's multi-process sandbox is kept on whenever possible. On Linux it relies on unprivileged user namespaces, and three situations prevent that:
+
+- **Running as root.** Chromium refuses to start its sandbox as root. Surfmonkey detects this up front, starts the browser with `--no-sandbox`, logs a warning and reports `sandbox: false`, `sandboxFallback: true` in `/api/v1/system/info`. Run the server as an unprivileged user (the packages and the container do) to keep the sandbox.
+- **User namespaces disabled** (`kernel.unprivileged_userns_clone=0`, `user.max_user_namespaces=0`, hardened container runtimes). The browser fails to start; with `browser.sandboxFallback: true` (the default) Surfmonkey retries once without the sandbox and logs why. Set `browser.sandboxFallback: false` to fail hard instead, or `browser.noSandbox: true` to opt out explicitly and silence the warning.
+- **AppArmor restrictions on Ubuntu 24.04 and later** (`kernel.apparmor_restrict_unprivileged_userns=1`), which only allow user namespaces for executables covered by a profile. The Debian package installs `/etc/apparmor.d/surfmonkey-browser`, an unconfined profile that grants `userns` to `/var/cache/surfmonkey/browser/*/chrome-headless-shell`, and reloads it on install — the same approach Ubuntu uses for browsers it ships. For a bare binary on such a system either add an equivalent profile for your `bundleDir` or rely on the fallback.
+
+macOS and Windows have no such requirement; the embedded browser is sandboxed there without configuration.
+
+## Supply chain
+
+- Downloads come only from `https://storage.googleapis.com/chrome-for-testing-public/`, Google's bucket for Chrome for Testing, and must match the SHA-256 in the lock file before they are repacked.
+- The repacked archive's SHA-256 is recorded in the manifest, checked by `go run ./tools/bundle verify` before a build and by the binary itself before every unpack.
+- The binary never downloads anything at run time; air-gapped deployments work out of the box.
+- `surfmonkey browser verify` re-checks the embedded archive and the unpacked installation on demand; `surfmonkey version` and `/api/v1/system/info` name the exact Chromium version so fleets can be audited.
+- Chrome for Testing builds are regular Chromium releases and carry its security fixes; the weekly update workflow keeps the pin close to the current stable channel.
+
+## Commands
+
+```sh
+surfmonkey browser info            # version, integrity, unpack directory, what serve would use
+surfmonkey browser install         # unpack now (--force to redo it)
+surfmonkey browser path            # print the executable serve would run
+surfmonkey browser verify          # check archive and installation
+surfmonkey browser clean           # remove other versions and leftovers
+surfmonkey browser lock            # the pinned versions for every platform
+```
+
+All of them honour `--config`, `--browser.bundle-dir` and `--json`. The [CLI reference](/reference/cli/) lists every flag.
+
+## Using a system browser anyway
+
+Set `browser.path` to an executable (or `browser.source: system` to use detection) when you need features the headless shell lacks — a visible window, a specific Chrome channel, Brave or Edge, an enterprise-patched build. [Installation](/getting-started/installation/#which-browser-runs) describes the detection order. The rest of Surfmonkey is unaffected: the embedded archive simply stays unused.

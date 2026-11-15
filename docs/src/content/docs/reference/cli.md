@@ -1,9 +1,9 @@
 ---
 title: CLI
-description: Every command and flag of the surfmonkey binary — serve, version, openapi, reference, config, devices, doctor, health, shot and pdf.
+description: Every command and flag of the surfmonkey binary — serve, version, openapi, reference, config, devices, doctor, browser, health, shot and pdf.
 sidebar:
   order: 2
-keywords: [cli, command line, serve, doctor, shot, pdf, config]
+keywords: [cli, command line, serve, doctor, browser, shot, pdf, config]
 ---
 
 ```text
@@ -17,6 +17,7 @@ surfmonkey config validate              Validate the configuration and exit
 surfmonkey config env                   List environment variables and flags
 surfmonkey devices [query]              List device presets
 surfmonkey doctor                       Check the environment (browser, configuration, test render)
+surfmonkey browser <subcommand>         Inspect or unpack the Chromium build embedded in the binary
 surfmonkey health [--url URL]           Probe a running server (exit code 0 when healthy)
 surfmonkey shot <url> [-o file]         Take a screenshot without starting the server
 surfmonkey pdf <url> [-o file]          Print a page to PDF without starting the server
@@ -38,8 +39,11 @@ Starts the browser pool and the HTTP server, logs `surfmonkey listening url=… 
 ## version
 
 ```text
-surfmonkey 1.0.0 (abc1234, 2026-11-18T10:00:00Z, go1.26.0)
+surfmonkey 1.0.0 (abc1234) built 2026-11-18T10:00:00Z with go1.26.0 for linux/amd64
+embedded browser: chrome-headless-shell 158.0.8127.36 (linux64)
 ```
+
+The second line reads `embedded browser: none (uses a system installation)` for slim builds.
 
 ## openapi
 
@@ -89,7 +93,34 @@ surfmonkey doctor
 surfmonkey doctor --config /etc/surfmonkey/config.yaml --browser.no-sandbox=true
 ```
 
-Prints the version, the configuration source, validation result, the browser executable found, the launched browser version, a test render and a test screenshot. Exit code 1 when any check fails. Run it as the service user to reproduce the service's environment.
+Prints the version, the configuration source, validation result, the embedded browser (version and unpack directory) or a warning for slim builds, the browser executable that will run and whether it is `bundled` or `system`, the launched browser version, a sandbox warning when the browser runs without it, a test render and a test screenshot. When the launch fails it adds a hint for the common causes (missing shared libraries with the packages to install, sandbox restrictions, permissions). Exit code 1 when any check fails. Run it as the service user to reproduce the service's environment.
+
+## browser
+
+```sh
+surfmonkey browser info                 # embedded version, integrity, unpack directory, what serve would use
+surfmonkey browser install [--force]    # unpack now (--force re-unpacks over a valid installation)
+surfmonkey browser path                 # print the executable serve would run, unpacking if necessary
+surfmonkey browser verify               # check the embedded archive and the unpacked installation
+surfmonkey browser clean                # remove other unpacked versions and leftover temporary directories
+surfmonkey browser lock                 # the pinned version, URL, size and checksum per platform
+```
+
+All subcommands accept `--config`, `--browser.bundle-dir <dir>` (the unpack directory; defaults to the user cache directory or the value in the configuration) and `--json` for machine readable output. `install` and `path` honour `browser.source`/`browser.path` the same way `serve` does. Exit codes: `0` success, `1` the binary embeds no browser (`install`) or verification failed (`verify`), `2` usage error. Aliases: `chromium`, `chrome`; `status` for `info`, `unpack` for `install`, `which` for `path`, `prune` for `clean`, `versions` for `lock`.
+
+```text title="surfmonkey browser info"
+surfmonkey 1.0.0 (linux/amd64)
+embedded browser  chrome-headless-shell 158.0.8127.36 (linux64, stable channel)
+archive           98 MB compressed, 281 MB unpacked, 287 files
+source            https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.36/linux64/chrome-headless-shell-linux64.zip
+integrity         ok
+install dir       /var/cache/surfmonkey/browser
+installation      unpacked at /var/cache/surfmonkey/browser/chrome-headless-shell-158.0.8127.36-linux-amd64/chrome-headless-shell
+system browser    /usr/bin/google-chrome
+serve would use   bundled
+```
+
+See [Embedded browser](/concepts/embedded-browser/) for what happens behind these commands.
 
 ## health
 
