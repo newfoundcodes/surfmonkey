@@ -106,6 +106,8 @@ type Page struct {
 	openerID      string
 	popups        []*Page
 	popupSeq      int
+	// temporary marks helper pages opened for internal work.
+	temporary bool
 
 	dialogPolicy DialogPolicy
 

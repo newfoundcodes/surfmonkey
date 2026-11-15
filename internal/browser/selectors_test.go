@@ -350,3 +350,104 @@ func TestIntegrationPopups(t *testing.T) {
 		t.Fatalf("expected timeout, got %v", err)
 	}
 }
+
+func TestIntegrationStorageState(t *testing.T) {
+	eng := testEngine(t)
+	srv := testServer(t)
+	sess, pg := newTestPage(t, eng)
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	if _, err := pg.Navigate(ctx, NavigateOptions{URL: srv.URL + "/"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pg.StorageSet(ctx, "local", map[string]string{"token": "abc", "theme": "dark"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pg.StorageSet(ctx, "session", map[string]string{"tab": "1"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := pg.SetCookies(ctx, []Cookie{{Name: "sid", Value: "42", URL: srv.URL, HTTPOnly: true}}); err != nil {
+		t.Fatal(err)
+	}
+	state, err := sess.StorageState(ctx, StorageStateOptions{IncludeSessionStorage: true})
+	if err != nil {
+		t.Fatalf("export: %v", err)
+	}
+	origin := webOriginOf(srv.URL)
+	var found *StorageStateOrigin
+	for i := range state.Origins {
+		if state.Origins[i].Origin == origin {
+			found = &state.Origins[i]
+		}
+	}
+	if found == nil || len(found.LocalStorage) != 2 || found.LocalStorage[0].Name != "theme" || found.LocalStorage[1].Value != "abc" {
+		t.Fatalf("origins: %+v", state.Origins)
+	}
+	if len(found.SessionStorage) != 1 || found.SessionStorage[0].Name != "tab" {
+		t.Fatalf("session storage: %+v", found.SessionStorage)
+	}
+	var sid *StorageStateCookie
+	for i := range state.Cookies {
+		if state.Cookies[i].Name == "sid" {
+			sid = &state.Cookies[i]
+		}
+	}
+	if sid == nil || sid.Value != "42" || !sid.HTTPOnly || sid.Expires != -1 || sid.Domain == "" {
+		t.Fatalf("cookies: %+v", state.Cookies)
+	}
+
+	// Import into a fresh session: storage is present before any navigation.
+	sess2, err := eng.Sessions.Create(ctx, SessionOptions{Name: "import"}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = eng.Sessions.Close(sess2.ID, "done") }()
+	state.Origins[0].LocalStorage = append(state.Origins[0].LocalStorage, StorageItem{Name: "imported", Value: "yes"})
+	nCookies, nItems, err := sess2.SetStorageState(ctx, *state, false)
+	if err != nil {
+		t.Fatalf("import: %v", err)
+	}
+	if nCookies < 1 || nItems < 3 {
+		t.Fatalf("import counts: %d %d", nCookies, nItems)
+	}
+	pg2, err := sess2.NewPage(ctx, PageOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pg2.Navigate(ctx, NavigateOptions{URL: srv.URL + "/"}); err != nil {
+		t.Fatal(err)
+	}
+	items, err := pg2.StorageList(ctx, "local")
+	if err != nil || items["token"] != "abc" || items["imported"] != "yes" {
+		t.Fatalf("imported localStorage: %v %v", items, err)
+	}
+	cookies, err := pg2.Cookies(ctx, []string{srv.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sawSid bool
+	for _, c := range cookies {
+		if c.Name == "sid" && c.Value == "42" && c.HTTPOnly {
+			sawSid = true
+		}
+	}
+	if !sawSid {
+		t.Fatalf("imported cookies: %+v", cookies)
+	}
+	// Replace mode drops items that are not in the import.
+	_, _, err = sess2.SetStorageState(ctx, StorageState{Origins: []StorageStateOrigin{{Origin: origin, LocalStorage: []StorageItem{{Name: "only", Value: "1"}}}}}, true)
+	if err != nil {
+		t.Fatalf("replace: %v", err)
+	}
+	items, _ = pg2.StorageList(ctx, "local")
+	if len(items) != 1 || items["only"] != "1" {
+		t.Fatalf("after replace: %v", items)
+	}
+	if cookies, _ := pg2.Cookies(ctx, nil); len(cookies) != 0 {
+		t.Fatalf("cookies should be cleared by replace: %+v", cookies)
+	}
+	// Bad input.
+	if _, _, err := sess2.SetStorageState(ctx, StorageState{Origins: []StorageStateOrigin{{Origin: "file:///tmp"}}}, false); err == nil || AsError(err).Code != CodeInvalidArgument {
+		t.Fatalf("expected invalid origin, got %v", err)
+	}
+}

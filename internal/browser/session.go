@@ -28,6 +28,7 @@ type SessionOptions struct {
 	RecordNetwork   *bool             `json:"recordNetwork,omitempty" doc:"Buffer network activity per page (default true)."`
 	RecordConsole   *bool             `json:"recordConsole,omitempty" doc:"Buffer console messages per page (default true)."`
 	Metadata        map[string]string `json:"metadata,omitempty" doc:"Arbitrary client supplied key/value pairs returned with the session."`
+	StorageState    *StorageState     `json:"storageState,omitempty" doc:"Cookies and localStorage to seed the session with (the format GET …/storage-state and Playwright's storageState files use)."`
 	OpenPage        bool              `json:"openPage,omitempty" doc:"Create a first page immediately and return it."`
 	URL             string            `json:"url,omitempty" doc:"Navigate the first page to this URL (implies openPage)."`
 }

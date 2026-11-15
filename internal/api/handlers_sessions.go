@@ -66,6 +66,8 @@ func (s *Server) registerSessionRoutes(r *Router) {
 	r.Handle("POST", sessPath+"/touch", s.handleTouchSession, openapi.Op{ID: "touchSession", Summary: "Keep a session alive", Description: "Resets the idle timer without doing anything else.", Tags: []string{"Sessions"}, Responses: []openapi.Resp{{Status: 200, Description: "Session.", Body: browser.SessionInfo{}}}})
 	r.Handle("GET", sessPath+"/cookies", s.handleSessionCookies, openapi.Op{ID: "getSessionCookies", Summary: "Get session cookies", Description: "Every cookie stored in the session's browser context.", Tags: []string{"Sessions"}, Responses: []openapi.Resp{{Status: 200, Description: "Cookies.", Body: CookieList{}}}})
 	r.Handle("PUT", sessPath+"/cookies", s.handleSetSessionCookies, openapi.Op{ID: "setSessionCookies", Summary: "Set session cookies", Tags: []string{"Sessions"}, Request: SessionCookiesRequest{}, Responses: []openapi.Resp{{Status: 200, Description: "Cookies after the update.", Body: CookieList{}}}})
+	r.Handle("GET", sessPath+"/storage-state", s.handleGetStorageState, openapi.Op{ID: "getStorageState", Summary: "Export cookies and web storage", Description: "Returns the session's cookies and the localStorage of every origin its pages visited (plus any listed in `origins`) in the format Playwright uses for storageState files, so a logged-in state can be saved and restored with PUT or at session creation.", Tags: []string{"Sessions"}, Params: []openapi.Param{{Name: "origins", Description: "Additional origin to export (repeatable)."}, {Name: "includeSessionStorage", Type: "boolean", Description: "Also export sessionStorage of the open pages."}}, Responses: []openapi.Resp{{Status: 200, Description: "Storage state.", Body: browser.StorageState{}}}})
+	r.Handle("PUT", sessPath+"/storage-state", s.handleSetStorageState, openapi.Op{ID: "setStorageState", Summary: "Import cookies and web storage", Description: "Writes cookies and per-origin localStorage into the session. Items are merged unless `replace=true`, which clears the cookies and each listed origin's localStorage first.", Tags: []string{"Sessions"}, Request: browser.StorageState{}, Heavy: true, Params: []openapi.Param{{Name: "replace", Type: "boolean", Description: "Clear existing cookies and the listed origins' localStorage first."}}, Responses: []openapi.Resp{{Status: 200, Description: "Import summary.", Body: StorageStateImportResult{}}}})
 	r.Handle("DELETE", sessPath+"/cookies", s.handleClearSessionCookies, openapi.Op{ID: "clearSessionCookies", Summary: "Clear session cookies", Tags: []string{"Sessions"}, Responses: []openapi.Resp{{Status: 200, Description: "Cleared.", Body: OKResult{}}}})
 	if !s.cfg.Security.DisableRawCDP {
 		r.Handle("POST", sessPath+"/cdp", s.handleSessionCDP, openapi.Op{ID: "sessionCdp", Summary: "Send a browser-level DevTools command", Description: "Executes a Chrome DevTools Protocol command on the browser target hosting the session (Browser.*, Target.*, Storage.* domains). Destructive methods are refused.", Tags: []string{"Scripting"}, Request: browser.RawCommand{}, Responses: []openapi.Resp{{Status: 200, Description: "Protocol result.", Body: browser.RawResult{}}}})
@@ -117,6 +119,12 @@ func (s *Server) handleCreateSession(c *Ctx) error {
 	sess, err := s.engine.Sessions.Create(ctx, opts, false)
 	if err != nil {
 		return err
+	}
+	if opts.StorageState != nil {
+		if _, _, err := sess.SetStorageState(ctx, *opts.StorageState, false); err != nil {
+			_ = s.engine.Sessions.Close(sess.ID, "storage state import failed")
+			return err
+		}
 	}
 	resp := SessionCreatedResponse{Session: sess.Info()}
 	if opts.OpenPage || opts.URL != "" {
@@ -234,6 +242,49 @@ func (s *Server) handleSessionCookies(c *Ctx) error {
 		return err
 	}
 	return c.OK(CookieList{Cookies: cookies, Count: len(cookies)})
+}
+
+// StorageStateImportResult summarises an import.
+type StorageStateImportResult struct {
+	OK      bool `json:"ok" doc:"Import completed."`
+	Cookies int  `json:"cookies" doc:"Cookies written."`
+	Items   int  `json:"items" doc:"Storage items written."`
+}
+
+func (s *Server) handleGetStorageState(c *Ctx) error {
+	sess, err := c.session()
+	if err != nil {
+		return err
+	}
+	includeSession, err := c.QueryBool("includeSessionStorage", false)
+	if err != nil {
+		return err
+	}
+	state, err := sess.StorageState(c.R.Context(), browser.StorageStateOptions{Origins: c.R.URL.Query()["origins"], IncludeSessionStorage: includeSession})
+	if err != nil {
+		return err
+	}
+	return c.OK(state)
+}
+
+func (s *Server) handleSetStorageState(c *Ctx) error {
+	sess, err := c.session()
+	if err != nil {
+		return err
+	}
+	var state browser.StorageState
+	if err := c.Bind(&state, false); err != nil {
+		return err
+	}
+	replace, err := c.QueryBool("replace", false)
+	if err != nil {
+		return err
+	}
+	cookies, items, err := sess.SetStorageState(c.R.Context(), state, replace)
+	if err != nil {
+		return err
+	}
+	return c.OK(StorageStateImportResult{OK: true, Cookies: cookies, Items: items})
 }
 
 func (s *Server) handleSetSessionCookies(c *Ctx) error {
