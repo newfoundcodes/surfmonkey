@@ -38,8 +38,9 @@ type RecordRequest struct {
 // ContentRequest fetches rendered HTML or text.
 type ContentRequest struct {
 	RenderRequest
-	Selector    string `json:"selector,omitempty" doc:"Return only this element."`
+	Selector    string `json:"selector,omitempty" doc:"Return only this element (CSS, text=, role=, … chained with >>)."`
 	TextContent bool   `json:"textContent,omitempty" doc:"For text: use textContent instead of innerText."`
+	browser.FrameRef
 }
 
 // ContentResponse carries HTML or text.
@@ -98,6 +99,7 @@ type TablesRequest struct {
 	Selector string `json:"selector,omitempty" doc:"Table selector (default table)."`
 	Limit    int    `json:"limit,omitempty" doc:"Maximum tables."`
 	MaxRows  int    `json:"maxRows,omitempty" doc:"Maximum rows per table."`
+	browser.FrameRef
 }
 
 // FindRequest searches text.
@@ -107,6 +109,7 @@ type FindRequest struct {
 	Selector      string `json:"selector,omitempty" doc:"Search inside this element."`
 	CaseSensitive bool   `json:"caseSensitive,omitempty" doc:"Case sensitive search."`
 	Limit         int    `json:"limit,omitempty" doc:"Maximum matches."`
+	browser.FrameRef
 }
 
 // AccessibilityRequest fetches the accessibility tree.
@@ -444,7 +447,7 @@ func (s *Server) handleContent(c *Ctx) error {
 	}
 	start := time.Now()
 	return s.withPage(c, &req.RenderRequest, func(rc *renderContext) error {
-		html, err := rc.page.Content(rc.ctx, req.Selector)
+		html, err := rc.page.Content(rc.ctx, browser.ElementRef{Selector: req.Selector, FrameRef: req.FrameRef})
 		if err != nil {
 			return err
 		}
@@ -460,7 +463,7 @@ func (s *Server) handleText(c *Ctx) error {
 	}
 	start := time.Now()
 	return s.withPage(c, &req.RenderRequest, func(rc *renderContext) error {
-		text, err := rc.page.Text(rc.ctx, req.Selector, req.TextContent)
+		text, err := rc.page.Text(rc.ctx, browser.ElementRef{Selector: req.Selector, FrameRef: req.FrameRef}, req.TextContent)
 		if err != nil {
 			return err
 		}
@@ -563,7 +566,7 @@ func (s *Server) handleTables(c *Ctx) error {
 		return err
 	}
 	return s.jsonOneShot(c, &req.RenderRequest, "tables", func(rc *renderContext) (json.RawMessage, error) {
-		return rc.page.Tables(rc.ctx, req.Selector, req.Limit, req.MaxRows)
+		return rc.page.Tables(rc.ctx, browser.ElementRef{Selector: req.Selector, FrameRef: req.FrameRef}, req.Limit, req.MaxRows)
 	})
 }
 
@@ -605,7 +608,7 @@ func (s *Server) handleFind(c *Ctx) error {
 		return err
 	}
 	return s.jsonOneShot(c, &req.RenderRequest, "find", func(rc *renderContext) (json.RawMessage, error) {
-		return rc.page.FindText(rc.ctx, req.Text, req.Selector, req.CaseSensitive, req.Limit)
+		return rc.page.FindText(rc.ctx, req.Text, browser.ElementRef{Selector: req.Selector, FrameRef: req.FrameRef}, req.CaseSensitive, req.Limit)
 	})
 }
 
@@ -636,14 +639,14 @@ func (s *Server) handleFetch(c *Ctx) error {
 			resp.Info = info
 		}
 		if req.IncludeBody {
-			body, err := rc.page.Content(rc.ctx, "")
+			body, err := rc.page.Content(rc.ctx, browser.ElementRef{})
 			if err != nil {
 				return err
 			}
 			resp.Body = body
 		}
 		if req.IncludeText {
-			text, err := rc.page.Text(rc.ctx, "", false)
+			text, err := rc.page.Text(rc.ctx, browser.ElementRef{}, false)
 			if err != nil {
 				return err
 			}
@@ -779,12 +782,12 @@ func (s *Server) handleRenderAll(c *Ctx) error {
 			resp.PDF = envelope(cap, nil)
 		}
 		if include["html"] || include["content"] {
-			if resp.HTML, err = p.Content(ctx, ""); err != nil {
+			if resp.HTML, err = p.Content(ctx, browser.ElementRef{}); err != nil {
 				return err
 			}
 		}
 		if include["text"] {
-			if resp.Text, err = p.Text(ctx, "", false); err != nil {
+			if resp.Text, err = p.Text(ctx, browser.ElementRef{}, false); err != nil {
 				return err
 			}
 		}
@@ -824,7 +827,7 @@ func (s *Server) handleRenderAll(c *Ctx) error {
 			}
 		}
 		if include["tables"] {
-			if resp.Tables, err = p.Tables(ctx, "", 0, 0); err != nil {
+			if resp.Tables, err = p.Tables(ctx, browser.ElementRef{}, 0, 0); err != nil {
 				return err
 			}
 		}

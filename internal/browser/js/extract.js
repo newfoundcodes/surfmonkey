@@ -26,9 +26,10 @@
       return all ? nodes : nodes[0] || null;
     }
     if (!f.selector) return all ? [root] : root;
-    return all ? Array.from(root.querySelectorAll(f.selector)) : root.querySelector(f.selector);
+    const found = __sm.find(f.selector, root === document ? document : root);
+    return all ? found : found[0] || null;
   };
-  const roots = spec.root ? Array.from(document.querySelectorAll(spec.root)) : [document];
+  const roots = spec.root ? __sm.find(spec.root) : [document];
   const limit = spec.limit > 0 ? spec.limit : 1000;
   const items = roots.slice(0, limit).map((root) => {
     const item = {};

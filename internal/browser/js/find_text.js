@@ -1,6 +1,6 @@
 (function (args) {
   const needle = args.caseSensitive ? args.text : String(args.text).toLowerCase();
-  const root = args.selector ? document.querySelector(args.selector) : document.body;
+  const root = args.selector ? __sm.one(args.selector) : document.body;
   if (!root) return { count: 0, matches: [] };
   const matches = [];
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.parentElement && !["SCRIPT", "STYLE", "NOSCRIPT"].includes(n.parentElement.tagName) && n.nodeValue.trim()) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT });

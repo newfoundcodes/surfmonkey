@@ -1,7 +1,6 @@
 (function (args) {
   if (args.selector) {
-    const el = document.querySelector(args.selector);
-    if (!el) throw new Error("no element matches " + args.selector);
+    const el = __sm.need(args.selector);
     el.scrollIntoView({ block: args.block || "center", inline: args.inline || "nearest", behavior: "instant" });
   } else if (args.to === "bottom") {
     window.scrollTo(0, document.documentElement.scrollHeight);

@@ -152,7 +152,7 @@ func TestIntegrationNavigateAndCapture(t *testing.T) {
 		t.Fatal("timing missing")
 	}
 
-	text, err := pg.Text(ctx, "#title", false)
+	text, err := pg.Text(ctx, ElementRef{Selector: "#title"}, false)
 	if err != nil || text != "Hello world" {
 		t.Fatalf("header override not applied: %q %v", text, err)
 	}
@@ -187,7 +187,7 @@ func TestIntegrationNavigateAndCapture(t *testing.T) {
 		t.Fatal("pdf data is not a pdf")
 	}
 
-	html, err := pg.Content(ctx, "")
+	html, err := pg.Content(ctx, ElementRef{})
 	if err != nil || !strings.Contains(html, "<title>Surfmonkey Test</title>") {
 		t.Fatalf("content: %v", err)
 	}
@@ -330,7 +330,7 @@ func TestIntegrationInputAndWaits(t *testing.T) {
 	if err != nil || fmt.Sprint(sel.Value) != "[b]" {
 		t.Fatalf("select: %+v %v", sel, err)
 	}
-	if _, err := pg.SetChecked(ctx, "#cb", true); err != nil {
+	if _, err := pg.SetChecked(ctx, ElementRef{Selector: "#cb"}, true); err != nil {
 		t.Fatalf("check: %v", err)
 	}
 	ev, _ = pg.Evaluate(ctx, EvaluateOptions{Expression: "document.getElementById('cb').checked"})
@@ -340,7 +340,7 @@ func TestIntegrationInputAndWaits(t *testing.T) {
 	if _, err := pg.Press(ctx, PressOptions{Key: "Control+a", Selector: "#q"}); err != nil {
 		t.Fatalf("press: %v", err)
 	}
-	if _, err := pg.Hover(ctx, "#link", 0, 0); err != nil {
+	if _, err := pg.Hover(ctx, ElementRef{Selector: "#link"}, 0, 0); err != nil {
 		t.Fatalf("hover: %v", err)
 	}
 	sc, err := pg.Scroll(ctx, ScrollOptions{Selector: "#bottom"})
@@ -403,9 +403,9 @@ func TestIntegrationNavigationFeatures(t *testing.T) {
 	if res.Status != 200 {
 		t.Fatalf("status %d", res.Status)
 	}
-	m, _ := pg.Text(ctx, "#m", false)
-	b, _ := pg.Text(ctx, "#b", false)
-	h, _ := pg.Text(ctx, "#h", false)
+	m, _ := pg.Text(ctx, ElementRef{Selector: "#m"}, false)
+	b, _ := pg.Text(ctx, ElementRef{Selector: "#b"}, false)
+	h, _ := pg.Text(ctx, ElementRef{Selector: "#h"}, false)
 	if m != "POST" || b != "payload=1" || h != "hdr" {
 		t.Fatalf("override not applied: method=%q body=%q header=%q", m, b, h)
 	}

@@ -10,14 +10,17 @@ import (
 	"time"
 
 	"github.com/chromedp/cdproto/cdp"
+	"github.com/chromedp/cdproto/dom"
 	"github.com/chromedp/cdproto/input"
+	"github.com/chromedp/cdproto/runtime"
 	"github.com/chromedp/chromedp"
 	"github.com/chromedp/chromedp/kb"
 )
 
 // ClickOptions configure a click.
 type ClickOptions struct {
-	Selector          string   `json:"selector,omitempty" doc:"CSS selector of the element to click." example:"button[type=submit]"`
+	Selector string `json:"selector,omitempty" doc:"Selector of the element to click (CSS, text=, role=, … chained with >>)." example:"button[type=submit]"`
+	FrameRef
 	X                 float64  `json:"x,omitempty" doc:"Viewport X coordinate when no selector is given."`
 	Y                 float64  `json:"y,omitempty" doc:"Viewport Y coordinate when no selector is given."`
 	Button            string   `json:"button,omitempty" doc:"Mouse button." enum:"left,right,middle,back,forward"`
@@ -31,40 +34,45 @@ type ClickOptions struct {
 
 // TypeOptions configure typing.
 type TypeOptions struct {
-	Selector string `json:"selector,omitempty" doc:"CSS selector of the element that receives the keys. The focused element when empty."`
-	Text     string `json:"text" doc:"Text to type. Use \\n for Enter." example:"hello world"`
-	DelayMs  int    `json:"delayMs,omitempty" doc:"Delay between key presses in milliseconds."`
-	Clear    bool   `json:"clear,omitempty" doc:"Clear the field before typing."`
-	Timeout  Millis `json:"timeout,omitempty" doc:"Timeout in milliseconds."`
+	Selector string `json:"selector,omitempty" doc:"Selector of the element that receives the keys. The focused element when empty."`
+	FrameRef
+	Text    string `json:"text" doc:"Text to type. Use \\n for Enter." example:"hello world"`
+	DelayMs int    `json:"delayMs,omitempty" doc:"Delay between key presses in milliseconds."`
+	Clear   bool   `json:"clear,omitempty" doc:"Clear the field before typing."`
+	Timeout Millis `json:"timeout,omitempty" doc:"Timeout in milliseconds."`
 }
 
 // FillOptions set a value directly.
 type FillOptions struct {
-	Selector string `json:"selector" doc:"CSS selector of the input, textarea, select or contenteditable element."`
-	Value    string `json:"value" doc:"Value to set. For checkboxes use true/false."`
-	Timeout  Millis `json:"timeout,omitempty" doc:"Timeout in milliseconds."`
+	Selector string `json:"selector" doc:"Selector of the input, textarea, select or contenteditable element."`
+	FrameRef
+	Value   string `json:"value" doc:"Value to set. For checkboxes use true/false."`
+	Timeout Millis `json:"timeout,omitempty" doc:"Timeout in milliseconds."`
 }
 
 // PressOptions press a key or shortcut.
 type PressOptions struct {
 	Key      string `json:"key" doc:"Key name or shortcut such as Enter, Escape, ArrowDown, Control+a, Shift+Tab." example:"Enter"`
 	Selector string `json:"selector,omitempty" doc:"Focus this element first."`
-	Count    int    `json:"count,omitempty" doc:"Repeat the key press."`
-	DelayMs  int    `json:"delayMs,omitempty" doc:"Delay between presses."`
-	Timeout  Millis `json:"timeout,omitempty" doc:"Timeout in milliseconds."`
+	FrameRef
+	Count   int    `json:"count,omitempty" doc:"Repeat the key press."`
+	DelayMs int    `json:"delayMs,omitempty" doc:"Delay between presses."`
+	Timeout Millis `json:"timeout,omitempty" doc:"Timeout in milliseconds."`
 }
 
 // SelectOptions choose options of a select element.
 type SelectOptions struct {
-	Selector string   `json:"selector" doc:"CSS selector of the select element."`
-	Values   []string `json:"values,omitempty" doc:"Option values to select."`
-	Labels   []string `json:"labels,omitempty" doc:"Option labels to select."`
-	Indexes  []int    `json:"indexes,omitempty" doc:"Option indexes to select."`
+	Selector string `json:"selector" doc:"Selector of the select element."`
+	FrameRef
+	Values  []string `json:"values,omitempty" doc:"Option values to select."`
+	Labels  []string `json:"labels,omitempty" doc:"Option labels to select."`
+	Indexes []int    `json:"indexes,omitempty" doc:"Option indexes to select."`
 }
 
 // ScrollOptions scroll the page or an element into view.
 type ScrollOptions struct {
-	Selector       string  `json:"selector,omitempty" doc:"Scroll this element into view."`
+	Selector string `json:"selector,omitempty" doc:"Scroll this element into view."`
+	FrameRef
 	Block          string  `json:"block,omitempty" doc:"Vertical alignment for selector scrolls." enum:"start,center,end,nearest"`
 	To             string  `json:"to,omitempty" doc:"Scroll to the top or bottom of the document." enum:"top,bottom"`
 	X              float64 `json:"x,omitempty" doc:"Absolute horizontal scroll position."`
@@ -91,8 +99,9 @@ type UploadFile struct {
 
 // UploadOptions set files on a file input.
 type UploadOptions struct {
-	Selector string       `json:"selector" doc:"CSS selector of the input[type=file] element."`
-	Files    []UploadFile `json:"files" doc:"Files to upload."`
+	Selector string `json:"selector" doc:"Selector of the input[type=file] element."`
+	FrameRef
+	Files []UploadFile `json:"files" doc:"Files to upload."`
 }
 
 // MouseOptions dispatch a raw mouse event.
@@ -118,20 +127,22 @@ type KeyboardOptions struct {
 
 // DragOptions drag an element or point onto another.
 type DragOptions struct {
-	FromSelector string  `json:"fromSelector,omitempty" doc:"Element to drag."`
-	ToSelector   string  `json:"toSelector,omitempty" doc:"Drop target element."`
-	FromX        float64 `json:"fromX,omitempty" doc:"Start X when no selector."`
-	FromY        float64 `json:"fromY,omitempty" doc:"Start Y when no selector."`
-	ToX          float64 `json:"toX,omitempty" doc:"End X when no selector."`
-	ToY          float64 `json:"toY,omitempty" doc:"End Y when no selector."`
-	Steps        int     `json:"steps,omitempty" doc:"Intermediate mouse moves (default 10)."`
+	FromSelector string `json:"fromSelector,omitempty" doc:"Element to drag."`
+	FrameRef
+	ToSelector string  `json:"toSelector,omitempty" doc:"Drop target element."`
+	FromX      float64 `json:"fromX,omitempty" doc:"Start X when no selector."`
+	FromY      float64 `json:"fromY,omitempty" doc:"Start Y when no selector."`
+	ToX        float64 `json:"toX,omitempty" doc:"End X when no selector."`
+	ToY        float64 `json:"toY,omitempty" doc:"End Y when no selector."`
+	Steps      int     `json:"steps,omitempty" doc:"Intermediate mouse moves (default 10)."`
 }
 
 // TapOptions tap with touch emulation.
 type TapOptions struct {
-	Selector string  `json:"selector,omitempty" doc:"Element to tap."`
-	X        float64 `json:"x,omitempty" doc:"Viewport X when no selector."`
-	Y        float64 `json:"y,omitempty" doc:"Viewport Y when no selector."`
+	Selector string `json:"selector,omitempty" doc:"Element to tap."`
+	FrameRef
+	X float64 `json:"x,omitempty" doc:"Viewport X when no selector."`
+	Y float64 `json:"y,omitempty" doc:"Viewport Y when no selector."`
 }
 
 // ActionResult reports an input action outcome.
@@ -273,7 +284,21 @@ func mouseButton(name string) (input.MouseButton, error) {
 	return "", NewError(CodeInvalidArgument, "unknown mouse button %q", name)
 }
 
-// Click clicks an element or a point.
+// clickWaitState maps the click waitFor option to an element state.
+func clickWaitState(waitFor string) (string, error) {
+	switch waitFor {
+	case "", "visible":
+		return "visible", nil
+	case "enabled":
+		return "enabled", nil
+	case "attached":
+		return "attached", nil
+	default:
+		return "", NewError(CodeInvalidArgument, "unknown waitFor %q", waitFor)
+	}
+}
+
+// Click clicks an element or a viewport point.
 func (p *Page) Click(ctx context.Context, o ClickOptions) (*ActionResult, error) {
 	if o.Selector == "" && o.X == 0 && o.Y == 0 {
 		return nil, NewError(CodeInvalidArgument, "selector or coordinates are required")
@@ -286,6 +311,10 @@ func (p *Page) Click(ctx context.Context, o ClickOptions) (*ActionResult, error)
 	if err != nil {
 		return nil, err
 	}
+	state, err := clickWaitState(o.WaitFor)
+	if err != nil {
+		return nil, err
+	}
 	count := o.ClickCount
 	if count <= 0 {
 		count = 1
@@ -295,35 +324,25 @@ func (p *Page) Click(ctx context.Context, o ClickOptions) (*ActionResult, error)
 		start := time.Now()
 		before := p.currentLoaderID()
 		opts := []chromedp.MouseOption{chromedp.ButtonType(btn), chromedp.ClickCount(count), chromedp.ButtonModifiers(mods...)}
+		x, y := o.X, o.Y
 		if o.Selector != "" {
-			qopts := []chromedp.QueryOption{}
-			switch o.WaitFor {
-			case "visible", "":
-				qopts = append(qopts, chromedp.NodeVisible)
-			case "enabled":
-				qopts = append(qopts, chromedp.NodeEnabled)
-			case "attached":
-				qopts = append(qopts, chromedp.NodeReady)
-			default:
-				return NewError(CodeInvalidArgument, "unknown waitFor %q", o.WaitFor)
+			ref := ElementRef{Selector: o.Selector, FrameRef: o.FrameRef}
+			if err := p.waitElementState(ctx, ref, state); err != nil {
+				return err
 			}
-			rect, err := p.elementRect(ctx, o.Selector, true)
+			rect, err := p.elementRectIn(ctx, ref, true)
 			if err != nil {
 				return err
 			}
-			if count == 1 && btn == input.MouseButtonLeft && len(mods) == 0 {
-				if err := chromedp.Do(ctx, chromedp.Click(chromedp.CSS(o.Selector), qopts...)); err != nil {
-					return AsError(err)
-				}
-			} else {
-				if err := chromedp.Do(ctx, chromedp.MouseClickXY(rect.ViewportX+rect.Width/2, rect.ViewportY+rect.Height/2, opts...)); err != nil {
-					return AsError(err)
-				}
+			if rect.Width == 0 && rect.Height == 0 {
+				return NewError(CodeElementNotFound, "element %q has no box to click", o.Selector)
 			}
-		} else if err := chromedp.Do(ctx, chromedp.MouseClickXY(o.X, o.Y, opts...)); err != nil {
+			x, y = rect.ViewportX+rect.Width/2, rect.ViewportY+rect.Height/2
+		}
+		if err := chromedp.Do(ctx, chromedp.MouseClickXY(x, y, opts...)); err != nil {
 			return AsError(err)
 		}
-		res = p.actionResult(start, nil)
+		res = p.actionResult(start, map[string]float64{"x": x, "y": y})
 		if o.WaitForNavigation {
 			nav, err := p.waitNavigationAfter(ctx, before, o.WaitUntil)
 			if err != nil {
@@ -360,7 +379,7 @@ func (p *Page) waitNavigationAfter(ctx context.Context, before cdp.LoaderID, wai
 	return res, nil
 }
 
-// Type sends key strokes.
+// Type sends key events character by character, optionally into an element.
 func (p *Page) Type(ctx context.Context, o TypeOptions) (*ActionResult, error) {
 	if o.Text == "" {
 		return nil, NewError(CodeInvalidArgument, "text is required")
@@ -372,30 +391,29 @@ func (p *Page) Type(ctx context.Context, o TypeOptions) (*ActionResult, error) {
 	err := p.Do(ctx, o.Timeout.Duration(), func(ctx context.Context) error {
 		start := time.Now()
 		if o.Selector != "" {
+			ref := ElementRef{Selector: o.Selector, FrameRef: o.FrameRef}
+			if err := p.elementAction(ctx, ref, "focus", "visible"); err != nil {
+				return err
+			}
 			if o.Clear {
-				if err := chromedp.Do(ctx, chromedp.Clear(chromedp.CSS(o.Selector), chromedp.NodeVisible)); err != nil {
-					return AsError(err)
+				if err := p.elementAction(ctx, ref, "clear", "attached"); err != nil {
+					return err
 				}
 			}
-			if o.DelayMs <= 0 {
-				if err := chromedp.Do(ctx, chromedp.SendKeys(chromedp.CSS(o.Selector), o.Text, chromedp.NodeVisible)); err != nil {
-					return AsError(err)
-				}
-				res = p.actionResult(start, nil)
-				return nil
-			}
-			if err := chromedp.Do(ctx, chromedp.Focus(chromedp.CSS(o.Selector), chromedp.NodeVisible)); err != nil {
+		}
+		if o.DelayMs <= 0 {
+			if err := chromedp.Do(ctx, chromedp.KeyEvent(o.Text)); err != nil {
 				return AsError(err)
 			}
+			res = p.actionResult(start, nil)
+			return nil
 		}
 		for _, r := range o.Text {
 			if err := chromedp.Do(ctx, chromedp.KeyEvent(string(r))); err != nil {
 				return AsError(err)
 			}
-			if o.DelayMs > 0 {
-				if err := sleepCtx(ctx, time.Duration(o.DelayMs)*time.Millisecond); err != nil {
-					return err
-				}
+			if err := sleepCtx(ctx, time.Duration(o.DelayMs)*time.Millisecond); err != nil {
+				return err
 			}
 		}
 		res = p.actionResult(start, nil)
@@ -412,11 +430,12 @@ func (p *Page) Fill(ctx context.Context, o FillOptions) (*ActionResult, error) {
 	var res *ActionResult
 	err := p.Do(ctx, o.Timeout.Duration(), func(ctx context.Context) error {
 		start := time.Now()
-		if err := chromedp.Do(ctx, chromedp.WaitReady(chromedp.CSS(o.Selector))); err != nil {
-			return AsError(err)
+		ref := ElementRef{Selector: o.Selector, FrameRef: o.FrameRef}
+		if err := p.waitElementState(ctx, ref, "attached"); err != nil {
+			return err
 		}
 		var v any
-		if err := p.callJSInto(ctx, jsFill, map[string]any{"selector": o.Selector, "value": o.Value}, &v); err != nil {
+		if err := p.callJSFrameInto(ctx, o.FrameRef, jsFill, map[string]any{"selector": o.Selector, "value": o.Value}, &v); err != nil {
 			return err
 		}
 		res = p.actionResult(start, v)
@@ -442,8 +461,8 @@ func (p *Page) Press(ctx context.Context, o PressOptions) (*ActionResult, error)
 	err = p.Do(ctx, o.Timeout.Duration(), func(ctx context.Context) error {
 		start := time.Now()
 		if o.Selector != "" {
-			if err := chromedp.Do(ctx, chromedp.Focus(chromedp.CSS(o.Selector), chromedp.NodeReady)); err != nil {
-				return AsError(err)
+			if err := p.elementAction(ctx, ElementRef{Selector: o.Selector, FrameRef: o.FrameRef}, "focus", "attached"); err != nil {
+				return err
 			}
 		}
 		for i := 0; i < count; i++ {
@@ -462,13 +481,16 @@ func (p *Page) Press(ctx context.Context, o PressOptions) (*ActionResult, error)
 	return res, err
 }
 
-// Hover moves the mouse over an element.
-func (p *Page) Hover(ctx context.Context, selector string, x, y float64) (*ActionResult, error) {
+// Hover moves the mouse over an element or point.
+func (p *Page) Hover(ctx context.Context, ref ElementRef, x, y float64) (*ActionResult, error) {
 	var res *ActionResult
 	err := p.Do(ctx, 0, func(ctx context.Context) error {
 		start := time.Now()
-		if selector != "" {
-			rect, err := p.elementRect(ctx, selector, true)
+		if ref.Selector != "" {
+			if err := p.waitElementState(ctx, ref, "visible"); err != nil {
+				return err
+			}
+			rect, err := p.elementRectIn(ctx, ref, true)
 			if err != nil {
 				return err
 			}
@@ -483,32 +505,55 @@ func (p *Page) Hover(ctx context.Context, selector string, x, y float64) (*Actio
 	return res, err
 }
 
+// elementAction runs one of the DOM-only element actions (focus, blur,
+// clear, scrollIntoView, submit) after waiting for the element state.
+// Callers hold the page lock.
+func (p *Page) elementAction(ctx context.Context, ref ElementRef, action, state string) error {
+	if strings.TrimSpace(ref.Selector) == "" {
+		return NewError(CodeInvalidArgument, "selector is required")
+	}
+	timeoutMs := int64(30000)
+	if dl, ok := ctx.Deadline(); ok {
+		if remaining := time.Until(dl).Milliseconds() - 100; remaining > 50 {
+			timeoutMs = remaining
+		} else {
+			timeoutMs = 50
+		}
+	}
+	var v any
+	err := p.callJSFrameInto(ctx, ref.FrameRef, jsElementAction, map[string]any{"selector": ref.Selector, "action": action, "state": state, "timeoutMs": timeoutMs}, &v)
+	if err != nil {
+		return classifyWaitError(ctx, err, "selector "+ref.Selector)
+	}
+	return nil
+}
+
 // Focus focuses an element.
-func (p *Page) Focus(ctx context.Context, selector string) (*ActionResult, error) {
-	return p.simpleSelectorAction(ctx, selector, func(sel chromedp.CSS) chromedp.Action[chromedp.Void] { return chromedp.Focus(sel, chromedp.NodeReady) })
+func (p *Page) Focus(ctx context.Context, ref ElementRef) (*ActionResult, error) {
+	return p.simpleElementAction(ctx, ref, "focus")
 }
 
 // Blur removes focus from an element.
-func (p *Page) Blur(ctx context.Context, selector string) (*ActionResult, error) {
-	return p.simpleSelectorAction(ctx, selector, func(sel chromedp.CSS) chromedp.Action[chromedp.Void] { return chromedp.Blur(sel, chromedp.NodeReady) })
+func (p *Page) Blur(ctx context.Context, ref ElementRef) (*ActionResult, error) {
+	return p.simpleElementAction(ctx, ref, "blur")
 }
 
 // Clear empties an input.
-func (p *Page) Clear(ctx context.Context, selector string) (*ActionResult, error) {
-	return p.simpleSelectorAction(ctx, selector, func(sel chromedp.CSS) chromedp.Action[chromedp.Void] { return chromedp.Clear(sel, chromedp.NodeReady) })
+func (p *Page) Clear(ctx context.Context, ref ElementRef) (*ActionResult, error) {
+	return p.simpleElementAction(ctx, ref, "clear")
 }
 
 // Submit submits the form containing an element.
-func (p *Page) Submit(ctx context.Context, selector string, waitForNavigation bool, waitUntil string) (*ActionResult, error) {
-	if selector == "" {
+func (p *Page) Submit(ctx context.Context, ref ElementRef, waitForNavigation bool, waitUntil string) (*ActionResult, error) {
+	if ref.Selector == "" {
 		return nil, NewError(CodeInvalidArgument, "selector is required")
 	}
 	var res *ActionResult
 	err := p.Do(ctx, 0, func(ctx context.Context) error {
 		start := time.Now()
 		before := p.currentLoaderID()
-		if err := chromedp.Do(ctx, chromedp.Submit(chromedp.CSS(selector), chromedp.NodeReady)); err != nil {
-			return AsError(err)
+		if err := p.elementAction(ctx, ref, "submit", "attached"); err != nil {
+			return err
 		}
 		res = p.actionResult(start, nil)
 		if waitForNavigation {
@@ -526,21 +571,19 @@ func (p *Page) Submit(ctx context.Context, selector string, waitForNavigation bo
 }
 
 // ScrollIntoView scrolls an element into the viewport.
-func (p *Page) ScrollIntoView(ctx context.Context, selector string) (*ActionResult, error) {
-	return p.simpleSelectorAction(ctx, selector, func(sel chromedp.CSS) chromedp.Action[chromedp.Void] {
-		return chromedp.ScrollIntoView(sel, chromedp.NodeReady)
-	})
+func (p *Page) ScrollIntoView(ctx context.Context, ref ElementRef) (*ActionResult, error) {
+	return p.simpleElementAction(ctx, ref, "scrollIntoView")
 }
 
-func (p *Page) simpleSelectorAction(ctx context.Context, selector string, build func(chromedp.CSS) chromedp.Action[chromedp.Void]) (*ActionResult, error) {
-	if selector == "" {
+func (p *Page) simpleElementAction(ctx context.Context, ref ElementRef, action string) (*ActionResult, error) {
+	if ref.Selector == "" {
 		return nil, NewError(CodeInvalidArgument, "selector is required")
 	}
 	var res *ActionResult
 	err := p.Do(ctx, 0, func(ctx context.Context) error {
 		start := time.Now()
-		if err := chromedp.Do(ctx, build(chromedp.CSS(selector))); err != nil {
-			return AsError(err)
+		if err := p.elementAction(ctx, ref, action, "attached"); err != nil {
+			return err
 		}
 		res = p.actionResult(start, nil)
 		return nil
@@ -559,8 +602,11 @@ func (p *Page) Select(ctx context.Context, o SelectOptions) (*ActionResult, erro
 	var res *ActionResult
 	err := p.Do(ctx, 0, func(ctx context.Context) error {
 		start := time.Now()
+		if err := p.waitElementState(ctx, ElementRef{Selector: o.Selector, FrameRef: o.FrameRef}, "attached"); err != nil {
+			return err
+		}
 		var selected []string
-		if err := p.callJSInto(ctx, jsSelect, o, &selected); err != nil {
+		if err := p.callJSFrameInto(ctx, o.FrameRef, jsSelect, o, &selected); err != nil {
 			return err
 		}
 		res = p.actionResult(start, selected)
@@ -570,12 +616,12 @@ func (p *Page) Select(ctx context.Context, o SelectOptions) (*ActionResult, erro
 }
 
 // SetChecked checks or unchecks a checkbox / radio.
-func (p *Page) SetChecked(ctx context.Context, selector string, checked bool) (*ActionResult, error) {
+func (p *Page) SetChecked(ctx context.Context, ref ElementRef, checked bool) (*ActionResult, error) {
 	v := "false"
 	if checked {
 		v = "true"
 	}
-	return p.Fill(ctx, FillOptions{Selector: selector, Value: v})
+	return p.Fill(ctx, FillOptions{Selector: ref.Selector, FrameRef: ref.FrameRef, Value: v})
 }
 
 // Scroll scrolls the page.
@@ -596,14 +642,14 @@ func (p *Page) Scroll(ctx context.Context, o ScrollOptions) (*ActionResult, erro
 			}
 		} else if !o.ScrollToBottom || o.Selector != "" || o.To != "" || o.X != 0 || o.Y != 0 || o.DeltaX != 0 || o.DeltaY != 0 {
 			var pos ScrollPosition
-			if err := p.callJSInto(ctx, jsScroll, o, &pos); err != nil {
+			if err := p.callJSFrameInto(ctx, o.FrameRef, jsScroll, o, &pos); err != nil {
 				return err
 			}
 			res = p.actionResult(start, pos)
 			return nil
 		}
 		var pos ScrollPosition
-		_ = p.callJSInto(ctx, jsScroll, map[string]any{"deltaX": 0, "deltaY": 0}, &pos)
+		_ = p.callJSFrameInto(ctx, o.FrameRef, jsScroll, map[string]any{"deltaX": 0, "deltaY": 0}, &pos)
 		res = p.actionResult(start, pos)
 		return nil
 	})
@@ -649,8 +695,23 @@ func (p *Page) Upload(ctx context.Context, o UploadOptions) (*ActionResult, erro
 	var res *ActionResult
 	err = p.Do(ctx, 0, func(ctx context.Context) error {
 		start := time.Now()
-		if err := chromedp.Do(ctx, chromedp.SetUploadFiles(chromedp.CSS(o.Selector), paths, chromedp.NodeReady)); err != nil {
-			return AsError(err)
+		ref := ElementRef{Selector: o.Selector, FrameRef: o.FrameRef}
+		if err := p.waitElementState(ctx, ref, "attached"); err != nil {
+			return err
+		}
+		fid, err := p.resolveFrame(ctx, o.FrameRef)
+		if err != nil {
+			return err
+		}
+		obj, err := p.resolveElementObject(ctx, fid, o.Selector)
+		if err != nil {
+			return err
+		}
+		defer func() {
+			_, _ = call(ctx, p, runtime.ReleaseObject, runtime.ReleaseObjectParams{ObjectID: obj.ObjectID})
+		}()
+		if _, err := call(ctx, p, dom.SetFileInputFiles, dom.SetFileInputFilesParams{Files: paths, ObjectID: obj.ObjectID}); err != nil {
+			return WrapError(CodeInvalidArgument, err, "set files on %q (is it an input[type=file]?)", o.Selector)
 		}
 		res = p.actionResult(start, map[string]int{"files": len(paths)})
 		return nil
@@ -781,7 +842,7 @@ func keyParams(name string, mods []kb.Modifier) input.DispatchKeyEventParams {
 	return params
 }
 
-// Drag drags from one place to another.
+// Drag drags an element or point onto another with mouse events.
 func (p *Page) Drag(ctx context.Context, o DragOptions) (*ActionResult, error) {
 	var res *ActionResult
 	err := p.Do(ctx, 0, func(ctx context.Context) error {
@@ -790,51 +851,59 @@ func (p *Page) Drag(ctx context.Context, o DragOptions) (*ActionResult, error) {
 		if steps <= 0 {
 			steps = 10
 		}
-		if o.FromSelector != "" && o.ToSelector != "" {
-			if err := chromedp.Do(ctx, chromedp.DragAndDrop(chromedp.CSS(o.FromSelector), chromedp.CSS(o.ToSelector))); err != nil {
-				return AsError(err)
+		fx, fy, tx, ty := o.FromX, o.FromY, o.ToX, o.ToY
+		if o.FromSelector != "" {
+			ref := ElementRef{Selector: o.FromSelector, FrameRef: o.FrameRef}
+			if err := p.waitElementState(ctx, ref, "visible"); err != nil {
+				return err
 			}
-		} else {
-			fx, fy, tx, ty := o.FromX, o.FromY, o.ToX, o.ToY
-			if o.FromSelector != "" {
-				r, err := p.elementRect(ctx, o.FromSelector, true)
-				if err != nil {
-					return err
-				}
-				fx, fy = r.ViewportX+r.Width/2, r.ViewportY+r.Height/2
+			r, err := p.elementRectIn(ctx, ref, true)
+			if err != nil {
+				return err
 			}
-			if o.ToSelector != "" {
-				r, err := p.elementRect(ctx, o.ToSelector, false)
-				if err != nil {
-					return err
-				}
-				tx, ty = r.ViewportX+r.Width/2, r.ViewportY+r.Height/2
-			}
-			if err := chromedp.Do(ctx, chromedp.DragAndDropXY(fx, fy, tx, ty, steps)); err != nil {
-				return AsError(err)
-			}
+			fx, fy = r.ViewportX+r.Width/2, r.ViewportY+r.Height/2
 		}
-		res = p.actionResult(start, nil)
+		if o.ToSelector != "" {
+			ref := ElementRef{Selector: o.ToSelector, FrameRef: o.FrameRef}
+			if err := p.waitElementState(ctx, ref, "attached"); err != nil {
+				return err
+			}
+			r, err := p.elementRectIn(ctx, ref, false)
+			if err != nil {
+				return err
+			}
+			tx, ty = r.ViewportX+r.Width/2, r.ViewportY+r.Height/2
+		}
+		if err := chromedp.Do(ctx, chromedp.DragAndDropXY(fx, fy, tx, ty, steps)); err != nil {
+			return AsError(err)
+		}
+		res = p.actionResult(start, map[string]float64{"fromX": fx, "fromY": fy, "toX": tx, "toY": ty})
 		return nil
 	})
 	return res, err
 }
 
-// Tap performs a touch tap.
+// Tap performs a touch tap on an element or point.
 func (p *Page) Tap(ctx context.Context, o TapOptions) (*ActionResult, error) {
 	var res *ActionResult
 	err := p.Do(ctx, 0, func(ctx context.Context) error {
 		start := time.Now()
-		var err error
+		x, y := o.X, o.Y
 		if o.Selector != "" {
-			err = chromedp.Do(ctx, chromedp.Tap(chromedp.CSS(o.Selector), chromedp.NodeVisible))
-		} else {
-			err = chromedp.Do(ctx, chromedp.TapXY(o.X, o.Y))
+			ref := ElementRef{Selector: o.Selector, FrameRef: o.FrameRef}
+			if err := p.waitElementState(ctx, ref, "visible"); err != nil {
+				return err
+			}
+			r, err := p.elementRectIn(ctx, ref, true)
+			if err != nil {
+				return err
+			}
+			x, y = r.ViewportX+r.Width/2, r.ViewportY+r.Height/2
 		}
-		if err != nil {
+		if err := chromedp.Do(ctx, chromedp.TapXY(x, y)); err != nil {
 			return AsError(err)
 		}
-		res = p.actionResult(start, nil)
+		res = p.actionResult(start, map[string]float64{"x": x, "y": y})
 		return nil
 	})
 	return res, err

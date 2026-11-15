@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/chromedp/cdproto/cdp"
-	"github.com/chromedp/chromedp"
 )
 
 func cdpFrameID(s string) cdp.FrameID { return cdp.FrameID(s) }
@@ -66,14 +65,14 @@ func (p *Page) waitForResult(ctx context.Context, o WaitOptions) (*WaitResult, e
 	if o.Selector != "" {
 		matched = true
 		res.Condition = "selector"
-		if err := p.waitSelector(ctx, o.Selector, o.State); err != nil {
+		if err := p.waitSelector(ctx, o.Selector, o.State, o.FrameRef); err != nil {
 			return nil, err
 		}
 	}
 	if o.Function != "" {
 		matched = true
 		res.Condition = "function"
-		v, err := p.waitFunction(ctx, o.Function, o.PollingMs)
+		v, err := p.waitFunction(ctx, o.Function, o.PollingMs, o.FrameRef)
 		if err != nil {
 			return nil, err
 		}
@@ -105,7 +104,7 @@ func (p *Page) waitForResult(ctx context.Context, o WaitOptions) (*WaitResult, e
 		res.Condition = "text"
 		err := p.pollUntil(ctx, "text to appear", func() bool {
 			var found bool
-			if err := p.callJSInto(ctx, jsWaitText, map[string]any{"text": o.Text}, &found); err != nil {
+			if err := p.callJSFrameInto(ctx, o.FrameRef, jsWaitText, map[string]any{"text": o.Text}, &found); err != nil {
 				return false
 			}
 			return found
@@ -192,60 +191,41 @@ func (p *Page) pollUntil(ctx context.Context, what string, cond func() bool) err
 	}
 }
 
-// waitSelector waits for an element state.
-func (p *Page) waitSelector(ctx context.Context, selector, state string) error {
-	sel := chromedp.CSS(selector)
-	var action chromedp.Action[chromedp.Void]
+// waitSelector waits for an element state inside the frame o points at.
+func (p *Page) waitSelector(ctx context.Context, selector, state string, frame FrameRef) error {
 	switch strings.ToLower(state) {
-	case "", "attached", "present", "ready":
-		action = chromedp.WaitReady(sel)
-	case "visible":
-		action = chromedp.WaitVisible(sel)
-	case "hidden", "notvisible":
-		action = chromedp.WaitNotVisible(sel)
-	case "detached", "notpresent", "removed":
-		action = chromedp.WaitNotPresent(sel)
-	case "enabled":
-		action = chromedp.WaitEnabled(sel)
-	case "selected":
-		action = chromedp.WaitSelected(sel)
+	case "", "attached", "present", "ready", "visible", "hidden", "notvisible", "detached", "notpresent", "removed", "enabled", "disabled", "selected", "checked", "unchecked":
 	default:
 		return NewError(CodeInvalidArgument, "unknown element state %q", state)
 	}
-	if err := chromedp.Do(ctx, action); err != nil {
-		if errIsContextCanceled(err) || ctx.Err() != nil {
-			return waitErr(ctx, "selector "+selector)
-		}
-		return AsError(err)
-	}
-	return nil
+	return p.waitElementState(ctx, ElementRef{Selector: selector, FrameRef: frame}, state)
 }
 
-// waitFunction polls an expression until truthy.
-func (p *Page) waitFunction(ctx context.Context, expr string, pollingMs int) (json.RawMessage, error) {
+// waitFunction polls an expression until truthy. The polling loop runs in
+// the page (in the frame and world the request asked for) so a navigation
+// of another frame does not disturb it.
+func (p *Page) waitFunction(ctx context.Context, expr string, pollingMs int, frame FrameRef) (json.RawMessage, error) {
 	if l := p.engine.limits.MaxScriptLength; l > 0 && len(expr) > l {
 		return nil, NewError(CodeInvalidArgument, "function exceeds %d bytes", l)
 	}
-	opts := []chromedp.PollOption{chromedp.WithPollingTimeout(0)}
-	if pollingMs > 0 {
-		opts = append(opts, chromedp.WithPollingInterval(time.Duration(pollingMs)*time.Millisecond))
-	}
 	e := strings.TrimSpace(expr)
-	var raw []byte
-	var err error
-	if looksLikeFunction(e) {
-		raw, err = chromedp.Run(ctx, chromedp.PollFunction[[]byte](e, opts...))
-	} else {
-		raw, err = chromedp.Run(ctx, chromedp.Poll[[]byte](e, opts...))
+	if e == "" {
+		return nil, NewError(CodeInvalidArgument, "function is required")
 	}
-	if err != nil {
-		if errIsContextCanceled(err) || ctx.Err() != nil {
-			return nil, waitErr(ctx, "function to return a truthy value")
+	timeoutMs := int64(30000)
+	if dl, ok := ctx.Deadline(); ok {
+		if remaining := time.Until(dl).Milliseconds() - 100; remaining > 50 {
+			timeoutMs = remaining
+		} else {
+			timeoutMs = 50
 		}
-		return nil, AsError(err)
 	}
-	if len(raw) == 0 {
-		raw = []byte("true")
+	raw, err := p.callJSFrame(ctx, frame, jsPoll, map[string]any{"source": e, "isFunction": looksLikeFunction(e), "timeoutMs": timeoutMs, "intervalMs": pollingMs})
+	if err != nil {
+		return nil, classifyWaitError(ctx, err, "function to return a truthy value")
 	}
-	return json.RawMessage(raw), nil
+	if len(raw) == 0 || string(raw) == "null" {
+		raw = json.RawMessage("true")
+	}
+	return raw, nil
 }

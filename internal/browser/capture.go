@@ -2,7 +2,6 @@ package browser
 
 import (
 	"context"
-	"encoding/json"
 	"math"
 	"regexp"
 	"strconv"
@@ -121,7 +120,11 @@ func (p *Page) screenshot(ctx context.Context, o ScreenshotOptions) (*Capture, e
 	var clip *page.Viewport
 	switch {
 	case o.Selector != "":
-		rect, err := p.elementRect(ctx, o.Selector, true)
+		ref := ElementRef{Selector: o.Selector, FrameRef: o.FrameRef}
+		if err := p.waitElementState(ctx, ref, "attached"); err != nil {
+			return nil, err
+		}
+		rect, err := p.elementRectIn(ctx, ref, true)
 		if err != nil {
 			return nil, err
 		}
@@ -248,25 +251,10 @@ type elementRect struct {
 	Visible             bool
 }
 
-// elementRect returns the document coordinates of the first match.
+// elementRect returns the document coordinates of the first match in the
+// main frame.
 func (p *Page) elementRect(ctx context.Context, selector string, scroll bool) (*elementRect, error) {
-	raw, err := p.callJS(ctx, jsElementRect, map[string]any{"selector": selector, "scrollIntoView": scroll})
-	if err != nil {
-		return nil, err
-	}
-	if string(raw) == "null" {
-		return nil, NewError(CodeElementNotFound, "no element matches %q", selector)
-	}
-	var r struct {
-		X, Y, Width, Height float64
-		ViewportX           float64 `json:"viewportX"`
-		ViewportY           float64 `json:"viewportY"`
-		Visible             bool
-	}
-	if err := json.Unmarshal(raw, &r); err != nil {
-		return nil, WrapError(CodeInternal, err, "decode element rect")
-	}
-	return &elementRect{X: r.X, Y: r.Y, Width: r.Width, Height: r.Height, ViewportX: r.ViewportX, ViewportY: r.ViewportY, Visible: r.Visible}, nil
+	return p.elementRectIn(ctx, ElementRef{Selector: selector}, scroll)
 }
 
 // imageSize decodes the dimensions of png, jpeg and webp data cheaply.
@@ -479,17 +467,16 @@ func pdfParams(o PDFOptions) (page.PrintToPDFParams, error) {
 	return params, nil
 }
 
-// Content returns the serialized HTML of the document.
-func (p *Page) Content(ctx context.Context, selector string) (string, error) {
+// Content returns the serialized HTML of the document, of an element, or of
+// a frame's document.
+func (p *Page) Content(ctx context.Context, ref ElementRef) (string, error) {
 	var out string
 	err := p.Do(ctx, 0, func(ctx context.Context) error {
-		if selector != "" {
-			html, err := chromedp.Run(ctx, chromedp.OuterHTML(chromedp.CSS(selector), chromedp.NodeReady))
-			if err != nil {
-				return AsError(err)
+		if ref.Selector != "" || !ref.IsMain() {
+			if err := p.waitElementState(ctx, ElementRef{Selector: firstNonEmpty(ref.Selector, "html"), FrameRef: ref.FrameRef}, "attached"); err != nil {
+				return err
 			}
-			out = html
-			return nil
+			return p.callJSFrameInto(ctx, ref.FrameRef, jsOuterHTML, map[string]any{"selector": ref.Selector}, &out)
 		}
 		root, err := p.documentNodeID(ctx)
 		if err != nil {
@@ -506,10 +493,10 @@ func (p *Page) Content(ctx context.Context, selector string) (string, error) {
 }
 
 // Text returns the visible text of the document or an element.
-func (p *Page) Text(ctx context.Context, selector string, textContent bool) (string, error) {
+func (p *Page) Text(ctx context.Context, ref ElementRef, textContent bool) (string, error) {
 	var out string
 	err := p.Do(ctx, 0, func(ctx context.Context) error {
-		return p.callJSInto(ctx, jsText, map[string]any{"selector": selector, "textContent": textContent}, &out)
+		return p.callJSFrameInto(ctx, ref.FrameRef, jsText, map[string]any{"selector": ref.Selector, "textContent": textContent}, &out)
 	})
 	return out, err
 }

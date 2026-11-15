@@ -1,6 +1,5 @@
 (function (args) {
-  const el = document.querySelector(args.selector);
-  if (!el) throw new Error("no element matches " + args.selector);
+  const el = __sm.need(args.selector);
   el.focus();
   if (el.isContentEditable) {
     el.textContent = args.value;

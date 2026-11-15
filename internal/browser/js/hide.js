@@ -3,7 +3,7 @@
   const mode = args.mode || "hide";
   for (const sel of args.selectors || []) {
     let nodes;
-    try { nodes = document.querySelectorAll(sel); } catch (e) { continue; }
+    try { nodes = __sm.find(sel); } catch (e) { continue; }
     for (const n of nodes) {
       count++;
       if (mode === "remove") n.remove();

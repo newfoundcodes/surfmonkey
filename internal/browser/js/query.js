@@ -1,5 +1,5 @@
 (function (q) {
-  let nodes = q.xpath ? __sm.evalXPath(q.xpath) : Array.from(document.querySelectorAll(q.selector));
+  let nodes = q.xpath ? __sm.evalXPath(q.xpath) : __sm.find(q.selector);
   if (q.visibleOnly) nodes = nodes.filter(__sm.isVisible);
   if (q.text) {
     const needle = q.text.toLowerCase();

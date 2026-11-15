@@ -62,18 +62,21 @@ type FindTextRequest struct {
 	Selector      string `json:"selector,omitempty" doc:"Search inside this element."`
 	CaseSensitive bool   `json:"caseSensitive,omitempty" doc:"Case sensitive search."`
 	Limit         int    `json:"limit,omitempty" doc:"Maximum matches."`
+	browser.FrameRef
 }
 
 // SelectorsRequest targets several elements.
 type SelectorsRequest struct {
-	Selectors []string `json:"selectors" doc:"CSS selectors." example:"[\".cookie-banner\",\"#chat-widget\"]"`
+	Selectors []string `json:"selectors" doc:"Selectors (CSS, text=, role=, … chained with >>)." example:"[\".cookie-banner\",\"#chat-widget\"]"`
 	Mode      string   `json:"mode,omitempty" doc:"hide, remove, highlight or show." enum:"hide,remove,highlight,show"`
+	browser.FrameRef
 }
 
 // RectRequest asks for an element box.
 type RectRequest struct {
-	Selector       string `json:"selector" doc:"CSS selector."`
+	Selector       string `json:"selector" doc:"Selector (CSS, text=, role=, … chained with >>)."`
 	ScrollIntoView bool   `json:"scrollIntoView,omitempty" doc:"Scroll the element into view first."`
+	browser.FrameRef
 }
 
 // RectResponse is an element box.
@@ -90,14 +93,21 @@ type StyleRequest struct {
 
 // HoverRequest moves the mouse.
 type HoverRequest struct {
-	Selector string  `json:"selector,omitempty" doc:"Element to hover."`
+	Selector string  `json:"selector,omitempty" doc:"Element to hover (CSS, text=, role=, … chained with >>)."`
 	X        float64 `json:"x,omitempty" doc:"Viewport X when no selector."`
 	Y        float64 `json:"y,omitempty" doc:"Viewport Y when no selector."`
+	browser.FrameRef
 }
 
 // SelectorRequest targets one element.
 type SelectorRequest struct {
-	Selector string `json:"selector" doc:"CSS selector." example:"#email"`
+	Selector string `json:"selector" doc:"Selector: CSS by default, or an engine prefix such as text=, role=, testid=, xpath= chained with >>." example:"#email"`
+	browser.FrameRef
+}
+
+// Ref converts the request into an element reference.
+func (r SelectorRequest) Ref() browser.ElementRef {
+	return browser.ElementRef{Selector: r.Selector, FrameRef: r.FrameRef}
 }
 
 // SubmitRequest submits a form.
@@ -105,6 +115,7 @@ type SubmitRequest struct {
 	Selector          string `json:"selector" doc:"Element inside the form."`
 	WaitForNavigation bool   `json:"waitForNavigation,omitempty" doc:"Wait for the resulting navigation."`
 	WaitUntil         string `json:"waitUntil,omitempty" doc:"Lifecycle event for waitForNavigation."`
+	browser.FrameRef
 }
 
 // UserAgentRequest overrides the user agent.
@@ -337,7 +348,7 @@ func (s *Server) registerPageRoutes(r *Router) {
 	r.Handle("GET", P+"/dom/tables", s.pageJSON("tables", func(ctx context.Context, p *browser.Page, c *Ctx) (json.RawMessage, error) {
 		limit, _ := c.QueryInt("limit", 0)
 		rows, _ := c.QueryInt("maxRows", 0)
-		return p.Tables(ctx, c.Query("selector"), limit, rows)
+		return p.Tables(ctx, browser.ElementRef{Selector: c.Query("selector"), FrameRef: queryFrame(c)}, limit, rows)
 	}), openapi.Op{ID: "pageTables", Summary: "Extract tables", Tags: dom, Params: []openapi.Param{{Name: "selector", Description: "Table selector."}, {Name: "limit", Type: "integer", Description: "Maximum tables."}, {Name: "maxRows", Type: "integer", Description: "Maximum rows."}}, Responses: []openapi.Resp{{Status: 200, Description: "Tables.", Body: json.RawMessage{}}}})
 	r.Handle("GET", P+"/dom/forms", s.pageJSON("forms", func(ctx context.Context, p *browser.Page, c *Ctx) (json.RawMessage, error) { return p.Forms(ctx) }), openapi.Op{ID: "pageForms", Summary: "Describe forms", Tags: dom, Responses: []openapi.Resp{{Status: 200, Description: "Forms.", Body: json.RawMessage{}}}})
 	r.Handle("GET", P+"/dom/structured-data", s.pageJSON("structuredData", func(ctx context.Context, p *browser.Page, c *Ctx) (json.RawMessage, error) {
@@ -353,22 +364,22 @@ func (s *Server) registerPageRoutes(r *Router) {
 	r.Handle("POST", P+"/fill", s.handleFill, openapi.Op{ID: "fill", Summary: "Fill a field", Description: "Sets the value of an input, textarea, select, checkbox or contenteditable element and dispatches input/change events.", Tags: in, Request: browser.FillOptions{}, Heavy: true, Responses: []openapi.Resp{{Status: 200, Description: "Filled.", Body: browser.ActionResult{}}}})
 	r.Handle("POST", P+"/press", s.handlePress, openapi.Op{ID: "press", Summary: "Press a key", Description: "Presses a key or shortcut such as Enter, Escape, ArrowDown, Control+a.", Tags: in, Request: browser.PressOptions{}, Heavy: true, Responses: []openapi.Resp{{Status: 200, Description: "Pressed.", Body: browser.ActionResult{}}}})
 	r.Handle("POST", P+"/hover", s.handleHover, openapi.Op{ID: "hover", Summary: "Hover", Tags: in, Request: HoverRequest{}, Heavy: true, Responses: []openapi.Resp{{Status: 200, Description: "Hovered.", Body: browser.ActionResult{}}}})
-	r.Handle("POST", P+"/focus", s.selectorAction(func(ctx context.Context, p *browser.Page, sel string) (*browser.ActionResult, error) {
+	r.Handle("POST", P+"/focus", s.selectorAction(func(ctx context.Context, p *browser.Page, sel browser.ElementRef) (*browser.ActionResult, error) {
 		return p.Focus(ctx, sel)
 	}), openapi.Op{ID: "focus", Summary: "Focus an element", Tags: in, Request: SelectorRequest{}, Heavy: true, Responses: []openapi.Resp{{Status: 200, Description: "Focused.", Body: browser.ActionResult{}}}})
-	r.Handle("POST", P+"/blur", s.selectorAction(func(ctx context.Context, p *browser.Page, sel string) (*browser.ActionResult, error) {
+	r.Handle("POST", P+"/blur", s.selectorAction(func(ctx context.Context, p *browser.Page, sel browser.ElementRef) (*browser.ActionResult, error) {
 		return p.Blur(ctx, sel)
 	}), openapi.Op{ID: "blur", Summary: "Blur an element", Tags: in, Request: SelectorRequest{}, Heavy: true, Responses: []openapi.Resp{{Status: 200, Description: "Blurred.", Body: browser.ActionResult{}}}})
-	r.Handle("POST", P+"/clear", s.selectorAction(func(ctx context.Context, p *browser.Page, sel string) (*browser.ActionResult, error) {
+	r.Handle("POST", P+"/clear", s.selectorAction(func(ctx context.Context, p *browser.Page, sel browser.ElementRef) (*browser.ActionResult, error) {
 		return p.Clear(ctx, sel)
 	}), openapi.Op{ID: "clear", Summary: "Clear an input", Tags: in, Request: SelectorRequest{}, Heavy: true, Responses: []openapi.Resp{{Status: 200, Description: "Cleared.", Body: browser.ActionResult{}}}})
-	r.Handle("POST", P+"/scroll-into-view", s.selectorAction(func(ctx context.Context, p *browser.Page, sel string) (*browser.ActionResult, error) {
+	r.Handle("POST", P+"/scroll-into-view", s.selectorAction(func(ctx context.Context, p *browser.Page, sel browser.ElementRef) (*browser.ActionResult, error) {
 		return p.ScrollIntoView(ctx, sel)
 	}), openapi.Op{ID: "scrollIntoView", Summary: "Scroll an element into view", Tags: in, Request: SelectorRequest{}, Heavy: true, Responses: []openapi.Resp{{Status: 200, Description: "Scrolled.", Body: browser.ActionResult{}}}})
-	r.Handle("POST", P+"/check", s.selectorAction(func(ctx context.Context, p *browser.Page, sel string) (*browser.ActionResult, error) {
+	r.Handle("POST", P+"/check", s.selectorAction(func(ctx context.Context, p *browser.Page, sel browser.ElementRef) (*browser.ActionResult, error) {
 		return p.SetChecked(ctx, sel, true)
 	}), openapi.Op{ID: "check", Summary: "Check a checkbox or radio", Tags: in, Request: SelectorRequest{}, Heavy: true, Responses: []openapi.Resp{{Status: 200, Description: "Checked.", Body: browser.ActionResult{}}}})
-	r.Handle("POST", P+"/uncheck", s.selectorAction(func(ctx context.Context, p *browser.Page, sel string) (*browser.ActionResult, error) {
+	r.Handle("POST", P+"/uncheck", s.selectorAction(func(ctx context.Context, p *browser.Page, sel browser.ElementRef) (*browser.ActionResult, error) {
 		return p.SetChecked(ctx, sel, false)
 	}), openapi.Op{ID: "uncheck", Summary: "Uncheck a checkbox", Tags: in, Request: SelectorRequest{}, Heavy: true, Responses: []openapi.Resp{{Status: 200, Description: "Unchecked.", Body: browser.ActionResult{}}}})
 	r.Handle("POST", P+"/submit", s.handleSubmit, openapi.Op{ID: "submit", Summary: "Submit a form", Tags: in, Request: SubmitRequest{}, Heavy: true, Responses: []openapi.Resp{{Status: 200, Description: "Submitted.", Body: browser.ActionResult{}}}})
@@ -637,7 +648,7 @@ func (s *Server) handlePageMHTML(c *Ctx) error {
 
 func (s *Server) handlePageContent(c *Ctx) error {
 	return s.pageOp(c, 0, func(ctx context.Context, pg *browser.Page) (any, error) {
-		html, err := pg.Content(ctx, c.Query("selector"))
+		html, err := pg.Content(ctx, browser.ElementRef{Selector: c.Query("selector"), FrameRef: queryFrame(c)})
 		if err != nil {
 			return nil, err
 		}
@@ -648,7 +659,7 @@ func (s *Server) handlePageContent(c *Ctx) error {
 func (s *Server) handlePageText(c *Ctx) error {
 	return s.pageOp(c, 0, func(ctx context.Context, pg *browser.Page) (any, error) {
 		tc, _ := c.QueryBool("textContent", false)
-		text, err := pg.Text(ctx, c.Query("selector"), tc)
+		text, err := pg.Text(ctx, browser.ElementRef{Selector: c.Query("selector"), FrameRef: queryFrame(c)}, tc)
 		if err != nil {
 			return nil, err
 		}
@@ -706,7 +717,7 @@ func (s *Server) handleDomFind(c *Ctx) error {
 		return err
 	}
 	return s.pageOp(c, 0, func(ctx context.Context, pg *browser.Page) (any, error) {
-		return pg.FindText(ctx, o.Text, o.Selector, o.CaseSensitive, o.Limit)
+		return pg.FindText(ctx, o.Text, browser.ElementRef{Selector: o.Selector, FrameRef: o.FrameRef}, o.CaseSensitive, o.Limit)
 	})
 }
 
@@ -716,7 +727,7 @@ func (s *Server) handleDomRect(c *Ctx) error {
 		return err
 	}
 	return s.pageOp(c, 0, func(ctx context.Context, pg *browser.Page) (any, error) {
-		rect, visible, err := pg.ElementRect(ctx, o.Selector, o.ScrollIntoView)
+		rect, visible, err := pg.ElementRect(ctx, browser.ElementRef{Selector: o.Selector, FrameRef: o.FrameRef}, o.ScrollIntoView)
 		if err != nil {
 			return nil, err
 		}
@@ -733,7 +744,7 @@ func (s *Server) handleDomHide(c *Ctx) error {
 		return BadRequest("selectors are required")
 	}
 	return s.pageOp(c, 0, func(ctx context.Context, pg *browser.Page) (any, error) {
-		n, err := pg.HideElements(ctx, o.Selectors, o.Mode)
+		n, err := pg.HideElements(ctx, o.Selectors, o.Mode, o.FrameRef)
 		return CountResult{Count: n}, err
 	})
 }
@@ -753,14 +764,20 @@ func (s *Server) handleDomStyle(c *Ctx) error {
 
 // --- input ---
 
-func (s *Server) selectorAction(fn func(ctx context.Context, p *browser.Page, sel string) (*browser.ActionResult, error)) HandlerFunc {
+func (s *Server) selectorAction(fn func(ctx context.Context, p *browser.Page, sel browser.ElementRef) (*browser.ActionResult, error)) HandlerFunc {
 	return func(c *Ctx) error {
 		var o SelectorRequest
 		if err := c.Bind(&o, false); err != nil {
 			return err
 		}
-		return s.pageOp(c, 0, func(ctx context.Context, pg *browser.Page) (any, error) { return fn(ctx, pg, o.Selector) })
+		return s.pageOp(c, 0, func(ctx context.Context, pg *browser.Page) (any, error) { return fn(ctx, pg, o.Ref()) })
 	}
+}
+
+// queryFrame reads the optional frameId / frameSelector query parameters of
+// GET endpoints.
+func queryFrame(c *Ctx) browser.FrameRef {
+	return browser.FrameRef{FrameID: c.Query("frameId"), FrameSelector: c.Query("frameSelector")}
 }
 
 func (s *Server) handleClick(c *Ctx) error {
@@ -800,7 +817,9 @@ func (s *Server) handleHover(c *Ctx) error {
 	if err := c.Bind(&o, false); err != nil {
 		return err
 	}
-	return s.pageOp(c, 0, func(ctx context.Context, pg *browser.Page) (any, error) { return pg.Hover(ctx, o.Selector, o.X, o.Y) })
+	return s.pageOp(c, 0, func(ctx context.Context, pg *browser.Page) (any, error) {
+		return pg.Hover(ctx, browser.ElementRef{Selector: o.Selector, FrameRef: o.FrameRef}, o.X, o.Y)
+	})
 }
 
 func (s *Server) handleSubmit(c *Ctx) error {
@@ -809,7 +828,7 @@ func (s *Server) handleSubmit(c *Ctx) error {
 		return err
 	}
 	return s.pageOp(c, 0, func(ctx context.Context, pg *browser.Page) (any, error) {
-		return pg.Submit(ctx, o.Selector, o.WaitForNavigation, o.WaitUntil)
+		return pg.Submit(ctx, browser.ElementRef{Selector: o.Selector, FrameRef: o.FrameRef}, o.WaitForNavigation, o.WaitUntil)
 	})
 }
 

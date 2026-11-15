@@ -106,19 +106,26 @@ func decodeStep[T any](raw json.RawMessage) (T, error) {
 }
 
 type selectorParams struct {
-	Selector string `json:"selector" doc:"CSS selector of the element."`
+	Selector string `json:"selector" doc:"Selector of the element (CSS, text=, role=, testid=, xpath= … chained with >>)."`
+	browser.FrameRef
+}
+
+func (p selectorParams) ref() browser.ElementRef {
+	return browser.ElementRef{Selector: p.Selector, FrameRef: p.FrameRef}
 }
 
 type hoverParams struct {
 	Selector string  `json:"selector,omitempty" doc:"Element to hover."`
 	X        float64 `json:"x,omitempty" doc:"Viewport X when no selector."`
 	Y        float64 `json:"y,omitempty" doc:"Viewport Y when no selector."`
+	browser.FrameRef
 }
 
 type submitParams struct {
 	Selector          string `json:"selector" doc:"Element inside the form to submit."`
 	WaitForNavigation bool   `json:"waitForNavigation,omitempty" doc:"Wait for the resulting navigation."`
 	WaitUntil         string `json:"waitUntil,omitempty" doc:"Lifecycle event for waitForNavigation."`
+	browser.FrameRef
 }
 
 type sleepParams struct {
@@ -137,6 +144,7 @@ type historyParams struct {
 type contentParams struct {
 	Selector    string `json:"selector,omitempty" doc:"Limit to this element."`
 	TextContent bool   `json:"textContent,omitempty" doc:"Use textContent instead of innerText (text step)."`
+	browser.FrameRef
 }
 
 type cookiesParams struct {
@@ -186,7 +194,8 @@ type sourceParams struct {
 }
 
 type selectorsParams struct {
-	Selectors []string `json:"selectors" doc:"CSS selectors."`
+	Selectors []string `json:"selectors" doc:"Selectors (CSS, text=, role=, … chained with >>)."`
+	browser.FrameRef
 }
 
 type rulesParams struct {
@@ -207,6 +216,7 @@ type findParams struct {
 	Selector      string `json:"selector,omitempty" doc:"Search inside this element."`
 	CaseSensitive bool   `json:"caseSensitive,omitempty" doc:"Case sensitive search."`
 	Limit         int    `json:"limit,omitempty" doc:"Maximum matches returned."`
+	browser.FrameRef
 }
 
 type linksParams struct {
@@ -222,6 +232,7 @@ type tablesParams struct {
 	Selector string `json:"selector,omitempty" doc:"Table selector (default table)."`
 	Limit    int    `json:"limit,omitempty" doc:"Maximum tables."`
 	MaxRows  int    `json:"maxRows,omitempty" doc:"Maximum rows per table."`
+	browser.FrameRef
 }
 
 type a11yParams struct {
@@ -240,6 +251,7 @@ type waitNavParams struct {
 
 type checkParams struct {
 	Selector string `json:"selector" doc:"Checkbox or radio selector."`
+	browser.FrameRef
 }
 
 type harParams struct {
@@ -333,18 +345,26 @@ func (s *Server) stepDefs() map[string]*stepDef {
 			if err != nil {
 				return nil, err
 			}
-			return p.Hover(ctx, o.Selector, o.X, o.Y)
+			return p.Hover(ctx, browser.ElementRef{Selector: o.Selector, FrameRef: o.FrameRef}, o.X, o.Y)
 		}},
-		{Name: "focus", Description: "Focus an element.", Params: selectorParams{}, Returns: "ActionResult", run: selectorStep(func(ctx context.Context, p *browser.Page, sel string) (any, error) { return p.Focus(ctx, sel) })},
-		{Name: "blur", Description: "Remove focus from an element.", Params: selectorParams{}, Returns: "ActionResult", run: selectorStep(func(ctx context.Context, p *browser.Page, sel string) (any, error) { return p.Blur(ctx, sel) })},
-		{Name: "clear", Description: "Clear an input.", Params: selectorParams{}, Returns: "ActionResult", run: selectorStep(func(ctx context.Context, p *browser.Page, sel string) (any, error) { return p.Clear(ctx, sel) })},
-		{Name: "scrollIntoView", Description: "Scroll an element into view.", Params: selectorParams{}, Returns: "ActionResult", run: selectorStep(func(ctx context.Context, p *browser.Page, sel string) (any, error) { return p.ScrollIntoView(ctx, sel) })},
+		{Name: "focus", Description: "Focus an element.", Params: selectorParams{}, Returns: "ActionResult", run: selectorStep(func(ctx context.Context, p *browser.Page, sel browser.ElementRef) (any, error) {
+			return p.Focus(ctx, sel)
+		})},
+		{Name: "blur", Description: "Remove focus from an element.", Params: selectorParams{}, Returns: "ActionResult", run: selectorStep(func(ctx context.Context, p *browser.Page, sel browser.ElementRef) (any, error) {
+			return p.Blur(ctx, sel)
+		})},
+		{Name: "clear", Description: "Clear an input.", Params: selectorParams{}, Returns: "ActionResult", run: selectorStep(func(ctx context.Context, p *browser.Page, sel browser.ElementRef) (any, error) {
+			return p.Clear(ctx, sel)
+		})},
+		{Name: "scrollIntoView", Description: "Scroll an element into view.", Params: selectorParams{}, Returns: "ActionResult", run: selectorStep(func(ctx context.Context, p *browser.Page, sel browser.ElementRef) (any, error) {
+			return p.ScrollIntoView(ctx, sel)
+		})},
 		{Name: "submit", Description: "Submit the form containing an element.", Params: submitParams{}, Returns: "ActionResult", run: func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
 			o, err := decodeStep[submitParams](raw)
 			if err != nil {
 				return nil, err
 			}
-			return p.Submit(ctx, o.Selector, o.WaitForNavigation, o.WaitUntil)
+			return p.Submit(ctx, browser.ElementRef{Selector: o.Selector, FrameRef: o.FrameRef}, o.WaitForNavigation, o.WaitUntil)
 		}},
 		{Name: "select", Description: "Choose options of a select element.", Params: browser.SelectOptions{}, Returns: "ActionResult", run: func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
 			o, err := decodeStep[browser.SelectOptions](raw)
@@ -353,10 +373,10 @@ func (s *Server) stepDefs() map[string]*stepDef {
 			}
 			return p.Select(ctx, o)
 		}},
-		{Name: "check", Description: "Check a checkbox or radio.", Params: checkParams{}, Returns: "ActionResult", run: selectorStep(func(ctx context.Context, p *browser.Page, sel string) (any, error) {
+		{Name: "check", Description: "Check a checkbox or radio.", Params: checkParams{}, Returns: "ActionResult", run: selectorStep(func(ctx context.Context, p *browser.Page, sel browser.ElementRef) (any, error) {
 			return p.SetChecked(ctx, sel, true)
 		})},
-		{Name: "uncheck", Description: "Uncheck a checkbox.", Params: checkParams{}, Returns: "ActionResult", run: selectorStep(func(ctx context.Context, p *browser.Page, sel string) (any, error) {
+		{Name: "uncheck", Description: "Uncheck a checkbox.", Params: checkParams{}, Returns: "ActionResult", run: selectorStep(func(ctx context.Context, p *browser.Page, sel browser.ElementRef) (any, error) {
 			return p.SetChecked(ctx, sel, false)
 		})},
 		{Name: "scroll", Description: "Scroll the page or an element.", Params: browser.ScrollOptions{}, Returns: "ActionResult", run: func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
@@ -498,14 +518,14 @@ func (s *Server) stepDefs() map[string]*stepDef {
 			if err != nil {
 				return nil, err
 			}
-			return p.Content(ctx, o.Selector)
+			return p.Content(ctx, browser.ElementRef{Selector: o.Selector, FrameRef: o.FrameRef})
 		}},
 		{Name: "text", Description: "Return the visible text.", Params: contentParams{}, Returns: "string", run: func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
 			o, err := decodeStep[contentParams](raw)
 			if err != nil {
 				return nil, err
 			}
-			return p.Text(ctx, o.Selector, o.TextContent)
+			return p.Text(ctx, browser.ElementRef{Selector: o.Selector, FrameRef: o.FrameRef}, o.TextContent)
 		}},
 		{Name: "info", Description: "Return a summary of the document.", Returns: "PageInfo", run: func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
 			return p.Info(ctx)
@@ -532,7 +552,7 @@ func (s *Server) stepDefs() map[string]*stepDef {
 			if err != nil {
 				return nil, err
 			}
-			return p.Tables(ctx, o.Selector, o.Limit, o.MaxRows)
+			return p.Tables(ctx, browser.ElementRef{Selector: o.Selector, FrameRef: o.FrameRef}, o.Limit, o.MaxRows)
 		}},
 		{Name: "forms", Description: "Describe forms and fields.", Returns: "object", run: func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
 			return p.Forms(ctx)
@@ -568,7 +588,7 @@ func (s *Server) stepDefs() map[string]*stepDef {
 			if err != nil {
 				return nil, err
 			}
-			return p.FindText(ctx, o.Text, o.Selector, o.CaseSensitive, o.Limit)
+			return p.FindText(ctx, o.Text, browser.ElementRef{Selector: o.Selector, FrameRef: o.FrameRef}, o.CaseSensitive, o.Limit)
 		}},
 		{Name: "query", Description: "Query elements.", Params: browser.ElementQuery{}, Returns: "QueryResult", run: func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
 			o, err := decodeStep[browser.ElementQuery](raw)
@@ -769,13 +789,13 @@ func (s *Server) stepDefs() map[string]*stepDef {
 	return out
 }
 
-func selectorStep(fn func(ctx context.Context, p *browser.Page, sel string) (any, error)) func(context.Context, *Server, *browser.Page, json.RawMessage, time.Duration) (any, error) {
+func selectorStep(fn func(ctx context.Context, p *browser.Page, sel browser.ElementRef) (any, error)) func(context.Context, *Server, *browser.Page, json.RawMessage, time.Duration) (any, error) {
 	return func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
 		o, err := decodeStep[selectorParams](raw)
 		if err != nil {
 			return nil, err
 		}
-		return fn(ctx, p, o.Selector)
+		return fn(ctx, p, o.ref())
 	}
 }
 
@@ -785,7 +805,7 @@ func hideStep(mode string) func(context.Context, *Server, *browser.Page, json.Ra
 		if err != nil {
 			return nil, err
 		}
-		n, err := p.HideElements(ctx, o.Selectors, mode)
+		n, err := p.HideElements(ctx, o.Selectors, mode, o.FrameRef)
 		return CountResult{Count: n}, err
 	}
 }

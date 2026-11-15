@@ -1,5 +1,5 @@
 (function (args) {
-  const el = document.querySelector(args.selector);
+  const el = __sm.one(args.selector);
   if (!el) return null;
   if (args.scrollIntoView !== false) el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
   const r = el.getBoundingClientRect();

@@ -43,6 +43,12 @@ var (
 	jsHeadings          = mustJS("headings.js")
 	jsFonts             = mustJS("fonts.js")
 	jsWaitText          = mustJS("wait_text.js")
+	jsElementAction     = mustJS("element_action.js")
+	jsWaitState         = mustJS("wait_state.js")
+	jsPoll              = mustJS("poll.js")
+	jsResolveElement    = mustJS("resolve_element.js")
+	jsFrameOffset       = mustJS("frame_offset.js")
+	jsOuterHTML         = mustJS("outer_html.js")
 )
 
 func mustJS(name string) string {

@@ -237,12 +237,34 @@ type Rect struct {
 	Scale  float64 `json:"scale,omitempty" doc:"Scale factor applied to the clip. Defaults to 1."`
 }
 
+// FrameRef scopes an operation to a frame other than the main one. Either
+// field selects the frame; both empty means the main frame.
+type FrameRef struct {
+	FrameID       string `json:"frameId,omitempty" doc:"Run inside this frame (ids come from GET …/frames and frame events) instead of the main frame."`
+	FrameSelector string `json:"frameSelector,omitempty" doc:"Run inside the frame of the <iframe> matching this selector, resolved in the main frame (chain selectors with >> for nested frames)." example:"iframe#checkout"`
+}
+
+// IsMain reports whether the reference points at the main frame.
+func (f FrameRef) IsMain() bool { return f.FrameID == "" && f.FrameSelector == "" }
+
+// ElementRef identifies one element: a selector and the frame it lives in.
+//
+// Selectors accept several engines, chained with " >> ": css (default, with
+// ">>>" to pierce open shadow roots), xpath, text=…, role=button[name=Save],
+// testid=…, aria=…, label=…, id=…, name=…, placeholder=…, alt=…, title=…,
+// plus the filters nth=N and visible=true.
+type ElementRef struct {
+	Selector string `json:"selector" doc:"Selector of the element: CSS by default, or an engine prefix such as text=, role=, testid=, xpath= chained with >>." example:"#email"`
+	FrameRef
+}
+
 // ScreenshotOptions configure image capture.
 type ScreenshotOptions struct {
-	Format                string   `json:"format,omitempty" doc:"Image format." enum:"png,jpeg,webp" example:"png"`
-	Quality               int      `json:"quality,omitempty" doc:"Compression quality 0-100 for jpeg and webp." example:"85" min:"0" max:"100"`
-	FullPage              bool     `json:"fullPage,omitempty" doc:"Capture the whole scrollable page instead of the viewport."`
-	Selector              string   `json:"selector,omitempty" doc:"Capture only the first element matching this CSS selector." example:"#hero"`
+	Format   string `json:"format,omitempty" doc:"Image format." enum:"png,jpeg,webp" example:"png"`
+	Quality  int    `json:"quality,omitempty" doc:"Compression quality 0-100 for jpeg and webp." example:"85" min:"0" max:"100"`
+	FullPage bool   `json:"fullPage,omitempty" doc:"Capture the whole scrollable page instead of the viewport."`
+	Selector string `json:"selector,omitempty" doc:"Capture only the first element matching this selector (CSS, text=, role=, … see ElementRef)." example:"#hero"`
+	FrameRef
 	Clip                  *Rect    `json:"clip,omitempty" doc:"Capture only this region (page coordinates)."`
 	OmitBackground        bool     `json:"omitBackground,omitempty" doc:"Make the default white background transparent (png/webp)."`
 	CaptureBeyondViewport *bool    `json:"captureBeyondViewport,omitempty" doc:"Allow capturing content outside the viewport. Defaults to true for fullPage/clip/selector."`
@@ -287,8 +309,9 @@ type PDFOptions struct {
 
 // WaitOptions describe a wait condition.
 type WaitOptions struct {
-	Selector        string `json:"selector,omitempty" doc:"Wait for an element matching this CSS selector."`
-	State           string `json:"state,omitempty" doc:"Required element state." enum:"attached,visible,hidden,detached,enabled" example:"visible"`
+	Selector string `json:"selector,omitempty" doc:"Wait for an element matching this selector (CSS, text=, role=, … chained with >>)."`
+	State    string `json:"state,omitempty" doc:"Required element state." enum:"attached,visible,hidden,detached,enabled,disabled,selected,checked,unchecked" example:"visible"`
+	FrameRef
 	Function        string `json:"function,omitempty" doc:"JavaScript expression or function polled until truthy." example:"document.readyState === 'complete'"`
 	PollingMs       int    `json:"pollingMs,omitempty" doc:"Polling interval for function waits (default raf)."`
 	URL             string `json:"url,omitempty" doc:"Glob the current URL must match."`
@@ -421,8 +444,9 @@ type ElementInfo struct {
 
 // ElementQuery describes a DOM query.
 type ElementQuery struct {
-	Selector    string   `json:"selector" doc:"CSS selector." example:"a.nav-link"`
-	XPath       string   `json:"xpath,omitempty" doc:"XPath expression used instead of selector."`
+	Selector string `json:"selector" doc:"Selector: CSS by default, or an engine prefix (text=, role=, testid=, xpath=, …) chained with >>." example:"a.nav-link"`
+	XPath    string `json:"xpath,omitempty" doc:"XPath expression used instead of selector."`
+	FrameRef
 	Text        string   `json:"text,omitempty" doc:"Only return elements whose text contains this value."`
 	Limit       int      `json:"limit,omitempty" doc:"Maximum elements returned (default 100)." example:"50"`
 	IncludeHTML bool     `json:"includeHtml,omitempty" doc:"Include outerHTML of each element."`
@@ -444,9 +468,10 @@ type ExtractField struct {
 
 // ExtractSpec describes a structured scrape.
 type ExtractSpec struct {
-	Root   string         `json:"root,omitempty" doc:"CSS selector of repeated item containers. When empty the document is a single item." example:"article.post"`
+	Root   string         `json:"root,omitempty" doc:"Selector of repeated item containers (CSS, text=, role=, … chained with >>). When empty the document is a single item." example:"article.post"`
 	Fields []ExtractField `json:"fields" doc:"Fields to extract per item."`
 	Limit  int            `json:"limit,omitempty" doc:"Maximum items." example:"100"`
+	FrameRef
 }
 
 // PageInfo is a summary of the current document.

@@ -106,7 +106,18 @@ func AsError(err error) *Error {
 	}
 	var exc *chromedp.ExceptionError
 	if errors.As(err, &exc) {
-		out := &Error{Code: CodeJSException, Message: "javascript exception: " + exceptionText(exc), cause: err}
+		text := exceptionText(exc)
+		out := &Error{Code: CodeJSException, Message: "javascript exception: " + text, cause: err}
+		// Exceptions raised by Surfmonkey's own page helpers map to the
+		// matching API error codes instead of a generic script failure.
+		switch msg := strings.TrimPrefix(strings.TrimPrefix(text, "Error: "), "SurfmonkeyTimeout: "); {
+		case strings.HasPrefix(msg, "no element matches"):
+			out.Code, out.Message = CodeElementNotFound, msg
+		case strings.HasPrefix(msg, "timed out waiting"):
+			out.Code, out.Message = CodeTimeout, msg
+		case strings.HasPrefix(msg, "invalid CSS selector"), strings.HasPrefix(msg, "invalid role selector"), strings.HasPrefix(msg, "unknown selector engine"), strings.HasPrefix(msg, "unknown element state"), strings.HasPrefix(msg, "unknown element action"), strings.HasPrefix(msg, "selector is required"), strings.HasPrefix(msg, "nth needs"), strings.HasPrefix(msg, "element is not inside a form"):
+			out.Code, out.Message = CodeInvalidArgument, msg
+		}
 		if exc.ExceptionDetails != nil {
 			out.Details = map[string]any{
 				"text":         exc.Text,

@@ -24,7 +24,7 @@ func (p *Page) Query(ctx context.Context, q ElementQuery) (*QueryResult, error) 
 		q.Limit = 5000
 	}
 	var out QueryResult
-	err := p.Do(ctx, 0, func(ctx context.Context) error { return p.callJSInto(ctx, jsQuery, q, &out) })
+	err := p.Do(ctx, 0, func(ctx context.Context) error { return p.callJSFrameInto(ctx, q.FrameRef, jsQuery, q, &out) })
 	return &out, err
 }
 
@@ -46,7 +46,7 @@ func (p *Page) Extract(ctx context.Context, spec ExtractSpec) (*ExtractResult, e
 		}
 	}
 	var out ExtractResult
-	err := p.Do(ctx, 0, func(ctx context.Context) error { return p.callJSInto(ctx, jsExtract, spec, &out) })
+	err := p.Do(ctx, 0, func(ctx context.Context) error { return p.callJSFrameInto(ctx, spec.FrameRef, jsExtract, spec, &out) })
 	return &out, err
 }
 
@@ -66,8 +66,8 @@ func (p *Page) Metadata(ctx context.Context) (json.RawMessage, error) {
 }
 
 // Tables extracts HTML tables.
-func (p *Page) Tables(ctx context.Context, selector string, limit, maxRows int) (json.RawMessage, error) {
-	return p.jsResult(ctx, jsTables, map[string]any{"selector": selector, "limit": limit, "maxRows": maxRows})
+func (p *Page) Tables(ctx context.Context, ref ElementRef, limit, maxRows int) (json.RawMessage, error) {
+	return p.jsResultIn(ctx, ref.FrameRef, jsTables, map[string]any{"selector": ref.Selector, "limit": limit, "maxRows": maxRows})
 }
 
 // Forms describes forms and fields.
@@ -96,15 +96,15 @@ func (p *Page) Fonts(ctx context.Context) (json.RawMessage, error) {
 }
 
 // FindText searches visible text.
-func (p *Page) FindText(ctx context.Context, text, selector string, caseSensitive bool, limit int) (json.RawMessage, error) {
+func (p *Page) FindText(ctx context.Context, text string, ref ElementRef, caseSensitive bool, limit int) (json.RawMessage, error) {
 	if text == "" {
 		return nil, NewError(CodeInvalidArgument, "text is required")
 	}
-	return p.jsResult(ctx, jsFindText, map[string]any{"text": text, "selector": selector, "caseSensitive": caseSensitive, "limit": limit})
+	return p.jsResultIn(ctx, ref.FrameRef, jsFindText, map[string]any{"text": text, "selector": ref.Selector, "caseSensitive": caseSensitive, "limit": limit})
 }
 
 // HideElements hides, removes or highlights elements.
-func (p *Page) HideElements(ctx context.Context, selectors []string, mode string) (int, error) {
+func (p *Page) HideElements(ctx context.Context, selectors []string, mode string, frame FrameRef) (int, error) {
 	switch mode {
 	case "", "hide", "remove", "highlight", "show":
 	default:
@@ -112,7 +112,7 @@ func (p *Page) HideElements(ctx context.Context, selectors []string, mode string
 	}
 	var n int
 	err := p.Do(ctx, 0, func(ctx context.Context) error {
-		return p.callJSInto(ctx, jsHide, map[string]any{"selectors": selectors, "mode": mode}, &n)
+		return p.callJSFrameInto(ctx, frame, jsHide, map[string]any{"selectors": selectors, "mode": mode}, &n)
 	})
 	return n, err
 }
@@ -130,9 +130,14 @@ func (p *Page) InjectStyle(ctx context.Context, css, id string) error {
 
 // jsResult runs a page function with exclusive access and returns raw JSON.
 func (p *Page) jsResult(ctx context.Context, fn string, args any) (json.RawMessage, error) {
+	return p.jsResultIn(ctx, FrameRef{}, fn, args)
+}
+
+// jsResultIn is jsResult scoped to a frame.
+func (p *Page) jsResultIn(ctx context.Context, frame FrameRef, fn string, args any) (json.RawMessage, error) {
 	var out json.RawMessage
 	err := p.Do(ctx, 0, func(ctx context.Context) error {
-		raw, err := p.callJS(ctx, fn, args)
+		raw, err := p.callJSFrame(ctx, frame, fn, args)
 		if err != nil {
 			return err
 		}
@@ -142,12 +147,13 @@ func (p *Page) jsResult(ctx context.Context, fn string, args any) (json.RawMessa
 	return out, err
 }
 
-// ElementRect returns the bounding box of an element.
-func (p *Page) ElementRect(ctx context.Context, selector string, scroll bool) (*Rect, bool, error) {
+// ElementRect returns the bounding box of an element. For elements inside
+// frames the box is translated into main-frame coordinates.
+func (p *Page) ElementRect(ctx context.Context, ref ElementRef, scroll bool) (*Rect, bool, error) {
 	var rect *Rect
 	var visible bool
 	err := p.Do(ctx, 0, func(ctx context.Context) error {
-		r, err := p.elementRect(ctx, selector, scroll)
+		r, err := p.elementRectIn(ctx, ref, scroll)
 		if err != nil {
 			return err
 		}

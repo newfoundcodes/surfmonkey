@@ -1,6 +1,6 @@
 (function (args) {
   args = args || {};
-  const root = args.selector ? document.querySelector(args.selector) : document.body;
+  const root = args.selector ? __sm.one(args.selector) : document.body;
   if (!root) return "";
   let t = args.textContent ? root.textContent : root.innerText;
   t = (t || "");

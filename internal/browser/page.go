@@ -98,6 +98,7 @@ type Page struct {
 	subSeq        int
 	recordNetwork bool
 	recordConsole bool
+	frames        frameState
 
 	dialogPolicy DialogPolicy
 
@@ -664,6 +665,18 @@ func (p *Page) onEvent(ev any) {
 			close(p.traceDone)
 			p.traceDone = nil
 		}
+		p.evMu.Unlock()
+	case *runtime.EventExecutionContextCreated:
+		p.evMu.Lock()
+		p.onExecutionContextCreated(e)
+		p.evMu.Unlock()
+	case *runtime.EventExecutionContextDestroyed:
+		p.evMu.Lock()
+		p.onExecutionContextDestroyed(e.ExecutionContextUniqueID)
+		p.evMu.Unlock()
+	case *runtime.EventExecutionContextsCleared:
+		p.evMu.Lock()
+		p.onExecutionContextsCleared()
 		p.evMu.Unlock()
 	case *target.EventTargetCrashed:
 		p.markDead("renderer crashed")

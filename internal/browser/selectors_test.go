@@ -1,0 +1,273 @@
+package browser
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+)
+
+func selectorServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		fmt.Fprint(w, `<!doctype html><html><head><title>Selectors</title></head><body>
+<h1>Selector engines</h1>
+<nav aria-label="Main"><a href="/a" id="a1">Docs</a><a href="/b" id="a2">Pricing plans</a></nav>
+<button id="save" data-testid="save-btn" aria-label="Save changes">Save</button>
+<button id="cancel" disabled>Cancel</button>
+<label for="email">Email address</label><input id="email" name="email" placeholder="you@example.com">
+<label>Nickname <input name="nick"></label>
+<img id="logo" src="/img.png" alt="Company logo" title="Logo">
+<ul id="list"><li>one</li><li>two</li><li style="display:none">three</li></ul>
+<my-widget id="w"></my-widget>
+<iframe id="outer" src="/outer" style="position:absolute;left:40px;top:300px;width:400px;height:300px;border:4px solid red;padding:6px"></iframe>
+<p id="clicked"></p>
+<script>
+  customElements.define('my-widget', class extends HTMLElement {
+    constructor() { super(); const r = this.attachShadow({mode:'open'}); r.innerHTML = '<div class="inner"><button id="shadow-btn">Shadow button</button></div>'; }
+  });
+  document.getElementById('save').addEventListener('click', () => { document.getElementById('clicked').textContent = 'saved'; });
+  setTimeout(() => { const p = document.createElement('p'); p.id = 'late'; p.textContent = 'late arrival'; document.body.appendChild(p); }, 300);
+  window.addEventListener('message', (e) => { document.getElementById('clicked').textContent = 'frame:' + e.data; });
+</script></body></html>`)
+	})
+	mux.HandleFunc("/outer", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		fmt.Fprint(w, `<!doctype html><html><body style="margin:0">
+<p id="outer-text">outer frame</p>
+<button id="fbtn" style="position:absolute;left:20px;top:40px;width:100px;height:30px" onclick="parent.postMessage('outer-click','*')">Frame button</button>
+<input id="fin">
+<iframe id="inner" src="/inner" style="position:absolute;left:10px;top:120px;width:300px;height:120px;border:0"></iframe>
+</body></html>`)
+	})
+	mux.HandleFunc("/inner", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		fmt.Fprint(w, `<!doctype html><html><body style="margin:0">
+<button id="deep" style="position:absolute;left:30px;top:30px;width:80px;height:30px" onclick="parent.parent.postMessage('inner-click','*')">Deep</button>
+<span id="deep-text">inner frame text</span>
+</body></html>`)
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func TestIntegrationSelectorEngines(t *testing.T) {
+	eng := testEngine(t)
+	srv := selectorServer(t)
+	_, pg := newTestPage(t, eng)
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	if _, err := pg.Navigate(ctx, NavigateOptions{URL: srv.URL + "/"}); err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		selector string
+		wantID   string
+	}{
+		{"#save", "save"},
+		{"text=Pricing", "a2"},
+		{`text="Docs"`, "a1"},
+		{"role=button[name=Save changes]", "save"},
+		{"role=button[name*=cancel]", "cancel"},
+		{"role=link[name^=Pric]", "a2"},
+		{"role=navigation[name=Main] >> a >> nth=1", "a2"},
+		{"testid=save-btn", "save"},
+		{"aria=Save changes", "save"},
+		{"label=Email", "email"},
+		{"label=Nickname", ""},
+		{"placeholder=you@", "email"},
+		{"name=email", "email"},
+		{"alt=Company", "logo"},
+		{"title=Logo", "logo"},
+		{"id=logo", "logo"},
+		{"xpath=//button[@id='cancel']", "cancel"},
+		{"//input[@name='email']", "email"},
+		{"#list li >> nth=-1", ""},
+		{"#list li >> visible=true >> nth=1", ""},
+		{"my-widget >>> #shadow-btn", "shadow-btn"},
+		{"#shadow-btn", "shadow-btn"},
+		{"text=Shadow button", "shadow-btn"},
+	}
+	for _, c := range cases {
+		res, err := pg.Query(ctx, ElementQuery{Selector: c.selector, Limit: 5})
+		if err != nil {
+			t.Errorf("%s: %v", c.selector, err)
+			continue
+		}
+		if res.Count == 0 {
+			t.Errorf("%s: no match", c.selector)
+			continue
+		}
+		if c.wantID != "" && res.Elements[0].ID != c.wantID {
+			t.Errorf("%s: matched #%s, want #%s", c.selector, res.Elements[0].ID, c.wantID)
+		}
+	}
+	// nth and visible filters narrow the list.
+	res, err := pg.Query(ctx, ElementQuery{Selector: "#list li >> visible=true", Limit: 10})
+	if err != nil || res.Count != 2 {
+		t.Fatalf("visible filter: %+v %v", res, err)
+	}
+	res, err = pg.Query(ctx, ElementQuery{Selector: "#list li >> nth=-1", Limit: 10})
+	if err != nil || res.Count != 1 || !strings.Contains(res.Elements[0].Text, "three") {
+		t.Fatalf("nth=-1: %+v %v", res, err)
+	}
+	// Engine errors are reported, not swallowed.
+	if _, err := pg.Query(ctx, ElementQuery{Selector: "bogus=thing"}); err == nil {
+		t.Fatal("expected an error for an unknown engine body treated as css")
+	}
+	// Clicking through text= and role= selectors dispatches real mouse events.
+	if _, err := pg.Click(ctx, ClickOptions{Selector: "role=button[name=Save changes]"}); err != nil {
+		t.Fatalf("click: %v", err)
+	}
+	if txt, _ := pg.Text(ctx, ElementRef{Selector: "#clicked"}, false); txt != "saved" {
+		t.Fatalf("click did not register: %q", txt)
+	}
+	// Waiting for a late element polls inside the page.
+	wr, err := pg.WaitFor(ctx, WaitOptions{Selector: "text=late arrival", State: "visible", Timeout: 5000})
+	if err != nil {
+		t.Fatalf("wait late: %v", err)
+	}
+	if wr.Condition != "selector" {
+		t.Fatalf("condition %q", wr.Condition)
+	}
+	// Disabled state and timeouts.
+	if _, err := pg.WaitFor(ctx, WaitOptions{Selector: "#cancel", State: "disabled", Timeout: 2000}); err != nil {
+		t.Fatalf("disabled: %v", err)
+	}
+	_, err = pg.WaitFor(ctx, WaitOptions{Selector: "#cancel", State: "enabled", Timeout: 400})
+	if err == nil || AsError(err).Code != CodeTimeout {
+		t.Fatalf("expected timeout, got %v", err)
+	}
+	// Unknown states are invalid arguments.
+	if _, err := pg.WaitFor(ctx, WaitOptions{Selector: "#cancel", State: "glowing", Timeout: 400}); err == nil || AsError(err).Code != CodeInvalidArgument {
+		t.Fatalf("expected invalid argument, got %v", err)
+	}
+	// Function waits with a bare expression and a function.
+	if res, err := pg.WaitFor(ctx, WaitOptions{Function: "document.querySelectorAll('li').length === 3", Timeout: 2000}); err != nil || string(res.Value) != "true" {
+		t.Fatalf("function wait: %v %s", err, res.Value)
+	}
+	if res, err := pg.WaitFor(ctx, WaitOptions{Function: "() => document.title", Timeout: 2000}); err != nil || string(res.Value) != `"Selectors"` {
+		t.Fatalf("function wait value: %v %s", err, res.Value)
+	}
+}
+
+func TestIntegrationFrameScoping(t *testing.T) {
+	eng := testEngine(t)
+	srv := selectorServer(t)
+	_, pg := newTestPage(t, eng)
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	if _, err := pg.Navigate(ctx, NavigateOptions{URL: srv.URL + "/"}); err != nil {
+		t.Fatal(err)
+	}
+	// Wait until the nested frames have loaded.
+	if _, err := pg.WaitFor(ctx, WaitOptions{Selector: "#deep", FrameRef: FrameRef{FrameSelector: "#outer >> #inner"}, State: "visible", Timeout: 10000}); err != nil {
+		t.Fatalf("wait in nested frame: %v", err)
+	}
+	outer := FrameRef{FrameSelector: "iframe#outer"}
+	nested := FrameRef{FrameSelector: "#outer >> #inner"}
+
+	txt, err := pg.Text(ctx, ElementRef{Selector: "#outer-text", FrameRef: outer}, false)
+	if err != nil || txt != "outer frame" {
+		t.Fatalf("outer text: %q %v", txt, err)
+	}
+	txt, err = pg.Text(ctx, ElementRef{Selector: "#deep-text", FrameRef: nested}, false)
+	if err != nil || txt != "inner frame text" {
+		t.Fatalf("nested text: %q %v", txt, err)
+	}
+	// Whole frame document.
+	html, err := pg.Content(ctx, ElementRef{FrameRef: nested})
+	if err != nil || !strings.Contains(html, `id="deep"`) {
+		t.Fatalf("frame content: %v %.80s", err, html)
+	}
+	// Frame ids from the frame tree work too.
+	frames, err := pg.FrameTree(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var innerID string
+	var walk func(f *FrameInfo)
+	walk = func(f *FrameInfo) {
+		if strings.HasSuffix(f.URL, "/inner") {
+			innerID = f.ID
+		}
+		for i := range f.Children {
+			walk(&f.Children[i])
+		}
+	}
+	walk(frames)
+	if innerID == "" {
+		t.Fatalf("inner frame not in tree: %+v", frames)
+	}
+	txt, err = pg.Text(ctx, ElementRef{Selector: "#deep-text", FrameRef: FrameRef{FrameID: innerID}}, false)
+	if err != nil || txt != "inner frame text" {
+		t.Fatalf("text by frame id: %q %v", txt, err)
+	}
+	// Rects are translated to main-frame coordinates: outer iframe at
+	// (40,300) + 4px border + 6px padding, button at (20,40) inside.
+	rect, _, err := pg.ElementRect(ctx, ElementRef{Selector: "#fbtn", FrameRef: outer}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rect.X < 69 || rect.X > 71 || rect.Y < 349 || rect.Y > 351 {
+		t.Fatalf("frame rect not translated: %+v", rect)
+	}
+	// Clicking inside frames dispatches at the translated point.
+	if _, err := pg.Click(ctx, ClickOptions{Selector: "#fbtn", FrameRef: outer}); err != nil {
+		t.Fatalf("click in frame: %v", err)
+	}
+	if _, err := pg.WaitFor(ctx, WaitOptions{Function: "document.getElementById('clicked').textContent === 'frame:outer-click'", Timeout: 3000}); err != nil {
+		t.Fatalf("outer click did not land: %v", err)
+	}
+	if _, err := pg.Click(ctx, ClickOptions{Selector: "text=Deep", FrameRef: nested}); err != nil {
+		t.Fatalf("click in nested frame: %v", err)
+	}
+	if _, err := pg.WaitFor(ctx, WaitOptions{Function: "document.getElementById('clicked').textContent === 'frame:inner-click'", Timeout: 3000}); err != nil {
+		t.Fatalf("nested click did not land: %v", err)
+	}
+	// Typing and filling inside a frame.
+	if _, err := pg.Type(ctx, TypeOptions{Selector: "#fin", FrameRef: outer, Text: "hi"}); err != nil {
+		t.Fatalf("type in frame: %v", err)
+	}
+	if _, err := pg.Fill(ctx, FillOptions{Selector: "#fin", FrameRef: outer, Value: "framed"}); err != nil {
+		t.Fatalf("fill in frame: %v", err)
+	}
+	ev, err := pg.Evaluate(ctx, EvaluateOptions{Expression: "document.getElementById('fin')"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(ev.Result) != "null" {
+		t.Fatalf("main frame should not see the frame input: %s", ev.Result)
+	}
+	val, err := pg.Query(ctx, ElementQuery{Selector: "#fin", FrameRef: outer})
+	if err != nil || val.Count != 1 || val.Elements[0].Value != "framed" {
+		t.Fatalf("frame input value: %+v %v", val, err)
+	}
+	txt, err = pg.Text(ctx, ElementRef{FrameRef: outer}, false)
+	if err != nil || !strings.Contains(txt, "outer frame") {
+		t.Fatalf("frame text: %q %v", txt, err)
+	}
+	v, err := pg.Query(ctx, ElementQuery{Selector: "#fin", FrameRef: outer, Attributes: []string{"value"}})
+	if err != nil || v.Count != 1 {
+		t.Fatalf("query in frame: %+v %v", v, err)
+	}
+	// Errors for missing frames and elements.
+	if _, err := pg.Text(ctx, ElementRef{Selector: "#x", FrameRef: FrameRef{FrameSelector: "iframe#nope"}}, false); err == nil || AsError(err).Code != CodeElementNotFound {
+		t.Fatalf("missing frame selector: %v", err)
+	}
+	if _, err := pg.Text(ctx, ElementRef{Selector: "#x", FrameRef: FrameRef{FrameSelector: "#outer-text"}}, false); err == nil {
+		t.Fatal("non-iframe frame selector should fail")
+	}
+	if _, err := pg.Text(ctx, ElementRef{Selector: "#x", FrameRef: FrameRef{FrameID: "DEADBEEF"}}, false); err == nil {
+		t.Fatal("unknown frame id should fail")
+	}
+	if _, err := pg.Text(ctx, ElementRef{Selector: "#x", FrameRef: FrameRef{FrameID: "a", FrameSelector: "b"}}, false); err == nil || AsError(err).Code != CodeInvalidArgument {
+		t.Fatalf("both frame fields: %v", err)
+	}
+}

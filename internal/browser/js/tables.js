@@ -1,6 +1,6 @@
 (function (opts) {
   opts = opts || {};
-  const tables = Array.from(document.querySelectorAll(opts.selector || "table"));
+  const tables = __sm.find(opts.selector || "table").filter((t) => t.localName === "table");
   const out = [];
   for (const t of tables.slice(0, opts.limit || 50)) {
     const rows = Array.from(t.querySelectorAll("tr"));
