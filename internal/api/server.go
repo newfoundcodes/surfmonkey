@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/newfoundcodes/surfmonkey/internal/browser"
@@ -26,22 +27,26 @@ import (
 
 // Server is the Surfmonkey HTTP server.
 type Server struct {
-	cfg        *config.Config
-	engine     *browser.Engine
-	log        *slog.Logger
-	policy     *urlpolicy.Policy
-	jobs       *jobs.Queue
-	limiter    ratelimit.Allower
-	idem       *idempotencyStore
-	closers    []func() error
-	slots      *fairqueue.Queue
-	router     *Router
-	spec       *openapi.Spec
-	specJSON   []byte
-	specYAML   []byte
-	http       *http.Server
-	started    time.Time
-	configPath string
+	cfg     *config.Config
+	engine  *browser.Engine
+	log     *slog.Logger
+	policy  *urlpolicy.Policy
+	jobs    *jobs.Queue
+	limiter ratelimit.Allower
+	idem    *idempotencyStore
+	closers []func() error
+
+	recordingOnce sync.Once
+	recordingMu   sync.Mutex
+	recording     *bool
+	slots         *fairqueue.Queue
+	router        *Router
+	spec          *openapi.Spec
+	specJSON      []byte
+	specYAML      []byte
+	http          *http.Server
+	started       time.Time
+	configPath    string
 
 	metrics      *metrics.Registry
 	mRequests    *metrics.Counter

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"runtime"
@@ -82,20 +83,61 @@ type MemoryInfo struct {
 
 // Capabilities lists optional features.
 type Capabilities struct {
-	Jobs            bool     `json:"jobs" doc:"Asynchronous jobs API."`
-	Evaluate        bool     `json:"evaluate" doc:"Client supplied JavaScript."`
-	RawCDP          bool     `json:"rawCdp" doc:"Raw DevTools protocol passthrough."`
-	Admin           bool     `json:"admin" doc:"Admin endpoints."`
-	Metrics         bool     `json:"metrics" doc:"Prometheus metrics."`
-	Docs            bool     `json:"docs" doc:"Interactive documentation."`
-	SSE             bool     `json:"events" doc:"Server-Sent Events."`
-	FileURLs        bool     `json:"fileUrls" doc:"file:// navigation."`
-	DataURLs        bool     `json:"dataUrls" doc:"data: navigation."`
-	PrivateNetworks bool     `json:"privateNetworks" doc:"Navigation to private networks."`
-	Formats         []string `json:"imageFormats" doc:"Screenshot formats."`
-	WaitUntil       []string `json:"waitUntil" doc:"Supported navigation wait strategies."`
-	Actions         []string `json:"actions" doc:"Supported automation step types."`
-	JobTypes        []string `json:"jobTypes" doc:"Supported job types."`
+	Jobs            bool                  `json:"jobs" doc:"Asynchronous jobs API."`
+	Evaluate        bool                  `json:"evaluate" doc:"Client supplied JavaScript."`
+	RawCDP          bool                  `json:"rawCdp" doc:"Raw DevTools protocol passthrough."`
+	Admin           bool                  `json:"admin" doc:"Admin endpoints."`
+	Metrics         bool                  `json:"metrics" doc:"Prometheus metrics."`
+	Docs            bool                  `json:"docs" doc:"Interactive documentation."`
+	SSE             bool                  `json:"events" doc:"Server-Sent Events."`
+	FileURLs        bool                  `json:"fileUrls" doc:"file:// navigation."`
+	DataURLs        bool                  `json:"dataUrls" doc:"data: navigation."`
+	PrivateNetworks bool                  `json:"privateNetworks" doc:"Navigation to private networks."`
+	Formats         []string              `json:"imageFormats" doc:"Screenshot formats."`
+	WaitUntil       []string              `json:"waitUntil" doc:"Supported navigation wait strategies."`
+	Actions         []string              `json:"actions" doc:"Supported automation step types."`
+	JobTypes        []string              `json:"jobTypes" doc:"Supported job types."`
+	APIVersion      int                   `json:"apiVersion" doc:"Major API version served under /api/v1."`
+	Browser         BrowserCapabilities   `json:"browser" doc:"What the running browser build supports."`
+	Transport       TransportCapabilities `json:"transport" doc:"Transport level features."`
+	SelectorEngines []string              `json:"selectorEngines" doc:"Selector engine prefixes accepted wherever a selector is expected."`
+	ElementStates   []string              `json:"elementStates" doc:"States accepted by waits (state) and clicks (waitFor)."`
+	Features        []string              `json:"features" doc:"Feature flags clients can test for by name."`
+	ResultStore     string                `json:"resultStore,omitempty" doc:"Backend holding job results (memory, dir, s3)."`
+}
+
+// BrowserCapabilities reports features detected from the browser build.
+type BrowserCapabilities struct {
+	Product        string `json:"product" doc:"Browser product string."`
+	Source         string `json:"source" doc:"embedded or system."`
+	Flavor         string `json:"flavor,omitempty" doc:"Embedded flavour (chrome-headless-shell or chrome)."`
+	Headless       bool   `json:"headless" doc:"Running without a window."`
+	Recording      *bool  `json:"recording,omitempty" doc:"Page.startScreenRecording works (probed on first request; null until known)."`
+	Screencast     bool   `json:"screencast" doc:"Live frame streaming."`
+	TaggedPDF      bool   `json:"taggedPdf" doc:"Tagged (accessible) PDF generation."`
+	WebGPU         bool   `json:"webgpu" doc:"WebGPU available to pages (full Chrome flavour or system browser with GPU)."`
+	Extensions     bool   `json:"extensions" doc:"Extension support (full Chrome flavour only)."`
+	ProxyAuth      bool   `json:"proxyAuthentication" doc:"Per-session proxy credentials."`
+	Popups         bool   `json:"popups" doc:"Popups are adopted as session pages."`
+	Clipboard      bool   `json:"clipboard" doc:"Clipboard read/write."`
+	Coverage       bool   `json:"coverage" doc:"JavaScript and CSS coverage."`
+	HeapSnapshots  bool   `json:"heapSnapshots" doc:"V8 heap snapshots."`
+	StorageState   bool   `json:"storageState" doc:"Storage state export/import."`
+	Frames         bool   `json:"frames" doc:"Frame scoped operations (frameId / frameSelector)."`
+	WebSocketTrace bool   `json:"webSocketCapture" doc:"WebSocket frame capture."`
+}
+
+// TransportCapabilities reports HTTP level features.
+type TransportCapabilities struct {
+	Compression     []string `json:"compression" doc:"Content encodings offered (empty when disabled)."`
+	ResponseFormats []string `json:"responseFormats" doc:"Response encodings negotiable with Accept or ?response=."`
+	WebSocket       bool     `json:"webSocket" doc:"Session WebSocket channel."`
+	SSE             bool     `json:"sse" doc:"Server-Sent Events."`
+	IdempotencyKeys bool     `json:"idempotencyKeys" doc:"Idempotency-Key replay protection."`
+	ETags           bool     `json:"etags" doc:"Conditional GET with ETag / If-None-Match."`
+	Pagination      string   `json:"pagination" doc:"Pagination style of list endpoints."`
+	SignedWebhooks  bool     `json:"signedWebhooks" doc:"Job callbacks carry Surfmonkey-Signature headers (a secret is configured)."`
+	Projection      bool     `json:"fieldsProjection" doc:"fields= query parameter on JSON responses."`
 }
 
 // StatsResponse bundles runtime counters.
@@ -147,6 +189,7 @@ func (s *Server) registerSystemRoutes(r *Router) {
 	r.Handle("GET", "/api/v1/routes", s.handleRoutes, openapi.Op{ID: "routes", Summary: "List routes", Description: "Lists every registered route with its operation id.", Tags: []string{"System"}, Responses: []openapi.Resp{{Status: 200, Description: "Routes.", Body: []Route{}}}})
 	if s.cfg.Docs.OpenAPI {
 		r.Handle("GET", "/openapi.json", s.handleOpenAPIJSON, openapi.Op{ID: "openapiJson", Summary: "OpenAPI document (JSON)", Tags: []string{"System"}, NoAuth: true, Responses: []openapi.Resp{{Status: 200, Description: "OpenAPI 3.1 document.", ContentType: "application/json"}}})
+		r.Handle("GET", "/asyncapi.json", s.handleAsyncAPI, openapi.Op{ID: "asyncapiJson", Summary: "AsyncAPI document", Description: "AsyncAPI 3.0 description of the event stream, screencast, NDJSON batch stream and the session WebSocket.", Tags: []string{"System"}, NoAuth: true, Responses: []openapi.Resp{{Status: 200, Description: "AsyncAPI 3.0 document.", ContentType: "application/json"}}})
 		r.Handle("GET", "/openapi.yaml", s.handleOpenAPIYAML, openapi.Op{ID: "openapiYaml", Summary: "OpenAPI document (YAML)", Tags: []string{"System"}, NoAuth: true, Responses: []openapi.Resp{{Status: 200, Description: "OpenAPI 3.1 document.", ContentType: "application/yaml"}}})
 	}
 	if s.cfg.Docs.Enabled {
@@ -162,6 +205,8 @@ func (s *Server) handleRoot(c *Ctx) error {
 	links := map[string]string{"health": base + "/health", "version": base + "/version", "api": base + "/api/v1"}
 	if s.cfg.Docs.OpenAPI {
 		links["openapi"] = base + "/openapi.json"
+		links["asyncapi"] = base + "/asyncapi.json"
+		links["actionsSchema"] = base + "/api/v1/reference/actions.schema.json"
 	}
 	if s.cfg.Docs.Enabled {
 		links["docs"] = base + "/docs"
@@ -226,12 +271,67 @@ func (s *Server) capabilities() Capabilities {
 		Metrics: s.cfg.Metrics.Enabled, Docs: s.cfg.Docs.Enabled, SSE: true,
 		FileURLs: s.cfg.Security.URLPolicy.AllowFileURLs, DataURLs: s.cfg.Security.URLPolicy.AllowDataURLs, PrivateNetworks: !s.cfg.Security.URLPolicy.BlockPrivateNetworks,
 		Formats: []string{"png", "jpeg", "webp"}, WaitUntil: []string{"load", "domcontentloaded", "networkidle", "networkalmostidle", "commit", "none"},
-		Actions: s.stepTypes(),
+		Actions:         s.stepTypes(),
+		APIVersion:      1,
+		SelectorEngines: []string{"css", "xpath", "text", "role", "testid", "aria", "label", "id", "name", "placeholder", "alt", "title", "nth", "visible"},
+		ElementStates:   []string{"attached", "visible", "hidden", "detached", "enabled", "disabled", "selected", "checked", "unchecked"},
 	}
 	if s.jobs != nil {
 		caps.JobTypes = s.jobs.Types()
+		caps.ResultStore = s.jobs.ResultStoreName()
 	}
+	rt := s.engine.Runtime()
+	b := BrowserCapabilities{Product: rt.Product, Source: "system", Headless: s.cfg.Browser.Headless, Screencast: true, TaggedPDF: true, ProxyAuth: true, Popups: true, Clipboard: true, Coverage: true, HeapSnapshots: true, StorageState: true, Frames: true, WebSocketTrace: true}
+	if rt.Embedded != nil {
+		b.Source = "embedded"
+		b.Flavor = rt.Embedded.Name
+		b.WebGPU = rt.Embedded.Name == "chrome" && !s.cfg.Browser.DisableGPU
+		b.Extensions = rt.Embedded.Name == "chrome"
+	} else {
+		b.WebGPU = !s.cfg.Browser.DisableGPU
+		b.Extensions = true
+	}
+	if v := s.recordingSupported(); v != nil {
+		b.Recording = v
+	}
+	caps.Browser = b
+	tr := TransportCapabilities{ResponseFormats: []string{"json", "cbor", "msgpack", "ndjson"}, WebSocket: true, SSE: true, IdempotencyKeys: s.idem != nil, ETags: true, Pagination: "cursor", SignedWebhooks: s.cfg.Jobs.WebhookSecret != "", Projection: true}
+	if s.cfg.Server.Compression.Enabled {
+		tr.Compression = []string{"gzip", "br"}
+	} else {
+		tr.Compression = []string{}
+	}
+	caps.Transport = tr
+	caps.Features = []string{"selector-engines", "frames", "popups", "websocket-capture", "storage-state", "proxy-auth", "screenshot-mask", "pdf-metadata", "pdf-merge", "html-templates", "font-upload", "coverage", "heap-snapshot", "clipboard", "ime", "service-workers", "cache-storage", "pool-elasticity", "host-rules", "screencast", "websocket-api", "idempotency-keys", "etags", "compression", "cursor-pagination", "signed-webhooks", "job-scheduling", "result-store", "cbor", "msgpack", "ndjson-batch", "fields-projection", "cookie-import", "actions-schema", "asyncapi"}
 	return caps
+}
+
+// recordingSupported probes once (on the first capabilities request)
+// whether the browser can record screens; nil when the probe failed.
+func (s *Server) recordingSupported() *bool {
+	s.recordingOnce.Do(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		sess, err := s.engine.Sessions.Create(ctx, browser.SessionOptions{Name: "capability-probe"}, true)
+		if err != nil {
+			return
+		}
+		defer func() { _ = s.engine.Sessions.Close(sess.ID, "probe done") }()
+		pg, err := sess.NewPage(ctx, browser.PageOptions{RecordNetwork: ptrBool(false), RecordConsole: ptrBool(false)})
+		if err != nil {
+			return
+		}
+		supported := pg.StartRecording(ctx, browser.RecordingOptions{}) == nil
+		if supported {
+			_, _ = pg.StopRecording(ctx)
+		}
+		s.recordingMu.Lock()
+		s.recording = &supported
+		s.recordingMu.Unlock()
+	})
+	s.recordingMu.Lock()
+	defer s.recordingMu.Unlock()
+	return s.recording
 }
 
 func (s *Server) handleCapabilities(c *Ctx) error { return c.OK(s.capabilities()) }

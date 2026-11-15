@@ -71,6 +71,7 @@ func (s *Server) wrap(next http.Handler) http.Handler {
 			reqID = newRequestID()
 		}
 		sw.Header().Set("X-Request-ID", reqID)
+		sw.Header().Set("Surfmonkey-API-Version", apiVersion)
 		if s.cfg.Security.SecureHeaders {
 			h := sw.Header()
 			h.Set("X-Content-Type-Options", "nosniff")
@@ -194,6 +195,20 @@ func (s *Server) cors(w http.ResponseWriter, r *http.Request) bool {
 func (s *Server) routeHandler(h HandlerFunc, op openapi.Op) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		c := &Ctx{W: w, R: r, Server: s, Start: time.Now(), RequestID: w.Header().Get("X-Request-ID"), op: op.ID}
+		if op.Deprecated {
+			// RFC 9745 Deprecation and RFC 8594 Sunset headers, plus a link
+			// to the versioning policy, so clients notice before removal.
+			h := w.Header()
+			h.Set("Deprecation", "@"+strconv.FormatInt(apiV1DeprecationDate.Unix(), 10))
+			if !op.Sunset.IsZero() {
+				h.Set("Sunset", op.Sunset.UTC().Format(http.TimeFormat))
+			}
+			link := `<` + s.PublicURL() + `/docs/api/versioning/>; rel="deprecation"; type="text/html"`
+			if op.Replacement != "" {
+				link += `, <` + s.PublicURL() + `/openapi.json#/operations/` + op.Replacement + `>; rel="successor-version"`
+			}
+			h.Add("Link", link)
+		}
 		if !op.NoAuth {
 			if err := s.authenticate(c, op.Admin); err != nil {
 				s.mAuthFail.Inc()
@@ -381,3 +396,12 @@ func newRequestID() string {
 	}
 	return hex.EncodeToString(b)
 }
+
+// apiVersion is the major version served under /api/v1, echoed on every
+// response so clients can detect the server's contract.
+const apiVersion = "1"
+
+// apiV1DeprecationDate is the reference date used in Deprecation headers of
+// operations marked deprecated in this version. It is set when a deprecation
+// is announced and documented in the versioning policy.
+var apiV1DeprecationDate = time.Date(2026, 11, 15, 0, 0, 0, 0, time.UTC)

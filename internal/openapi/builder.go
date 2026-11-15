@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+	"time"
 
 	"gopkg.in/yaml.v3"
 )
@@ -51,6 +52,11 @@ type Op struct {
 	RequestExample  any
 	Responses       []Resp
 	Deprecated      bool
+	// Sunset is the date after which a deprecated operation may be removed
+	// (sent as the Sunset header, RFC 8594). Zero means not announced.
+	Sunset time.Time
+	// Replacement names the operation that supersedes a deprecated one.
+	Replacement string
 	// NoAuth documents the operation as public.
 	NoAuth bool
 	// Admin documents the operation as requiring the admin key.
@@ -326,6 +332,15 @@ func (b *Builder) Add(method, path string, op Op) error {
 	}
 	if op.Heavy {
 		o.Extensions["x-surfmonkey-browser-slot"] = true
+	}
+	if op.Deprecated {
+		o.Deprecated = true
+		if !op.Sunset.IsZero() {
+			o.Extensions["x-sunset"] = op.Sunset.UTC().Format(time.RFC3339)
+		}
+		if op.Replacement != "" {
+			o.Extensions["x-surfmonkey-replacement"] = op.Replacement
+		}
 	}
 	if op.Idempotent {
 		o.Extensions["x-surfmonkey-idempotent"] = true

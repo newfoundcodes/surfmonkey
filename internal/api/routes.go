@@ -12,6 +12,7 @@ func (s *Server) registerRoutes() {
 	s.registerOneShotRoutes(r)
 	s.registerSessionRoutes(r)
 	s.registerPageRoutes(r)
+	s.registerWebSocketRoute(r)
 	s.registerJobRoutes(r)
 	s.registerReferenceRoutes(r)
 	s.registerAdminRoutes(r)
