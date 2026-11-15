@@ -3,6 +3,7 @@ package browser
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -659,5 +660,99 @@ body { margin: 0; background: white; }
 	ev, _ = pg.Evaluate(ctx, EvaluateOptions{Expression: "matchMedia('(prefers-reduced-transparency: reduce)').matches"})
 	if string(ev.Result) != "true" {
 		t.Fatalf("media features not applied: %s", ev.Result)
+	}
+}
+
+func TestIntegrationServiceWorkersAndCaches(t *testing.T) {
+	eng := testEngine(t)
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		fmt.Fprint(w, `<!doctype html><html><body><p id="s">init</p><script>
+window.__reg = navigator.serviceWorker.register('/sw.js').then(r => { document.getElementById('s').textContent = 'registered'; return r; }).catch(e => { document.getElementById('s').textContent = 'blocked:' + e.name; });
+caches.open('assets-v1').then(c => c.put('/cached.txt', new Response('hello', {headers: {'Content-Type': 'text/plain'}}))).then(() => { window.__cached = true; });
+</script></body></html>`)
+	})
+	mux.HandleFunc("/sw.js", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/javascript")
+		fmt.Fprint(w, `self.addEventListener('install', () => self.skipWaiting()); self.addEventListener('activate', (e) => e.waitUntil(clients.claim()));`)
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	_, pg := newTestPage(t, eng)
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	if _, err := pg.Navigate(ctx, NavigateOptions{URL: srv.URL + "/"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pg.WaitFor(ctx, WaitOptions{Function: "document.getElementById('s').textContent === 'registered' && window.__cached === true", Timeout: 15000}); err != nil {
+		t.Fatalf("registration: %v", err)
+	}
+	raw, err := pg.ServiceWorkers(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sw struct {
+		Supported     bool `json:"supported"`
+		Registrations []struct {
+			Scope string `json:"scope"`
+		} `json:"registrations"`
+	}
+	if err := json.Unmarshal(raw, &sw); err != nil || !sw.Supported || len(sw.Registrations) != 1 || !strings.HasSuffix(sw.Registrations[0].Scope, "/") {
+		t.Fatalf("service workers: %s %v", raw, err)
+	}
+	// Cache API inspection.
+	caches, err := pg.CacheStorageList(ctx, "")
+	if err != nil || len(caches) != 1 || caches[0].Name != "assets-v1" {
+		t.Fatalf("caches: %+v %v", caches, err)
+	}
+	entries, total, err := pg.CacheStorageEntries(ctx, "", "assets-v1", 0, "")
+	if err != nil || total != 1 || len(entries) != 1 || !strings.HasSuffix(entries[0].RequestURL, "/cached.txt") || entries[0].Status != 200 {
+		t.Fatalf("entries: %+v %d %v", entries, total, err)
+	}
+	if _, _, err := pg.CacheStorageEntries(ctx, "", "nope", 0, ""); err == nil || AsError(err).Code != CodeNotFound {
+		t.Fatalf("missing cache: %v", err)
+	}
+	n, err := pg.CacheStorageDelete(ctx, "", "assets-v1")
+	if err != nil || n != 1 {
+		t.Fatalf("delete cache: %d %v", n, err)
+	}
+	if caches, _ := pg.CacheStorageList(ctx, ""); len(caches) != 0 {
+		t.Fatalf("cache still listed: %+v", caches)
+	}
+	// Unregister, then block re-registration.
+	raw, err = pg.UnregisterServiceWorkers(ctx, "")
+	if err != nil || !strings.Contains(string(raw), `"unregistered":1`) {
+		t.Fatalf("unregister: %s %v", raw, err)
+	}
+	if err := pg.ApplyEmulation(ctx, EmulationOptions{ServiceWorkers: "block"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pg.Navigate(ctx, NavigateOptions{URL: srv.URL + "/"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pg.WaitFor(ctx, WaitOptions{Function: "document.getElementById('s').textContent.startsWith('blocked:')", Timeout: 15000}); err != nil {
+		txt, _ := pg.Text(ctx, ElementRef{Selector: "#s"}, false)
+		t.Fatalf("registration not blocked: %v (%q)", err, txt)
+	}
+	// Allow again restores registration.
+	if err := pg.ApplyEmulation(ctx, EmulationOptions{ServiceWorkers: "allow"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pg.Navigate(ctx, NavigateOptions{URL: srv.URL + "/"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pg.WaitFor(ctx, WaitOptions{Function: "document.getElementById('s').textContent === 'registered'", Timeout: 15000}); err != nil {
+		t.Fatalf("registration not restored: %v", err)
+	}
+	// HTTP cache toggle.
+	if err := pg.SetCacheEnabled(ctx, false); err != nil || !pg.Emulation().DisableCache {
+		t.Fatalf("disable cache: %v", err)
+	}
+	if err := pg.SetCacheEnabled(ctx, true); err != nil || pg.Emulation().DisableCache {
+		t.Fatalf("enable cache: %v", err)
+	}
+	if err := pg.ApplyEmulation(ctx, EmulationOptions{BypassServiceWorker: ptr(true)}); err != nil {
+		t.Fatalf("bypass: %v", err)
 	}
 }

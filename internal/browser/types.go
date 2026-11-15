@@ -118,6 +118,8 @@ type EmulationOptions struct {
 	HardwareConcurrency int                `json:"hardwareConcurrency,omitempty" doc:"navigator.hardwareConcurrency override."`
 	BackgroundColor     *RGBA              `json:"backgroundColor,omitempty" doc:"Default background colour. Use alpha 0 for transparent screenshots."`
 	DisableCache        bool               `json:"disableCache,omitempty" doc:"Disable the HTTP cache."`
+	ServiceWorkers      string             `json:"serviceWorkers,omitempty" doc:"allow (default) or block: blocking makes navigator.serviceWorker.register reject and bypasses workers that are already installed for the origin." enum:"allow,block"`
+	BypassServiceWorker *bool              `json:"bypassServiceWorker,omitempty" doc:"Send the page's requests straight to the network even when a service worker controls the origin."`
 	ExtraHeaders        map[string]string  `json:"extraHeaders,omitempty" doc:"Headers sent with every request made by the page." example:"{\"X-Debug\":\"1\"}"`
 	BlockURLs           []string           `json:"blockUrls,omitempty" doc:"URL patterns to block (Chromium wildcard syntax)." example:"[\"*.google-analytics.com*\"]"`
 	BlockResourceTypes  []string           `json:"blockResourceTypes,omitempty" doc:"Resource types to block (Image, Stylesheet, Font, Media, Script, XHR, Fetch, WebSocket, ...)."`

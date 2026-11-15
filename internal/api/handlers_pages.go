@@ -425,6 +425,14 @@ func (s *Server) registerPageRoutes(r *Router) {
 	r.Handle("POST", P+"/network/intercept", s.handleAddIntercept, openapi.Op{ID: "addInterceptRules", Summary: "Add interception rules", Description: "Rules block, mock (fulfill), modify or delay matching requests. Rules are evaluated in order; the first match wins.", Tags: net, Request: InterceptRulesRequest{}, Heavy: true, RequestExample: map[string]any{"rules": []map[string]any{{"urlPattern": "*://*.googletagmanager.com/*", "action": "block"}, {"urlPattern": "*/api/feature-flags", "action": "fulfill", "status": 200, "contentType": "application/json", "body": "{\"beta\":true}"}}}, Responses: []openapi.Resp{{Status: 201, Description: "Rules after the addition.", Body: InterceptRulesResponse{}}}})
 	r.Handle("DELETE", P+"/network/intercept", s.handleClearIntercept, openapi.Op{ID: "clearInterceptRules", Summary: "Remove every interception rule", Tags: net, Heavy: true, Responses: []openapi.Resp{{Status: 200, Description: "Removed.", Body: CountResult{}}}})
 	r.Handle("DELETE", P+"/network/intercept/{ruleId}", s.handleDeleteIntercept, openapi.Op{ID: "deleteInterceptRule", Summary: "Remove an interception rule", Tags: net, Heavy: true, Responses: []openapi.Resp{{Status: 200, Description: "Removed.", Body: DeleteResult{}}}})
+	r.Handle("PUT", P+"/network/cache", s.handleSetCache, openapi.Op{ID: "setCacheEnabled", Summary: "Enable or disable the HTTP cache", Tags: net, Request: CacheToggleRequest{}, Heavy: true, Responses: []openapi.Resp{{Status: 200, Description: "Updated.", Body: OKResult{}}}})
+	r.Handle("GET", P+"/network/cache-storage", s.handleCacheStorageList, openapi.Op{ID: "listCacheStorage", Summary: "List CacheStorage caches", Description: "Caches created with the Cache API (caches.open) for the page's origin, as used by service workers.", Tags: net, Params: []openapi.Param{{Name: "origin", Description: "Origin to inspect (defaults to the page's)."}}, Responses: []openapi.Resp{{Status: 200, Description: "Caches.", Body: CacheStorageListResponse{}}}})
+	r.Handle("DELETE", P+"/network/cache-storage", s.handleCacheStorageDeleteAll, openapi.Op{ID: "deleteCacheStorage", Summary: "Delete every CacheStorage cache of the origin", Tags: net, Heavy: true, Params: []openapi.Param{{Name: "origin", Description: "Origin (defaults to the page's)."}}, Responses: []openapi.Resp{{Status: 200, Description: "Caches deleted.", Body: CountResult{}}}})
+	r.Handle("GET", P+"/network/cache-storage/{cacheName}", s.handleCacheStorageEntries, openapi.Op{ID: "listCacheStorageEntries", Summary: "List the entries of a CacheStorage cache", Tags: net, Params: []openapi.Param{{Name: "cacheName", In: "path", Description: "Cache name."}, {Name: "origin", Description: "Origin (defaults to the page's)."}, {Name: "path", Description: "Only entries whose URL path contains this text."}, {Name: "limit", Type: "integer", Description: "Maximum entries (default 1000)."}}, Responses: []openapi.Resp{{Status: 200, Description: "Entries.", Body: CacheEntriesResponse{}}}})
+	r.Handle("DELETE", P+"/network/cache-storage/{cacheName}", s.handleCacheStorageDelete, openapi.Op{ID: "deleteCacheStorageCache", Summary: "Delete one CacheStorage cache", Tags: net, Heavy: true, Params: []openapi.Param{{Name: "cacheName", In: "path", Description: "Cache name."}, {Name: "origin", Description: "Origin (defaults to the page's)."}}, Responses: []openapi.Resp{{Status: 200, Description: "Deleted.", Body: CountResult{}}}})
+	r.Handle("GET", P+"/service-workers", s.handleServiceWorkers, openapi.Op{ID: "listServiceWorkers", Summary: "List service worker registrations", Description: "Registrations visible to the page's origin, the controlling worker and their states.", Tags: net, Responses: []openapi.Resp{{Status: 200, Description: "Registrations.", Body: json.RawMessage{}}}})
+	r.Handle("POST", P+"/service-workers/update", s.handleServiceWorkersUpdate, openapi.Op{ID: "updateServiceWorkers", Summary: "Check service workers for updates", Tags: net, Heavy: true, Params: []openapi.Param{{Name: "scope", Description: "Only this registration scope."}}, Responses: []openapi.Resp{{Status: 200, Description: "Update summary.", Body: json.RawMessage{}}}})
+	r.Handle("DELETE", P+"/service-workers", s.handleServiceWorkersUnregister, openapi.Op{ID: "unregisterServiceWorkers", Summary: "Unregister service workers", Description: "Unregisters the origin's service workers (all, or one scope) and clears their storage so a reload starts without a worker. Use emulation.serviceWorkers=block to keep them from registering again.", Tags: net, Heavy: true, Params: []openapi.Param{{Name: "scope", Description: "Only this registration scope."}}, Responses: []openapi.Resp{{Status: 200, Description: "Unregister summary.", Body: json.RawMessage{}}}})
 	r.Handle("POST", P+"/network/cache/clear", s.handleClearCache, openapi.Op{ID: "clearCache", Summary: "Clear the browser cache", Tags: net, Heavy: true, Responses: []openapi.Resp{{Status: 200, Description: "Cleared.", Body: OKResult{}}}})
 
 	// Cookies & storage
@@ -1295,6 +1303,88 @@ func (s *Server) handleDeleteIntercept(c *Ctx) error {
 		return err
 	}
 	return c.Deleted("interceptRule", id)
+}
+
+// CacheToggleRequest enables or disables the HTTP cache.
+type CacheToggleRequest struct {
+	Enabled bool `json:"enabled" doc:"Whether the HTTP cache may serve responses."`
+}
+
+// CacheStorageListResponse lists Cache API caches.
+type CacheStorageListResponse struct {
+	Caches []browser.CacheInfo `json:"caches" doc:"Caches of the origin."`
+	Count  int                 `json:"count" doc:"Number of caches."`
+}
+
+// CacheEntriesResponse lists entries of one cache.
+type CacheEntriesResponse struct {
+	Entries []browser.CacheEntry `json:"entries" doc:"Cached request/response pairs."`
+	Count   int                  `json:"count" doc:"Entries returned."`
+	Total   int                  `json:"total" doc:"Entries in the cache (matching the filter)."`
+}
+
+func (s *Server) handleSetCache(c *Ctx) error {
+	var req CacheToggleRequest
+	if err := c.Bind(&req, false); err != nil {
+		return err
+	}
+	return s.pageOp(c, 0, func(ctx context.Context, pg *browser.Page) (any, error) {
+		return OKResult{OK: true}, pg.SetCacheEnabled(ctx, req.Enabled)
+	})
+}
+
+func (s *Server) handleCacheStorageList(c *Ctx) error {
+	return s.pageOp(c, 0, func(ctx context.Context, pg *browser.Page) (any, error) {
+		caches, err := pg.CacheStorageList(ctx, c.Query("origin"))
+		if err != nil {
+			return nil, err
+		}
+		return CacheStorageListResponse{Caches: caches, Count: len(caches)}, nil
+	})
+}
+
+func (s *Server) handleCacheStorageEntries(c *Ctx) error {
+	limit, err := c.QueryInt("limit", 0)
+	if err != nil {
+		return err
+	}
+	return s.pageOp(c, 0, func(ctx context.Context, pg *browser.Page) (any, error) {
+		entries, total, err := pg.CacheStorageEntries(ctx, c.Query("origin"), c.Param("cacheName"), limit, c.Query("path"))
+		if err != nil {
+			return nil, err
+		}
+		return CacheEntriesResponse{Entries: entries, Count: len(entries), Total: total}, nil
+	})
+}
+
+func (s *Server) handleCacheStorageDelete(c *Ctx) error {
+	return s.pageOp(c, 0, func(ctx context.Context, pg *browser.Page) (any, error) {
+		n, err := pg.CacheStorageDelete(ctx, c.Query("origin"), c.Param("cacheName"))
+		return CountResult{Count: n}, err
+	})
+}
+
+func (s *Server) handleCacheStorageDeleteAll(c *Ctx) error {
+	return s.pageOp(c, 0, func(ctx context.Context, pg *browser.Page) (any, error) {
+		n, err := pg.CacheStorageDelete(ctx, c.Query("origin"), "")
+		return CountResult{Count: n}, err
+	})
+}
+
+func (s *Server) handleServiceWorkers(c *Ctx) error {
+	return s.pageOp(c, 0, func(ctx context.Context, pg *browser.Page) (any, error) { return pg.ServiceWorkers(ctx) })
+}
+
+func (s *Server) handleServiceWorkersUpdate(c *Ctx) error {
+	return s.pageOp(c, 0, func(ctx context.Context, pg *browser.Page) (any, error) {
+		return pg.UpdateServiceWorkers(ctx, c.Query("scope"))
+	})
+}
+
+func (s *Server) handleServiceWorkersUnregister(c *Ctx) error {
+	return s.pageOp(c, 0, func(ctx context.Context, pg *browser.Page) (any, error) {
+		return pg.UnregisterServiceWorkers(ctx, c.Query("scope"))
+	})
 }
 
 func (s *Server) handleClearCache(c *Ctx) error {

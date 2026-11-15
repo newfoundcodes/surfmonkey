@@ -269,6 +269,24 @@ func (p *Page) applyEmulation(ctx context.Context, o EmulationOptions) error {
 			return WrapError(CodeProtocol, err, "disable cache")
 		}
 	}
+	if o.BypassServiceWorker != nil {
+		if _, err := call(ctx, p, network.SetBypassServiceWorker, network.SetBypassServiceWorkerParams{Bypass: *o.BypassServiceWorker}); err != nil {
+			return WrapError(CodeProtocol, err, "set service worker bypass")
+		}
+	}
+	switch o.ServiceWorkers {
+	case "":
+	case "allow":
+		if err := p.setServiceWorkersBlocked(ctx, false); err != nil {
+			return err
+		}
+	case "block":
+		if err := p.setServiceWorkersBlocked(ctx, true); err != nil {
+			return err
+		}
+	default:
+		return NewError(CodeInvalidArgument, "serviceWorkers must be allow or block")
+	}
 	if len(o.ExtraHeaders) > 0 {
 		if limits.MaxHeaders > 0 && len(o.ExtraHeaders) > limits.MaxHeaders {
 			return NewError(CodeInvalidArgument, "at most %d extra headers are allowed", limits.MaxHeaders)
@@ -384,6 +402,7 @@ func (p *Page) mergeEmulation(o EmulationOptions) {
 	set(&cur.Contrast, o.Contrast)
 	set(&cur.ReducedTransparency, o.ReducedTransparency)
 	set(&cur.Media, o.Media)
+	set(&cur.ServiceWorkers, o.ServiceWorkers)
 	set(&cur.NetworkPreset, o.NetworkPreset)
 	set(&cur.VisionDeficiency, o.VisionDeficiency)
 	if o.Geolocation != nil {
@@ -591,6 +610,40 @@ func (p *Page) SetUserAgent(ctx context.Context, ua, acceptLanguage, platform st
 	return p.ApplyEmulation(ctx, EmulationOptions{UserAgent: ua, AcceptLanguage: acceptLanguage, Platform: platform})
 }
 
+// swBlockScriptID is the init script id used to block service worker
+// registration.
+const swBlockScriptID = "surfmonkey_block_service_workers"
+
+// setServiceWorkersBlocked installs (or removes) the registration blocker
+// and bypasses already installed workers while blocking is on.
+func (p *Page) setServiceWorkersBlocked(ctx context.Context, blocked bool) error {
+	p.stateMu.Lock()
+	_, installed := p.injectedScripts[swBlockScriptID]
+	p.stateMu.Unlock()
+	if blocked {
+		if !installed {
+			if _, err := p.AddInitScript(ctx, swBlockScriptID, jsBlockServiceWorkers); err != nil {
+				return err
+			}
+		}
+		if _, err := call(ctx, p, network.SetBypassServiceWorker, network.SetBypassServiceWorkerParams{Bypass: true}); err != nil {
+			return WrapError(CodeProtocol, err, "set service worker bypass")
+		}
+		// Apply to the current document as well.
+		_, _ = p.evalRaw(ctx, 0, "("+jsBlockServiceWorkers+")")
+		return nil
+	}
+	if installed {
+		if err := p.removeInitScript(ctx, swBlockScriptID); err != nil {
+			return err
+		}
+	}
+	if _, err := call(ctx, p, network.SetBypassServiceWorker, network.SetBypassServiceWorkerParams{Bypass: false}); err != nil {
+		return WrapError(CodeProtocol, err, "set service worker bypass")
+	}
+	return nil
+}
+
 // AddInitScript registers a script evaluated in every new document. Callers
 // hold the page lock. Returns the script id.
 func (p *Page) AddInitScript(ctx context.Context, id, source string) (string, error) {
@@ -620,21 +673,24 @@ func (p *Page) InitScripts() []string {
 
 // RemoveInitScript unregisters an init script.
 func (p *Page) RemoveInitScript(ctx context.Context, id string) error {
-	return p.Do(ctx, 0, func(ctx context.Context) error {
-		p.stateMu.Lock()
-		ident, ok := p.injectedScripts[id]
-		if ok {
-			delete(p.injectedScripts, id)
-		}
-		p.stateMu.Unlock()
-		if !ok {
-			return NewError(CodeNotFound, "init script %q not found", id)
-		}
-		if _, err := call(ctx, p, page.RemoveScriptToEvaluateOnNewDocument, page.RemoveScriptToEvaluateOnNewDocumentParams{Identifier: ident}); err != nil {
-			return WrapError(CodeProtocol, err, "remove init script")
-		}
-		return nil
-	})
+	return p.Do(ctx, 0, func(ctx context.Context) error { return p.removeInitScript(ctx, id) })
+}
+
+// removeInitScript is RemoveInitScript for callers holding the page lock.
+func (p *Page) removeInitScript(ctx context.Context, id string) error {
+	p.stateMu.Lock()
+	ident, ok := p.injectedScripts[id]
+	if ok {
+		delete(p.injectedScripts, id)
+	}
+	p.stateMu.Unlock()
+	if !ok {
+		return NewError(CodeNotFound, "init script %q not found", id)
+	}
+	if _, err := call(ctx, p, page.RemoveScriptToEvaluateOnNewDocument, page.RemoveScriptToEvaluateOnNewDocumentParams{Identifier: ident}); err != nil {
+		return WrapError(CodeProtocol, err, "remove init script")
+	}
+	return nil
 }
 
 // ResetEmulation clears device metrics, geolocation and media overrides.
