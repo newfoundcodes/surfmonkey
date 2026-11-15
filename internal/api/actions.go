@@ -128,6 +128,11 @@ type submitParams struct {
 	browser.FrameRef
 }
 
+type waitPopupParams struct {
+	After   int            `json:"after,omitempty" doc:"Return once more than this many popups exist (0 = any popup)."`
+	Timeout browser.Millis `json:"timeout,omitempty" doc:"Timeout in milliseconds."`
+}
+
 type sleepParams struct {
 	Ms int `json:"ms" doc:"Milliseconds to wait." example:"500"`
 }
@@ -437,6 +442,17 @@ func (s *Server) stepDefs() map[string]*stepDef {
 				return nil, err
 			}
 			return p.WaitFor(ctx, o)
+		}},
+		{Name: "waitForPopup", Description: "Wait for a popup opened by this page and return its summary.", Params: waitPopupParams{}, Returns: "PageInfoSummary", run: func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
+			o, err := decodeStep[waitPopupParams](raw)
+			if err != nil {
+				return nil, err
+			}
+			popup, err := p.WaitForPopup(ctx, o.After, o.Timeout.Duration())
+			if err != nil {
+				return nil, err
+			}
+			return popup.Summary(), nil
 		}},
 		{Name: "sleep", Description: "Pause for a fixed time.", Params: sleepParams{}, Returns: "OKResult", run: func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
 			o, err := decodeStep[sleepParams](raw)

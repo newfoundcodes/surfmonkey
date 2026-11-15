@@ -50,6 +50,8 @@ type PageInfoSummary struct {
 	Intercepting  bool      `json:"intercepting" doc:"Network interception is active."`
 	RuleCount     int       `json:"interceptRuleCount" doc:"Active interception rules."`
 	Closed        bool      `json:"closed,omitempty" doc:"Page is closed."`
+	OpenerID      string    `json:"openerId,omitempty" doc:"Page that opened this one (popups and target=_blank links)."`
+	PopupCount    int       `json:"popupCount,omitempty" doc:"Pages this page has opened."`
 }
 
 type subscriber struct {
@@ -99,6 +101,9 @@ type Page struct {
 	recordNetwork bool
 	recordConsole bool
 	frames        frameState
+	openerID      string
+	popups        []*Page
+	popupSeq      int
 
 	dialogPolicy DialogPolicy
 
@@ -119,6 +124,12 @@ type Page struct {
 
 // NewPage opens a tab in the session.
 func (s *Session) NewPage(ctx context.Context, opts PageOptions) (*Page, error) {
+	return s.newPage(ctx, opts, "", nil)
+}
+
+// newPage creates a Page for a new tab, or adopts the existing target tid
+// (a popup opened by opener) when tid is set.
+func (s *Session) newPage(ctx context.Context, opts PageOptions, tid target.ID, opener *Page) (*Page, error) {
 	s.mu.RLock()
 	closed := s.closed
 	count := len(s.order)
@@ -171,11 +182,18 @@ func (s *Session) NewPage(ctx context.Context, opts PageOptions) (*Page, error) 
 		p.recordConsole = *opts.RecordConsole
 	}
 
-	pctx, pcancel := chromedp.NewContext(s.inst.ctx,
-		chromedp.WithExistingBrowserContext(s.bctxID),
-		chromedp.WithNewWindow(false),
-		chromedp.WithListener(p.onEvent),
-	)
+	ctxOpts := []chromedp.ContextOption{chromedp.WithListener(p.onEvent)}
+	if tid != "" {
+		// Adopting an existing target: it already lives in the session's
+		// browser context, so only the target id is passed.
+		ctxOpts = append(ctxOpts, chromedp.WithTargetID(tid))
+		if opener != nil {
+			p.openerID = opener.ID
+		}
+	} else {
+		ctxOpts = append(ctxOpts, chromedp.WithExistingBrowserContext(s.bctxID), chromedp.WithNewWindow(false))
+	}
+	pctx, pcancel := chromedp.NewContext(s.inst.ctx, ctxOpts...)
 	p.ctx = pctx
 	p.cancel = pcancel
 
@@ -211,6 +229,23 @@ func (s *Session) NewPage(ctx context.Context, opts PageOptions) (*Page, error) 
 		pcancel()
 		return nil, err
 	}
+	if tid != "" {
+		// The adopted target may have navigated before the listener was
+		// installed; seed the URL and title from the target itself.
+		if info, err := chromedp.CallBrowser(ctxWithParent(attachCtx, s.inst.ctx), target.GetTargetInfo, target.GetTargetInfoParams{TargetID: tid}); err == nil && info.TargetInfo != nil {
+			p.evMu.Lock()
+			if p.url == "" {
+				p.url = info.TargetInfo.URL
+				if p.url != "" {
+					p.history = append(p.history, p.url)
+				}
+			}
+			if p.title == "" {
+				p.title = info.TargetInfo.Title
+			}
+			p.evMu.Unlock()
+		}
+	}
 
 	s.mu.Lock()
 	if s.closed {
@@ -234,7 +269,88 @@ func (s *Session) NewPage(ctx context.Context, opts PageOptions) (*Page, error) 
 		<-pctx.Done()
 		p.markDead("page context ended")
 	}()
+	if opener != nil {
+		opener.evMu.Lock()
+		opener.popups = append(opener.popups, p)
+		opener.popupSeq++
+		if len(opener.popups) > 100 {
+			opener.popups = opener.popups[len(opener.popups)-100:]
+		}
+		opener.publish(opener.nextSeq(), "popup", map[string]any{"pageId": p.ID, "targetId": string(p.tid), "url": p.CurrentURL()})
+		opener.evMu.Unlock()
+	}
 	return p, nil
+}
+
+// adoptPopup attaches to a target that one of the session's pages opened
+// (window.open, target=_blank, form target). It runs off the event loop.
+func (s *Session) adoptPopup(info *target.Info, opener *Page) {
+	ctx, cancel := context.WithTimeout(context.Background(), s.engine.cfg.StartupTimeout.Std())
+	defer cancel()
+	p, err := s.newPage(ctx, PageOptions{}, info.TargetID, opener)
+	if err != nil {
+		s.engine.log.Warn("popup not adopted", "session", s.ID, "opener", opener.ID, "url", info.URL, "error", err)
+		// Do not leave orphan tabs behind when the page limit is reached.
+		_, _ = chromedp.CallBrowser(ctxWithParent(ctx, s.inst.ctx), target.CloseTarget, target.CloseTargetParams{TargetID: info.TargetID})
+		return
+	}
+	s.engine.log.Debug("popup adopted", "session", s.ID, "opener", opener.ID, "page", p.ID, "url", info.URL)
+}
+
+// Popups lists the pages this page opened, oldest first.
+func (p *Page) Popups() []*Page {
+	p.evMu.Lock()
+	defer p.evMu.Unlock()
+	out := make([]*Page, 0, len(p.popups))
+	for _, c := range p.popups {
+		if !c.dead.Load() {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// PopupCount returns how many popups this page has opened so far, including
+// closed ones; WaitForPopup uses it as a cursor.
+func (p *Page) PopupCount() int {
+	p.evMu.Lock()
+	defer p.evMu.Unlock()
+	return p.popupSeq
+}
+
+// WaitForPopup blocks until the page has opened more than after popups and
+// returns the newest one. Pass the PopupCount observed before an action to
+// wait for the popup that action opens, or 0 for any popup.
+func (p *Page) WaitForPopup(ctx context.Context, after int, timeout time.Duration) (*Page, error) {
+	if timeout <= 0 {
+		timeout = 30 * time.Second
+	}
+	if max := p.engine.limits.MaxWaitTimeout.Std(); max > 0 && timeout > max {
+		return nil, NewError(CodeInvalidArgument, "timeout exceeds the maximum of %s", max)
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	ticker := time.NewTicker(25 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		p.evMu.Lock()
+		var found *Page
+		if p.popupSeq > after && len(p.popups) > 0 {
+			found = p.popups[len(p.popups)-1]
+		}
+		p.evMu.Unlock()
+		if found != nil {
+			return found, nil
+		}
+		if p.dead.Load() {
+			return nil, NewError(CodeSessionClosed, "page is closed: %s", p.deadReason())
+		}
+		select {
+		case <-ctx.Done():
+			return nil, waitErr(ctx, "a popup")
+		case <-ticker.C:
+		}
+	}
 }
 
 // init enables the domains the page relies on and applies default emulation.
@@ -352,6 +468,7 @@ func (p *Page) Summary() PageInfoSummary {
 	p.evMu.Lock()
 	url, title := p.url, p.title
 	cc, nc, dc, dlc := len(p.console), len(p.network), len(p.dialogs), len(p.downloads)
+	popups := len(p.popups)
 	p.evMu.Unlock()
 	p.stateMu.Lock()
 	vp := p.viewport
@@ -375,6 +492,8 @@ func (p *Page) Summary() PageInfoSummary {
 		Intercepting:  enabled,
 		RuleCount:     rules,
 		Closed:        p.dead.Load(),
+		OpenerID:      p.openerID,
+		PopupCount:    popups,
 	}
 }
 
@@ -832,6 +951,22 @@ func (p *Page) onDialog(e *page.EventJavascriptDialogOpening, now time.Time) {
 // onBrowserEvent routes browser level events to pages.
 func (i *Instance) onBrowserEvent(ev any) {
 	switch e := ev.(type) {
+	case *target.EventTargetCreated:
+		info := e.TargetInfo
+		if info == nil || info.Type != "page" || info.OpenerID == "" {
+			return
+		}
+		i.mu.Lock()
+		opener := i.pages[info.OpenerID]
+		_, known := i.pages[info.TargetID]
+		i.mu.Unlock()
+		if opener == nil || known || opener.dead.Load() {
+			return
+		}
+		if info.BrowserContextID != "" && info.BrowserContextID != opener.session.bctxID {
+			return
+		}
+		go opener.session.adoptPopup(info, opener)
 	case *browser.EventDownloadWillBegin:
 		i.mu.Lock()
 		p := i.pages[target.ID(e.FrameID)]

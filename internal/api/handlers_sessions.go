@@ -75,6 +75,8 @@ func (s *Server) registerSessionRoutes(r *Router) {
 	r.Handle("GET", sessPath+"/pages", s.handleListPages, openapi.Op{ID: "listPages", Summary: "List pages", Tags: []string{"Pages"}, Responses: []openapi.Resp{{Status: 200, Description: "Pages.", Body: PageListResponse{}}}})
 	r.Handle("GET", pagePath, s.handleGetPage, openapi.Op{ID: "getPage", Summary: "Get a page", Tags: []string{"Pages"}, Responses: []openapi.Resp{{Status: 200, Description: "Page.", Body: browser.PageInfoSummary{}}}})
 	r.Handle("DELETE", pagePath, s.handleDeletePage, openapi.Op{ID: "deletePage", Summary: "Close a page", Tags: []string{"Pages"}, Responses: []openapi.Resp{{Status: 200, Description: "Closed.", Body: DeleteResult{}}}})
+	r.Handle("GET", pagePath+"/popups", s.handleListPopups, openapi.Op{ID: "listPopups", Summary: "List popups opened by a page", Description: "Pages opened by this page through window.open, target=_blank links or form targets. Popups are adopted into the session automatically and show openerId in their summary.", Tags: []string{"Pages"}, Responses: []openapi.Resp{{Status: 200, Description: "Popups.", Body: PopupListResponse{}}}})
+	r.Handle("POST", pagePath+"/popups/wait", s.handleWaitPopup, openapi.Op{ID: "waitForPopup", Summary: "Wait for a popup", Description: "Blocks until the page has opened more than `after` popups (default: any popup) and returns the newest one. Read `popupCount` from the page summary before clicking to wait for exactly the popup that click opens.", Tags: []string{"Pages"}, Request: WaitPopupRequest{}, Heavy: true, Responses: []openapi.Resp{{Status: 200, Description: "The popup page.", Body: browser.PageInfoSummary{}}, {Status: 504, Description: "No popup appeared in time.", Body: Problem{}}}})
 	r.Handle("POST", pagePath+"/bring-to-front", s.handleBringToFront, openapi.Op{ID: "bringToFront", Summary: "Activate a page", Description: "Makes the tab the active one in its window (matters for visible browsers and some timers).", Tags: []string{"Pages"}, Responses: []openapi.Resp{{Status: 200, Description: "Activated.", Body: OKResult{}}}})
 }
 
@@ -357,6 +359,48 @@ func (s *Server) handleGetPage(c *Ctx) error {
 		return err
 	}
 	return c.OK(pg.Summary())
+}
+
+// PopupListResponse lists pages opened by a page.
+type PopupListResponse struct {
+	Popups []browser.PageInfoSummary `json:"popups" doc:"Open popups, oldest first."`
+	Count  int                       `json:"count" doc:"Number of open popups."`
+	Total  int                       `json:"total" doc:"Popups opened so far, including closed ones (the cursor for waitForPopup)."`
+}
+
+// WaitPopupRequest waits for a popup.
+type WaitPopupRequest struct {
+	After   int            `json:"after,omitempty" doc:"Return once more than this many popups have been opened (use the page summary's popupCount from before the action)."`
+	Timeout browser.Millis `json:"timeout,omitempty" doc:"Timeout in milliseconds (default 30000)."`
+}
+
+func (s *Server) handleListPopups(c *Ctx) error {
+	pg, err := c.page()
+	if err != nil {
+		return err
+	}
+	popups := pg.Popups()
+	out := make([]browser.PageInfoSummary, 0, len(popups))
+	for _, p := range popups {
+		out = append(out, p.Summary())
+	}
+	return c.OK(PopupListResponse{Popups: out, Count: len(out), Total: pg.PopupCount()})
+}
+
+func (s *Server) handleWaitPopup(c *Ctx) error {
+	pg, err := c.page()
+	if err != nil {
+		return err
+	}
+	var req WaitPopupRequest
+	if err := c.Bind(&req, true); err != nil {
+		return err
+	}
+	popup, err := pg.WaitForPopup(c.R.Context(), req.After, req.Timeout.Duration())
+	if err != nil {
+		return err
+	}
+	return c.OK(popup.Summary())
 }
 
 func (s *Server) handleDeletePage(c *Ctx) error {

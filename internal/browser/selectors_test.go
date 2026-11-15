@@ -271,3 +271,82 @@ func TestIntegrationFrameScoping(t *testing.T) {
 		t.Fatalf("both frame fields: %v", err)
 	}
 }
+
+func TestIntegrationPopups(t *testing.T) {
+	eng := testEngine(t)
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		fmt.Fprint(w, `<!doctype html><html><body>
+<a id="blank" href="/child" target="_blank">open in new tab</a>
+<button id="open" onclick="window.__w = window.open('/child?via=open', 'child')">window.open</button>
+</body></html>`)
+	})
+	mux.HandleFunc("/child", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		fmt.Fprintf(w, `<!doctype html><html><head><title>Child %s</title></head><body><h1 id="h">child %s</h1></body></html>`, r.URL.Query().Get("via"), r.URL.Query().Get("via"))
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	sess, pg := newTestPage(t, eng)
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	if _, err := pg.Navigate(ctx, NavigateOptions{URL: srv.URL + "/"}); err != nil {
+		t.Fatal(err)
+	}
+	before := pg.PopupCount()
+	if _, err := pg.Click(ctx, ClickOptions{Selector: "#open"}); err != nil {
+		t.Fatalf("click: %v", err)
+	}
+	popup, err := pg.WaitForPopup(ctx, before, 15*time.Second)
+	if err != nil {
+		t.Fatalf("wait for popup: %v", err)
+	}
+	if popup.Summary().OpenerID != pg.ID {
+		t.Fatalf("opener not recorded: %+v", popup.Summary())
+	}
+	if _, err := popup.WaitFor(ctx, WaitOptions{Selector: "#h", State: "visible", Timeout: 10000}); err != nil {
+		t.Fatalf("popup content: %v", err)
+	}
+	txt, err := popup.Text(ctx, ElementRef{Selector: "#h"}, false)
+	if err != nil || txt != "child open" {
+		t.Fatalf("popup text %q %v", txt, err)
+	}
+	// The popup is a normal page of the session.
+	if _, err := sess.Page(popup.ID); err != nil {
+		t.Fatalf("popup not registered in session: %v", err)
+	}
+	if n := len(pg.Popups()); n != 1 {
+		t.Fatalf("popups: %d", n)
+	}
+	// target=_blank links are adopted too.
+	before = pg.PopupCount()
+	if _, err := pg.Click(ctx, ClickOptions{Selector: "#blank"}); err != nil {
+		t.Fatalf("click blank: %v", err)
+	}
+	second, err := pg.WaitForPopup(ctx, before, 15*time.Second)
+	if err != nil {
+		t.Fatalf("wait for second popup: %v", err)
+	}
+	if second.ID == popup.ID {
+		t.Fatal("expected a new popup")
+	}
+	if _, err := second.WaitFor(ctx, WaitOptions{URL: "*/child", Timeout: 10000}); err != nil {
+		t.Fatalf("second popup url: %v %s", err, second.CurrentURL())
+	}
+	if pg.PopupCount() != 2 || len(pg.Popups()) != 2 {
+		t.Fatalf("popup bookkeeping: %d %d", pg.PopupCount(), len(pg.Popups()))
+	}
+	// Closing a popup drops it from the open list but keeps the cursor.
+	if err := sess.ClosePage(second.ID); err != nil {
+		t.Fatal(err)
+	}
+	if len(pg.Popups()) != 1 || pg.PopupCount() != 2 {
+		t.Fatalf("after close: %d %d", len(pg.Popups()), pg.PopupCount())
+	}
+	// Waiting for a popup that never comes times out.
+	if _, err := pg.WaitForPopup(ctx, pg.PopupCount(), 300*time.Millisecond); err == nil || AsError(err).Code != CodeTimeout {
+		t.Fatalf("expected timeout, got %v", err)
+	}
+}
