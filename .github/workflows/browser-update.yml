@@ -1,0 +1,77 @@
+name: Embedded browser update
+
+# Checks Chrome for Testing's stable channel every week and opens a pull
+# request that pins the new chrome-headless-shell build (version, URLs and
+# checksums) in internal/bundled/browsers.lock.json. CI then builds and tests
+# every platform against the new browser before it is merged.
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Chrome for Testing channel to pin
+        required: false
+        default: Stable
+        type: choice
+        options: [Stable, Beta, Dev, Canary]
+      version:
+        description: Pin an exact version instead of the channel's current one
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+
+env:
+  SURFMONKEY_BUNDLE_CACHE: ${{ github.workspace }}/.bundle-cache
+
+jobs:
+  update:
+    name: Refresh browsers.lock.json
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Current pin
+        id: before
+        run: echo "version=$(python3 -c 'import json; print(json.load(open("internal/bundled/browsers.lock.json"))["version"])')" >> "$GITHUB_OUTPUT"
+      - name: Resolve and pin the new browser
+        run: |
+          ARGS=(--channel "${{ inputs.channel || 'Stable' }}")
+          if [ -n "${{ inputs.version }}" ]; then ARGS+=(--version "${{ inputs.version }}"); fi
+          go run ./tools/bundle lock "${ARGS[@]}"
+      - name: New pin
+        id: after
+        run: echo "version=$(python3 -c 'import json; print(json.load(open("internal/bundled/browsers.lock.json"))["version"])')" >> "$GITHUB_OUTPUT"
+      - name: Build and test with the new browser
+        if: steps.before.outputs.version != steps.after.outputs.version
+        env:
+          SURFMONKEY_BROWSER_SOURCE: bundled
+        run: |
+          go run ./tools/bundle fetch
+          go test -tags bundled -count=1 -timeout 25m ./internal/bundled/ ./internal/browser/ ./internal/api/
+          go build -tags bundled -o /tmp/surfmonkey ./cmd/surfmonkey
+          /tmp/surfmonkey browser info
+          /tmp/surfmonkey doctor
+      - name: Open pull request
+        if: steps.before.outputs.version != steps.after.outputs.version
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: chore/embedded-browser-${{ steps.after.outputs.version }}
+          delete-branch: true
+          commit-message: "chore: update embedded chromium to ${{ steps.after.outputs.version }}"
+          title: "chore: update embedded Chromium to ${{ steps.after.outputs.version }}"
+          labels: dependencies, area/browser
+          body: |
+            Pins Chrome for Testing `chrome-headless-shell` **${{ steps.after.outputs.version }}** (previously ${{ steps.before.outputs.version }}) as the browser embedded in every Surfmonkey binary.
+
+            The lock file carries the download URLs and SHA-256 checksums for all six release platforms. This PR was produced by the `Embedded browser update` workflow after building and testing Linux against the new browser; CI runs the remaining platforms.
+      - name: Nothing to do
+        if: steps.before.outputs.version == steps.after.outputs.version
+        run: echo "browsers.lock.json already pins ${{ steps.after.outputs.version }}"
