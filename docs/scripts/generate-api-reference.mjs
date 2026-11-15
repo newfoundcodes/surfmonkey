@@ -434,6 +434,13 @@ async function generateEndpoints() {
 			body.push(r.markdown);
 			for (const n of r.seen) collectRefs({ $ref: `#/components/schemas/${n}` }, seen);
 		}
+		if (tagName === 'Automate') {
+			// Step parameters are not reachable through $ref from Step (the type
+			// decides them); list them here so the actions reference can link.
+			for (const a of spec['x-surfmonkey-actions'] ?? []) {
+				if (a.paramsSchema && schemas[a.paramsSchema]) collectRefs({ $ref: `#/components/schemas/${a.paramsSchema}` }, seen);
+			}
+		}
 		seen.delete('Problem');
 		if (seen.size) {
 			body.push('## Schemas');

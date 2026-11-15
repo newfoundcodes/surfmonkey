@@ -6,8 +6,17 @@ import reference from '../../public/reference.json';
 const { entry } = Astro.locals.starlightRoute;
 const { data } = entry;
 const notFound = entry.id === '404';
+
+type HeroAction = {
+	text: string;
+	link: string;
+	variant: 'primary' | 'secondary' | 'minimal';
+	attrs?: Record<string, string | number | boolean | undefined>;
+};
+type HeroData = { title?: string; tagline?: string; actions?: HeroAction[] };
+
 // Starlight's 404 route carries a bare "404" title; give it a proper hero.
-const hero = notFound
+const hero: HeroData = notFound
 	? {
 			title: 'Page not found.',
 			tagline:
@@ -18,7 +27,7 @@ const hero = notFound
 				{ text: 'Open openapi.json', link: '/openapi.json', variant: 'minimal' as const, attrs: {} },
 			],
 		}
-	: data.hero || {};
+	: ((data.hero as HeroData | undefined) ?? {});
 const { title = data.title, tagline, actions = [] } = hero;
 
 const spec = openapi as { paths: Record<string, Record<string, unknown>> };
