@@ -3,16 +3,21 @@ package browser
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/newfoundcodes/surfmonkey/internal/bundled"
 	"github.com/newfoundcodes/surfmonkey/internal/config"
 )
 
@@ -23,8 +28,10 @@ func testEngine(t *testing.T) *Engine {
 	if os.Getenv("SURFMONKEY_SKIP_BROWSER_TESTS") != "" {
 		t.Skip("browser tests disabled")
 	}
-	if _, err := FindExecutable(""); err != nil {
-		t.Skipf("no browser available: %v", err)
+	if !bundled.Available() {
+		if _, err := FindExecutable(""); err != nil {
+			t.Skipf("no browser available: %v", err)
+		}
 	}
 	cfg := config.Default()
 	cfg.Browser.NoSandbox = true
@@ -644,3 +651,112 @@ func TestIntegrationSessionsAndEvents(t *testing.T) {
 		t.Fatal("engine should be healthy")
 	}
 }
+
+func TestResolveExecutableSources(t *testing.T) {
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	ctx := context.Background()
+	t.Run("system path missing", func(t *testing.T) {
+		cfg := config.Default().Browser
+		cfg.Source, cfg.Path = "system", filepath.Join(t.TempDir(), "nope")
+		if _, _, _, err := ResolveExecutable(ctx, cfg, log); err == nil {
+			t.Fatal("expected an error for a missing executable")
+		}
+	})
+	t.Run("auto prefers explicit path", func(t *testing.T) {
+		cfg := config.Default().Browser
+		script := filepath.Join(t.TempDir(), "browser")
+		if err := os.WriteFile(script, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		cfg.Path = script
+		p, source, inst, err := ResolveExecutable(ctx, cfg, log)
+		if err != nil || p != script || source != "system" || inst != nil {
+			t.Fatalf("got %q %q %v %v", p, source, inst, err)
+		}
+	})
+	t.Run("bundled requires embedded archive", func(t *testing.T) {
+		if bundled.Available() {
+			t.Skip("binary embeds a browser")
+		}
+		cfg := config.Default().Browser
+		cfg.Source = "bundled"
+		if _, _, _, err := ResolveExecutable(ctx, cfg, log); !errors.Is(err, bundled.ErrNotBundled) {
+			t.Fatalf("expected ErrNotBundled, got %v", err)
+		}
+	})
+	t.Run("embedded browser unpacks", func(t *testing.T) {
+		if !bundled.Available() {
+			t.Skip("binary embeds no browser")
+		}
+		cfg := config.Default().Browser
+		cfg.Source, cfg.BundleDir = "bundled", t.TempDir()
+		p, source, inst, err := ResolveExecutable(ctx, cfg, log)
+		if err != nil || source != "bundled" || inst == nil || p != inst.Executable {
+			t.Fatalf("got %q %q %v %v", p, source, inst, err)
+		}
+	})
+}
+
+// TestSandboxFallback wraps the real browser in a script that only starts
+// when --no-sandbox is present, mimicking an environment where the Chromium
+// sandbox cannot be set up (restricted user namespaces). The engine must
+// retry without the sandbox and report the fallback.
+func TestSandboxFallback(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("linux only")
+	}
+	if os.Getenv("SURFMONKEY_SKIP_BROWSER_TESTS") != "" {
+		t.Skip("browser tests disabled")
+	}
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	real, _, _, err := ResolveExecutable(context.Background(), config.Default().Browser, log)
+	if err != nil {
+		t.Skipf("no browser available: %v", err)
+	}
+	dir := t.TempDir()
+	script := filepath.Join(dir, "chrome-wrapper")
+	wrapper := "#!/bin/sh\ncase \" $* \" in *\" --no-sandbox \"*) exec " + shellQuote(real) + " \"$@\" ;; esac\n" +
+		"echo 'Failed to move to new namespace: PID namespaces supported, Network namespace supported, but failed: errno = Operation not permitted' >&2\nexit 1\n"
+	if err := os.WriteFile(script, []byte(wrapper), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	newEngine := func(fallback bool) (*Engine, error) {
+		cfg := config.Default()
+		cfg.Browser.Source, cfg.Browser.Path = "system", script
+		cfg.Browser.NoSandbox, cfg.Browser.SandboxFallback = false, fallback
+		cfg.Browser.StartupTimeout = config.Duration(60 * time.Second)
+		eng, err := New(Options{Browser: cfg.Browser, Limits: cfg.Limits, Sessions: cfg.Sessions, Logger: log})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+		defer cancel()
+		err = eng.Start(ctx)
+		return eng, err
+	}
+	eng, err := newEngine(true)
+	if err != nil {
+		t.Fatalf("start with fallback: %v", err)
+	}
+	rt := eng.Runtime()
+	stopCtx, stopCancel := context.WithTimeout(context.Background(), 20*time.Second)
+	_ = eng.Stop(stopCtx)
+	stopCancel()
+	if rt.Sandbox || !rt.SandboxFallback || rt.Source != "system" || rt.Executable != script {
+		t.Fatalf("unexpected runtime info %+v", rt)
+	}
+	if os.Geteuid() == 0 {
+		// As root the sandbox is disabled up front, so the strict mode cannot
+		// be exercised.
+		return
+	}
+	eng, err = newEngine(false)
+	if err == nil {
+		stopCtx, stopCancel := context.WithTimeout(context.Background(), 20*time.Second)
+		_ = eng.Stop(stopCtx)
+		stopCancel()
+		t.Fatal("expected start to fail without the fallback")
+	}
+}
+
+func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }

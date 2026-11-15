@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/newfoundcodes/surfmonkey/internal/browser"
+	"github.com/newfoundcodes/surfmonkey/internal/bundled"
 	"github.com/newfoundcodes/surfmonkey/internal/config"
 	"github.com/newfoundcodes/surfmonkey/internal/urlpolicy"
 )
@@ -32,7 +33,7 @@ func startAPI(t *testing.T) *apiHarness {
 	if os.Getenv("SURFMONKEY_SKIP_BROWSER_TESTS") != "" {
 		t.Skip("browser tests disabled")
 	}
-	if _, err := browser.FindExecutable(""); err != nil {
+	if _, err := browser.FindExecutable(""); err != nil && !bundled.Available() {
 		t.Skipf("no browser: %v", err)
 	}
 	cfg := config.Default()
