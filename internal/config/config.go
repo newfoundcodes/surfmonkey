@@ -162,16 +162,18 @@ type ViewportConfig struct {
 
 // SessionsConfig configures stateful sessions.
 type SessionsConfig struct {
-	Max                 int      `yaml:"max" json:"max" env:"MAX" flag:"max" doc:"Maximum number of concurrently alive sessions."`
-	DefaultTTL          Duration `yaml:"defaultTtl" json:"defaultTtl" env:"DEFAULT_TTL" flag:"default-ttl" doc:"Idle time after which a session is reaped unless the client specifies a TTL."`
-	MaxTTL              Duration `yaml:"maxTtl" json:"maxTtl" env:"MAX_TTL" flag:"max-ttl" doc:"Upper bound for client requested TTLs."`
-	MaxPagesPerSession  int      `yaml:"maxPagesPerSession" json:"maxPagesPerSession" env:"MAX_PAGES_PER_SESSION" flag:"max-pages-per-session" doc:"Maximum pages (tabs) per session."`
-	ReapInterval        Duration `yaml:"reapInterval" json:"reapInterval" env:"REAP_INTERVAL" flag:"reap-interval" doc:"How often expired sessions are collected."`
-	MaxConsoleEntries   int      `yaml:"maxConsoleEntries" json:"maxConsoleEntries" env:"MAX_CONSOLE_ENTRIES" flag:"max-console-entries" doc:"Console messages buffered per page."`
-	MaxNetworkEntries   int      `yaml:"maxNetworkEntries" json:"maxNetworkEntries" env:"MAX_NETWORK_ENTRIES" flag:"max-network-entries" doc:"Network requests buffered per page."`
-	MaxDialogEntries    int      `yaml:"maxDialogEntries" json:"maxDialogEntries" env:"MAX_DIALOG_ENTRIES" flag:"max-dialog-entries" doc:"Dialog records buffered per page."`
-	MaxEventSubscribers int      `yaml:"maxEventSubscribers" json:"maxEventSubscribers" env:"MAX_EVENT_SUBSCRIBERS" flag:"max-event-subscribers" doc:"Maximum concurrent SSE subscribers per page."`
-	EventBufferSize     int      `yaml:"eventBufferSize" json:"eventBufferSize" env:"EVENT_BUFFER_SIZE" flag:"event-buffer-size" doc:"Buffered events per SSE subscriber before slow clients drop events."`
+	Max                      int      `yaml:"max" json:"max" env:"MAX" flag:"max" doc:"Maximum number of concurrently alive sessions."`
+	DefaultTTL               Duration `yaml:"defaultTtl" json:"defaultTtl" env:"DEFAULT_TTL" flag:"default-ttl" doc:"Idle time after which a session is reaped unless the client specifies a TTL."`
+	MaxTTL                   Duration `yaml:"maxTtl" json:"maxTtl" env:"MAX_TTL" flag:"max-ttl" doc:"Upper bound for client requested TTLs."`
+	MaxPagesPerSession       int      `yaml:"maxPagesPerSession" json:"maxPagesPerSession" env:"MAX_PAGES_PER_SESSION" flag:"max-pages-per-session" doc:"Maximum pages (tabs) per session."`
+	ReapInterval             Duration `yaml:"reapInterval" json:"reapInterval" env:"REAP_INTERVAL" flag:"reap-interval" doc:"How often expired sessions are collected."`
+	MaxConsoleEntries        int      `yaml:"maxConsoleEntries" json:"maxConsoleEntries" env:"MAX_CONSOLE_ENTRIES" flag:"max-console-entries" doc:"Console messages buffered per page."`
+	MaxNetworkEntries        int      `yaml:"maxNetworkEntries" json:"maxNetworkEntries" env:"MAX_NETWORK_ENTRIES" flag:"max-network-entries" doc:"Network requests buffered per page."`
+	MaxWebSocketFrames       int      `yaml:"maxWebSocketFrames" json:"maxWebSocketFrames" env:"MAX_WEBSOCKET_FRAMES" flag:"max-websocket-frames" doc:"WebSocket frames buffered per connection; older frames are dropped first."`
+	MaxWebSocketPayloadBytes int      `yaml:"maxWebSocketPayloadBytes" json:"maxWebSocketPayloadBytes" env:"MAX_WEBSOCKET_PAYLOAD_BYTES" flag:"max-websocket-payload-bytes" doc:"Bytes kept per WebSocket frame payload; longer payloads are truncated and flagged."`
+	MaxDialogEntries         int      `yaml:"maxDialogEntries" json:"maxDialogEntries" env:"MAX_DIALOG_ENTRIES" flag:"max-dialog-entries" doc:"Dialog records buffered per page."`
+	MaxEventSubscribers      int      `yaml:"maxEventSubscribers" json:"maxEventSubscribers" env:"MAX_EVENT_SUBSCRIBERS" flag:"max-event-subscribers" doc:"Maximum concurrent SSE subscribers per page."`
+	EventBufferSize          int      `yaml:"eventBufferSize" json:"eventBufferSize" env:"EVENT_BUFFER_SIZE" flag:"event-buffer-size" doc:"Buffered events per SSE subscriber before slow clients drop events."`
 }
 
 // SecurityConfig configures authentication and abuse protection.
@@ -333,16 +335,18 @@ func Default() *Config {
 			},
 		},
 		Sessions: SessionsConfig{
-			Max:                 32,
-			DefaultTTL:          Duration(10 * time.Minute),
-			MaxTTL:              Duration(2 * time.Hour),
-			MaxPagesPerSession:  16,
-			ReapInterval:        Duration(30 * time.Second),
-			MaxConsoleEntries:   500,
-			MaxNetworkEntries:   1000,
-			MaxDialogEntries:    100,
-			MaxEventSubscribers: 8,
-			EventBufferSize:     256,
+			Max:                      32,
+			DefaultTTL:               Duration(10 * time.Minute),
+			MaxTTL:                   Duration(2 * time.Hour),
+			MaxPagesPerSession:       16,
+			ReapInterval:             Duration(30 * time.Second),
+			MaxConsoleEntries:        500,
+			MaxNetworkEntries:        1000,
+			MaxWebSocketFrames:       1000,
+			MaxWebSocketPayloadBytes: 65536,
+			MaxDialogEntries:         100,
+			MaxEventSubscribers:      8,
+			EventBufferSize:          256,
 		},
 		Security: SecurityConfig{
 			APIKeyHeader:          "X-API-Key",

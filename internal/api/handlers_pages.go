@@ -418,6 +418,8 @@ func (s *Server) registerPageRoutes(r *Router) {
 	r.Handle("DELETE", P+"/network/requests", s.handleClearNetwork, openapi.Op{ID: "clearRequests", Summary: "Clear the request log", Tags: net, Responses: []openapi.Resp{{Status: 200, Description: "Cleared.", Body: CountResult{}}}})
 	r.Handle("GET", P+"/network/requests/{requestId}", s.handleNetworkRequest, openapi.Op{ID: "getRequest", Summary: "Get one request", Tags: net, Responses: []openapi.Resp{{Status: 200, Description: "Request.", Body: browser.NetworkEntry{}}}})
 	r.Handle("GET", P+"/network/requests/{requestId}/body", s.handleResponseBody, openapi.Op{ID: "getResponseBody", Summary: "Get a response body", Description: "Returns the body of a recorded response while the page still holds it (bodies are released on navigation).", Tags: net, Responses: []openapi.Resp{{Status: 200, Description: "Body.", Body: browser.ResponseBody{}}}})
+	r.Handle("GET", P+"/network/websockets", s.handleWebSockets, openapi.Op{ID: "listWebSockets", Summary: "List WebSocket connections", Description: "WebSocket connections the page opened, with handshake details and counters. Pass includeFrames=true to embed buffered frames (text as is, binary base64).", Tags: net, Params: []openapi.Param{{Name: "url", Description: "Glob matched against the socket URL."}, {Name: "state", Description: "connecting, open, closed or error."}, {Name: "includeFrames", Type: "boolean", Description: "Embed buffered frames."}, {Name: "direction", Description: "sent or received (frames)."}, {Name: "contains", Description: "Only frames containing this text."}, {Name: "after", Type: "integer", Description: "Only frames with a sequence number greater than this."}, {Name: "limit", Type: "integer", Description: "Maximum connections (newest kept)."}}, Responses: []openapi.Resp{{Status: 200, Description: "Connections.", Body: WebSocketListResponse{}}}})
+	r.Handle("GET", P+"/network/websockets/{requestId}", s.handleWebSocket, openapi.Op{ID: "getWebSocket", Summary: "Get a WebSocket connection with its frames", Tags: net, Params: []openapi.Param{{Name: "direction", Description: "sent or received."}, {Name: "contains", Description: "Only frames containing this text."}, {Name: "after", Type: "integer", Description: "Only frames with a sequence number greater than this."}, {Name: "limit", Type: "integer", Description: "Maximum frames (newest kept)."}}, Responses: []openapi.Resp{{Status: 200, Description: "Connection.", Body: browser.WebSocketEntry{}}, {Status: 404, Description: "Unknown request id.", Body: Problem{}}}})
 	r.Handle("GET", P+"/network/har", s.handlePageHAR, openapi.Op{ID: "pageHar", Summary: "Export a HAR", Tags: net, Params: []openapi.Param{{Name: "includeBodies", Type: "boolean", Description: "Include response bodies."}}, Responses: []openapi.Resp{{Status: 200, Description: "HAR document.", Body: browser.HAR{}}}})
 	r.Handle("GET", P+"/network/intercept", s.handleListIntercept, openapi.Op{ID: "listInterceptRules", Summary: "List interception rules", Tags: net, Responses: []openapi.Resp{{Status: 200, Description: "Rules.", Body: InterceptRulesResponse{}}}})
 	r.Handle("POST", P+"/network/intercept", s.handleAddIntercept, openapi.Op{ID: "addInterceptRules", Summary: "Add interception rules", Description: "Rules block, mock (fulfill), modify or delay matching requests. Rules are evaluated in order; the first match wins.", Tags: net, Request: InterceptRulesRequest{}, Heavy: true, RequestExample: map[string]any{"rules": []map[string]any{{"urlPattern": "*://*.googletagmanager.com/*", "action": "block"}, {"urlPattern": "*/api/feature-flags", "action": "fulfill", "status": 200, "contentType": "application/json", "body": "{\"beta\":true}"}}}, Responses: []openapi.Resp{{Status: 201, Description: "Rules after the addition.", Body: InterceptRulesResponse{}}}})
@@ -1142,6 +1144,63 @@ func (s *Server) handleNetworkRequests(c *Ctx) error {
 	limit, _ := c.QueryInt("limit", 0)
 	entries := pg.Network(browser.NetworkFilter{AfterSeq: after, URLPattern: c.Query("url"), ResourceType: c.Query("type"), Method: c.Query("method"), MinStatus: minStatus, MaxStatus: maxStatus, FailedOnly: failed, Limit: limit})
 	return c.OK(NetworkLogResponse{Requests: entries, Count: len(entries), Inflight: pg.InflightRequests()})
+}
+
+// WebSocketListResponse lists WebSocket connections.
+type WebSocketListResponse struct {
+	WebSockets []browser.WebSocketEntry `json:"webSockets" doc:"Connections, oldest first."`
+	Count      int                      `json:"count" doc:"Number of connections returned."`
+}
+
+func webSocketFilter(c *Ctx) (browser.WebSocketFilter, error) {
+	after, err := c.QueryInt64("after", 0)
+	if err != nil {
+		return browser.WebSocketFilter{}, err
+	}
+	limit, err := c.QueryInt("limit", 0)
+	if err != nil {
+		return browser.WebSocketFilter{}, err
+	}
+	includeFrames, err := c.QueryBool("includeFrames", false)
+	if err != nil {
+		return browser.WebSocketFilter{}, err
+	}
+	f := browser.WebSocketFilter{URLPattern: c.Query("url"), State: c.Query("state"), IncludeFrames: includeFrames, Direction: c.Query("direction"), Contains: c.Query("contains"), AfterSeq: after, Limit: limit}
+	switch f.Direction {
+	case "", "sent", "received":
+	default:
+		return f, BadRequest("direction must be sent or received")
+	}
+	return f, nil
+}
+
+func (s *Server) handleWebSockets(c *Ctx) error {
+	pg, err := c.page()
+	if err != nil {
+		return err
+	}
+	f, err := webSocketFilter(c)
+	if err != nil {
+		return err
+	}
+	entries := pg.WebSockets(f)
+	return c.OK(WebSocketListResponse{WebSockets: entries, Count: len(entries)})
+}
+
+func (s *Server) handleWebSocket(c *Ctx) error {
+	pg, err := c.page()
+	if err != nil {
+		return err
+	}
+	f, err := webSocketFilter(c)
+	if err != nil {
+		return err
+	}
+	entry, ok := pg.WebSocket(c.Param("requestId"), f)
+	if !ok {
+		return NotFound("no websocket with request id %q", c.Param("requestId"))
+	}
+	return c.OK(entry)
 }
 
 func (s *Server) handleClearNetwork(c *Ctx) error {

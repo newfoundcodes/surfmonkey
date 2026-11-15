@@ -222,6 +222,9 @@ type HAREntry struct {
 	Comment         string             `json:"comment,omitempty"`
 	ResourceType    string             `json:"_resourceType,omitempty"`
 	Raw             json.RawMessage    `json:"_timing,omitempty"`
+	// WebSocketMessages holds the frames of a WebSocket connection in the
+	// format Chrome DevTools exports (_webSocketMessages).
+	WebSocketMessages []HARWebSocketMessage `json:"_webSocketMessages,omitempty"`
 }
 
 // HARRequest is the request half of an entry.
@@ -310,6 +313,12 @@ func (p *Page) ExportHAR(ctx context.Context, includeBodies bool, version string
 		entry := HAREntry{PageRef: "page_1", StartedDateTime: e.StartedAt.UTC().Format(time.RFC3339Nano), Time: e.DurationMs, Request: req, Response: resp, Cache: map[string]any{}, Timings: map[string]float64{"blocked": -1, "dns": -1, "connect": -1, "ssl": -1, "send": 0, "wait": e.DurationMs, "receive": 0}, ServerIPAddress: e.RemoteIP, ResourceType: e.ResourceType, Raw: e.Timing}
 		if e.FromCache {
 			entry.Cache["afterRequest"] = map[string]any{"hitCount": 1}
+		}
+		if e.ResourceType == "WebSocket" {
+			entry.ResourceType = "websocket"
+			if ws, ok := p.WebSocket(e.RequestID, WebSocketFilter{}); ok {
+				entry.WebSocketMessages = harWebSocketMessages(ws.Frames)
+			}
 		}
 		har.Log.Entries = append(har.Log.Entries, entry)
 	}

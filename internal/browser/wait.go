@@ -148,6 +148,22 @@ func (p *Page) waitForResult(ctx context.Context, o WaitOptions) (*WaitResult, e
 			return nil, err
 		}
 	}
+	if o.WebSocketURL != "" && o.WebSocketMessage == "" {
+		matched = true
+		res.Condition = "webSocket"
+		if err := p.pollUntil(ctx, "websocket matching "+o.WebSocketURL, func() bool { return p.hasWebSocketOpen(o.WebSocketURL) }); err != nil {
+			return nil, err
+		}
+	}
+	if o.WebSocketMessage != "" {
+		matched = true
+		res.Condition = "webSocketMessage"
+		if err := p.pollUntil(ctx, "websocket message matching "+o.WebSocketMessage, func() bool {
+			return p.hasWebSocketFrame(o.WebSocketURL, o.WebSocketMessage, o.WebSocketDirection, o.AfterSeq)
+		}); err != nil {
+			return nil, err
+		}
+	}
 	if o.DelayMs > 0 {
 		matched = true
 		if res.Condition == "none" {

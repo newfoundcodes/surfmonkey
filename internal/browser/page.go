@@ -81,6 +81,8 @@ type Page struct {
 	console       []ConsoleEntry
 	network       []*NetworkEntry
 	netIndex      map[network.RequestID]*NetworkEntry
+	websockets    []*WebSocketEntry
+	wsIndex       map[network.RequestID]*WebSocketEntry
 	dialogs       []DialogEntry
 	downloads     []*DownloadEntry
 	downloadIndex map[string]*DownloadEntry
@@ -705,6 +707,38 @@ func (p *Page) onEvent(ev any) {
 			p.publish(p.nextSeq(), "requestFailed", entry)
 		}
 		p.evMu.Unlock()
+	case *network.EventWebSocketCreated:
+		p.evMu.Lock()
+		p.lastActivity = now
+		p.onWebSocketCreated(e, now)
+		p.evMu.Unlock()
+	case *network.EventWebSocketWillSendHandshakeRequest:
+		p.evMu.Lock()
+		p.onWebSocketHandshakeRequest(e)
+		p.evMu.Unlock()
+	case *network.EventWebSocketHandshakeResponseReceived:
+		p.evMu.Lock()
+		p.lastActivity = now
+		p.onWebSocketHandshakeResponse(e, now)
+		p.evMu.Unlock()
+	case *network.EventWebSocketFrameSent:
+		p.evMu.Lock()
+		p.lastActivity = now
+		p.onWebSocketFrame(e.RequestID, e.Response, "sent", now)
+		p.evMu.Unlock()
+	case *network.EventWebSocketFrameReceived:
+		p.evMu.Lock()
+		p.lastActivity = now
+		p.onWebSocketFrame(e.RequestID, e.Response, "received", now)
+		p.evMu.Unlock()
+	case *network.EventWebSocketFrameError:
+		p.evMu.Lock()
+		p.onWebSocketError(e, now)
+		p.evMu.Unlock()
+	case *network.EventWebSocketClosed:
+		p.evMu.Lock()
+		p.onWebSocketClosed(e.RequestID, now)
+		p.evMu.Unlock()
 	case *network.EventRequestServedFromCache:
 		p.evMu.Lock()
 		if entry, ok := p.netIndex[e.RequestID]; ok {
@@ -1194,6 +1228,8 @@ func (p *Page) ClearNetwork() int {
 	n := len(p.network)
 	p.network = nil
 	p.netIndex = map[network.RequestID]*NetworkEntry{}
+	p.websockets = nil
+	p.wsIndex = nil
 	return n
 }
 

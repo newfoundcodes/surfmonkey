@@ -312,16 +312,20 @@ type WaitOptions struct {
 	Selector string `json:"selector,omitempty" doc:"Wait for an element matching this selector (CSS, text=, role=, … chained with >>)."`
 	State    string `json:"state,omitempty" doc:"Required element state." enum:"attached,visible,hidden,detached,enabled,disabled,selected,checked,unchecked" example:"visible"`
 	FrameRef
-	Function        string `json:"function,omitempty" doc:"JavaScript expression or function polled until truthy." example:"document.readyState === 'complete'"`
-	PollingMs       int    `json:"pollingMs,omitempty" doc:"Polling interval for function waits (default raf)."`
-	URL             string `json:"url,omitempty" doc:"Glob the current URL must match."`
-	LoadState       string `json:"loadState,omitempty" doc:"Wait for a lifecycle state of the current document." enum:"load,domcontentloaded,networkidle,networkalmostidle"`
-	Text            string `json:"text,omitempty" doc:"Wait until the page body contains this text."`
-	Timeout         Millis `json:"timeout,omitempty" doc:"Maximum wait in milliseconds." example:"10000"`
-	DelayMs         int    `json:"delayMs,omitempty" doc:"Unconditional delay in milliseconds."`
-	NetworkIdleMs   int    `json:"networkIdleMs,omitempty" doc:"Wait until no requests were in flight for this many milliseconds."`
-	RequestPattern  string `json:"requestPattern,omitempty" doc:"Wait until a request matching this glob was sent."`
-	ResponsePattern string `json:"responsePattern,omitempty" doc:"Wait until a response matching this glob was received."`
+	Function           string `json:"function,omitempty" doc:"JavaScript expression or function polled until truthy." example:"document.readyState === 'complete'"`
+	PollingMs          int    `json:"pollingMs,omitempty" doc:"Polling interval for function waits (default raf)."`
+	URL                string `json:"url,omitempty" doc:"Glob the current URL must match."`
+	LoadState          string `json:"loadState,omitempty" doc:"Wait for a lifecycle state of the current document." enum:"load,domcontentloaded,networkidle,networkalmostidle"`
+	Text               string `json:"text,omitempty" doc:"Wait until the page body contains this text."`
+	Timeout            Millis `json:"timeout,omitempty" doc:"Maximum wait in milliseconds." example:"10000"`
+	DelayMs            int    `json:"delayMs,omitempty" doc:"Unconditional delay in milliseconds."`
+	NetworkIdleMs      int    `json:"networkIdleMs,omitempty" doc:"Wait until no requests were in flight for this many milliseconds."`
+	RequestPattern     string `json:"requestPattern,omitempty" doc:"Wait until a request matching this glob was sent."`
+	ResponsePattern    string `json:"responsePattern,omitempty" doc:"Wait until a response matching this glob was received."`
+	WebSocketURL       string `json:"webSocketUrl,omitempty" doc:"Wait until a WebSocket whose URL matches this glob has connected (or, together with webSocketMessage, scope the message wait to it)." example:"wss://*/socket"`
+	WebSocketMessage   string `json:"webSocketMessage,omitempty" doc:"Wait until a WebSocket frame whose payload contains or glob-matches this text was sent or received." example:"*\"type\":\"ready\"*"`
+	WebSocketDirection string `json:"webSocketDirection,omitempty" doc:"Restrict webSocketMessage to one direction." enum:"sent,received"`
+	AfterSeq           int64  `json:"afterSeq,omitempty" doc:"For webSocketMessage: only frames with a sequence number above this value count (use the seq of the last frame you have seen)."`
 }
 
 // ConsoleEntry is a buffered console message.
@@ -419,7 +423,7 @@ type FrameInfo struct {
 // Event is a page event delivered to SSE subscribers.
 type Event struct {
 	Seq       int64           `json:"seq" doc:"Monotonic sequence number."`
-	Type      string          `json:"type" doc:"Event type (console, exception, request, response, requestFinished, requestFailed, dialog, navigation, lifecycle, download, frame)."`
+	Type      string          `json:"type" doc:"Event type (console, exception, request, response, requestFinished, requestFailed, websocket, websocketFrame, dialog, navigation, lifecycle, download, frame, popup)."`
 	Timestamp time.Time       `json:"timestamp" doc:"Event time."`
 	Data      json.RawMessage `json:"data" doc:"Event payload."`
 }
