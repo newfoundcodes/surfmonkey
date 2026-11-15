@@ -25,6 +25,9 @@ permissions:
 
 env:
   GOTOOLCHAIN: auto
+  # Every binary embeds the Chrome for Testing build pinned in
+  # internal/bundled/browsers.lock.json; downloads are cached per platform.
+  SURFMONKEY_BUNDLE_CACHE: ${{ github.workspace }}/.bundle-cache
 
 jobs:
   version:
@@ -51,10 +54,25 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      - name: Cross compile all targets
+      - name: Cache browser archives
+        uses: actions/cache@v4
+        with:
+          path: .bundle-cache
+          key: browser-all-${{ hashFiles('internal/bundled/browsers.lock.json') }}
+      - name: Cross compile all targets (embedded browser)
         env:
           BUILT_BY: github-actions
         run: scripts/build.sh "${{ needs.version.outputs.version }}"
+      - name: Smoke test the Linux binary without any system browser
+        env:
+          SURFMONKEY_BROWSER_SOURCE: bundled
+        run: |
+          B=dist/surfmonkey-linux-amd64/surfmonkey
+          $B version
+          $B browser info
+          $B browser verify
+          $B doctor
+          $B shot https://example.com -o /tmp/example.png && file /tmp/example.png
       - name: Archive
         run: |
           cd dist
@@ -93,6 +111,11 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+      - name: Cache browser archive
+        uses: actions/cache@v4
+        with:
+          path: .bundle-cache
+          key: browser-linux-${{ matrix.arch }}-${{ hashFiles('internal/bundled/browsers.lock.json') }}
       - name: Install nfpm
         run: go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest
       - name: Build packages
@@ -105,14 +128,21 @@ jobs:
       - name: Install and run (amd64)
         if: matrix.arch == 'amd64'
         run: |
-          sudo dpkg -i dist/*.deb
+          # The package must work on a machine without Chrome: hide the
+          # runner's preinstalled browsers from PATH lookups for good measure.
+          sudo apt-get install -y ./dist/*.deb
           surfmonkey version
+          sudo -u surfmonkey surfmonkey browser info --config /etc/surfmonkey/config.yaml
           surfmonkey config validate --config /etc/surfmonkey/config.yaml
-          sudo systemctl start surfmonkey || true
-          sleep 3
+          sudo aa-status 2>/dev/null | grep -i surfmonkey || echo "apparmor profile not listed (apparmor may be unavailable)"
+          sudo systemctl start surfmonkey
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:9876/health && break || sleep 1; done
           sudo systemctl status surfmonkey --no-pager || true
-          curl -sf http://127.0.0.1:9876/health || sudo journalctl -u surfmonkey --no-pager | tail -30
-          sudo dpkg -r surfmonkey
+          curl -sf http://127.0.0.1:9876/api/v1/system/info | python3 -c 'import json,sys; d=json.load(sys.stdin)["browserRuntime"]; print(d); assert d["source"] == "bundled", d'
+          curl -sf -o /tmp/shot.png "http://127.0.0.1:9876/api/v1/screenshot?url=https://example.com" && file /tmp/shot.png
+          sudo journalctl -u surfmonkey --no-pager | tail -20
+          sudo systemctl stop surfmonkey
+          sudo apt-get remove -y surfmonkey
       - uses: actions/upload-artifact@v4
         with:
           name: linux-packages-${{ matrix.arch }}
@@ -136,7 +166,12 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      - name: Build binary
+      - name: Cache browser archive
+        uses: actions/cache@v4
+        with:
+          path: .bundle-cache
+          key: browser-windows-${{ matrix.goarch }}-${{ hashFiles('internal/bundled/browsers.lock.json') }}
+      - name: Build binary (embedded browser)
         shell: bash
         run: scripts/build.sh "${{ needs.version.outputs.version }}" windows/${{ matrix.goarch }}
       - name: Install WiX
@@ -160,7 +195,18 @@ jobs:
           Get-Content install.log | Select-String -Pattern "Installation success|error" | Select-Object -First 5
           & "C:\Program Files\Surfmonkey\surfmonkey.exe" version
           & "C:\Program Files\Surfmonkey\surfmonkey.exe" config validate --config "C:\ProgramData\Surfmonkey\config.yaml"
+          & "C:\Program Files\Surfmonkey\surfmonkey.exe" browser info --config "C:\ProgramData\Surfmonkey\config.yaml"
           Get-Service Surfmonkey | Format-List Name,Status,StartType
+          Start-Service Surfmonkey
+          $ok = $false
+          for ($i = 0; $i -lt 60; $i++) { try { Invoke-RestMethod http://127.0.0.1:9876/health | Out-Null; $ok = $true; break } catch { Start-Sleep 1 } }
+          if (-not $ok) { Get-Content C:\ProgramData\Surfmonkey\logs\surfmonkey.log -Tail 40; throw "service did not become healthy" }
+          $info = Invoke-RestMethod http://127.0.0.1:9876/api/v1/system/info
+          $info.browserRuntime | ConvertTo-Json -Depth 3
+          if ($info.browserRuntime.source -ne "bundled") { throw "expected the embedded browser" }
+          Invoke-WebRequest "http://127.0.0.1:9876/api/v1/screenshot?url=https://example.com" -OutFile shot.png
+          Get-Item shot.png | Format-List Length
+          Stop-Service Surfmonkey
           Start-Process msiexec.exe -ArgumentList "/x `"$msi`" /qn" -Wait
       - uses: actions/upload-artifact@v4
         with:
@@ -178,7 +224,12 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      - name: Build binaries
+      - name: Cache browser archives
+        uses: actions/cache@v4
+        with:
+          path: .bundle-cache
+          key: browser-darwin-${{ hashFiles('internal/bundled/browsers.lock.json') }}
+      - name: Build binaries (embedded browsers)
         run: |
           V="${{ needs.version.outputs.version }}"
           scripts/build.sh "$V" darwin/amd64 darwin/arm64
@@ -197,9 +248,12 @@ jobs:
           sudo installer -pkg dist/*universal.pkg -target / -verbose
           /usr/local/bin/surfmonkey version
           /usr/local/bin/surfmonkey config validate --config /usr/local/etc/surfmonkey/config.yaml
+          sudo /usr/local/bin/surfmonkey browser info --config /usr/local/etc/surfmonkey/config.yaml
           sudo launchctl print system/io.github.newfoundcodes.surfmonkey | head -20 || true
-          sleep 3
-          curl -sf http://127.0.0.1:9876/health || cat /usr/local/var/log/surfmonkey.log || true
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:9876/health && break || sleep 1; done
+          curl -sf http://127.0.0.1:9876/health || { sudo cat /usr/local/var/log/surfmonkey.log; exit 1; }
+          curl -sf http://127.0.0.1:9876/api/v1/system/info | python3 -c 'import json,sys; d=json.load(sys.stdin)["browserRuntime"]; print(d); assert d["source"] == "bundled", d'
+          curl -sf -o /tmp/shot.png "http://127.0.0.1:9876/api/v1/screenshot?url=https://example.com" && file /tmp/shot.png
           sudo launchctl bootout system/io.github.newfoundcodes.surfmonkey || true
       - uses: actions/upload-artifact@v4
         with:

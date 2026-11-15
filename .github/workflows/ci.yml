@@ -16,6 +16,8 @@ concurrency:
 
 env:
   GOTOOLCHAIN: auto
+  # Downloaded Chrome for Testing archives (pinned in internal/bundled/browsers.lock.json).
+  SURFMONKEY_BUNDLE_CACHE: ${{ github.workspace }}/.bundle-cache
 
 jobs:
   lint:
@@ -78,6 +80,52 @@ jobs:
           files: coverage.txt
           fail_ci_if_error: false
 
+  bundled:
+    name: Embedded browser (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Cache browser archive
+        uses: actions/cache@v4
+        with:
+          path: .bundle-cache
+          key: browser-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('internal/bundled/browsers.lock.json') }}
+      - name: Fetch the pinned Chromium build
+        run: go run ./tools/bundle fetch
+      - name: Vet with the bundled tag
+        run: go vet -tags bundled ./...
+      - name: Tests against the embedded browser (race)
+        if: runner.os != 'Windows'
+        env:
+          SURFMONKEY_BROWSER_SOURCE: bundled
+        run: go test -race -tags bundled -count=1 -timeout 25m ./internal/bundled/ ./internal/browser/ ./internal/api/ ./cmd/...
+      - name: Tests against the embedded browser
+        if: runner.os == 'Windows'
+        env:
+          SURFMONKEY_BROWSER_SOURCE: bundled
+        run: go test -tags bundled -count=1 -timeout 25m -run 'TestEmbeddedArchive|TestResolveExecutableSources|TestIntegrationNavigateAndCapture|TestAPIOneShot' ./internal/bundled/ ./internal/browser/ ./internal/api/
+      - name: Build and inspect
+        shell: bash
+        env:
+          SURFMONKEY_BROWSER_SOURCE: bundled
+        run: |
+          go build -tags bundled -o surfmonkey-bundled${{ runner.os == 'Windows' && '.exe' || '' }} ./cmd/surfmonkey
+          ./surfmonkey-bundled version
+          ./surfmonkey-bundled browser info
+          ./surfmonkey-bundled browser install
+          ./surfmonkey-bundled browser verify
+          ./surfmonkey-bundled doctor
+          ./surfmonkey-bundled shot https://example.com -o example.png
+          ls -la example.png
+
   build:
     name: Build (${{ matrix.goos }}/${{ matrix.goarch }})
     runs-on: ubuntu-latest
@@ -96,10 +144,17 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      - name: Cross compile
+      - name: Cache browser archive
+        uses: actions/cache@v4
+        with:
+          path: .bundle-cache
+          key: browser-${{ matrix.goos }}-${{ matrix.goarch }}-${{ hashFiles('internal/bundled/browsers.lock.json') }}
+      - name: Cross compile with the embedded browser
         run: scripts/build.sh "0.0.0-ci+${GITHUB_SHA::7}" ${{ matrix.goos }}/${{ matrix.goarch }}
       - name: Vet for target
-        run: GOOS=${{ matrix.goos }} GOARCH=${{ matrix.goarch }} go vet ./...
+        run: GOOS=${{ matrix.goos }} GOARCH=${{ matrix.goarch }} go vet -tags bundled ./...
+      - name: Report size
+        run: ls -la dist/surfmonkey-${{ matrix.goos }}-${{ matrix.goarch }}/
 
   openapi:
     name: OpenAPI freshness
@@ -116,20 +171,25 @@ jobs:
   cli-smoke:
     name: CLI smoke test
     runs-on: ubuntu-latest
+    # No browser is installed by this job on purpose: everything below runs
+    # the Chromium build embedded in the binary.
+    env:
+      SURFMONKEY_BROWSER_SOURCE: bundled
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
           cache: true
-      - uses: browser-actions/setup-chrome@v1
-        id: chrome
+      - name: Cache browser archive
+        uses: actions/cache@v4
+        with:
+          path: .bundle-cache
+          key: browser-linux-amd64-${{ hashFiles('internal/bundled/browsers.lock.json') }}
       - name: Build
         run: make build
       - name: doctor
-        env:
-          SURFMONKEY_BROWSER_PATH: ${{ steps.chrome.outputs.chrome-path }}
-        run: ./bin/surfmonkey doctor --browser.no-sandbox=true
+        run: ./bin/surfmonkey doctor
       - name: config commands
         run: |
           ./bin/surfmonkey config init -o /tmp/config.yaml
@@ -138,14 +198,12 @@ jobs:
           ./bin/surfmonkey devices iphone | head -5
           ./bin/surfmonkey openapi | python3 -c 'import json,sys; d=json.load(sys.stdin); print(len(d["paths"]), "paths")'
       - name: serve and probe
-        env:
-          SURFMONKEY_BROWSER_PATH: ${{ steps.chrome.outputs.chrome-path }}
-          SURFMONKEY_BROWSER_NO_SANDBOX: "true"
         run: |
           ./bin/surfmonkey serve --server.port 9876 &
           SM_PID=$!
           for i in $(seq 1 30); do curl -sf localhost:9876/health && break || sleep 1; done
           ./bin/surfmonkey health
+          curl -sf localhost:9876/api/v1/system/info | python3 -c 'import json,sys; d=json.load(sys.stdin)["browserRuntime"]; print(d["source"], d["embedded"]["version"], "sandbox", d["sandbox"]); assert d["source"] == "bundled"'
           curl -sf -o shot.png "localhost:9876/api/v1/screenshot?url=https://example.com&fullPage=true"
           file shot.png
           curl -sf -X POST localhost:9876/api/v1/metadata -H 'Content-Type: application/json' -d '{"url":"https://example.com"}' | python3 -m json.tool | head -20

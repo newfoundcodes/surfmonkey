@@ -53,15 +53,20 @@ jobs:
           if [ ! -s notes.md ]; then
             echo "Release v$V. See CHANGELOG.md for details." > notes.md
           fi
+          BROWSER="$(python3 -c 'import json; l=json.load(open("internal/bundled/browsers.lock.json")); print(l["name"], l["version"])')"
           {
+            echo ""
+            echo "### Embedded browser"
+            echo ""
+            echo "Every binary and installer below embeds Chrome for Testing \`${BROWSER}\`; no Chromium or Google Chrome installation is required."
             echo ""
             echo "### Installation"
             echo ""
             echo '```sh'
-            echo "# Debian / Ubuntu"
-            echo "sudo dpkg -i surfmonkey_${V}-1_amd64.deb"
+            echo "# Debian / Ubuntu (apt resolves the shared libraries Chromium needs)"
+            echo "sudo apt install ./surfmonkey_${V}-1_amd64.deb"
             echo "# Fedora / RHEL"
-            echo "sudo rpm -i surfmonkey-${V}-1.x86_64.rpm"
+            echo "sudo dnf install ./surfmonkey-${V}-1.x86_64.rpm"
             echo "# macOS"
             echo "sudo installer -pkg Surfmonkey-${V}-macos-universal.pkg -target /"
             echo "# Windows (PowerShell, elevated)"

@@ -3,7 +3,7 @@ area/api:
       - any-glob-to-any-file: ["internal/api/**"]
 area/browser:
   - changed-files:
-      - any-glob-to-any-file: ["internal/browser/**", "internal/devices/**"]
+      - any-glob-to-any-file: ["internal/browser/**", "internal/devices/**", "internal/bundled/**", "tools/bundle/**"]
 area/config:
   - changed-files:
       - any-glob-to-any-file: ["internal/config/**"]
@@ -27,4 +27,4 @@ area/tests:
       - any-glob-to-any-file: ["**/*_test.go"]
 dependencies:
   - changed-files:
-      - any-glob-to-any-file: ["go.mod", "go.sum", "docs/package.json", "docs/package-lock.json"]
+      - any-glob-to-any-file: ["go.mod", "go.sum", "docs/package.json", "docs/package-lock.json", "internal/bundled/browsers.lock.json"]
