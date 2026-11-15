@@ -2,10 +2,14 @@ package browser
 
 import (
 	"context"
+	"encoding/base64"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -449,5 +453,120 @@ func TestIntegrationStorageState(t *testing.T) {
 	// Bad input.
 	if _, _, err := sess2.SetStorageState(ctx, StorageState{Origins: []StorageStateOrigin{{Origin: "file:///tmp"}}}, false); err == nil || AsError(err).Code != CodeInvalidArgument {
 		t.Fatalf("expected invalid origin, got %v", err)
+	}
+}
+
+// authProxy is a forward HTTP proxy that demands Proxy-Authorization.
+func authProxy(t *testing.T, user, pass string, hits *int32) *httptest.Server {
+	t.Helper()
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		u, p, ok := parseProxyAuth(r.Header.Get("Proxy-Authorization"))
+		if !ok || u != user || p != pass {
+			w.Header().Set("Proxy-Authenticate", `Basic realm="proxy"`)
+			w.WriteHeader(http.StatusProxyAuthRequired)
+			return
+		}
+		atomic.AddInt32(hits, 1)
+		if r.Method == http.MethodConnect {
+			http.Error(w, "no tunnels in this test", http.StatusMethodNotAllowed)
+			return
+		}
+		// Plain HTTP forwarding.
+		req, err := http.NewRequest(r.Method, r.URL.String(), r.Body)
+		if err != nil {
+			http.Error(w, err.Error(), 502)
+			return
+		}
+		req.Header = r.Header.Clone()
+		req.Header.Del("Proxy-Authorization")
+		resp, err := http.DefaultTransport.RoundTrip(req)
+		if err != nil {
+			http.Error(w, err.Error(), 502)
+			return
+		}
+		defer resp.Body.Close()
+		for k, vs := range resp.Header {
+			for _, v := range vs {
+				w.Header().Add(k, v)
+			}
+		}
+		w.Header().Set("X-Proxied", "1")
+		w.WriteHeader(resp.StatusCode)
+		_, _ = io.Copy(w, resp.Body)
+	}))
+}
+
+func parseProxyAuth(h string) (string, string, bool) {
+	if !strings.HasPrefix(h, "Basic ") {
+		return "", "", false
+	}
+	raw, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(h, "Basic "))
+	if err != nil {
+		return "", "", false
+	}
+	u, p, ok := strings.Cut(string(raw), ":")
+	return u, p, ok
+}
+
+func TestIntegrationProxyAuthentication(t *testing.T) {
+	eng := testEngine(t)
+	srv := testServer(t)
+	var hits int32
+	proxy := authProxy(t, "alice", "s3cret", &hits)
+	defer proxy.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+
+	// Credentials embedded in the proxy URL.
+	u, _ := url.Parse(proxy.URL)
+	sess, err := eng.Sessions.Create(ctx, SessionOptions{Name: "proxied", Proxy: "http://alice:s3cret@" + u.Host, ProxyBypass: "<-loopback>"}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = eng.Sessions.Close(sess.ID, "done") }()
+	if sess.Info().Proxy != "http://alice:s3cret@"+u.Host {
+		t.Logf("info proxy: %s", sess.Info().Proxy)
+	}
+	pg, err := sess.NewPage(ctx, PageOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// httptest serves on 127.0.0.1; Chromium bypasses loopback proxies by
+	// default, hence the <-loopback> bypass rule above.
+	target := strings.Replace(srv.URL, "127.0.0.1", "localhost", 1)
+	nav, err := pg.Navigate(ctx, NavigateOptions{URL: target + "/", WaitUntil: "load", Timeout: 20000})
+	if err != nil {
+		t.Fatalf("navigate through proxy: %v", err)
+	}
+	if nav.Status != 200 {
+		t.Fatalf("status %d", nav.Status)
+	}
+	if atomic.LoadInt32(&hits) == 0 {
+		t.Fatal("request did not go through the proxy")
+	}
+	if nav.Headers["X-Proxied"] != "1" && nav.Headers["x-proxied"] != "1" {
+		t.Fatalf("proxy header missing: %v", nav.Headers)
+	}
+
+	// Wrong credentials fail the challenge.
+	var misses int32
+	bad := authProxy(t, "bob", "other", &misses)
+	defer bad.Close()
+	bu, _ := url.Parse(bad.URL)
+	sess2, err := eng.Sessions.Create(ctx, SessionOptions{Name: "wrong", Proxy: "http://" + bu.Host, ProxyBypass: "<-loopback>", ProxyCredentials: &Credentials{Username: "alice", Password: "nope"}}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = eng.Sessions.Close(sess2.ID, "done") }()
+	pg2, err := sess2.NewPage(ctx, PageOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	nav2, err := pg2.Navigate(ctx, NavigateOptions{URL: target + "/", WaitUntil: "load", Timeout: 20000})
+	if err == nil && nav2.Status == 200 {
+		t.Fatalf("expected the proxy to reject bad credentials, got %+v", nav2)
+	}
+	if atomic.LoadInt32(&misses) != 0 {
+		t.Fatal("bad credentials were accepted")
 	}
 }

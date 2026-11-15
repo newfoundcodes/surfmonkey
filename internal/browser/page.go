@@ -405,9 +405,15 @@ func (p *Page) init(ctx context.Context, opts PageOptions) error {
 			return err
 		}
 	}
-	// Enforce the URL policy on documents (navigations, redirects, frames).
+	// Enforce the URL policy on documents (navigations, redirects, frames)
+	// and answer proxy authentication challenges for the session.
 	if _, ok := p.engine.policy.(allowAll); !ok {
 		p.intercept.policy = true
+	}
+	if creds := p.session.proxyCreds; creds != nil {
+		p.intercept.proxyAuth = creds
+	}
+	if p.intercept.policy || p.intercept.proxyAuth != nil {
 		if err := p.syncIntercept(ctx); err != nil {
 			return err
 		}

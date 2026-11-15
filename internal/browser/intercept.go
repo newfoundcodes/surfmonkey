@@ -45,13 +45,15 @@ type interceptState struct {
 	override *requestOverride
 	fulfill  *htmlFulfill
 	auth     *Credentials
-	policy   bool
-	ruleSeq  int
+	// proxyAuth answers proxy authentication challenges (session level).
+	proxyAuth *Credentials
+	policy    bool
+	ruleSeq   int
 }
 
 // needsEnable reports whether the Fetch domain must be active.
 func (s *interceptState) needsEnable() bool {
-	return len(s.rules) > 0 || s.override != nil || s.fulfill != nil || s.auth != nil || s.policy
+	return len(s.rules) > 0 || s.override != nil || s.fulfill != nil || s.auth != nil || s.proxyAuth != nil || s.policy
 }
 
 // syncIntercept enables or disables Fetch interception according to the state.
@@ -60,7 +62,7 @@ func (p *Page) syncIntercept(ctx context.Context) error {
 	p.intercept.mu.Lock()
 	want := p.intercept.needsEnable()
 	have := p.intercept.enabled
-	auth := p.intercept.auth != nil
+	auth := p.intercept.auth != nil || p.intercept.proxyAuth != nil
 	p.intercept.mu.Unlock()
 	if want == have && !want {
 		return nil
@@ -413,6 +415,9 @@ func (p *Page) handleAuthRequired(e *fetch.EventAuthRequired) {
 	defer cancel()
 	p.intercept.mu.Lock()
 	creds := p.intercept.auth
+	if e.AuthChallenge != nil && e.AuthChallenge.Source == fetch.AuthChallengeSourceProxy {
+		creds = p.intercept.proxyAuth
+	}
 	p.intercept.mu.Unlock()
 	resp := &fetch.AuthChallengeResponse{Response: fetch.AuthChallengeResponseResponseCancelAuth}
 	if creds != nil {

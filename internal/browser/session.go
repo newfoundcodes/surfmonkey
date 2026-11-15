@@ -4,9 +4,11 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -18,19 +20,20 @@ import (
 
 // SessionOptions configure a new session.
 type SessionOptions struct {
-	Name            string            `json:"name,omitempty" doc:"Free form label for the session." example:"checkout-flow"`
-	TTL             Millis            `json:"ttl,omitempty" doc:"Idle time in milliseconds after which the session is closed automatically. Defaults to sessions.defaultTtl." example:"600000"`
-	Proxy           string            `json:"proxy,omitempty" doc:"Proxy server for this session only (http, https, socks4, socks5)." example:"socks5://127.0.0.1:1080"`
-	ProxyBypass     string            `json:"proxyBypass,omitempty" doc:"Comma separated hosts that bypass the session proxy."`
-	Emulation       *EmulationOptions `json:"emulation,omitempty" doc:"Emulation applied to every page opened in the session."`
-	AcceptDownloads *bool             `json:"acceptDownloads,omitempty" doc:"Allow downloads and store them on the server (default true)."`
-	DialogPolicy    *DialogPolicy     `json:"dialogPolicy,omitempty" doc:"Default handling of JavaScript dialogs for pages in the session."`
-	RecordNetwork   *bool             `json:"recordNetwork,omitempty" doc:"Buffer network activity per page (default true)."`
-	RecordConsole   *bool             `json:"recordConsole,omitempty" doc:"Buffer console messages per page (default true)."`
-	Metadata        map[string]string `json:"metadata,omitempty" doc:"Arbitrary client supplied key/value pairs returned with the session."`
-	StorageState    *StorageState     `json:"storageState,omitempty" doc:"Cookies and localStorage to seed the session with (the format GET …/storage-state and Playwright's storageState files use)."`
-	OpenPage        bool              `json:"openPage,omitempty" doc:"Create a first page immediately and return it."`
-	URL             string            `json:"url,omitempty" doc:"Navigate the first page to this URL (implies openPage)."`
+	Name             string            `json:"name,omitempty" doc:"Free form label for the session." example:"checkout-flow"`
+	TTL              Millis            `json:"ttl,omitempty" doc:"Idle time in milliseconds after which the session is closed automatically. Defaults to sessions.defaultTtl." example:"600000"`
+	Proxy            string            `json:"proxy,omitempty" doc:"Proxy server for this session only (http, https, socks4, socks5). Credentials may be embedded (http://user:pass@host:port); they are stripped from the browser flag and answered to proxy authentication challenges." example:"socks5://127.0.0.1:1080"`
+	ProxyBypass      string            `json:"proxyBypass,omitempty" doc:"Comma separated hosts that bypass the session proxy."`
+	ProxyCredentials *Credentials      `json:"proxyCredentials,omitempty" doc:"User name and password for proxies that require authentication (HTTP/HTTPS proxies; SOCKS5 proxies do not support authentication in Chromium)."`
+	Emulation        *EmulationOptions `json:"emulation,omitempty" doc:"Emulation applied to every page opened in the session."`
+	AcceptDownloads  *bool             `json:"acceptDownloads,omitempty" doc:"Allow downloads and store them on the server (default true)."`
+	DialogPolicy     *DialogPolicy     `json:"dialogPolicy,omitempty" doc:"Default handling of JavaScript dialogs for pages in the session."`
+	RecordNetwork    *bool             `json:"recordNetwork,omitempty" doc:"Buffer network activity per page (default true)."`
+	RecordConsole    *bool             `json:"recordConsole,omitempty" doc:"Buffer console messages per page (default true)."`
+	Metadata         map[string]string `json:"metadata,omitempty" doc:"Arbitrary client supplied key/value pairs returned with the session."`
+	StorageState     *StorageState     `json:"storageState,omitempty" doc:"Cookies and localStorage to seed the session with (the format GET …/storage-state and Playwright's storageState files use)."`
+	OpenPage         bool              `json:"openPage,omitempty" doc:"Create a first page immediately and return it."`
+	URL              string            `json:"url,omitempty" doc:"Navigate the first page to this URL (implies openPage)."`
 }
 
 // SessionInfo is the JSON view of a session.
@@ -64,6 +67,7 @@ type Session struct {
 	bctxID      cdp.BrowserContextID
 	ttl         time.Duration
 	downloadDir string
+	proxyCreds  *Credentials
 
 	mu           sync.RWMutex
 	pages        map[string]*Page
@@ -187,11 +191,22 @@ func (m *SessionManager) Create(ctx context.Context, opts SessionOptions, epheme
 		return nil, err
 	}
 	params := target.CreateBrowserContextParams{DisposeOnDetach: ptr(true)}
+	proxyCreds := opts.ProxyCredentials
 	if opts.Proxy != "" {
-		params.ProxyServer = opts.Proxy
+		server, creds, err := splitProxyCredentials(opts.Proxy)
+		if err != nil {
+			return nil, err
+		}
+		if creds != nil && proxyCreds == nil {
+			proxyCreds = creds
+		}
+		params.ProxyServer = server
 		if opts.ProxyBypass != "" {
 			params.ProxyBypassList = opts.ProxyBypass
 		}
+	}
+	if proxyCreds != nil && proxyCreds.Username == "" {
+		return nil, NewError(CodeInvalidArgument, "proxyCredentials.username is required")
 	}
 	res, err := chromedp.CallBrowser(inst.ctx, target.CreateBrowserContext, params)
 	if err != nil {
@@ -207,6 +222,7 @@ func (m *SessionManager) Create(ctx context.Context, opts SessionOptions, epheme
 		inst:         inst,
 		bctxID:       res.BrowserContextID,
 		ttl:          ttl,
+		proxyCreds:   proxyCreds,
 		pages:        map[string]*Page{},
 		lastActivity: time.Now(),
 	}
@@ -237,6 +253,45 @@ func (m *SessionManager) Create(ctx context.Context, opts SessionOptions, epheme
 	}
 	return s, nil
 }
+
+// splitProxyCredentials removes user:password from a proxy URL, which
+// Chromium does not accept in proxy settings, and returns them separately.
+func splitProxyCredentials(raw string) (string, *Credentials, error) {
+	if !strings.Contains(raw, "@") {
+		return raw, nil, nil
+	}
+	withScheme := raw
+	if !strings.Contains(raw, "://") {
+		withScheme = "http://" + raw
+	}
+	u, err := url.Parse(withScheme)
+	if err != nil {
+		return "", nil, NewError(CodeInvalidArgument, "invalid proxy %q: %v", raw, err)
+	}
+	if u.User == nil {
+		return raw, nil, nil
+	}
+	pass, _ := u.User.Password()
+	creds := &Credentials{Username: u.User.Username(), Password: pass}
+	u.User = nil
+	server := u.String()
+	if !strings.Contains(raw, "://") {
+		server = strings.TrimPrefix(server, "http://")
+	}
+	return server, creds, nil
+}
+
+// redactProxy hides credentials embedded in a proxy URL.
+func redactProxy(raw string) string {
+	server, creds, err := splitProxyCredentials(raw)
+	if err != nil || creds == nil {
+		return raw
+	}
+	return server
+}
+
+// ProxyCredentials returns the credentials used for proxy challenges.
+func (s *Session) ProxyCredentials() *Credentials { return s.proxyCreds }
 
 // Get returns a session and refreshes its activity timestamp.
 func (m *SessionManager) Get(id string) (*Session, error) {
@@ -358,7 +413,7 @@ func (s *Session) Info() SessionInfo {
 		Pages:        append([]string{}, s.order...),
 		Instance:     s.inst.ID,
 		ContextID:    string(s.bctxID),
-		Proxy:        s.Options.Proxy,
+		Proxy:        redactProxy(s.Options.Proxy),
 		Metadata:     s.Options.Metadata,
 		Ephemeral:    s.Ephemeral,
 		Closed:       s.closed,
