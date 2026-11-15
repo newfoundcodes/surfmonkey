@@ -291,6 +291,7 @@ type BatchRequest struct {
 // BatchResult is the result of one batch operation.
 type BatchResult struct {
 	ID         string          `json:"id,omitempty" doc:"Client identifier."`
+	Index      int             `json:"index" doc:"Position of the operation in the request."`
 	Type       string          `json:"type" doc:"Operation type."`
 	OK         bool            `json:"ok" doc:"Operation succeeded."`
 	Status     int             `json:"status" doc:"HTTP status the operation would have returned."`
@@ -383,7 +384,7 @@ func (s *Server) registerOneShotRoutes(r *Router) {
 	r.Handle("POST", "/api/v1/compare", s.handleCompare, openapi.Op{ID: "compare", Summary: "Visual comparison", Description: "Captures two pages (or accepts two images) and compares them pixel by pixel, returning the difference percentage, bounding box and an optional diff image.", Tags: []string{"Analyze"}, Request: CompareRequest{}, Heavy: true, RequestExample: map[string]any{"before": map[string]any{"url": "https://example.com"}, "after": map[string]any{"url": "https://staging.example.com"}, "includeDiffImage": true}, Responses: []openapi.Resp{{Status: 200, Description: "Comparison.", Body: CompareResponse{}}}})
 
 	r.Handle("POST", "/api/v1/automate", s.handleAutomate, openapi.Op{ID: "automate", Summary: "Run an automation script", Description: "Opens a page and executes steps (navigate, click, type, wait, evaluate, screenshot, extract, ...). See GET /api/v1/reference/actions for every step type and its parameters.", Tags: []string{"Automate"}, Request: AutomateRequest{}, Heavy: true, RequestExample: map[string]any{"url": "https://example.com/login", "steps": []map[string]any{{"type": "fill", "selector": "#user", "value": "demo"}, {"type": "fill", "selector": "#pass", "value": "secret"}, {"type": "click", "selector": "button[type=submit]", "waitForNavigation": true}, {"type": "screenshot", "fullPage": true}}}, Responses: []openapi.Resp{{Status: 200, Description: "Script results.", Body: AutomateResponse{}}}})
-	r.Handle("POST", "/api/v1/batch", s.handleBatch, openapi.Op{ID: "batch", Idempotent: true, Summary: "Run several one-shot operations", Description: "Executes up to limits.maxBatchSize operations, optionally in parallel, and returns every result in one response. Binary results are returned as JSON envelopes.", Tags: []string{"Automate"}, Request: BatchRequest{}, RequestExample: map[string]any{"operations": []map[string]any{{"id": "a", "type": "screenshot", "request": map[string]any{"url": "https://example.com"}}, {"id": "b", "type": "metadata", "request": map[string]any{"url": "https://example.org"}}}}, Responses: []openapi.Resp{{Status: 200, Description: "Batch results.", Body: BatchResponse{}}}})
+	r.Handle("POST", "/api/v1/batch", s.handleBatch, openapi.Op{ID: "batch", Idempotent: true, Summary: "Run several one-shot operations", Description: "Executes up to limits.maxBatchSize operations, optionally in parallel, and returns every result in one response. Binary results are returned as JSON envelopes. With stream=true (or Accept: application/x-ndjson) results are streamed as NDJSON lines in completion order — `{\"kind\":\"result\",\"result\":{...}}` per operation and a final `{\"kind\":\"summary\",...}` line — so long batches can be consumed incrementally.", Tags: []string{"Automate"}, Params: []openapi.Param{{Name: "stream", Type: "boolean", Description: "Stream results as NDJSON as they complete."}}, Request: BatchRequest{}, RequestExample: map[string]any{"operations": []map[string]any{{"id": "a", "type": "screenshot", "request": map[string]any{"url": "https://example.com"}}, {"id": "b", "type": "metadata", "request": map[string]any{"url": "https://example.org"}}}}, Responses: []openapi.Resp{{Status: 200, Description: "Batch results.", Body: BatchResponse{}}}})
 }
 
 func (s *Server) handleScreenshot(c *Ctx) error {
@@ -1154,6 +1155,36 @@ func (s *Server) handleBatch(c *Ctx) error {
 	}
 	start := time.Now()
 	results := make([]BatchResult, len(req.Operations))
+	// Streaming mode: each result is written as one NDJSON line as soon as
+	// it is ready, followed by a summary line.
+	stream := strings.EqualFold(c.Query("stream"), "true") || strings.Contains(c.R.Header.Get("Accept"), "application/x-ndjson")
+	var streamMu sync.Mutex
+	var flusher http.Flusher
+	if stream {
+		if f, ok := c.W.(http.Flusher); ok {
+			flusher = f
+		}
+		h := c.W.Header()
+		h.Set("Content-Type", "application/x-ndjson; charset=utf-8")
+		h.Set("Cache-Control", "no-cache, no-transform")
+		h.Set("X-Accel-Buffering", "no")
+		c.W.WriteHeader(http.StatusOK)
+	}
+	emit := func(v any) {
+		if !stream {
+			return
+		}
+		line, err := json.Marshal(v)
+		if err != nil {
+			return
+		}
+		streamMu.Lock()
+		_, _ = c.W.Write(append(line, '\n'))
+		if flusher != nil {
+			flusher.Flush()
+		}
+		streamMu.Unlock()
+	}
 	run := func(i int) {
 		op := req.Operations[i]
 		opStart := time.Now()
@@ -1199,13 +1230,16 @@ func (s *Server) handleBatch(c *Ctx) error {
 			}
 		}
 		res.DurationMs = time.Since(opStart).Milliseconds()
+		res.Index = i
 		results[i] = res
+		emit(streamLine{Kind: "result", Result: &res})
 	}
 	if concurrency == 1 {
 		failed := false
 		for i := range req.Operations {
 			if failed && req.StopOnError {
-				results[i] = BatchResult{ID: req.Operations[i].ID, Type: req.Operations[i].Type, Skipped: true}
+				results[i] = BatchResult{ID: req.Operations[i].ID, Type: req.Operations[i].Type, Skipped: true, Index: i}
+				emit(streamLine{Kind: "result", Result: &results[i]})
 				continue
 			}
 			run(i)
@@ -1236,7 +1270,26 @@ func (s *Server) handleBatch(c *Ctx) error {
 		}
 	}
 	s.mOps.Inc("batch")
+	if stream {
+		emit(streamLine{Kind: "summary", Summary: &BatchSummary{Succeeded: resp.Succeeded, Failed: resp.Failed, Total: len(results), DurationMs: resp.DurationMs}})
+		return nil
+	}
 	return c.OK(resp)
+}
+
+// streamLine is one NDJSON line of a streamed batch.
+type streamLine struct {
+	Kind    string        `json:"kind" doc:"result or summary." enum:"result,summary"`
+	Result  *BatchResult  `json:"result,omitempty" doc:"One operation's outcome (kind=result)."`
+	Summary *BatchSummary `json:"summary,omitempty" doc:"Totals (kind=summary, last line)."`
+}
+
+// BatchSummary closes a streamed batch.
+type BatchSummary struct {
+	Succeeded  int   `json:"succeeded" doc:"Successful operations."`
+	Failed     int   `json:"failed" doc:"Failed operations."`
+	Total      int   `json:"total" doc:"Operations in the batch."`
+	DurationMs int64 `json:"durationMs" doc:"Total time."`
 }
 
 // jobRunners: one-shot handlers executed asynchronously.

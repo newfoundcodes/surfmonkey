@@ -34,10 +34,6 @@ type SessionUpdateRequest struct {
 }
 
 // SessionCookiesRequest sets cookies.
-type SessionCookiesRequest struct {
-	Cookies []browser.Cookie `json:"cookies" doc:"Cookies to store."`
-}
-
 // CookieList lists cookies.
 type CookieList struct {
 	Cookies []browser.Cookie `json:"cookies" doc:"Cookies."`
@@ -68,7 +64,7 @@ func (s *Server) registerSessionRoutes(r *Router) {
 	r.Handle("DELETE", sessPath, s.handleDeleteSession, openapi.Op{ID: "deleteSession", Summary: "Close a session", Description: "Closes every page and disposes the browser context, cookies and storage.", Tags: []string{"Sessions"}, Responses: []openapi.Resp{{Status: 200, Description: "Closed.", Body: DeleteResult{}}}})
 	r.Handle("POST", sessPath+"/touch", s.handleTouchSession, openapi.Op{ID: "touchSession", Summary: "Keep a session alive", Description: "Resets the idle timer without doing anything else.", Tags: []string{"Sessions"}, Responses: []openapi.Resp{{Status: 200, Description: "Session.", Body: browser.SessionInfo{}}}})
 	r.Handle("GET", sessPath+"/cookies", s.handleSessionCookies, openapi.Op{ID: "getSessionCookies", Summary: "Get session cookies", Description: "Every cookie stored in the session's browser context.", Tags: []string{"Sessions"}, Responses: []openapi.Resp{{Status: 200, Description: "Cookies.", Body: CookieList{}}}})
-	r.Handle("PUT", sessPath+"/cookies", s.handleSetSessionCookies, openapi.Op{ID: "setSessionCookies", Summary: "Set session cookies", Tags: []string{"Sessions"}, Request: SessionCookiesRequest{}, Responses: []openapi.Resp{{Status: 200, Description: "Cookies after the update.", Body: CookieList{}}}})
+	r.Handle("PUT", sessPath+"/cookies", s.handleSetSessionCookies, openapi.Op{ID: "setSessionCookies", Summary: "Set session cookies", Description: "Stores cookies given in the native shape, as a Netscape cookies.txt export, as the JSON array written by browser cookie extensions or Playwright, or as a Cookie header value for a URL. Formats can be combined in one request.", Tags: []string{"Sessions"}, Request: SessionCookiesRequest{}, RequestExample: map[string]any{"netscape": "# Netscape HTTP Cookie File\n.example.com\tTRUE\t/\tTRUE\t1893456000\tsession\tabc123"}, Responses: []openapi.Resp{{Status: 200, Description: "Cookies after the update.", Body: CookieList{}}}})
 	r.Handle("GET", sessPath+"/storage-state", s.handleGetStorageState, openapi.Op{ID: "getStorageState", Summary: "Export cookies and web storage", Description: "Returns the session's cookies and the localStorage of every origin its pages visited (plus any listed in `origins`) in the format Playwright uses for storageState files, so a logged-in state can be saved and restored with PUT or at session creation.", Tags: []string{"Sessions"}, Params: []openapi.Param{{Name: "origins", Description: "Additional origin to export (repeatable)."}, {Name: "includeSessionStorage", Type: "boolean", Description: "Also export sessionStorage of the open pages."}}, Responses: []openapi.Resp{{Status: 200, Description: "Storage state.", Body: browser.StorageState{}}}})
 	r.Handle("PUT", sessPath+"/storage-state", s.handleSetStorageState, openapi.Op{ID: "setStorageState", Summary: "Import cookies and web storage", Description: "Writes cookies and per-origin localStorage into the session. Items are merged unless `replace=true`, which clears the cookies and each listed origin's localStorage first.", Tags: []string{"Sessions"}, Request: browser.StorageState{}, Heavy: true, Params: []openapi.Param{{Name: "replace", Type: "boolean", Description: "Clear existing cookies and the listed origins' localStorage first."}}, Responses: []openapi.Resp{{Status: 200, Description: "Import summary.", Body: StorageStateImportResult{}}}})
 	r.Handle("DELETE", sessPath+"/cookies", s.handleClearSessionCookies, openapi.Op{ID: "clearSessionCookies", Summary: "Clear session cookies", Tags: []string{"Sessions"}, Responses: []openapi.Resp{{Status: 200, Description: "Cleared.", Body: OKResult{}}}})
@@ -375,12 +371,16 @@ func (s *Server) handleSetSessionCookies(c *Ctx) error {
 	if err := c.Bind(&req, false); err != nil {
 		return err
 	}
+	toSet, err := req.cookies()
+	if err != nil {
+		return err
+	}
 	pg, done, err := s.anyPage(c.R.Context(), sess)
 	if err != nil {
 		return err
 	}
 	defer done()
-	if err := pg.SetCookies(c.R.Context(), req.Cookies); err != nil {
+	if err := pg.SetCookies(c.R.Context(), toSet); err != nil {
 		return err
 	}
 	cookies, err := pg.Cookies(c.R.Context(), nil)

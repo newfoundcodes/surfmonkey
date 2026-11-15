@@ -3,12 +3,15 @@ package api
 import (
 	"bytes"
 	"compress/gzip"
+	"encoding/json"
 	"io"
 	"net/http"
 	"strings"
 	"testing"
 
 	"github.com/andybalholm/brotli"
+	"github.com/fxamacker/cbor/v2"
+	"github.com/vmihailenco/msgpack/v5"
 )
 
 func TestAPICompressionAndConditional(t *testing.T) {
@@ -269,5 +272,114 @@ func TestAPIPagination(t *testing.T) {
 	}
 	if byMeta := h.json("GET", "/api/v1/jobs?q=metadata", nil, 200); byMeta["total"] != float64(3) {
 		t.Fatalf("jobs q: %v", byMeta["total"])
+	}
+}
+
+func TestAPIFormatsProjectionStreamingAndCookies(t *testing.T) {
+	h := startAPI(t)
+	// fields= projection.
+	meta := h.json("GET", "/api/v1/metadata?url="+h.site+"/&fields=data.title,data.description,missing", nil, 200)
+	if data, ok := meta["data"].(map[string]any); !ok || len(meta) != 1 || len(data) != 2 || data["title"] != "API Test" {
+		t.Fatalf("projection: %v", meta)
+	}
+	nested := h.json("POST", "/api/v1/sessions?fields=session.id,session.name", map[string]any{"name": "proj"}, 201)
+	sess := nested["session"].(map[string]any)
+	if len(nested) != 1 || len(sess) != 2 || sess["name"] != "proj" {
+		t.Fatalf("nested projection: %v", nested)
+	}
+	// CBOR and MessagePack.
+	req, _ := http.NewRequest("GET", h.base+"/api/v1/reference/paper-formats", nil)
+	req.Header.Set("Accept", "application/cbor")
+	resp, err := h.client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.Header.Get("Content-Type") != "application/cbor" {
+		t.Fatalf("cbor content type %q", resp.Header.Get("Content-Type"))
+	}
+	var decoded map[string]any
+	if err := cbor.Unmarshal(raw, &decoded); err != nil || decoded["formats"] == nil {
+		t.Fatalf("cbor decode: %v %v", err, decoded)
+	}
+	resp2, mp := h.do("GET", "/api/v1/reference/paper-formats?response=msgpack", nil)
+	if resp2.Header.Get("Content-Type") != "application/msgpack" {
+		t.Fatalf("msgpack content type %q", resp2.Header.Get("Content-Type"))
+	}
+	var mpDecoded map[string]any
+	if err := msgpack.Unmarshal(mp, &mpDecoded); err != nil || mpDecoded["formats"] == nil {
+		t.Fatalf("msgpack decode: %v", err)
+	}
+	// Binary payloads become byte strings in CBOR envelopes.
+	req, _ = http.NewRequest("POST", h.base+"/api/v1/screenshot", strings.NewReader(`{"url":"`+h.site+`/","encoding":"json","format":"png"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/cbor")
+	resp, err = h.client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ = io.ReadAll(resp.Body)
+	resp.Body.Close()
+	var env map[string]any
+	if err := cbor.Unmarshal(raw, &env); err != nil {
+		t.Fatalf("cbor envelope: %v", err)
+	}
+	if data, ok := env["data"].([]byte); !ok || len(data) < 8 || data[1] != 'P' || env["dataEncoding"] != "binary" {
+		t.Fatalf("binary promotion: %T %v", env["data"], env["dataEncoding"])
+	}
+	// NDJSON batch streaming.
+	resp3, body := h.do("POST", "/api/v1/batch?stream=true", map[string]any{"operations": []map[string]any{
+		{"id": "a", "type": "metadata", "request": map[string]any{"url": h.site + "/"}},
+		{"id": "b", "type": "text", "request": map[string]any{"url": h.site + "/other"}},
+	}})
+	if resp3.StatusCode != 200 || !strings.HasPrefix(resp3.Header.Get("Content-Type"), "application/x-ndjson") {
+		t.Fatalf("stream: %d %s", resp3.StatusCode, resp3.Header.Get("Content-Type"))
+	}
+	lines := strings.Split(strings.TrimSpace(string(body)), "\n")
+	if len(lines) != 3 {
+		t.Fatalf("expected 3 ndjson lines, got %d: %s", len(lines), body)
+	}
+	var last map[string]any
+	if err := json.Unmarshal([]byte(lines[2]), &last); err != nil || last["kind"] != "summary" || last["summary"].(map[string]any)["succeeded"] != float64(2) {
+		t.Fatalf("summary line: %s", lines[2])
+	}
+	var firstLine map[string]any
+	json.Unmarshal([]byte(lines[0]), &firstLine)
+	if firstLine["kind"] != "result" || firstLine["result"].(map[string]any)["ok"] != true {
+		t.Fatalf("result line: %s", lines[0])
+	}
+	// Cookie import formats.
+	created := h.json("POST", "/api/v1/sessions", map[string]any{"url": h.site + "/", "openPage": true}, 201)
+	sid := created["session"].(map[string]any)["id"].(string)
+	host := strings.TrimPrefix(h.site, "http://")
+	host = host[:strings.IndexByte(host, ':')]
+	netscape := "# Netscape HTTP Cookie File\n" + host + "\tFALSE\t/\tFALSE\t1893456000\tns_cookie\tfrom-netscape\n#HttpOnly_" + host + "\tFALSE\t/\tFALSE\t0\tns_http\tonly\n"
+	list := h.json("PUT", "/api/v1/sessions/"+sid+"/cookies", map[string]any{
+		"netscape":      netscape,
+		"browserExport": []map[string]any{{"name": "ext_cookie", "value": "from-extension", "domain": host, "path": "/", "expirationDate": 1893456000, "sameSite": "lax"}},
+		"header":        "hdr_a=1; hdr_b=2",
+		"url":           h.site + "/",
+	}, 200)
+	names := map[string]map[string]any{}
+	for _, ck := range list["cookies"].([]any) {
+		m := ck.(map[string]any)
+		names[m["name"].(string)] = m
+	}
+	for _, want := range []string{"ns_cookie", "ns_http", "ext_cookie", "hdr_a", "hdr_b"} {
+		if _, ok := names[want]; !ok {
+			t.Fatalf("cookie %s not imported: %v", want, names)
+		}
+	}
+	if names["ns_http"]["httpOnly"] != true || names["ext_cookie"]["sameSite"] != "Lax" || names["ns_http"]["session"] != true {
+		t.Fatalf("cookie attributes: %v %v", names["ns_http"], names["ext_cookie"])
+	}
+	resp4, data := h.do("PUT", "/api/v1/sessions/"+sid+"/cookies", map[string]any{"netscape": "bad\tline"})
+	if resp4.StatusCode != 400 || !strings.Contains(string(data), "expected 7") {
+		t.Fatalf("bad netscape: %d %s", resp4.StatusCode, data)
+	}
+	resp4, _ = h.do("PUT", "/api/v1/sessions/"+sid+"/cookies", map[string]any{"header": "a=1"})
+	if resp4.StatusCode != 400 {
+		t.Fatalf("header without url: %d", resp4.StatusCode)
 	}
 }

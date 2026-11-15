@@ -139,8 +139,36 @@ func (c *Ctx) BindAny(dst any, optional bool) error {
 
 // JSON writes a JSON response.
 func (c *Ctx) JSON(status int, v any) error {
-	c.W.Header().Set("Content-Type", "application/json; charset=utf-8")
-	c.W.Header().Set("X-Surfmonkey-Duration", strconv.FormatInt(time.Since(c.Start).Milliseconds(), 10))
+	h := c.W.Header()
+	h.Set("X-Surfmonkey-Duration", strconv.FormatInt(time.Since(c.Start).Milliseconds(), 10))
+	if v != nil {
+		if fields := c.Query("fields"); fields != "" {
+			projected, err := projectFields(v, fields)
+			if err != nil {
+				return err
+			}
+			v = projected
+		}
+	}
+	switch format := c.responseFormat(); format {
+	case "cbor":
+		h.Set("Content-Type", "application/cbor")
+		h.Add("Vary", "Accept")
+		c.W.WriteHeader(status)
+		if v == nil {
+			return nil
+		}
+		return encodeCBOR(c.W, v)
+	case "msgpack":
+		h.Set("Content-Type", "application/msgpack")
+		h.Add("Vary", "Accept")
+		c.W.WriteHeader(status)
+		if v == nil {
+			return nil
+		}
+		return encodeMsgpack(c.W, v)
+	}
+	h.Set("Content-Type", "application/json; charset=utf-8")
 	c.W.WriteHeader(status)
 	if v == nil {
 		return nil
@@ -151,6 +179,25 @@ func (c *Ctx) JSON(status int, v any) error {
 		enc.SetIndent("", "  ")
 	}
 	return enc.Encode(v)
+}
+
+// responseFormat picks json, cbor or msgpack from the response query
+// parameter or the Accept header.
+func (c *Ctx) responseFormat() string {
+	switch strings.ToLower(c.Query("response")) {
+	case "cbor":
+		return "cbor"
+	case "msgpack", "messagepack":
+		return "msgpack"
+	}
+	accept := strings.ToLower(c.R.Header.Get("Accept"))
+	switch {
+	case strings.Contains(accept, "application/cbor"):
+		return "cbor"
+	case strings.Contains(accept, "application/msgpack"), strings.Contains(accept, "application/x-msgpack"), strings.Contains(accept, "application/vnd.msgpack"):
+		return "msgpack"
+	}
+	return "json"
 }
 
 // OK writes a 200 JSON response.

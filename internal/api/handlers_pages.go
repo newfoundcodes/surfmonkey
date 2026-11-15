@@ -442,7 +442,7 @@ func (s *Server) registerPageRoutes(r *Router) {
 
 	// Cookies & storage
 	r.Handle("GET", P+"/cookies", s.handlePageCookies, openapi.Op{ID: "getCookies", Summary: "Get cookies", Tags: cs, Params: []openapi.Param{{Name: "url", Description: "Only cookies applicable to this URL (repeatable)."}}, Responses: []openapi.Resp{{Status: 200, Description: "Cookies.", Body: CookieList{}}}})
-	r.Handle("PUT", P+"/cookies", s.handleSetPageCookies, openapi.Op{ID: "setCookies", Summary: "Set cookies", Tags: cs, Request: SessionCookiesRequest{}, Heavy: true, Responses: []openapi.Resp{{Status: 200, Description: "Cookies after the update.", Body: CookieList{}}}})
+	r.Handle("PUT", P+"/cookies", s.handleSetPageCookies, openapi.Op{ID: "setCookies", Summary: "Set cookies", Description: "Stores cookies in the native shape, as a Netscape cookies.txt export, as a browser extension / Playwright JSON array, or as a Cookie header value for a URL.", Tags: cs, Request: SessionCookiesRequest{}, Heavy: true, Responses: []openapi.Resp{{Status: 200, Description: "Cookies after the update.", Body: CookieList{}}}})
 	r.Handle("DELETE", P+"/cookies", s.handleDeletePageCookies, openapi.Op{ID: "deleteCookies", Summary: "Delete cookies", Description: "Deletes the cookie named by the name query parameter (with optional domain/path/url), or every cookie when no name is given.", Tags: cs, Heavy: true, Params: []openapi.Param{{Name: "name", Description: "Cookie name."}, {Name: "domain", Description: "Cookie domain."}, {Name: "path", Description: "Cookie path."}, {Name: "url", Description: "URL to match."}}, Responses: []openapi.Resp{{Status: 200, Description: "Deleted.", Body: OKResult{}}}})
 	r.Handle("GET", P+"/storage/{area}", s.handleStorageList, openapi.Op{ID: "listStorage", Summary: "List storage items", Description: "area is local or session.", Tags: cs, Params: []openapi.Param{{Name: "area", In: "path", Description: "local or session."}}, Responses: []openapi.Resp{{Status: 200, Description: "Items.", Body: map[string]string{}}}})
 	r.Handle("PUT", P+"/storage/{area}", s.handleStorageSet, openapi.Op{ID: "setStorage", Summary: "Set storage items", Tags: cs, Request: StorageItemsRequest{}, Heavy: true, Params: []openapi.Param{{Name: "area", In: "path", Description: "local or session."}}, Responses: []openapi.Resp{{Status: 200, Description: "Items written.", Body: CountResult{}}}})
@@ -1520,8 +1520,12 @@ func (s *Server) handleSetPageCookies(c *Ctx) error {
 	if err := c.Bind(&o, false); err != nil {
 		return err
 	}
+	cookies, err := o.cookies()
+	if err != nil {
+		return err
+	}
 	return s.pageOp(c, 0, func(ctx context.Context, pg *browser.Page) (any, error) {
-		if err := pg.SetCookies(ctx, o.Cookies); err != nil {
+		if err := pg.SetCookies(ctx, cookies); err != nil {
 			return nil, err
 		}
 		cookies, err := pg.Cookies(ctx, nil)

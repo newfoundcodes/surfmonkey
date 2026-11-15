@@ -18,7 +18,7 @@ func decodeQuery(values url.Values, dst any) error {
 		return fmt.Errorf("decodeQuery needs a pointer to a struct")
 	}
 	for key, vals := range values {
-		if len(vals) == 0 || key == "pretty" || key == "api_key" || key == "download" {
+		if len(vals) == 0 || key == "pretty" || key == "api_key" || key == "download" || key == "fields" || key == "response" || key == "stream" {
 			continue
 		}
 		raw := vals[len(vals)-1]
