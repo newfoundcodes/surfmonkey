@@ -67,7 +67,7 @@ func TestAPIMetricsCoverage(t *testing.T) {
 		`surfmonkey_jobs_queue_latency_seconds_count `, `surfmonkey_jobs_run_duration_seconds_count{type="content",outcome="succeeded"} `, `surfmonkey_jobs_finished_total{type="content",outcome="succeeded"} 2`,
 		`surfmonkey_webhook_deliveries_total{outcome="delivered"} 1`, `surfmonkey_webhook_deliveries_total{outcome="failed"} 1`, `surfmonkey_webhook_deliveries_total{outcome="gave_up"} 1`,
 		`surfmonkey_url_policy_denials_total{reason="private_network"} 1`, `surfmonkey_url_policy_denials_total{reason="scheme"} 1`,
-		`surfmonkey_browser_instance_rss_bytes{instance="0"} `, `surfmonkey_browser_instance_cpu_seconds_total{instance="0"} `,
+		`surfmonkey_browser_instance_rss_bytes{browser="0"} `, `surfmonkey_browser_instance_cpu_seconds_total{browser="0"} `,
 		`surfmonkey_directory_used_bytes{path="downloads"} `, `surfmonkey_directory_files{path="downloads"} `,
 	}
 	for _, w := range want {
@@ -79,7 +79,7 @@ func TestAPIMetricsCoverage(t *testing.T) {
 		fmt.Println(regexp.MustCompile(`(?m)^(surfmonkey_(jobs|webhook|url_policy|navigation|browser_instance|directory)|process_|go_)[^\n]*`).FindAllString(text, 60))
 	}
 	// Browser memory is a positive number on Linux.
-	if m := regexp.MustCompile(`surfmonkey_browser_instance_rss_bytes\{instance="0"\} (\d+)`).FindStringSubmatch(text); m == nil || m[1] == "0" {
+	if m := regexp.MustCompile(`surfmonkey_browser_instance_rss_bytes\{browser="0"\} (\d+)`).FindStringSubmatch(text); m == nil || m[1] == "0" {
 		t.Errorf("instance rss not sampled: %v", m)
 	}
 }

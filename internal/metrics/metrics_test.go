@@ -70,3 +70,30 @@ func TestIdempotentRegistration(t *testing.T) {
 		t.Fatal("same name should return the same counter")
 	}
 }
+
+// TestCounterTypes exposes totals that are kept elsewhere as counters.
+func TestCounterTypes(t *testing.T) {
+	r := NewRegistry()
+	n := 7.0
+	r.CounterFunc("restarts_total", "Restarts.", func() float64 { return n })
+	cpu := r.ObservedCounter("cpu_seconds_total", "CPU.", "browser")
+	cpu.Set(1.5, "0")
+	r.GaugeFunc("pages_open", "Pages.", func() float64 { return 2 })
+	var buf bytes.Buffer
+	if _, err := r.WriteTo(&buf); err != nil {
+		t.Fatal(err)
+	}
+	out := buf.String()
+	for _, want := range []string{"# TYPE restarts_total counter", "restarts_total 7", "# TYPE cpu_seconds_total counter", `cpu_seconds_total{browser="0"} 1.5`, "# TYPE pages_open gauge"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q\n%s", want, out)
+		}
+	}
+	types := map[string]string{}
+	for _, d := range r.Describe() {
+		types[d.Name] = d.Type
+	}
+	if types["restarts_total"] != "counter" || types["cpu_seconds_total"] != "counter" || types["pages_open"] != "gauge" {
+		t.Fatalf("described types: %v", types)
+	}
+}

@@ -5570,15 +5570,15 @@
       "type": "gauge",
       "help": "Resident memory of one browser process tree (Linux).",
       "labels": [
-        "instance"
+        "browser"
       ]
     },
     {
       "name": "surfmonkey_browser_instance_cpu_seconds_total",
-      "type": "gauge",
+      "type": "counter",
       "help": "CPU time used by one browser process tree, user plus system (Linux).",
       "labels": [
-        "instance"
+        "browser"
       ]
     },
     {
@@ -5639,17 +5639,17 @@
     },
     {
       "name": "go_gc_cycles_total",
-      "type": "gauge",
+      "type": "counter",
       "help": "Completed garbage collection cycles."
     },
     {
       "name": "go_gc_pause_seconds_total",
-      "type": "gauge",
+      "type": "counter",
       "help": "Total time the program was stopped for garbage collection."
     },
     {
       "name": "go_gc_heap_allocs_bytes_total",
-      "type": "gauge",
+      "type": "counter",
       "help": "Cumulative bytes allocated for heap objects."
     },
     {
@@ -5669,7 +5669,7 @@
     },
     {
       "name": "process_cpu_seconds_total",
-      "type": "gauge",
+      "type": "counter",
       "help": "Total user and system CPU time spent in seconds."
     },
     {
@@ -5699,32 +5699,32 @@
     },
     {
       "name": "surfmonkey_breaker_trips_total",
-      "type": "gauge",
+      "type": "counter",
       "help": "Times a host's circuit opened since start."
     },
     {
       "name": "surfmonkey_breaker_short_circuits_total",
-      "type": "gauge",
+      "type": "counter",
       "help": "Navigations refused by the circuit breaker since start."
     },
     {
       "name": "surfmonkey_egress_url_denied_total",
-      "type": "gauge",
+      "type": "counter",
       "help": "Document requests (redirects, frames) refused in flight by the URL policy."
     },
     {
       "name": "surfmonkey_egress_redirects_cut_total",
-      "type": "gauge",
+      "type": "counter",
       "help": "Document requests stopped at limits.maxRedirects."
     },
     {
       "name": "surfmonkey_egress_oversize_total",
-      "type": "gauge",
+      "type": "counter",
       "help": "Responses refused or stopped at limits.maxResourceBytes."
     },
     {
       "name": "surfmonkey_egress_credentials_stripped_total",
-      "type": "gauge",
+      "type": "counter",
       "help": "Requests sent to third parties without the client's credentials (security.egress.thirdPartyCredentials: false)."
     },
     {
@@ -5753,33 +5753,48 @@
       "help": "Requests waiting for a browser slot."
     },
     {
-      "name": "surfmonkey_browser_pages_opened_total",
+      "name": "surfmonkey_browser_slots_capacity",
       "type": "gauge",
+      "help": "Browser slots this instance offers (security.maxConcurrentRequests)."
+    },
+    {
+      "name": "surfmonkey_sessions_capacity",
+      "type": "gauge",
+      "help": "Sessions this instance accepts at the same time (sessions.max)."
+    },
+    {
+      "name": "surfmonkey_ready",
+      "type": "gauge",
+      "help": "1 while /readyz answers 200: a healthy browser, no drain and no resource guard tripped."
+    },
+    {
+      "name": "surfmonkey_browser_pages_opened_total",
+      "type": "counter",
       "help": "Pages opened since start."
     },
     {
       "name": "surfmonkey_browser_navigations_total",
-      "type": "gauge",
+      "type": "counter",
       "help": "Navigations since start."
     },
     {
       "name": "surfmonkey_browser_screenshots_total",
-      "type": "gauge",
+      "type": "counter",
       "help": "Screenshots since start."
     },
     {
       "name": "surfmonkey_browser_pdfs_total",
-      "type": "gauge",
+      "type": "counter",
       "help": "PDFs since start."
     },
     {
       "name": "surfmonkey_browser_errors_total",
-      "type": "gauge",
+      "type": "counter",
       "help": "Failed browser operations since start."
     },
     {
       "name": "surfmonkey_browser_restarts_total",
-      "type": "gauge",
+      "type": "counter",
       "help": "Browser process restarts since start."
     },
     {
@@ -5822,6 +5837,11 @@
       "name": "surfmonkey_jobs_queued",
       "type": "gauge",
       "help": "Queued jobs."
+    },
+    {
+      "name": "surfmonkey_jobs_workers",
+      "type": "gauge",
+      "help": "Job workers this instance runs (jobs.workers)."
     },
     {
       "name": "surfmonkey_jobs_running",

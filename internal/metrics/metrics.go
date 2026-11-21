@@ -37,9 +37,12 @@ type Counter struct {
 	series     map[string]*atomic.Int64
 }
 
-// Gauge is a value that can go up and down.
+// Gauge is a value that can go up and down. A gauge registered through
+// CounterFunc or ObservedCounter is exposed with the counter type: its
+// total is kept elsewhere and copied in when the registry is scraped.
 type Gauge struct {
 	name, help string
+	kind       string
 	labels     []string
 	mu         sync.Mutex
 	series     map[string]*atomicFloat
@@ -111,6 +114,33 @@ func (r *Registry) GaugeFunc(name, help string, fn func() float64) {
 	r.gauges[name] = g
 	r.gaugeFuncs[name] = fn
 	r.order = append(r.order, name)
+}
+
+// CounterFunc registers a counter whose total is read at scrape time, for
+// totals that are kept elsewhere (an engine statistic, a runtime counter).
+func (r *Registry) CounterFunc(name, help string, fn func() float64) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	g := &Gauge{name: name, help: help, kind: "counter", series: map[string]*atomicFloat{}}
+	r.gauges[name] = g
+	r.gaugeFuncs[name] = fn
+	r.order = append(r.order, name)
+}
+
+// ObservedCounter registers a labelled counter whose totals are copied in
+// with Set from a BeforeCollect hook instead of being incremented.
+func (r *Registry) ObservedCounter(name, help string, labels ...string) *Gauge {
+	g := r.Gauge(name, help, labels...)
+	g.kind = "counter"
+	return g
+}
+
+// typ is the exposition type.
+func (g *Gauge) typ() string {
+	if g.kind == "" {
+		return "gauge"
+	}
+	return g.kind
 }
 
 // Histogram registers or returns a histogram.
@@ -275,7 +305,7 @@ func (r *Registry) WriteTo(w io.Writer) (int64, error) {
 			continue
 		}
 		if g, ok := r.gauges[name]; ok {
-			fmt.Fprintf(&b, "# HELP %s %s\n# TYPE %s gauge\n", name, g.help, name)
+			fmt.Fprintf(&b, "# HELP %s %s\n# TYPE %s %s\n", name, g.help, name, g.typ())
 			if fn, ok := r.gaugeFuncs[name]; ok {
 				fmt.Fprintf(&b, "%s %s\n", name, formatFloat(fn()))
 				continue
@@ -359,7 +389,7 @@ func (r *Registry) Describe() []Description {
 			out = append(out, Description{Name: name, Type: "counter", Help: c.help, Labels: append([]string{}, c.labels...)})
 		case r.gauges[name] != nil:
 			g := r.gauges[name]
-			out = append(out, Description{Name: name, Type: "gauge", Help: g.help, Labels: append([]string{}, g.labels...)})
+			out = append(out, Description{Name: name, Type: g.typ(), Help: g.help, Labels: append([]string{}, g.labels...)})
 		case r.histograms[name] != nil:
 			h := r.histograms[name]
 			out = append(out, Description{Name: name, Type: "histogram", Help: h.help, Labels: append([]string{}, h.labels...)})

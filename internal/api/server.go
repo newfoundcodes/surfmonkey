@@ -471,8 +471,8 @@ func (s *Server) setupMetrics() {
 	s.mJobsFinished = r.Counter("surfmonkey_jobs_finished_total", "Jobs that reached a final state, by type and outcome (succeeded, failed, canceled).", "type", "outcome")
 	s.mWebhooks = r.Counter("surfmonkey_webhook_deliveries_total", "Webhook delivery attempts by outcome: delivered, failed (will be retried), gave_up.", "outcome")
 	s.mPolicyDenials = r.Counter("surfmonkey_url_policy_denials_total", "URLs refused by the URL policy and the per-key and per-tenant host lists, by reason.", "reason")
-	s.mInstanceRSS = r.Gauge("surfmonkey_browser_instance_rss_bytes", "Resident memory of one browser process tree (Linux).", "instance")
-	s.mInstanceCPU = r.Gauge("surfmonkey_browser_instance_cpu_seconds_total", "CPU time used by one browser process tree, user plus system (Linux).", "instance")
+	s.mInstanceRSS = r.Gauge("surfmonkey_browser_instance_rss_bytes", "Resident memory of one browser process tree (Linux).", "browser")
+	s.mInstanceCPU = r.ObservedCounter("surfmonkey_browser_instance_cpu_seconds_total", "CPU time used by one browser process tree, user plus system (Linux).", "browser")
 	s.mDirUsed = r.Gauge("surfmonkey_directory_used_bytes", "Bytes held by the files of a watched directory (downloads, data).", "path")
 	s.mDirFiles = r.Gauge("surfmonkey_directory_files", "Files in a watched directory (downloads, data).", "path")
 	metrics.RegisterRuntime(r, s.started)
@@ -497,14 +497,14 @@ func (s *Server) setupMetrics() {
 	})
 	if b := s.engine.Breaker(); b != nil {
 		r.GaugeFunc("surfmonkey_breaker_open_hosts", "Hosts whose circuit is open right now (limits.breaker).", func() float64 { return float64(b.OpenCount()) })
-		r.GaugeFunc("surfmonkey_breaker_trips_total", "Times a host's circuit opened since start.", func() float64 { t, _ := b.Counters(); return float64(t) })
-		r.GaugeFunc("surfmonkey_breaker_short_circuits_total", "Navigations refused by the circuit breaker since start.", func() float64 { _, sc := b.Counters(); return float64(sc) })
+		r.CounterFunc("surfmonkey_breaker_trips_total", "Times a host's circuit opened since start.", func() float64 { t, _ := b.Counters(); return float64(t) })
+		r.CounterFunc("surfmonkey_breaker_short_circuits_total", "Navigations refused by the circuit breaker since start.", func() float64 { _, sc := b.Counters(); return float64(sc) })
 	}
 	st := &s.engine.Stats
-	r.GaugeFunc("surfmonkey_egress_url_denied_total", "Document requests (redirects, frames) refused in flight by the URL policy.", func() float64 { return float64(st.URLDenied.Load()) })
-	r.GaugeFunc("surfmonkey_egress_redirects_cut_total", "Document requests stopped at limits.maxRedirects.", func() float64 { return float64(st.RedirectsCut.Load()) })
-	r.GaugeFunc("surfmonkey_egress_oversize_total", "Responses refused or stopped at limits.maxResourceBytes.", func() float64 { return float64(st.Oversize.Load()) })
-	r.GaugeFunc("surfmonkey_egress_credentials_stripped_total", "Requests sent to third parties without the client's credentials (security.egress.thirdPartyCredentials: false).", func() float64 { return float64(st.CredentialsStripped.Load()) })
+	r.CounterFunc("surfmonkey_egress_url_denied_total", "Document requests (redirects, frames) refused in flight by the URL policy.", func() float64 { return float64(st.URLDenied.Load()) })
+	r.CounterFunc("surfmonkey_egress_redirects_cut_total", "Document requests stopped at limits.maxRedirects.", func() float64 { return float64(st.RedirectsCut.Load()) })
+	r.CounterFunc("surfmonkey_egress_oversize_total", "Responses refused or stopped at limits.maxResourceBytes.", func() float64 { return float64(st.Oversize.Load()) })
+	r.CounterFunc("surfmonkey_egress_credentials_stripped_total", "Requests sent to third parties without the client's credentials (security.egress.thirdPartyCredentials: false).", func() float64 { return float64(st.CredentialsStripped.Load()) })
 	r.GaugeFunc("surfmonkey_sessions_active", "Live browser sessions.", func() float64 { return float64(s.engine.Sessions.Count()) })
 	r.GaugeFunc("surfmonkey_browser_instances_healthy", "Healthy browser processes.", func() float64 {
 		n := 0
@@ -524,12 +524,20 @@ func (s *Server) setupMetrics() {
 	})
 	r.GaugeFunc("surfmonkey_browser_slots_in_use", "Browser slots currently in use.", func() float64 { return float64(s.slots.InUse()) })
 	r.GaugeFunc("surfmonkey_browser_slot_queue_length", "Requests waiting for a browser slot.", func() float64 { return float64(s.slots.Waiting()) })
-	r.GaugeFunc("surfmonkey_browser_pages_opened_total", "Pages opened since start.", func() float64 { return float64(s.engine.Stats.PagesOpened.Load()) })
-	r.GaugeFunc("surfmonkey_browser_navigations_total", "Navigations since start.", func() float64 { return float64(s.engine.Stats.Navigations.Load()) })
-	r.GaugeFunc("surfmonkey_browser_screenshots_total", "Screenshots since start.", func() float64 { return float64(s.engine.Stats.Screenshots.Load()) })
-	r.GaugeFunc("surfmonkey_browser_pdfs_total", "PDFs since start.", func() float64 { return float64(s.engine.Stats.PDFs.Load()) })
-	r.GaugeFunc("surfmonkey_browser_errors_total", "Failed browser operations since start.", func() float64 { return float64(s.engine.Stats.Errors.Load()) })
-	r.GaugeFunc("surfmonkey_browser_restarts_total", "Browser process restarts since start.", func() float64 { return float64(s.engine.Stats.Restarts.Load()) })
+	r.GaugeFunc("surfmonkey_browser_slots_capacity", "Browser slots this instance offers (security.maxConcurrentRequests).", func() float64 { return float64(s.slots.Capacity()) })
+	r.GaugeFunc("surfmonkey_sessions_capacity", "Sessions this instance accepts at the same time (sessions.max).", func() float64 { return float64(s.cfg.Sessions.Max) })
+	r.GaugeFunc("surfmonkey_ready", "1 while /readyz answers 200: a healthy browser, no drain and no resource guard tripped.", func() float64 {
+		if s.engine.Healthy() && !s.Draining() && s.resourcesOK() {
+			return 1
+		}
+		return 0
+	})
+	r.CounterFunc("surfmonkey_browser_pages_opened_total", "Pages opened since start.", func() float64 { return float64(s.engine.Stats.PagesOpened.Load()) })
+	r.CounterFunc("surfmonkey_browser_navigations_total", "Navigations since start.", func() float64 { return float64(s.engine.Stats.Navigations.Load()) })
+	r.CounterFunc("surfmonkey_browser_screenshots_total", "Screenshots since start.", func() float64 { return float64(s.engine.Stats.Screenshots.Load()) })
+	r.CounterFunc("surfmonkey_browser_pdfs_total", "PDFs since start.", func() float64 { return float64(s.engine.Stats.PDFs.Load()) })
+	r.CounterFunc("surfmonkey_browser_errors_total", "Failed browser operations since start.", func() float64 { return float64(s.engine.Stats.Errors.Load()) })
+	r.CounterFunc("surfmonkey_browser_restarts_total", "Browser process restarts since start.", func() float64 { return float64(s.engine.Stats.Restarts.Load()) })
 	r.GaugeFunc("surfmonkey_uptime_seconds", "Server uptime.", func() float64 { return time.Since(s.started).Seconds() })
 	r.GaugeFunc("surfmonkey_draining", "1 while the instance refuses new work (drain in progress).", func() float64 {
 		if s.Draining() {
@@ -556,6 +564,12 @@ func (s *Server) setupMetrics() {
 			return 0
 		}
 		return float64(s.jobs.Stats().Queued)
+	})
+	r.GaugeFunc("surfmonkey_jobs_workers", "Job workers this instance runs (jobs.workers).", func() float64 {
+		if s.jobs == nil {
+			return 0
+		}
+		return float64(s.cfg.Jobs.Workers)
 	})
 	r.GaugeFunc("surfmonkey_jobs_running", "Running jobs.", func() float64 {
 		if s.jobs == nil {
