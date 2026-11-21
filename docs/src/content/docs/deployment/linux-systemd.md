@@ -32,6 +32,8 @@ curl -s http://127.0.0.1:9876/health | jq .status
 
 `doctor` as the service user proves the browser launches with the service's permissions and sandbox — the most common start-up problem.
 
+`sudo systemctl reload surfmonkey` sends `SIGHUP`, which re-reads `security.keys` and the registered scripts under `security.scripts.dir` without dropping sessions; any other configuration change needs `restart`. The packaged configuration sets `browser.sandboxFallback: false`, so a host that cannot provide the sandbox fails to start instead of rendering without it — `doctor` says why.
+
 ## The unit
 
 ```ini title="/lib/systemd/system/surfmonkey.service (excerpt)"

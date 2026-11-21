@@ -35,8 +35,11 @@ List device presets.
 .B doctor
 Check the environment.
 .TP
-.B browser info|install|path|verify|clean|lock
-Inspect, unpack or verify the embedded Chromium build.
+.B browser info|install|path|verify|clean|lock|flags
+Inspect, unpack or verify the embedded Chromium build, or print the hardening profile.
+.TP
+.B keys generate|hash
+Generate a named API key with its hash, or hash an existing key.
 .TP
 .B health [--url URL]
 Probe a running server.
