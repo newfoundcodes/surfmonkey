@@ -1,9 +1,9 @@
 ---
 title: CLI
-description: Every command and flag of the surfmonkey binary — serve, version, openapi, reference, config, devices, doctor, browser, keys, health, proxy, shot and pdf.
+description: Every command and flag of the surfmonkey binary — serve, version, openapi, reference, config, devices, doctor, browser, keys, health, profile, proxy, shot and pdf.
 sidebar:
   order: 2
-keywords: [cli, command line, serve, doctor, browser, keys, health, proxy, shot, pdf, config]
+keywords: [cli, command line, serve, doctor, browser, keys, health, profile, pprof, proxy, shot, pdf, config]
 ---
 
 ```text
@@ -20,6 +20,7 @@ surfmonkey doctor                       Check the environment (browser, configur
 surfmonkey browser <subcommand>         Inspect or unpack the Chromium build embedded in the binary
 surfmonkey keys generate|hash           Generate a named API key with its hash, or hash an existing one
 surfmonkey health [--url URL]           Probe a running server (exit code 0 when healthy)
+surfmonkey profile <kind> [flags]       Capture a CPU, heap, goroutine or trace profile from a running server
 surfmonkey proxy --node URL ...         Front several nodes, routing sessions and jobs to the node that holds them
 surfmonkey shot <url> [-o file]         Take a screenshot without starting the server
 surfmonkey pdf <url> [-o file]          Print a page to PDF without starting the server
@@ -133,6 +134,18 @@ surfmonkey health --url https://render.example.com  # any base URL
 ```
 
 Used by the container `HEALTHCHECK`; prints the status line and exits 0 when healthy.
+
+## profile
+
+```sh
+surfmonkey profile cpu --seconds 30 -o cpu.pprof     # CPU profile over 30 seconds
+surfmonkey profile heap --text                       # live allocations, as text
+surfmonkey profile goroutine --text                  # goroutine stacks
+surfmonkey profile trace --seconds 5 -o run.trace    # execution trace
+go tool pprof -http=:8080 cpu.pprof
+```
+
+Captures a Go profile from a running server through `/debug/pprof`, which needs the admin scope and `telemetry.pprof.enabled`. Kinds: `cpu`, `heap`, `allocs`, `goroutine`, `block`, `mutex`, `threadcreate`, `trace`. `-o` names the file (default `surfmonkey-<kind>-<time>.pprof`, `-` for stdout), `--text` prints the text form of the non-CPU profiles. The address and the admin key come from `--url` and `--key`, `SURFMONKEY_URL` and `SURFMONKEY_ADMIN_KEY`, or the configuration file (`--config`); `--insecure` skips certificate verification. See [Observability](/operations/observability/#profiling-a-running-server).
 
 ## keys
 

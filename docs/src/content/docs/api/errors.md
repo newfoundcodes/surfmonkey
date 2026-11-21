@@ -37,7 +37,7 @@ Every error is an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem det
 | `instance` | Request path |
 | `code` | **Stable machine readable code** — match on this |
 | `requestId` | Same value as the `X-Request-ID` header; quote it when asking for help |
-| `traceId` | The OpenTelemetry trace id of the request, the same value as the `X-Trace-ID` header. Present when [tracing](/operations/observability/#tracing-requests-end-to-end) is enabled or the caller sent a sampled `traceparent` |
+| `traceId` | The OpenTelemetry trace id of the request, the same value as the `X-Trace-ID` header. Present when [tracing](/operations/observability/#tracing-with-opentelemetry) is enabled or the caller sent a sampled `traceparent` |
 | `runbook` | A link to the page that explains the code and what to do about it |
 | `details` | Optional structured data: the navigation result, a JavaScript exception with stack, the step index that failed, limit values |
 

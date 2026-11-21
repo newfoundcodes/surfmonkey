@@ -335,7 +335,7 @@ Conventions:
 - Errors are `application/problem+json` with a stable `code` (`invalid_argument`, `url_denied`, `navigation_failed`, `timeout`, `javascript_exception`, …) and the `X-Request-ID` for correlation.
 - Durations in request bodies are milliseconds.
 - GET variants of the common one-shot endpoints accept every field as a query parameter, with dots for nested objects (`viewport.width=800`).
-- Every response carries `X-Request-ID` and `X-Surfmonkey-Duration`; captures add `X-Surfmonkey-Final-URL`, `X-Surfmonkey-Status`, `X-Surfmonkey-Width` and `X-Surfmonkey-Height`.
+- Every response carries `X-Request-ID` and `X-Surfmonkey-Duration`; browser work adds `Server-Timing`, traced requests `X-Trace-ID` and `traceparent`; captures add `X-Surfmonkey-Final-URL`, `X-Surfmonkey-Status`, `X-Surfmonkey-Width` and `X-Surfmonkey-Height`.
 
 ## Architecture
 
@@ -407,6 +407,9 @@ The most important settings:
 | `jobs.*` | `SURFMONKEY_JOBS_*` | on, 2 workers | Queue size, retention, webhook retries. |
 | `logging.level` / `format` / `file` | `SURFMONKEY_LOGGING_LEVEL` / `_FORMAT` / `_FILE` | `info` / `text` / stderr | `json` format; `file` appends to a path (used by the Windows service). |
 | `metrics.enabled` / `path` | `SURFMONKEY_METRICS_*` | on, `/metrics` | Prometheus exposition. |
+| `telemetry.tracing.*` | `SURFMONKEY_TELEMETRY_TRACING_*` | off | OpenTelemetry exporter, endpoint, sampling ratio and propagation to rendered sites. |
+| `telemetry.pprof.enabled` | `SURFMONKEY_TELEMETRY_PPROF_ENABLED` | on | `/debug/pprof` for admin callers. |
+| `logging.sampling.*` | `SURFMONKEY_LOGGING_SAMPLING_*` | off | Log the redacted body of slow and failing requests. |
 
 The [configuration reference](https://newfoundcodes.github.io/surfmonkey/configuration/reference/) documents every key.
 
@@ -474,9 +477,14 @@ One-shot requests balance over any number of nodes; sessions and jobs live on th
 ## Observability
 
 - `GET /health` (503 when no browser answers), `GET /readyz` (also 503 while draining or while a resource guard is tripped, with the reason), `GET /livez`.
-- `GET /metrics` — Prometheus text format: request counts and latencies per operation, in-flight requests, auth failures, rate limited and quota-refused requests per tenant, browser slot wait time, sessions, open pages, browser restarts and memory, free disk per watched directory, drain and guard state, circuit breaker trips, screenshots/PDFs/navigations, job queue depth.
+- `GET /metrics` — Prometheus text format: request counts, bytes and latencies per operation, in-flight requests, auth failures, rate limited and quota-refused requests per tenant, URL-policy denials by reason, browser slot wait time and capacity, navigations by wait strategy and outcome, sessions, open pages, browser restarts, per-process memory and CPU, free disk and directory usage, drain, readiness and guard state, circuit breaker trips, job queue depth, queue latency, run time and outcomes, webhook deliveries, plus the Go runtime and process collectors.
+- A **Grafana dashboard** and 22 **Prometheus alert rules**, each with a runbook, under [`packaging/observability`](packaging/observability) (installed with the Linux packages); a test keeps them in step with the metrics the server really exposes.
+- **OpenTelemetry tracing** (`telemetry.tracing`): OTLP over HTTP or gRPC, a span per request, slot wait, navigation, capture, automation step and job, W3C `traceparent` in and out (also through jobs and webhooks, and optionally to the sites being rendered), `X-Trace-ID` in responses, problem documents and logs.
+- `Server-Timing` on every response that did browser work: slot, setup, navigation, steps, capture and total.
+- `logging.sampling` writes the redacted body of slow and failing requests to the log; `GET /debug/pprof` and `surfmonkey profile` capture CPU, heap and trace profiles from a running server.
+- Error codes carry retry advice and a runbook link, in `GET /api/v1/reference/error-codes` and in every problem document.
 - `GET /api/v1/system/info` and `/api/v1/system/stats` — versions, memory, pool state, counters.
-- Structured logs (`text` or `json`) with request ids; `logging.level=debug` forwards Chromium's own output.
+- Structured logs (`text` or `json`) with request ids and trace ids; `logging.level=debug` forwards Chromium's own output.
 - `X-Request-ID` is accepted from clients and echoed on every response.
 
 ## CLI
@@ -493,6 +501,7 @@ surfmonkey doctor                   check browser, config and a test render
 surfmonkey browser <info|install|path|verify|clean|lock>
                                     inspect or unpack the Chromium build embedded in the binary
 surfmonkey health [--url URL]       probe a running server (used by the Docker healthcheck)
+surfmonkey profile <kind>           capture a CPU, heap, goroutine or trace profile from a running server
 surfmonkey proxy --node URL ...     front several nodes, routing sessions and jobs to their node
 surfmonkey shot <url> [-o file] [--full] [--device NAME] [--width W --height H]
 surfmonkey pdf <url> [-o file] [--format A4]

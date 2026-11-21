@@ -1,9 +1,9 @@
 ---
 title: Observability
-description: Health and readiness probes, the Prometheus metrics that matter, alert suggestions, structured logs with request ids, and the system endpoints for live inspection.
+description: Health and readiness probes, Prometheus metrics with a Grafana dashboard and alert rules, OpenTelemetry tracing, Server-Timing, structured logs with sampled request bodies, profiling a running server and the system endpoints for live inspection.
 sidebar:
   order: 1
-keywords: [observability, monitoring, prometheus, alerts, logs, health checks, grafana]
+keywords: [observability, monitoring, prometheus, alerts, logs, health checks, grafana, opentelemetry, tracing, otlp, jaeger, tempo, server-timing, pprof, profiling]
 ---
 
 ## Probes
@@ -46,78 +46,154 @@ The CLI `surfmonkey health [--url URL]` exits 0/1 accordingly and is what the co
 | --- | --- |
 | `surfmonkey_http_requests_total{operation,status}` | Traffic and error rates per route pattern |
 | `surfmonkey_http_request_duration_seconds` | Latency per operation (histogram) |
+| `surfmonkey_http_request_bytes_total`, `surfmonkey_http_response_bytes_total` | Bandwidth in and out per operation |
 | `surfmonkey_browser_slot_wait_seconds` | Queueing before the browser — the saturation signal |
-| `surfmonkey_browser_slots_in_use` | Instantaneous concurrency |
-| `surfmonkey_sessions_active`, `surfmonkey_browser_pages_open` | Open resources (leaks show as a slow climb) |
+| `surfmonkey_browser_slots_in_use`, `surfmonkey_browser_slots_capacity`, `surfmonkey_browser_slot_queue_length` | Concurrency against what the instance offers, and who is waiting |
+| `surfmonkey_navigation_duration_seconds{wait_until}`, `surfmonkey_navigations_outcome_total{wait_until,outcome}` | How long pages take to reach the requested event and how often they do not |
+| `surfmonkey_sessions_active`, `surfmonkey_sessions_capacity`, `surfmonkey_browser_pages_open` | Open resources (leaks show as a slow climb) |
 | `surfmonkey_browser_instances_healthy` | Pool health |
 | `surfmonkey_browser_restarts_total` | Crashes / OOM kills |
+| `surfmonkey_browser_instance_rss_bytes{browser}`, `surfmonkey_browser_instance_cpu_seconds_total{browser}` | Memory and CPU of each browser process tree (Linux): which process grows |
 | `surfmonkey_browser_errors_total` | Failed browser operations |
+| `surfmonkey_ready`, `surfmonkey_draining` | Whether `/readyz` answers 200, and whether the node is draining for a rolling deploy |
 | `surfmonkey_rate_limited_total`, `surfmonkey_auth_failures_total` | Abuse and misconfiguration |
 | `surfmonkey_quota_exceeded_total{tenant}`, `surfmonkey_tenant_requests_total{tenant}` | Which tenant is at its quota, who generates the load |
-| `surfmonkey_jobs_queued`, `surfmonkey_jobs_running` | Job backlog |
-| `surfmonkey_draining` | 1 while the node refuses new work for a rolling deploy |
-| `surfmonkey_resource_guard_tripped`, `surfmonkey_disk_free_bytes{path}`, `surfmonkey_browser_rss_bytes` | Disk and memory pressure; the guard holds work back while tripped |
+| `surfmonkey_url_policy_denials_total{reason}` | URLs the policy refused, by rule: probing and too-tight allow-lists show here |
+| `surfmonkey_jobs_queued`, `surfmonkey_jobs_running`, `surfmonkey_jobs_workers` | Job backlog against the workers |
+| `surfmonkey_jobs_queue_latency_seconds`, `surfmonkey_jobs_run_duration_seconds{type,outcome}`, `surfmonkey_jobs_finished_total{type,outcome}` | How long jobs wait, how long they run, how they end |
+| `surfmonkey_webhook_deliveries_total{outcome}` | Callbacks delivered, failing (retried) and abandoned |
+| `surfmonkey_resource_guard_tripped`, `surfmonkey_disk_free_bytes{path}`, `surfmonkey_directory_used_bytes{path}`, `surfmonkey_browser_rss_bytes` | Disk and memory pressure and what the download and data directories hold; the guard holds work back while tripped |
 | `surfmonkey_breaker_open_hosts`, `surfmonkey_breaker_trips_total`, `surfmonkey_breaker_refused_total` | Target hosts that keep failing and are being short-circuited |
 | `surfmonkey_egress_url_denied_total`, `surfmonkey_egress_redirects_cut_total`, `surfmonkey_egress_oversize_total`, `surfmonkey_egress_credentials_stripped_total` | What target sites tried to make the browser do and were stopped from: redirects and frames refused by the URL policy, chains cut at `limits.maxRedirects`, responses over `limits.maxResourceBytes`, requests sent to third parties without the client's credentials |
+| `go_*`, `process_*` | The Go runtime and the server process, under the names the Prometheus client library uses, so existing Go dashboards apply: goroutines, heap, GC, CPU, resident memory, file descriptors |
 
-### Alert suggestions
+Counters are exposed with the counter type and end in `_total`, no label is called `instance` or `job` (Prometheus sets those on every target), and a test keeps it so. The per-process series carry a `browser` label with the index of the Chromium process.
+
+### Alerts
+
+`packaging/observability/prometheus-alerts.yml` has 22 alert rules: availability (down, nothing ready, no healthy browser, restart loops, resource guards, a drain that never ends), errors and saturation (5xx ratio, slot queueing, navigation failures), jobs (backlog, failures, abandoned webhooks), capacity (sessions, disk, file descriptors) and security (authentication failures, rate limiting, URL-policy denials, short-circuited hosts, quotas). Each has a severity and a `runbook_url` that points at its section of [Alerts and runbooks](/operations/alerts/), with what to check first and how to fix it.
 
 ```yaml
-groups:
-  - name: surfmonkey
-    rules:
-      - alert: SurfmonkeyNoHealthyBrowser
-        expr: surfmonkey_browser_instances_healthy == 0
-        for: 2m
-        labels: { severity: critical }
-      - alert: SurfmonkeyBrowserRestarting
-        expr: increase(surfmonkey_browser_restarts_total[15m]) > 3
-        labels: { severity: warning }
-      - alert: SurfmonkeySlotQueueing
-        expr: histogram_quantile(0.95, sum(rate(surfmonkey_browser_slot_wait_seconds_bucket[5m])) by (le)) > 2
-        for: 10m
-        labels: { severity: warning }
-      - alert: SurfmonkeyErrorRate
-        expr: sum(rate(surfmonkey_http_requests_total{status="5xx"}[5m])) / sum(rate(surfmonkey_http_requests_total[5m])) > 0.05
-        for: 10m
-        labels: { severity: warning }
-      - alert: SurfmonkeySessionsNearLimit
-        expr: surfmonkey_sessions_active > 28     # 90% of sessions.max (32 by default)
-        for: 10m
-        labels: { severity: warning }
-      - alert: SurfmonkeyResourceGuardTripped
-        expr: surfmonkey_resource_guard_tripped == 1
-        for: 5m
-        labels: { severity: warning }
-      - alert: SurfmonkeyHostShortCircuited
-        expr: surfmonkey_breaker_open_hosts > 0
-        for: 15m
-        labels: { severity: info }
-      - alert: SurfmonkeyStuckDraining
-        expr: surfmonkey_draining == 1
-        for: 30m
-        labels: { severity: warning }
+# prometheus.yml
+rule_files:
+  - /etc/prometheus/rules/surfmonkey-alerts.yml
 ```
 
-Note that `502`s include upstream failures of the *rendered sites*; alert on them separately from `500`/`503`.
+`502` and `504` describe the sites being rendered as much as the server, so `SurfmonkeyHighErrorRatio` explains how to tell them apart; alert on `navigation_failed` separately if your clients render sites you do not control.
 
-### Grafana
+### Grafana dashboard
 
-A useful starter dashboard has rows for traffic (requests/s by operation, error ratio), latency (p50/p95/p99 by operation), browser (slots in use vs total, slot wait p95, pages open, restarts), sessions (active vs max, TTL expirations from logs) and jobs (queued, running, succeeded/failed rates). Every panel is a direct query on the metrics above.
+`packaging/observability/grafana-dashboard.json` is a dashboard for Grafana 10 and later: 45 panels in seven rows — overview, traffic, latency (percentiles, p95 by operation, slot wait, navigation time and a latency heatmap), browser pool (slots, pages, memory and CPU per process, restarts), sessions and jobs, limits and security, and host resources. It has three variables (data source, `job`, `instance`), links to these guides and annotations for server restarts and drains. Import it under **Dashboards → New → Import** or provision it from a file; nothing in it needs editing. The Linux packages install it, with the rules, under `/usr/share/doc/surfmonkey/observability/`. A test checks that every query names metrics the server really exposes, so the files do not drift when metrics change.
+
+## Tracing with OpenTelemetry
+
+```yaml
+telemetry:
+  tracing:
+    enabled: true
+    exporter: otlp                # otlp (HTTP, :4318), otlp-grpc (:4317), stdout, none
+    endpoint: otel-collector:4318 # empty: OTEL_EXPORTER_OTLP_* variables, then the exporter's default
+    insecure: true                # plain HTTP/gRPC to a collector on a private network
+    sampleRatio: 0.1              # new traces; a caller's sampled trace is always recorded
+    serviceName: surfmonkey
+    attributes:
+      deployment.environment: production
+    headers:
+      authorization: "Bearer ${OTEL_TOKEN}"
+```
+
+With tracing on, every request becomes a trace that Jaeger, Tempo, Honeycomb, Datadog or any other OTLP backend can show:
+
+```text
+POST /api/v1/screenshot            (server, 1.84 s)
+├─ slot.wait                        0.01 s
+├─ browser.navigate                 1.42 s   url=https://example.com/  wait_until=networkidle
+└─ browser.screenshot               0.38 s   format=png  bytes=48213
+```
+
+| Span | Kind | Attributes |
+| --- | --- | --- |
+| `<operation id>` (for example `screenshot`) | server | `http.request.method`, `url.path`, `http.response.status_code`, `client.address`, `user_agent.original`, `surfmonkey.request_id`, `surfmonkey.operation`, `surfmonkey.node`, `surfmonkey.caller` and `surfmonkey.caller.kind`, `surfmonkey.tenant`; status `Error` for 5xx |
+| `slot.wait` | internal | `surfmonkey.client`, `surfmonkey.slot.wait_ms`: the time spent queueing for a browser slot |
+| `browser.navigate` | internal | `url.full` (credentials removed), `surfmonkey.wait_until`, `http.response.status_code`, `surfmonkey.redirects`, `surfmonkey.nav_ms`, `surfmonkey.final_url`, `surfmonkey.page`, `surfmonkey.session` |
+| `browser.screenshot`, `browser.pdf` | internal | `surfmonkey.format`, `surfmonkey.bytes` and, for screenshots, `surfmonkey.full_page`, `surfmonkey.width`, `surfmonkey.height` |
+| `step.<type>` | internal | One span per automation step: `surfmonkey.step.index`, `surfmonkey.step.name`; a slow script shows which step |
+| `job.run` | consumer | `surfmonkey.job`, `surfmonkey.job.type`, `surfmonkey.job.attempt`, `surfmonkey.result_bytes`; a child of the span of the request that submitted the job |
+
+**Propagation.** An incoming [W3C `traceparent`](https://www.w3.org/TR/trace-context/) header is honoured: the request continues the caller's trace and, when the caller sampled it, is always recorded. This works even with tracing disabled — the header is echoed. Every response carries `X-Trace-ID` and a `traceparent` for the server span, problem documents carry `traceId` and every request log line has a `traceId` attribute, so a trace id found in any one of them finds the other three.
+
+**Jobs and webhooks.** A job stores the `traceparent` of the request that submitted it, so the run, even after a restart or on another node, is a span in the same trace, and the webhook that reports the result carries the same trace id in its `traceparent` header.
+
+**Target sites.** `telemetry.tracing.propagateToTargets: true` also sends `traceparent` with the browser's document requests to the site being rendered (the page, its redirects and its same-site frames; never third-party frames), so your own services, when they are the pages being rendered, join the trace of the render. It is off by default because it tells every site you render your trace ids.
+
+`exporter: stdout` prints the spans as JSON on stderr, which is enough to see what a request looks like before a collector exists. `GET /api/v1/capabilities` reports the active exporter in `tracing` and lists `tracing` and `server-timing` under `features`. The [configuration reference](/configuration/logging-metrics-docs/#tracing) has every key.
+
+## Server-Timing
+
+Every response that goes through the browser carries a [`Server-Timing`](https://developer.mozilla.org/docs/Web/HTTP/Headers/Server-Timing) header that splits the time:
+
+```http
+Server-Timing: slot;dur=12.4, setup;dur=31.0, nav;dur=1420.7, capture;dur=378.2, total;dur=1842.3
+```
+
+| Phase | What it covers |
+| --- | --- |
+| `slot` | Waiting for a browser slot |
+| `setup` | Creating the session and page and applying emulation and request settings |
+| `nav` | The navigation, up to the requested wait strategy |
+| `steps` | Automation steps and actions after the navigation |
+| `capture` | Everything after the navigation that is left: the screenshot, PDF or text extraction itself |
+| `total` | The whole request |
+
+Browsers show the phases in the Network panel of their developer tools and `curl -sD- -o /dev/null` prints them, so a slow render can be blamed on the queue, the target site or the capture without a trace backend.
+
+## Slow and failing request samples
+
+A `5xx` or a slow request is hard to reproduce from a log line that has only the path. With sampling, the server keeps the first bytes of each request body and writes them, redacted, when the request turns out slow or fails:
+
+```yaml
+logging:
+  sampling:
+    enabled: true
+    slowThreshold: 10s   # requests slower than this are candidates
+    slowRate: 1          # fraction of slow requests logged
+    failureRate: 1       # fraction of 5xx requests logged
+    maxBodyBytes: 4096   # how much of each body is kept
+```
+
+```json
+{"level":"WARN","msg":"request sample","reason":"failure","method":"POST","path":"/api/v1/screenshot","operation":"POST /api/v1/screenshot","status":503,"durationMs":30012,"requestId":"4d1c8a2f9e7b","ip":"10.0.0.7","traceId":"4bf92f3577b34da6a3ce929d0e0e4736","body":"{\"url\":\"https://example.com/\",\"headers\":{\"Authorization\":\"***\"}}","bodyBytes":212,"bodyTruncated":false}
+```
+
+The request line (`method`, `path`, `operation`, `status`, `durationMs`) comes with the `requestId` and `traceId` of the request and, redacted, its query string and the head of its body. Values under keys that hold secrets (`authorization`, `cookie`, `password`, `token`, `apiKey`, `credentials`, `callbackSecret` and keys that end like them) are replaced by `***`, credentials inside URLs are masked and long strings are shortened to their length. A body cut at `maxBodyBytes` has `bodyTruncated: true` and its full size in `bodyBytes`. `surfmonkey_request_samples_total{reason}` counts the samples (`slow` or `failure`), so a flood of them is itself visible.
+
+## Profiling a running server
+
+`/debug/pprof` serves Go's profiling endpoints to callers with the admin scope (the same authentication, audit and logging as any admin route; it is not part of the OpenAPI document). `surfmonkey profile` fetches from it:
+
+```sh
+surfmonkey profile cpu --seconds 30 -o cpu.pprof          # where the CPU goes
+surfmonkey profile heap --text                            # live allocations, printed
+surfmonkey profile goroutine --text                       # a leak shows as a stack that repeats
+surfmonkey profile trace --seconds 5 -o run.trace         # scheduler and GC timeline
+go tool pprof -http=:8080 cpu.pprof
+```
+
+Kinds are `cpu`, `heap`, `allocs`, `goroutine`, `block`, `mutex`, `threadcreate` and `trace`. The command reads the address and the admin key from the configuration, `SURFMONKEY_URL` and `SURFMONKEY_ADMIN_KEY`, or `--url` and `--key`. Turn the endpoints off with `telemetry.pprof.enabled: false`; they are on by default because only admins reach them and a profile is the first thing a bug report needs. These profile the Go server — the browser processes are separate; see the per-process memory and CPU metrics for those.
 
 ## Logs
 
 One line per request plus operational events, as text (default) or JSON:
 
 ```json
-{"time":"2026-11-18T10:00:00Z","level":"INFO","msg":"request","method":"POST","path":"/api/v1/screenshot","status":200,"bytes":23811,"durationMs":611,"ip":"10.0.0.7","requestId":"4d1c8a2f9e7b","ua":"curl/8.5.0"}
+{"time":"2026-11-18T10:00:00Z","level":"INFO","msg":"request","method":"POST","path":"/api/v1/screenshot","status":200,"bytes":23811,"durationMs":611,"ip":"10.0.0.7","requestId":"4d1c8a2f9e7b","traceId":"4bf92f3577b34da6a3ce929d0e0e4736","ua":"curl/8.5.0"}
 {"time":"2026-11-18T10:00:03Z","level":"WARN","msg":"upstream failure","requestId":"a1b2…","code":"navigation_failed","status":502,"path":"/api/v1/pdf","detail":"navigation to https://… failed: net::ERR_NAME_NOT_RESOLVED"}
 {"time":"2026-11-18T10:05:00Z","level":"ERROR","msg":"browser process exited unexpectedly","instance":0}
 {"time":"2026-11-18T10:05:02Z","level":"INFO","msg":"browser process restarted","instance":0,"attempt":1}
 {"time":"2026-11-18T10:10:00Z","level":"INFO","msg":"session expired","session":"s_8f1c…","idle":"10m0s"}
 ```
 
-- Correlate with clients through `requestId` (the `X-Request-ID` header; clients may supply their own).
+- Correlate with clients through `requestId` (the `X-Request-ID` header; clients may supply their own) and with traces through `traceId`, which is present whenever the request carried or started a trace.
 - 4xx are `WARN`, 5xx `ERROR`, except 502/504 which are `WARN` because they usually describe the target site rather than the server.
 - `logging.level: debug` adds interception decisions, protocol errors, page lifecycle and job scheduling; `logging.browserLogging: true` streams Chromium's stderr.
 - Health and metrics probes are logged only when they fail.
@@ -133,14 +209,15 @@ One line per request plus operational events, as text (default) or JSON:
 | `GET /api/v1/admin/sessions` (admin) | Every session including ephemeral ones, with pages |
 | `GET /api/v1/admin/browser`, `…/targets` (admin) | Instances and every DevTools target — the place to spot leaked tabs |
 | `GET /api/v1/admin/config` (admin) | Effective configuration, redacted |
+| `GET /debug/pprof/` (admin) | Go profiles; `surfmonkey profile` wraps it |
 
 ```sh
 watch -n2 'curl -s localhost:9876/api/v1/system/stats | jq "{slots, sessions, engine: .engine | {pagesOpened, navigations, errors, restarts}}"'
 ```
 
-## Tracing requests end to end
+## Following one request
 
-1. Client sends `X-Request-ID: order-7781-render`.
-2. Server logs the request line and any `upstream failure`/`error` entries with that id.
-3. Problem documents carry the same `requestId`.
-4. Jobs reuse the job id as request id for their execution (`job_…`), so a failed job's logs are one grep away.
+1. Client sends `X-Request-ID: order-7781-render` (and, if it traces, a `traceparent`).
+2. Server logs the request line and any `upstream failure`/`error` entries with that id, and a `traceId` when there is a trace.
+3. The response carries `X-Request-ID`, `X-Trace-ID` and `Server-Timing`; problem documents carry `requestId`, `traceId` and a `runbook` link for their code.
+4. Jobs reuse the job id as request id for their execution (`job_…`) and continue the trace of the request that submitted them, so a failed job's logs and spans are one search away.
