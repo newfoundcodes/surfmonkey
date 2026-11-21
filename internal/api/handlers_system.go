@@ -104,6 +104,7 @@ type Capabilities struct {
 	ElementStates   []string              `json:"elementStates" doc:"States accepted by waits (state) and clicks (waitFor)."`
 	Features        []string              `json:"features" doc:"Feature flags clients can test for by name."`
 	ResultStore     string                `json:"resultStore,omitempty" doc:"Backend holding job results (memory, dir, s3)."`
+	JobStore        string                `json:"jobStore,omitempty" doc:"Backend persisting job records between restarts (memory, sqlite)."`
 }
 
 // BrowserCapabilities reports features detected from the browser build.
@@ -279,6 +280,7 @@ func (s *Server) capabilities() Capabilities {
 	if s.jobs != nil {
 		caps.JobTypes = s.jobs.Types()
 		caps.ResultStore = s.jobs.ResultStoreName()
+		caps.JobStore = s.jobs.StoreName()
 	}
 	rt := s.engine.Runtime()
 	b := BrowserCapabilities{Product: rt.Product, Source: "system", Headless: s.cfg.Browser.Headless, Screencast: true, TaggedPDF: true, ProxyAuth: true, Popups: true, Clipboard: true, Coverage: true, HeapSnapshots: true, StorageState: true, Frames: true, WebSocketTrace: true}
@@ -302,7 +304,7 @@ func (s *Server) capabilities() Capabilities {
 		tr.Compression = []string{}
 	}
 	caps.Transport = tr
-	caps.Features = []string{"selector-engines", "frames", "popups", "websocket-capture", "storage-state", "proxy-auth", "screenshot-mask", "pdf-metadata", "pdf-merge", "html-templates", "font-upload", "coverage", "heap-snapshot", "clipboard", "ime", "service-workers", "cache-storage", "pool-elasticity", "host-rules", "screencast", "websocket-api", "idempotency-keys", "etags", "compression", "cursor-pagination", "signed-webhooks", "job-scheduling", "result-store", "cbor", "msgpack", "ndjson-batch", "fields-projection", "cookie-import", "actions-schema", "asyncapi"}
+	caps.Features = []string{"selector-engines", "frames", "popups", "websocket-capture", "storage-state", "proxy-auth", "screenshot-mask", "pdf-metadata", "pdf-merge", "html-templates", "font-upload", "coverage", "heap-snapshot", "clipboard", "ime", "service-workers", "cache-storage", "pool-elasticity", "host-rules", "screencast", "websocket-api", "idempotency-keys", "etags", "compression", "cursor-pagination", "signed-webhooks", "job-scheduling", "result-store", "job-persistence", "cbor", "msgpack", "ndjson-batch", "fields-projection", "cookie-import", "actions-schema", "asyncapi"}
 	return caps
 }
 

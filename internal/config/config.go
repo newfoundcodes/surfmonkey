@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"time"
 
@@ -78,6 +79,7 @@ var hostRuleRe = regexp.MustCompile(`(?i)^(MAP\s+\S+\s+\S+|EXCLUDE\s+\S+)$`)
 
 // Config is the root configuration document.
 type Config struct {
+	DataDir  string         `yaml:"dataDir" json:"dataDir" env:"DATA_DIR" flag:"data-dir" doc:"Directory for state that outlives a process: the job database and session snapshots. Defaults to the per-user state directory (~/.local/state/surfmonkey on Linux, ~/Library/Application Support/surfmonkey on macOS, %LocalAppData%\\surfmonkey\\state on Windows)."`
 	Server   ServerConfig   `yaml:"server" json:"server" doc:"HTTP server settings."`
 	Browser  BrowserConfig  `yaml:"browser" json:"browser" doc:"Chromium process and pool settings."`
 	Sessions SessionsConfig `yaml:"sessions" json:"sessions" doc:"Stateful browser session settings."`
@@ -281,17 +283,25 @@ type LimitsConfig struct {
 
 // JobsConfig configures the asynchronous job queue.
 type JobsConfig struct {
-	Enabled          bool          `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Enable the asynchronous jobs API."`
-	Workers          int           `yaml:"workers" json:"workers" env:"WORKERS" flag:"workers" doc:"Number of concurrent job workers."`
-	QueueSize        int           `yaml:"queueSize" json:"queueSize" env:"QUEUE_SIZE" flag:"queue-size" doc:"Maximum queued jobs before 429."`
-	Retention        Duration      `yaml:"retention" json:"retention" env:"RETENTION" flag:"retention" doc:"How long finished jobs and their results are kept."`
-	MaxResultBytes   int64         `yaml:"maxResultBytes" json:"maxResultBytes" env:"MAX_RESULT_BYTES" flag:"max-result-bytes" doc:"Maximum stored result size per job."`
-	CallbackTimeout  Duration      `yaml:"callbackTimeout" json:"callbackTimeout" env:"CALLBACK_TIMEOUT" flag:"callback-timeout" doc:"Timeout for webhook callbacks."`
-	CallbackRetries  int           `yaml:"callbackRetries" json:"callbackRetries" env:"CALLBACK_RETRIES" flag:"callback-retries" doc:"Retries for failed webhook callbacks."`
-	AllowedCallbacks []string      `yaml:"allowedCallbacks" json:"allowedCallbacks" env:"ALLOWED_CALLBACKS" flag:"allowed-callbacks" doc:"Glob patterns of hosts allowed as webhook targets. Falls back to the URL policy when empty."`
-	WebhookSecret    string        `yaml:"webhookSecret" json:"webhookSecret" env:"WEBHOOK_SECRET" flag:"webhook-secret" doc:"Secret used to sign webhook callbacks (Surfmonkey-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<body>\">). Jobs may override it with callbackSecret. Unsigned when empty."`
-	MaxDelay         Duration      `yaml:"maxDelay" json:"maxDelay" env:"MAX_DELAY" flag:"max-delay" doc:"How far in the future a job's notBefore may lie."`
-	Results          ResultsConfig `yaml:"results" json:"results" doc:"Where binary job results (screenshots, PDFs, archives) are kept."`
+	Enabled          bool              `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Enable the asynchronous jobs API."`
+	Workers          int               `yaml:"workers" json:"workers" env:"WORKERS" flag:"workers" doc:"Number of concurrent job workers."`
+	QueueSize        int               `yaml:"queueSize" json:"queueSize" env:"QUEUE_SIZE" flag:"queue-size" doc:"Maximum queued jobs before 429."`
+	Retention        Duration          `yaml:"retention" json:"retention" env:"RETENTION" flag:"retention" doc:"How long finished jobs and their results are kept."`
+	MaxResultBytes   int64             `yaml:"maxResultBytes" json:"maxResultBytes" env:"MAX_RESULT_BYTES" flag:"max-result-bytes" doc:"Maximum stored result size per job."`
+	CallbackTimeout  Duration          `yaml:"callbackTimeout" json:"callbackTimeout" env:"CALLBACK_TIMEOUT" flag:"callback-timeout" doc:"Timeout for webhook callbacks."`
+	CallbackRetries  int               `yaml:"callbackRetries" json:"callbackRetries" env:"CALLBACK_RETRIES" flag:"callback-retries" doc:"Retries for failed webhook callbacks."`
+	AllowedCallbacks []string          `yaml:"allowedCallbacks" json:"allowedCallbacks" env:"ALLOWED_CALLBACKS" flag:"allowed-callbacks" doc:"Glob patterns of hosts allowed as webhook targets. Falls back to the URL policy when empty."`
+	WebhookSecret    string            `yaml:"webhookSecret" json:"webhookSecret" env:"WEBHOOK_SECRET" flag:"webhook-secret" doc:"Secret used to sign webhook callbacks (Surfmonkey-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<body>\">). Jobs may override it with callbackSecret. Unsigned when empty."`
+	MaxDelay         Duration          `yaml:"maxDelay" json:"maxDelay" env:"MAX_DELAY" flag:"max-delay" doc:"How far in the future a job's notBefore may lie."`
+	Results          ResultsConfig     `yaml:"results" json:"results" doc:"Where binary job results (screenshots, PDFs, archives) are kept."`
+	Persistence      PersistenceConfig `yaml:"persistence" json:"persistence" doc:"Where job records and webhook delivery attempts are kept between restarts."`
+}
+
+// PersistenceConfig selects the job record store.
+type PersistenceConfig struct {
+	Backend            string `yaml:"backend" json:"backend" env:"BACKEND" flag:"backend" doc:"sqlite keeps job records, queue state and webhook attempts in an embedded database so they survive restarts; memory forgets everything when the process stops."`
+	Path               string `yaml:"path" json:"path" env:"PATH" flag:"path" doc:"Database file for the sqlite backend. Defaults to <dataDir>/jobs.db."`
+	RequeueInterrupted bool   `yaml:"requeueInterrupted" json:"requeueInterrupted" env:"REQUEUE_INTERRUPTED" flag:"requeue-interrupted" doc:"Put jobs that were running when the server stopped back on the queue (up to two times) instead of failing them with interrupted."`
 }
 
 // ResultsConfig selects the job result store.
@@ -453,6 +463,7 @@ func Default() *Config {
 			CallbackRetries: 3,
 			MaxDelay:        Duration(24 * time.Hour),
 			Results:         ResultsConfig{Backend: "memory", PresignTTL: Duration(time.Hour)},
+			Persistence:     PersistenceConfig{Backend: "sqlite", RequeueInterrupted: true},
 		},
 		Logging: LoggingConfig{
 			Level:          "info",
@@ -542,6 +553,11 @@ func (c *Config) Validate() error {
 		}
 	default:
 		add("jobs.results.backend must be memory, dir or s3")
+	}
+	switch strings.ToLower(c.Jobs.Persistence.Backend) {
+	case "", "memory", "sqlite":
+	default:
+		add("jobs.persistence.backend must be memory or sqlite")
 	}
 	for i, rule := range c.Browser.HostRules {
 		if !hostRuleRe.MatchString(strings.TrimSpace(rule)) {
@@ -807,4 +823,46 @@ func annotate(n *yaml.Node, path string) {
 		}
 		annotate(val, p)
 	}
+}
+
+// DefaultDataDir returns the directory used for state that outlives a
+// process when dataDir is not configured: the per-user state directory
+// ($XDG_STATE_HOME or ~/.local/state/surfmonkey on Linux, ~/Library/Application
+// Support/surfmonkey on macOS, %LocalAppData%\surfmonkey\state on Windows) or,
+// without a home directory, a directory below the system temporary directory.
+func DefaultDataDir() string {
+	switch runtime.GOOS {
+	case "darwin":
+		if home, err := os.UserHomeDir(); err == nil && home != "" {
+			return filepath.Join(home, "Library", "Application Support", "surfmonkey")
+		}
+	case "windows":
+		if dir := os.Getenv("LOCALAPPDATA"); dir != "" {
+			return filepath.Join(dir, "surfmonkey", "state")
+		}
+	default:
+		if dir := os.Getenv("XDG_STATE_HOME"); dir != "" {
+			return filepath.Join(dir, "surfmonkey")
+		}
+		if home, err := os.UserHomeDir(); err == nil && home != "" {
+			return filepath.Join(home, ".local", "state", "surfmonkey")
+		}
+	}
+	return filepath.Join(os.TempDir(), fmt.Sprintf("surfmonkey-%d", os.Getuid()), "state")
+}
+
+// ResolvedDataDir returns the configured data directory or the default.
+func (c *Config) ResolvedDataDir() string {
+	if strings.TrimSpace(c.DataDir) == "" {
+		return DefaultDataDir()
+	}
+	return os.ExpandEnv(c.DataDir)
+}
+
+// JobDatabasePath returns the sqlite file for job persistence.
+func (c *Config) JobDatabasePath() string {
+	if p := strings.TrimSpace(c.Jobs.Persistence.Path); p != "" {
+		return os.ExpandEnv(p)
+	}
+	return filepath.Join(c.ResolvedDataDir(), "jobs.db")
 }

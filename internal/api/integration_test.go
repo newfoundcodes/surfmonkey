@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -22,13 +23,19 @@ import (
 )
 
 type apiHarness struct {
-	t      *testing.T
-	base   string
-	site   string
-	client *http.Client
+	t        *testing.T
+	base     string
+	site     string
+	client   *http.Client
+	srv      *Server
+	shutdown func()
 }
 
-func startAPI(t *testing.T) *apiHarness {
+func startAPI(t *testing.T) *apiHarness { return startAPIWith(t, nil) }
+
+// startAPIWith starts a server with a browser and lets the test adjust the
+// configuration first.
+func startAPIWith(t *testing.T, mutate func(*config.Config)) *apiHarness {
 	t.Helper()
 	if os.Getenv("SURFMONKEY_SKIP_BROWSER_TESTS") != "" {
 		t.Skip("browser tests disabled")
@@ -37,10 +44,14 @@ func startAPI(t *testing.T) *apiHarness {
 		t.Skipf("no browser: %v", err)
 	}
 	cfg := config.Default()
+	cfg.DataDir = t.TempDir()
 	cfg.Browser.NoSandbox = true
 	cfg.Security.URLPolicy.AllowLocalhost = true
 	cfg.Jobs.Workers = 1
 	cfg.Logging.RequestLogging = false
+	if mutate != nil {
+		mutate(cfg)
+	}
 	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
 	policy := urlpolicy.New(cfg.Security.URLPolicy)
 	eng, err := browser.New(browser.Options{Browser: cfg.Browser, Limits: cfg.Limits, Sessions: cfg.Sessions, Logger: logger, Policy: policy})
@@ -74,14 +85,19 @@ func startAPI(t *testing.T) *apiHarness {
 <script>console.log("hi"); fetch('/api');</script><div style="height:2000px"></div></body></html>`, r.Header.Get("X-Custom"))
 		}
 	}))
-	t.Cleanup(func() {
-		ts.Close()
-		site.Close()
-		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-		defer cancel()
-		_ = srv.Shutdown(ctx)
-	})
-	return &apiHarness{t: t, base: ts.URL, site: site.URL, client: ts.Client()}
+	h := &apiHarness{t: t, base: ts.URL, site: site.URL, client: ts.Client(), srv: srv}
+	var once sync.Once
+	h.shutdown = func() {
+		once.Do(func() {
+			ts.Close()
+			site.Close()
+			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+			defer cancel()
+			_ = srv.Shutdown(ctx)
+		})
+	}
+	t.Cleanup(h.shutdown)
+	return h
 }
 
 func (h *apiHarness) do(method, path string, body any) (*http.Response, []byte) {

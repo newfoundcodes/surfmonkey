@@ -22,6 +22,9 @@ import (
 func newTestServer(t *testing.T, mutate func(*config.Config)) *Server {
 	t.Helper()
 	cfg := config.Default()
+	// State that outlives a process goes to a per-test directory, never to
+	// the developer's real state directory.
+	cfg.DataDir = t.TempDir()
 	if mutate != nil {
 		mutate(cfg)
 	}
@@ -588,6 +591,7 @@ func TestFairSlotQueue(t *testing.T) {
 
 func TestRedisRateLimitConfig(t *testing.T) {
 	cfg := config.Default()
+	cfg.DataDir = t.TempDir()
 	cfg.Security.RateLimit.Enabled = true
 	cfg.Security.RateLimit.Redis.Enabled = true
 	if err := cfg.Validate(); err == nil || !strings.Contains(err.Error(), "redis.address") {

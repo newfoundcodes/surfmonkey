@@ -137,6 +137,22 @@ func New(opts Options) (*Server, error) {
 		if store != nil {
 			s.jobs.SetResultStore(store, opts.Config.Jobs.Results.PresignTTL.Std())
 		}
+		if strings.EqualFold(opts.Config.Jobs.Persistence.Backend, "sqlite") {
+			path := opts.Config.JobDatabasePath()
+			db, err := jobs.NewSQLiteStore(path)
+			switch {
+			case err == nil:
+				s.jobs.SetStore(db)
+				s.closers = append(s.closers, db.Close)
+				s.log.Info("job records persisted", "store", "sqlite", "path", path)
+			case strings.TrimSpace(opts.Config.Jobs.Persistence.Path) == "" && strings.TrimSpace(opts.Config.DataDir) == "":
+				// The default location is a convenience; a read-only home or
+				// an unwritable state directory must not stop the server.
+				s.log.Warn("job database unavailable at the default location; jobs are kept in memory only (set dataDir or jobs.persistence.path)", "path", path, "error", err)
+			default:
+				return nil, fmt.Errorf("job database: %w", err)
+			}
+		}
 		s.registerJobRunners()
 	}
 	s.router = newRouter(s)

@@ -3076,6 +3076,14 @@
   ],
   "config": [
     {
+      "path": "dataDir",
+      "env": "SURFMONKEY_DATA_DIR",
+      "flag": "data-dir",
+      "doc": "Directory for state that outlives a process: the job database and session snapshots. Defaults to the per-user state directory (~/.local/state/surfmonkey on Linux, ~/Library/Application Support/surfmonkey on macOS, %LocalAppData%\\surfmonkey\\state on Windows).",
+      "type": "string",
+      "default": ""
+    },
+    {
       "path": "server.host",
       "env": "SURFMONKEY_SERVER_HOST",
       "flag": "server.host",
@@ -4266,6 +4274,30 @@
       "doc": "Scheme and host substituted into pre-signed links when clients reach the storage through a different address than the server does.",
       "type": "string",
       "default": ""
+    },
+    {
+      "path": "jobs.persistence.backend",
+      "env": "SURFMONKEY_JOBS_PERSISTENCE_BACKEND",
+      "flag": "jobs.persistence.backend",
+      "doc": "sqlite keeps job records, queue state and webhook attempts in an embedded database so they survive restarts; memory forgets everything when the process stops.",
+      "type": "string",
+      "default": "sqlite"
+    },
+    {
+      "path": "jobs.persistence.path",
+      "env": "SURFMONKEY_JOBS_PERSISTENCE_PATH",
+      "flag": "jobs.persistence.path",
+      "doc": "Database file for the sqlite backend. Defaults to \u003cdataDir\u003e/jobs.db.",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "jobs.persistence.requeueInterrupted",
+      "env": "SURFMONKEY_JOBS_PERSISTENCE_REQUEUE_INTERRUPTED",
+      "flag": "jobs.persistence.requeue-interrupted",
+      "doc": "Put jobs that were running when the server stopped back on the queue (up to two times) instead of failing them with interrupted.",
+      "type": "bool",
+      "default": "true"
     },
     {
       "path": "logging.level",

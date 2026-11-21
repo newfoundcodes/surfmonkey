@@ -25,6 +25,7 @@ import (
 	"github.com/newfoundcodes/surfmonkey/internal/bundled"
 	"github.com/newfoundcodes/surfmonkey/internal/config"
 	"github.com/newfoundcodes/surfmonkey/internal/devices"
+	"github.com/newfoundcodes/surfmonkey/internal/jobs"
 	"github.com/newfoundcodes/surfmonkey/internal/urlpolicy"
 	"github.com/newfoundcodes/surfmonkey/internal/version"
 )
@@ -489,6 +490,16 @@ func cmdDoctor(args []string, stdout, stderr io.Writer) int {
 		report("config", nil, "defaults (no file found)")
 	}
 	report("validate", cfg.Validate(), "configuration is valid")
+	if cfg.Jobs.Enabled && strings.EqualFold(cfg.Jobs.Persistence.Backend, "sqlite") {
+		dbPath := cfg.JobDatabasePath()
+		if st, err := jobs.NewSQLiteStore(dbPath); err != nil {
+			report("job store", err, "")
+		} else {
+			n, _ := st.Count(context.Background())
+			_ = st.Close()
+			report("job store", nil, fmt.Sprintf("sqlite %s (%d stored jobs)", dbPath, n))
+		}
+	}
 	if m, err := bundled.Verify(); err == nil {
 		report("embedded", nil, fmt.Sprintf("%s %s (%s), unpacks into %s", m.Name, m.Version, m.Platform, bundled.Dir(cfg.Browser.BundleDir)))
 	} else if errors.Is(err, bundled.ErrNotBundled) {

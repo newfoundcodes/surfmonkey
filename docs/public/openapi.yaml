@@ -12183,6 +12183,46 @@ paths:
                     $ref: '#/components/responses/429'
                 "500":
                     $ref: '#/components/responses/500'
+    /api/v1/jobs/{jobId}/callbacks:
+        get:
+            tags:
+                - Jobs
+            summary: List webhook delivery attempts
+            description: Every delivery attempt of the job's webhook with its time, HTTP status, error and duration. With the sqlite persistence backend the log survives restarts and attempts replayed after a restart are marked.
+            operationId: listJobCallbacks
+            parameters:
+                - name: jobId
+                  in: path
+                  description: Job identifier.
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Attempts, oldest first.
+                    headers:
+                        X-Request-ID:
+                            description: Unique id of the request.
+                        X-Surfmonkey-Duration:
+                            description: Server side processing time in milliseconds.
+                            schema:
+                                type: integer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/JobCallbacksResponse'
+                "400":
+                    $ref: '#/components/responses/400'
+                "401":
+                    $ref: '#/components/responses/401'
+                "404":
+                    $ref: '#/components/responses/404'
+                "409":
+                    $ref: '#/components/responses/409'
+                "429":
+                    $ref: '#/components/responses/429'
+                "500":
+                    $ref: '#/components/responses/500'
     /api/v1/reference/devices:
         get:
             tags:
@@ -13506,6 +13546,9 @@ components:
                 resultStore:
                     type: string
                     description: Backend holding job results (memory, dir, s3).
+                jobStore:
+                    type: string
+                    description: Backend persisting job records between restarts (memory, sqlite).
             required:
                 - jobs
                 - evaluate
@@ -13743,6 +13786,17 @@ components:
                 workers:
                     type: integer
                     description: Worker goroutines.
+                store:
+                    type: string
+                    description: Persistence backend of the job records (memory, sqlite).
+                persistErrors:
+                    type: integer
+                    format: int64
+                    description: Writes to the persistence backend that failed since start.
+                recovered:
+                    description: What was rebuilt from the persistence backend at start.
+                    allOf:
+                        - $ref: '#/components/schemas/Recovered'
             required:
                 - submitted
                 - succeeded
@@ -13752,6 +13806,34 @@ components:
                 - running
                 - retained
                 - workers
+        Recovered:
+            type: object
+            properties:
+                loaded:
+                    type: integer
+                    description: Records read from the store.
+                requeued:
+                    type: integer
+                    description: Queued and scheduled jobs put back on the queue.
+                interrupted:
+                    type: integer
+                    description: Jobs that were running when the previous process stopped.
+                replayed:
+                    type: integer
+                    description: Pending webhook deliveries that were replayed.
+                expired:
+                    type: integer
+                    description: Records dropped because their retention had passed.
+                resultsLost:
+                    type: integer
+                    description: Succeeded jobs whose binary result lived in a memory result store of the previous process.
+            required:
+                - loaded
+                - requeued
+                - interrupted
+                - replayed
+                - expired
+                - resultsLost
         LimitsResponse:
             type: object
             properties:
@@ -25191,6 +25273,12 @@ components:
                 resultStore:
                     type: string
                     description: Backend holding the binary result (memory, dir, s3).
+                resultExpired:
+                    type: boolean
+                    description: The binary result is no longer available (it was kept in memory by a server process that has restarted).
+                interruptions:
+                    type: integer
+                    description: How many times a server restart interrupted the job while it was running.
             required:
                 - id
                 - type
@@ -25269,6 +25357,61 @@ components:
                     description: Supported job types.
                     items:
                         type: string
+        JobCallbacksResponse:
+            type: object
+            properties:
+                jobId:
+                    type: string
+                    description: Job id.
+                callbackUrl:
+                    type: string
+                    description: Webhook URL.
+                attempts:
+                    type: array
+                    description: Delivery attempts, oldest first.
+                    items:
+                        $ref: '#/components/schemas/Attempt'
+                count:
+                    type: integer
+                    description: Number of attempts.
+            required:
+                - jobId
+                - count
+        Attempt:
+            type: object
+            properties:
+                jobId:
+                    type: string
+                    description: Job the webhook belongs to.
+                attempt:
+                    type: integer
+                    description: Attempt number, starting at 1; matches the Surfmonkey-Webhook-Id suffix.
+                at:
+                    type: string
+                    format: date-time
+                    description: When the attempt was made.
+                status:
+                    type: integer
+                    description: HTTP status returned by the receiver, 0 when the request failed before a response.
+                error:
+                    type: string
+                    description: Transport or status error.
+                durationMs:
+                    type: integer
+                    format: int64
+                    description: Round-trip time.
+                delivered:
+                    type: boolean
+                    description: The receiver accepted the notification (2xx).
+                replayed:
+                    type: boolean
+                    description: The attempt was made after a restart replayed the pending delivery.
+            required:
+                - jobId
+                - attempt
+                - at
+                - durationMs
+                - delivered
         DeviceListResponse:
             type: object
             properties:
@@ -25526,6 +25669,9 @@ components:
         Config:
             type: object
             properties:
+                dataDir:
+                    type: string
+                    description: 'Directory for state that outlives a process: the job database and session snapshots. Defaults to the per-user state directory (~/.local/state/surfmonkey on Linux, ~/Library/Application Support/surfmonkey on macOS, %LocalAppData%\surfmonkey\state on Windows).'
                 server:
                     description: HTTP server settings.
                     allOf:
@@ -25563,6 +25709,7 @@ components:
                     allOf:
                         - $ref: '#/components/schemas/DocsConfig'
             required:
+                - dataDir
                 - server
                 - browser
                 - sessions
@@ -26090,6 +26237,10 @@ components:
                     description: Where binary job results (screenshots, PDFs, archives) are kept.
                     allOf:
                         - $ref: '#/components/schemas/ResultsConfig'
+                persistence:
+                    description: Where job records and webhook delivery attempts are kept between restarts.
+                    allOf:
+                        - $ref: '#/components/schemas/PersistenceConfig'
             required:
                 - enabled
                 - workers
@@ -26101,6 +26252,7 @@ components:
                 - webhookSecret
                 - maxDelay
                 - results
+                - persistence
         ResultsConfig:
             type: object
             properties:
@@ -26164,6 +26316,22 @@ components:
                 - sessionToken
                 - pathStyle
                 - publicBase
+        PersistenceConfig:
+            type: object
+            properties:
+                backend:
+                    type: string
+                    description: sqlite keeps job records, queue state and webhook attempts in an embedded database so they survive restarts; memory forgets everything when the process stops.
+                path:
+                    type: string
+                    description: Database file for the sqlite backend. Defaults to <dataDir>/jobs.db.
+                requeueInterrupted:
+                    type: boolean
+                    description: Put jobs that were running when the server stopped back on the queue (up to two times) instead of failing them with interrupted.
+            required:
+                - backend
+                - path
+                - requeueInterrupted
         LoggingConfig:
             type: object
             properties:

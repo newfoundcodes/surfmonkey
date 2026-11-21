@@ -1,6 +1,8 @@
 # Surfmonkey configuration for macOS (/usr/local/etc/surfmonkey/config.yaml).
 # Restart the daemon after editing:
 #   sudo launchctl kickstart -k system/io.github.newfoundcodes.surfmonkey
+# Job database and session snapshots.
+dataDir: /usr/local/var/surfmonkey/state
 server:
   host: 127.0.0.1
   port: 9876

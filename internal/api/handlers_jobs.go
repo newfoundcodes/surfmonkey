@@ -50,7 +50,31 @@ func (s *Server) registerJobRoutes(r *Router) {
 	r.Handle("GET", "/api/v1/jobs/stats", func(c *Ctx) error { return c.OK(s.jobs.Stats()) }, openapi.Op{ID: "jobStats", Summary: "Job queue statistics", Tags: tag, Responses: []openapi.Resp{{Status: 200, Description: "Counters.", Body: jobs.Stats{}}}})
 	r.Handle("GET", "/api/v1/jobs/{jobId}", s.handleGetJob, openapi.Op{ID: "getJob", Summary: "Get a job", Tags: tag, Responses: []openapi.Resp{{Status: 200, Description: "Job.", Body: jobs.Job{}}}})
 	r.Handle("GET", "/api/v1/jobs/{jobId}/result", s.handleJobResult, openapi.Op{ID: "getJobResult", Summary: "Download a job result", Description: "Returns the binary result (image, PDF, archive) or the JSON result of a succeeded job, streamed from the configured result store. Returns 409 while the job is not finished and 410 once the stored result is gone. With redirect=true and the s3 backend the response is a 302 to a pre-signed object URL (also available as resultUrl in the job document).", Tags: tag, Params: []openapi.Param{{Name: "redirect", Type: "boolean", Description: "Redirect to the store's direct download link when one exists."}}, Responses: []openapi.Resp{{Status: 200, Description: "Result.", Binary: true, BinaryTypes: []string{"image/png", "image/jpeg", "image/webp", "application/pdf", "application/json"}}, {Status: 302, Description: "Redirect to a pre-signed download link."}, {Status: 410, Description: "The stored result expired or was deleted.", Body: Problem{}}}})
+	r.Handle("GET", "/api/v1/jobs/{jobId}/callbacks", s.handleJobCallbacks, openapi.Op{ID: "listJobCallbacks", Summary: "List webhook delivery attempts", Description: "Every delivery attempt of the job's webhook with its time, HTTP status, error and duration. With the sqlite persistence backend the log survives restarts and attempts replayed after a restart are marked.", Tags: tag, Responses: []openapi.Resp{{Status: 200, Description: "Attempts, oldest first.", Body: JobCallbacksResponse{}}}})
 	r.Handle("DELETE", "/api/v1/jobs/{jobId}", s.handleDeleteJob, openapi.Op{ID: "deleteJob", Summary: "Cancel or delete a job", Description: "Cancels a queued or running job; deletes a finished job and its result.", Tags: tag, Responses: []openapi.Resp{{Status: 200, Description: "Job after the change.", Body: jobs.Job{}}}})
+}
+
+// JobCallbacksResponse lists webhook delivery attempts.
+type JobCallbacksResponse struct {
+	JobID       string          `json:"jobId" doc:"Job id."`
+	CallbackURL string          `json:"callbackUrl,omitempty" doc:"Webhook URL."`
+	Attempts    []*jobs.Attempt `json:"attempts" doc:"Delivery attempts, oldest first."`
+	Count       int             `json:"count" doc:"Number of attempts."`
+}
+
+func (s *Server) handleJobCallbacks(c *Ctx) error {
+	job, err := s.jobs.Get(c.Param("jobId"))
+	if err != nil {
+		return err
+	}
+	attempts, err := s.jobs.Attempts(c.R.Context(), job.ID)
+	if err != nil {
+		return err
+	}
+	if attempts == nil {
+		attempts = []*jobs.Attempt{}
+	}
+	return c.OK(JobCallbacksResponse{JobID: job.ID, CallbackURL: job.CallbackURL, Attempts: attempts, Count: len(attempts)})
 }
 
 func (s *Server) handleCreateJob(c *Ctx) error {

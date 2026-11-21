@@ -18,6 +18,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/newfoundcodes/surfmonkey/internal/config"
@@ -76,11 +77,18 @@ type Job struct {
 	Attempt     int               `json:"attempt,omitempty" doc:"Execution attempt."`
 	ResultURL   string            `json:"resultUrl,omitempty" doc:"Direct download link for the binary result when the result store can issue one (pre-signed object URL)."`
 	ResultStore string            `json:"resultStore,omitempty" doc:"Backend holding the binary result (memory, dir, s3)."`
+	// ResultExpired marks a succeeded job whose binary result is gone: it
+	// lived in the memory result store of a process that has since restarted.
+	ResultExpired bool `json:"resultExpired,omitempty" doc:"The binary result is no longer available (it was kept in memory by a server process that has restarted)."`
+	// Interruptions counts how often a restart caught the job running; such
+	// jobs are put back on the queue up to a small limit.
+	Interruptions int `json:"interruptions,omitempty" doc:"How many times a server restart interrupted the job while it was running."`
 
 	cancel         context.CancelFunc
 	extension      string
 	callbackSecret string
 	resultRef      string
+	version        int64
 }
 
 // CallbackState records webhook delivery.
@@ -118,6 +126,10 @@ type Queue struct {
 	running int
 	stats   Stats
 	started bool
+
+	persist       Store
+	persistErrors atomic.Int64
+	recovered     Recovered
 }
 
 // Stats are queue counters.
@@ -130,6 +142,10 @@ type Stats struct {
 	Running   int   `json:"running" doc:"Jobs executing."`
 	Retained  int   `json:"retained" doc:"Jobs kept in memory."`
 	Workers   int   `json:"workers" doc:"Worker goroutines."`
+	// Store and recovery describe persistence.
+	Store         string     `json:"store,omitempty" doc:"Persistence backend of the job records (memory, sqlite)."`
+	PersistErrors int64      `json:"persistErrors,omitempty" doc:"Writes to the persistence backend that failed since start."`
+	Recovered     *Recovered `json:"recovered,omitempty" doc:"What was rebuilt from the persistence backend at start."`
 }
 
 // New creates a queue.
@@ -145,6 +161,7 @@ func New(cfg config.JobsConfig, log *slog.Logger, check CallbackChecker, userAge
 		client:    &http.Client{Timeout: cfg.CallbackTimeout.Std()},
 		userAgent: userAgent,
 		store:     NewMemoryStore(),
+		persist:   NewMemoryJobStore(),
 		presign:   time.Hour,
 		jobs:      map[string]*Job{},
 		wake:      make(chan struct{}, 1),
@@ -192,7 +209,7 @@ func (q *Queue) Types() []string {
 	return out
 }
 
-// Start launches the workers.
+// Start restores persisted jobs and launches the workers.
 func (q *Queue) Start() {
 	q.mu.Lock()
 	if q.started {
@@ -204,6 +221,15 @@ func (q *Queue) Start() {
 	if workers <= 0 {
 		workers = 1
 	}
+	q.mu.Unlock()
+	rctx, rcancel := context.WithTimeout(context.Background(), time.Minute)
+	rec, err := q.recover(rctx)
+	rcancel()
+	if err != nil {
+		q.log.Error("could not restore persisted jobs; continuing with an empty queue", "error", err)
+	}
+	q.mu.Lock()
+	q.recovered = rec
 	q.mu.Unlock()
 	for i := 0; i < workers; i++ {
 		q.wg.Add(1)
@@ -294,7 +320,11 @@ func (q *Queue) Submit(ctx context.Context, o SubmitOptions) (*Job, error) {
 	// Snapshot while holding the lock: a worker may pick the job up as soon as
 	// it is woken, and callers must never observe the live record.
 	out := job.snapshot()
+	rec := q.record(job)
 	q.mu.Unlock()
+	// Persist before waking a worker so a job that was acknowledged exists
+	// after a restart even if the process dies right away.
+	q.save(rec)
 	select {
 	case q.wake <- struct{}{}:
 	default:
@@ -331,6 +361,10 @@ func (q *Queue) Result(ctx context.Context, id string) ([]byte, string, string, 
 		status := j.Status
 		q.mu.RUnlock()
 		return nil, "", "", fmt.Errorf("job is %s", status)
+	}
+	if j.ResultExpired {
+		q.mu.RUnlock()
+		return nil, "", "", ErrResultMissing
 	}
 	if j.resultRef == "" {
 		res, ct, ext := j.Result, "application/json", "json"
@@ -386,11 +420,13 @@ func (q *Queue) List(status Status, typ string, limit int) []*Job {
 // Cancel stops a queued or running job.
 func (q *Queue) Cancel(id string) (*Job, error) {
 	q.mu.Lock()
-	defer q.mu.Unlock()
 	j, ok := q.jobs[id]
 	if !ok {
+		q.mu.Unlock()
 		return nil, ErrNotFound
 	}
+	var rec *Record
+	var canceledSnapshot *Job
 	switch j.Status {
 	case StatusQueued:
 		for i, p := range q.pending {
@@ -401,14 +437,30 @@ func (q *Queue) Cancel(id string) (*Job, error) {
 		}
 		j.finish(StatusCanceled, nil, &ErrorInfo{Code: "canceled", Message: "job canceled before it started"}, q.cfg.Retention.Std())
 		q.stats.Canceled++
+		rec = q.record(j)
+		if j.CallbackURL != "" {
+			canceledSnapshot = j.snapshot()
+		}
 	case StatusRunning:
 		if j.cancel != nil {
 			j.cancel()
 		}
 	default:
-		return nil, fmt.Errorf("job is already %s", j.Status)
+		status := j.Status
+		q.mu.Unlock()
+		return nil, fmt.Errorf("job is already %s", status)
 	}
-	return j.snapshot(), nil
+	out := j.snapshot()
+	q.mu.Unlock()
+	q.save(rec)
+	if canceledSnapshot != nil {
+		q.wg.Add(1)
+		go func() {
+			defer q.wg.Done()
+			q.deliver(j, canceledSnapshot)
+		}()
+	}
+	return out, nil
 }
 
 // Delete removes a finished job and its result.
@@ -432,6 +484,7 @@ func (q *Queue) Delete(id string) error {
 	if j.resultRef != "" {
 		go q.dropResult(j.resultRef)
 	}
+	go q.forget(id)
 	return nil
 }
 
@@ -456,12 +509,28 @@ func (q *Queue) Stats() Stats {
 	s.Running = q.running
 	s.Retained = len(q.jobs)
 	s.Workers = q.cfg.Workers
+	s.Store = "memory"
+	if q.persist != nil {
+		s.Store = q.persist.Name()
+	}
+	s.PersistErrors = q.persistErrors.Load()
+	if q.recovered.Loaded > 0 {
+		r := q.recovered
+		s.Recovered = &r
+	}
 	return s
 }
 
 func (q *Queue) worker() {
 	defer q.wg.Done()
 	for {
+		// A stopping queue starts no new work; what is queued stays queued
+		// (and persisted) for the next process.
+		select {
+		case <-q.stop:
+			return
+		default:
+		}
 		job := q.next()
 		if job == nil {
 			select {
@@ -480,6 +549,11 @@ func (q *Queue) worker() {
 // next picks the first runnable job: highest priority whose notBefore has
 // passed. Jobs whose deadline passed while queued fail without running.
 func (q *Queue) next() *Job {
+	select {
+	case <-q.stop:
+		return nil
+	default:
+	}
 	q.mu.Lock()
 	now := time.Now()
 	var expired []*Job
@@ -498,11 +572,15 @@ func (q *Queue) next() *Job {
 	}
 	q.pending = kept
 	var snapshots []*Job
+	var records []*Record
 	for _, e := range expired {
 		e.finish(StatusFailed, nil, &ErrorInfo{Code: "deadline_exceeded", Message: "deadline passed before the job started"}, q.cfg.Retention.Std())
 		q.stats.Failed++
+		records = append(records, q.record(e))
 		if e.CallbackURL != "" {
 			snapshots = append(snapshots, e.snapshot())
+		} else {
+			snapshots = append(snapshots, nil)
 		}
 	}
 	if job != nil {
@@ -510,10 +588,21 @@ func (q *Queue) next() *Job {
 		job.StartedAt = &now
 		job.Attempt++
 		q.running++
+		records = append(records, q.record(job))
 	}
 	q.mu.Unlock()
+	for _, r := range records {
+		q.save(r)
+	}
 	for i, snap := range snapshots {
-		go q.deliver(expired[i], snap)
+		if snap == nil {
+			continue
+		}
+		q.wg.Add(1)
+		go func(job, snap *Job) {
+			defer q.wg.Done()
+			q.deliver(job, snap)
+		}(expired[i], snap)
 	}
 	return job
 }
@@ -594,7 +683,9 @@ func (q *Queue) run(job *Job) {
 		}
 	}
 	snapshot := job.snapshot()
+	rec := q.record(job)
 	q.mu.Unlock()
+	q.save(rec)
 	if job.CallbackURL != "" {
 		q.deliver(job, snapshot)
 	}
@@ -663,20 +754,41 @@ func (j *Job) snapshot() *Job {
 }
 
 // deliver posts the job to the callback URL with retries.
-func (q *Queue) deliver(job *Job, snapshot *Job) {
+func (q *Queue) deliver(job *Job, snapshot *Job) { q.deliverFrom(job, snapshot, false) }
+
+// deliverFrom posts the job to its callback URL, continuing the attempt
+// numbering from the attempts already recorded (so a delivery replayed after
+// a restart keeps unique Surfmonkey-Webhook-Id values and respects the retry
+// budget). Attempts are written to the store as they happen.
+func (q *Queue) deliverFrom(job *Job, snapshot *Job, replayed bool) {
 	body, err := json.Marshal(snapshot)
 	if err != nil {
 		return
 	}
-	attempts := q.cfg.CallbackRetries + 1
-	if attempts <= 0 {
-		attempts = 1
+	maxAttempts := q.cfg.CallbackRetries + 1
+	if maxAttempts <= 0 {
+		maxAttempts = 1
 	}
+	q.mu.RLock()
+	done := 0
+	if job.Callback != nil {
+		done = job.Callback.Attempts
+	}
+	q.mu.RUnlock()
 	backoff := time.Second
-	for i := 0; i < attempts; i++ {
+	for i := done; i < maxAttempts; i++ {
+		if i > done {
+			select {
+			case <-q.stop:
+				return
+			case <-time.After(backoff):
+			}
+			backoff *= 2
+		}
+		started := time.Now()
 		req, err := http.NewRequest(http.MethodPost, job.CallbackURL, bytes.NewReader(body))
 		if err != nil {
-			q.recordCallback(job, 0, err)
+			q.recordCallback(job, i+1, 0, err, time.Since(started), replayed)
 			return
 		}
 		req.Header.Set("Content-Type", "application/json")
@@ -690,40 +802,51 @@ func (q *Queue) deliver(job *Job, snapshot *Job) {
 		}
 		resp, err := q.client.Do(req)
 		if err != nil {
-			q.recordCallback(job, 0, err)
-		} else {
-			_ = resp.Body.Close()
-			if resp.StatusCode >= 200 && resp.StatusCode < 300 {
-				q.recordCallback(job, resp.StatusCode, nil)
-				return
-			}
-			q.recordCallback(job, resp.StatusCode, fmt.Errorf("callback returned %d", resp.StatusCode))
+			q.recordCallback(job, i+1, 0, err, time.Since(started), replayed)
+			continue
 		}
-		select {
-		case <-q.stop:
+		_ = resp.Body.Close()
+		if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+			q.recordCallback(job, i+1, resp.StatusCode, nil, time.Since(started), replayed)
 			return
-		case <-time.After(backoff):
 		}
-		backoff *= 2
+		q.recordCallback(job, i+1, resp.StatusCode, fmt.Errorf("callback returned %d", resp.StatusCode), time.Since(started), replayed)
 	}
 }
 
-func (q *Queue) recordCallback(job *Job, status int, err error) {
+func (q *Queue) recordCallback(job *Job, attempt, status int, err error, took time.Duration, replayed bool) {
 	q.mu.Lock()
-	defer q.mu.Unlock()
 	if job.Callback == nil {
 		job.Callback = &CallbackState{}
 	}
 	now := time.Now()
-	job.Callback.Attempts++
+	job.Callback.Attempts = attempt
 	job.Callback.LastStatus = status
 	job.Callback.LastAt = &now
 	if err != nil {
 		job.Callback.LastError = err.Error()
-		q.log.Warn("job callback failed", "job", job.ID, "url", job.CallbackURL, "error", err)
 	} else {
 		job.Callback.Delivered = true
 		job.Callback.LastError = ""
+	}
+	rec := q.record(job)
+	store := q.persist
+	q.mu.Unlock()
+	if err != nil {
+		q.log.Warn("job callback failed", "job", job.ID, "url", job.CallbackURL, "attempt", attempt, "error", err)
+	}
+	q.save(rec)
+	if store != nil {
+		a := &Attempt{JobID: job.ID, Attempt: attempt, At: now, Status: status, DurationMs: took.Milliseconds(), Delivered: err == nil, Replayed: replayed}
+		if err != nil {
+			a.Error = err.Error()
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		if serr := store.RecordAttempt(ctx, a); serr != nil {
+			q.persistErrors.Add(1)
+			q.log.Warn("could not record webhook attempt", "job", job.ID, "error", serr)
+		}
+		cancel()
 	}
 }
 
@@ -745,20 +868,24 @@ func (q *Queue) janitor() {
 // Purge removes jobs whose retention expired and returns the count.
 func (q *Queue) Purge(now time.Time) int {
 	q.mu.Lock()
-	defer q.mu.Unlock()
 	n := 0
-	var refs []string
+	var refs, ids []string
 	for id, j := range q.jobs {
 		if j.ExpiresAt != nil && now.After(*j.ExpiresAt) && j.Status != StatusRunning {
 			delete(q.jobs, id)
 			if j.resultRef != "" {
 				refs = append(refs, j.resultRef)
 			}
+			ids = append(ids, id)
 			n++
 		}
 	}
+	q.mu.Unlock()
 	for _, ref := range refs {
 		go q.dropResult(ref)
+	}
+	for _, id := range ids {
+		q.forget(id)
 	}
 	return n
 }

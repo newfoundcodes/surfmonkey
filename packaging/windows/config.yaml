@@ -1,6 +1,8 @@
 # Surfmonkey configuration for Windows (C:\ProgramData\Surfmonkey\config.yaml).
 # The Surfmonkey service reads this file; restart the service after editing:
 #   sc stop Surfmonkey && sc start Surfmonkey
+# Job database and session snapshots.
+dataDir: "C:\\ProgramData\\Surfmonkey\\state"
 server:
   host: 127.0.0.1
   port: 9876

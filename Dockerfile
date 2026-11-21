@@ -62,9 +62,14 @@ RUN /usr/local/bin/surfmonkey browser install --browser.bundle-dir /opt/surfmonk
  && fc-cache -f >/dev/null 2>&1 \
  && runuser -u surfmonkey -- /usr/local/bin/surfmonkey browser install --warm --browser.bundle-dir /opt/surfmonkey/browser --browser.no-sandbox
 
+# /var/lib/surfmonkey holds the state that outlives a container: the job
+# database, session snapshots and downloads. Mount a volume there to keep
+# queued jobs across restarts.
 ENV SURFMONKEY_CONFIG=/etc/surfmonkey/config.yaml \
     SURFMONKEY_SERVER_HOST=0.0.0.0 \
+    SURFMONKEY_DATA_DIR=/var/lib/surfmonkey \
     SURFMONKEY_BROWSER_DOWNLOAD_DIR=/var/lib/surfmonkey/downloads
+VOLUME ["/var/lib/surfmonkey"]
 
 USER surfmonkey
 WORKDIR /var/lib/surfmonkey

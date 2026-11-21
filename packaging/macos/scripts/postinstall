@@ -1,6 +1,6 @@
 #!/bin/sh
 set -e
-mkdir -p /usr/local/var/surfmonkey/downloads /usr/local/var/log /usr/local/etc/surfmonkey
+mkdir -p /usr/local/var/surfmonkey/downloads /usr/local/var/surfmonkey/state /usr/local/var/log /usr/local/etc/surfmonkey
 if [ ! -f /usr/local/etc/surfmonkey/config.yaml ]; then
   cp /usr/local/etc/surfmonkey/config.yaml.default /usr/local/etc/surfmonkey/config.yaml
 fi

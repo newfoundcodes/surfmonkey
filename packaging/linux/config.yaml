@@ -1,6 +1,8 @@
 # Surfmonkey configuration (installed by the package, never overwritten on upgrade).
 # Run `surfmonkey config env` to list every setting, or `surfmonkey config init`
 # to print a fully commented configuration.
+# Job database and session snapshots live here (systemd's StateDirectory).
+dataDir: /var/lib/surfmonkey
 server:
   host: 127.0.0.1
   port: 9876
