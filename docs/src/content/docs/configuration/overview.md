@@ -1,9 +1,9 @@
 ---
 title: Configuration overview
-description: Where configuration comes from, how the layers combine, file discovery, environment variable and flag naming, value syntax, validation and the config CLI.
+description: Where configuration comes from, how the layers combine, profiles, file discovery, environment variable and flag naming, value syntax, validation and the config CLI.
 sidebar:
   order: 1
-keywords: [configuration, yaml, environment variables, flags, precedence, validation]
+keywords: [configuration, yaml, environment variables, flags, precedence, validation, profile, production, development, json schema]
 ---
 
 Surfmonkey runs with sensible defaults and no configuration file. Everything can be changed through a file, environment variables or command line flags, and every setting is documented in the [configuration reference](/reference/configuration/) — generated from the same struct tags the binary uses.
@@ -12,14 +12,46 @@ Surfmonkey runs with sensible defaults and no configuration file. Everything can
 
 ```mermaid
 flowchart LR
-    D["Built-in defaults<br/>config.Default()"] --> F["File<br/>--config / SURFMONKEY_CONFIG / discovered"]
+    D["Built-in defaults<br/>config.Default()"] --> P["Profile<br/>--profile / SURFMONKEY_PROFILE"]
+    P --> F["File<br/>--config / SURFMONKEY_CONFIG / discovered"]
     F --> E["Environment<br/>SURFMONKEY_SECTION_KEY"]
     E --> C["Flags<br/>--section.key"]
     C --> V["Validate()"]
     V --> R["Effective configuration<br/>surfmonkey config show"]
 ```
 
-Later layers override earlier ones **per setting**, so a file can set the browser path while an environment variable adds API keys and a flag changes the port.
+Later layers override earlier ones **per setting**, so a file can set the browser path while an environment variable adds API keys and a flag changes the port. The profile is optional; see [Profiles](#profiles).
+
+## Profiles
+
+A profile is a named preset of settings that sits **under** the file, the environment and the flags, so it gives a deployment a safe starting point without taking anything away from you. Two exist:
+
+| Setting | `development` | `production` |
+| --- | --- | --- |
+| `security.urlPolicy.allowLocalhost` | `true` | |
+| `logging.level` | `debug` | |
+| `browser.hardened` | | `true` |
+| `browser.sandboxFallback` | | `false` |
+| `security.disableRawCdp` | | `true` |
+| `security.egress.thirdPartyCredentials` | | `false` |
+| `security.rateLimit.enabled`, `security.rateLimit.perApiKey` | | `true` |
+| `limits.maxRedirects` | | `10` |
+| `logging.format` | | `json` |
+| `logging.audit.enabled` | | `true` |
+
+`development` is for working on your own machine: pages on `localhost` can be opened and the log is verbose. It keeps the default loopback address, so only that machine can use the server, and it needs no API key. `production` is the [hardening checklist](/deployment/hardening/) as one setting, with structured logs and an audit trail, and it **needs authentication**: the server refuses to start without an API key (`security.apiKeys`, `security.keys`, `security.tenants` or a key made with `surfmonkey keys create`) or required client certificates (`server.tls.clientCAs`), and never answers a request that carries no credentials. Whatever the profile sets, the file, the environment and the flags override.
+
+```sh
+surfmonkey serve --profile development
+SURFMONKEY_PROFILE=production surfmonkey serve --config /etc/surfmonkey/config.yaml
+```
+
+```yaml
+profile: production        # in the configuration file
+logging: { level: warn }   # the file overrides the profile's values
+```
+
+The name comes from `--profile`, else `SURFMONKEY_PROFILE`, else the `profile` key of the file. `surfmonkey config profiles [NAME]` lists the profiles with the values each sets and why (`--json` for scripts), `surfmonkey config show` prints the effective result, and `surfmonkey doctor` reports the profile in use and, for `production`, whether the server would start. A profile is read at start: changing it needs a restart, and a [reload](/operations/reload/#what-a-reload-reads) lists it under `restartRequired`.
 
 ## The configuration file
 
@@ -119,11 +151,11 @@ surfmonkey serve
 
 ## Flags
 
-Every setting is also a flag: `--` + the path with kebab-case segments. Flags are accepted by every command that loads configuration (`serve`, `doctor`, `openapi`, `shot`, `pdf`, `config show|validate`).
+Every setting is also a flag: `--` + the path with kebab-case segments. Flags are accepted by every command that loads configuration (`serve`, `doctor`, `openapi`, `shot`, `pdf`, `config show|validate`, and the commands that talk to a running server, which read its address and admin key from it), together with `--config FILE` and `--profile NAME`.
 
 ```sh
 surfmonkey serve --server.port 8080 --browser.pool-size 2 --security.api-keys key1,key2 --logging.format json
-surfmonkey shot https://example.com --security.url-policy.allow-localhost=true
+surfmonkey serve --profile development --logging.level info   # a flag beats the profile
 ```
 
 Boolean flags accept `--flag` or `--flag=false`. `surfmonkey config env` prints the complete table of flags and variables.
@@ -157,7 +189,7 @@ API keys, admin keys and proxy credentials are redacted in both.
 
 ## Reloading
 
-Configuration is read at start-up. A running server applies the URL policy, the limits, the resource guard thresholds, the log level, request sampling, named keys and registered scripts when it receives `SIGHUP` (or a service parameter change on Windows) or `POST /api/v1/admin/reload`, without dropping sessions; `dryRun=true` shows what a reload would change first, and the answer lists the settings that differ but need a restart. The [configuration reference](/reference/configuration/) marks every setting that **reloads live**, and [Reloading the configuration](/operations/reload/) has the details.
+Configuration is read at start-up. A running server applies the URL policy, the limits, the resource guard thresholds, the log level, request sampling, named keys and registered scripts when it receives `SIGHUP` (or a service parameter change on Windows) or `POST /api/v1/admin/reload`, without dropping sessions; `dryRun=true` shows what a reload would change first, and the answer lists the settings that differ but need a restart. `surfmonkey reload [--dry-run]` does the same from a shell, a container or Windows, where there is no signal to send. The [configuration reference](/reference/configuration/) marks every setting that **reloads live**, and [Reloading the configuration](/operations/reload/) has the details.
 
 Everything else requires a restart (`systemctl restart surfmonkey`, `sc stop/start`, `launchctl kickstart -k`, or a rolling restart of containers). In-flight requests get `server.shutdownTimeout` to finish; see [Resilience](/concepts/resilience/#graceful-shutdown).
 

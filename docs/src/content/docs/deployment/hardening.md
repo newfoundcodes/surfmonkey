@@ -8,6 +8,8 @@ keywords: [hardening, security checklist, scopes, tokens, egress, sandbox, secco
 
 Follow the layers from the outside in; each one assumes the previous may fail.
 
+`--profile production` (or `profile: production` in the file) applies most of the settings below at once: `browser.hardened`, no sandbox fallback, no raw CDP, no third-party credentials, per-key rate limits, a redirect cap, JSON logs and the audit log. It also refuses to start, and to answer anonymous requests, without an API key or required client certificates. Anything you set yourself overrides it, and `surfmonkey doctor` reports it ([Profiles](/configuration/overview/#profiles)); the layers below still apply, because a profile cannot choose your network, your key scopes or your allow-lists.
+
 ## 1. Network placement
 
 - Bind to loopback or a private interface; expose through a [reverse proxy](/deployment/reverse-proxy/) with TLS.

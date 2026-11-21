@@ -1,9 +1,9 @@
 ---
 title: Reloading the configuration
-description: Change the URL policy, limits, resource guard thresholds, log level, request sampling, named keys and registered scripts on a running server with SIGHUP or POST /api/v1/admin/reload, preview a change with dryRun, and see which settings still need a restart.
+description: Change the URL policy, limits, resource guard thresholds, log level, request sampling, named keys and registered scripts on a running server with SIGHUP, surfmonkey reload or POST /api/v1/admin/reload, preview a change with dryRun, and see which settings still need a restart.
 sidebar:
   order: 7
-keywords: [reload, hot reload, SIGHUP, systemctl reload, admin reload, dryRun, restart required, log level, url policy, limits, sampling, configuration change]
+keywords: [reload, hot reload, SIGHUP, systemctl reload, surfmonkey reload, kubernetes, admin reload, dryRun, restart required, profile, log level, url policy, limits, sampling, configuration change]
 ---
 
 A running server applies the settings an operator changes most often **without a restart and without dropping a session**: who may be navigated to, how big a request may be, when the resource guards trip, how chatty the log is. Everything else still needs a restart, and the server tells you which is which instead of leaving you to guess.
@@ -25,12 +25,17 @@ These need a restart, and a reload reports them under `restartRequired` without 
 | How | Where |
 | --- | --- |
 | `systemctl reload surfmonkey`, `kill -HUP <pid>` | Linux and macOS: the process receives `SIGHUP` |
-| `POST /api/v1/admin/reload` | Any platform; needs an admin key |
+| `surfmonkey reload` | Any platform, including containers, Kubernetes and Windows; needs an admin key from `--key`, `SURFMONKEY_ADMIN_KEY` or, for a plain key in the configuration (`security.adminKeys`, else `security.apiKeys`), nothing at all |
+| `POST /api/v1/admin/reload` | Any platform; needs an admin key. This is the request `surfmonkey reload` sends |
 | `sc control Surfmonkey paramchange` | The Windows service, which has no signals: a parameter change is its `SIGHUP` |
 
 ```sh
-curl -s -X POST -H "X-API-Key: $ADMIN" localhost:9876/api/v1/admin/reload | jq .
+surfmonkey reload                                                   # on the host that runs the server
+surfmonkey reload --url https://render.example.com --key "$ADMIN"   # from anywhere
+curl -s -X POST -H "X-API-Key: $ADMIN" localhost:9876/api/v1/admin/reload | jq .   # what the command sends
 ```
+
+The command prints the same lists as a table (`--json` for the server's own document) and exits `1` when the server refuses the request. On the host that runs the server it finds the address and a plain key in the configuration it would start with, so it needs no flags; keys that exist only as hashes (`security.keys`) cannot be recovered, so give it `--key` or `SURFMONKEY_ADMIN_KEY` for those. It is the one to use in a container, where there is no host shell to send `SIGHUP` from.
 
 ```json
 {
@@ -60,9 +65,10 @@ level=WARN msg="server.shutdownTimeout changed in the configuration and needs a 
 
 ## Preview a change first
 
-`POST /api/v1/admin/reload?dryRun=true` loads and validates the configuration and answers exactly as a reload would, but applies nothing. Use it as the last step of a deployment pipeline, or to see what a half-edited file would do:
+`surfmonkey reload --dry-run`, or `POST /api/v1/admin/reload?dryRun=true`, loads and validates the configuration and answers exactly as a reload would, but applies nothing. Use it as the last step of a deployment pipeline, or to see what a half-edited file would do:
 
 ```sh
+surfmonkey reload --dry-run
 curl -s -X POST -H "X-API-Key: $ADMIN" 'localhost:9876/api/v1/admin/reload?dryRun=true' | jq '{dryRun, applied: [.applied[].path], restartRequired: [.restartRequired[].path]}'
 ```
 
@@ -85,6 +91,8 @@ The configuration is built the way it was at start: the same file (`--config`, `
 - **The environment is the one the process started with.** A new value in `/etc/default/surfmonkey` or a changed Kubernetes `env` entry is not seen by a running process; only a restart picks it up. Edit the configuration file for changes you want to reload.
 - **A setting given as a flag or environment variable wins over the file, as it always does.** Changing the same key in the file then makes no difference, and the reload shows no change for it.
 
+- **A profile is chosen at start.** Changing `profile` in the file needs a restart, and a reload lists it under `restartRequired`. The settings the new profile would change that reload live (`logging.level`, `security.urlPolicy`, `limits`) are applied meanwhile, and the others wait, so preview a profile switch with `surfmonkey reload --dry-run` and roll the deployment rather than reload it.
+
 `GET /api/v1/admin/config` shows the configuration the server runs with now, secrets masked: the start-up configuration plus every reload applied since. Compare it with the file to see what is waiting for a restart.
 
 ## Containers and Kubernetes
@@ -92,11 +100,14 @@ The configuration is built the way it was at start: the same file (`--config`, `
 A mounted ConfigMap or Secret is updated on disk by the kubelet after a delay; nothing in the pod re-reads it by itself. Reload from outside once the file has changed:
 
 ```sh
-# the image runs surfmonkey under tini, which hands SIGHUP on
-kubectl exec deploy/surfmonkey -- sh -c 'kill -HUP 1'
+# the command is in the image (the distroless one has no shell, so `kill -HUP 1` is not an option there)
+kubectl exec deploy/surfmonkey -- surfmonkey reload --dry-run
+kubectl exec deploy/surfmonkey -- surfmonkey reload --key "$ADMIN"   # or let it read a plain key from the pod's environment
+docker exec surfmonkey surfmonkey reload
+# or, from anywhere that can reach the admin port
+surfmonkey reload --url https://surfmonkey.example.com --key "$ADMIN"
+# the signal still works where the image runs surfmonkey under tini
 docker kill --signal=HUP surfmonkey
-# or, through the API from anywhere that can reach the admin port
-curl -s -X POST -H "X-API-Key: $ADMIN" https://surfmonkey.example.com/api/v1/admin/reload
 ```
 
 With several replicas, send the reload to each one (a headless service or the pod list gives the addresses); a reload is local to the node that receives it, and a node that has not been reloaded keeps running with its old settings, which `GET /api/v1/admin/config` on that node shows. For settings that need a restart, roll the deployment as usual: [rolling restarts drain sessions](/deployment/upgrading/) first.

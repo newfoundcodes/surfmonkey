@@ -60,8 +60,8 @@ browser:
 Running the server in a terminal is often more convenient on a Mac than the daemon:
 
 ```sh
-surfmonkey serve --security.url-policy.allow-localhost=true --logging.level debug
-surfmonkey shot http://localhost:3000 --full -o local.png --security.url-policy.allow-localhost=true
+surfmonkey serve --profile development                # localhost allowed, debug logs, no key needed
+surfmonkey shot http://localhost:3000 --full -o local.png
 ```
 
 ## Homebrew

@@ -140,7 +140,7 @@ The policy decides which URLs the browser may load as documents (navigations, re
 - `allowedSchemes`: normally `http` and `https`. Adding `file` or `data` also requires the corresponding `allowFileUrls`/`allowDataUrls`.
 - `allowedHosts`: when set, **only** matching hosts are allowed (globs: `example.com`, `*.example.com`, `*.example.*`). Use it for single-purpose deployments.
 - `deniedHosts`: always refused, evaluated before the allow-list.
-- `blockPrivateNetworks`: resolve each host and refuse private, loopback, link-local, CGNAT, multicast, reserved and NAT64-mapped addresses. Keep it on. `allowLocalhost` punches a hole for `localhost`/loopback only — handy for development against a local app server.
+- `blockPrivateNetworks`: resolve each host and refuse private, loopback, link-local, CGNAT, multicast, reserved and NAT64-mapped addresses. Keep it on. `allowLocalhost` punches a hole for `localhost`/loopback only — handy for development against a local app server (`--profile development` sets it).
 - `maxUrlLength`: defensive cap.
 
 How the policy is enforced inside the browser is described in [Security model](/concepts/security-model/#url-policy).

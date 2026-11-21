@@ -60,7 +60,7 @@ Start with `surfmonkey doctor` on the host (as the service user when possible) a
 
 ## Policy and authentication
 
-**`403 url_denied`** — The host resolved to a private/loopback/link-local address, matched `deniedHosts`, missed `allowedHosts`, used a blocked scheme or embedded credentials. For local development set `security.urlPolicy.allowLocalhost: true`; for internal targets add them to `allowedHosts` *and* understand the SSRF implications. `host could not be resolved` is a DNS failure.
+**`403 url_denied`** — The host resolved to a private/loopback/link-local address, matched `deniedHosts`, missed `allowedHosts`, used a blocked scheme or embedded credentials. For local development run with `--profile development` (it sets `security.urlPolicy.allowLocalhost: true`); for internal targets add them to `allowedHosts` *and* understand the SSRF implications. `host could not be resolved` is a DNS failure.
 
 **`net::ERR_BLOCKED_BY_CLIENT` in `navigation_failed`** — A redirect or frame hit the policy (see the server log `navigation blocked by url policy`), or a `blockUrls`/rule matched the document.
 

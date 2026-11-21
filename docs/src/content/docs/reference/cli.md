@@ -1,34 +1,38 @@
 ---
 title: CLI
-description: Every command and flag of the surfmonkey binary — serve, version, upgrade, openapi, reference, config, devices, doctor, browser, keys, health, profile, proxy, shot and pdf.
+description: Every command and flag of the surfmonkey binary — serve, version, upgrade, openapi, reference, config, devices, doctor, browser, keys, sessions, jobs, reload, health, profile, proxy, shot, pdf, completion and man.
 sidebar:
   order: 2
-keywords: [cli, command line, serve, upgrade, update, doctor, browser, keys, health, profile, pprof, proxy, shot, pdf, config]
+keywords: [cli, command line, serve, upgrade, update, doctor, browser, keys, sessions, jobs, reload, health, profile, pprof, proxy, shot, pdf, config, completion, man page, bash, zsh, fish]
 ---
 
 ```text
-surfmonkey [serve] [flags]              Start the HTTP server (default command)
+surfmonkey [serve] [flags]              Start the HTTP server (the default command)
 surfmonkey version                      Print build information
 surfmonkey upgrade --check              Check whether a newer release exists (reads the release feed)
 surfmonkey openapi [-o file] [--yaml]   Print the OpenAPI document
 surfmonkey reference [--json] [-o file] Print every catalogue (devices, actions, error codes, config, …)
-surfmonkey config init [-o file]        Write a commented default configuration file
-surfmonkey config show                  Print the effective configuration (secrets masked)
-surfmonkey config validate              Validate the configuration and exit
-surfmonkey config env                   List environment variables and flags
+surfmonkey config <command>             init, show, validate, env, profiles, schema
 surfmonkey devices [query]              List device presets
-surfmonkey doctor                       Check the environment (browser, configuration, job store, test render)
+surfmonkey doctor                       Check the configuration, host, browser and a test render
 surfmonkey browser <subcommand>         Inspect or unpack the Chromium build embedded in the binary
-surfmonkey keys generate|hash           Generate a named API key with its hash, or hash an existing one
 surfmonkey health [--url URL]           Probe a running server (exit code 0 when healthy)
-surfmonkey profile <kind> [flags]       Capture a CPU, heap, goroutine or trace profile from a running server
 surfmonkey proxy --node URL ...         Front several nodes, routing sessions and jobs to the node that holds them
+surfmonkey keys <command>               Mint and hash API keys offline, or manage the named keys of a running server
+surfmonkey sessions list|kill           List and close the browser sessions of a running server
+surfmonkey jobs <command>               List, show, cancel and delete the asynchronous jobs of a running server
+surfmonkey reload [--dry-run]           Ask a running server to re-read its configuration
+surfmonkey profile <kind> [flags]       Capture a CPU, heap, goroutine or trace profile from a running server
 surfmonkey shot <url> [-o file]         Take a screenshot without starting the server
 surfmonkey pdf <url> [-o file]          Print a page to PDF without starting the server
-surfmonkey help                         Show help
+surfmonkey completion bash|zsh|fish     Print the shell completion script
+surfmonkey man [command] [--dir DIR]    Print or write the manual pages
+surfmonkey help [command]               Show help
 ```
 
-Every command that loads configuration accepts `--config <path>` and any `--<section>.<key>` override, and honours `SURFMONKEY_*` environment variables. Exit codes: `0` success, `1` runtime error, `2` usage or configuration error.
+Every command that loads configuration accepts `--config <path>`, `--profile <name>` and any `--<section>.<key>` override, and honours `SURFMONKEY_*` environment variables; the layers are the built-in defaults, the [profile](/configuration/overview/#profiles), the file, the environment and the flags, later ones winning. Exit codes: `0` success, `1` runtime error, `2` usage or configuration error; `upgrade --check` adds `3` for "a newer release exists".
+
+The text of `surfmonkey help <command>` and `surfmonkey <command> -h` (usage, flags, examples, exit status), the [manual pages](#completion-and-man) and the shell completions are all generated from one command table inside the binary, so they cannot disagree with what the command does.
 
 ## serve
 
@@ -36,9 +40,10 @@ Every command that loads configuration accepts `--config <path>` and any `--<sec
 surfmonkey serve
 surfmonkey serve --config /etc/surfmonkey/config.yaml
 surfmonkey serve --server.host 0.0.0.0 --server.port 8080 --security.api-keys key1,key2 --browser.pool-size 2
+surfmonkey serve --profile production --config /etc/surfmonkey/config.yaml
 ```
 
-Starts the browser pool and the HTTP server, logs `surfmonkey listening url=… operations=… auth=…`, and shuts down gracefully on `SIGINT`/`SIGTERM`. On Windows it detects the Service Control Manager and runs as a service when started by it. Aliases: `server`, `run`, `start`.
+Starts the browser pool and the HTTP server, logs `surfmonkey listening url=… operations=… auth=…`, and shuts down gracefully on `SIGINT`/`SIGTERM`; `SIGHUP` (or [`surfmonkey reload`](#reload)) re-reads the configuration. On Windows it detects the Service Control Manager and runs as a service when started by it. Aliases: `server`, `run`, `start`.
 
 ## version
 
@@ -108,9 +113,11 @@ surfmonkey config init -o surfmonkey.yaml     # refuses to overwrite an existing
 surfmonkey config show --config surfmonkey.yaml
 surfmonkey config validate --config surfmonkey.yaml
 surfmonkey config env | column -t -s $'\t'
+surfmonkey config profiles production         # the values --profile production sets
+surfmonkey config schema -o config.schema.json
 ```
 
-`env` prints a table with the flag, environment variable, type, default and description of every setting.
+`show` (the default without a subcommand) prints the effective configuration after the profile, the file, the environment and the flags, with secrets masked. `env` prints a table with the flag, environment variable, type, default and description of every setting. `profiles [NAME]` lists the [profiles](/configuration/overview/#profiles) with the values each sets and why (`--json` for scripts). `schema` prints the JSON Schema of the configuration file for [editors](/configuration/overview/#editor-support), and `init` writes the `# yaml-language-server: $schema=` line that points them at it.
 
 ## devices
 
@@ -126,9 +133,32 @@ Columns: name, category, viewport, scale factor, touch.
 ```sh
 surfmonkey doctor
 surfmonkey doctor --config /etc/surfmonkey/config.yaml --browser.no-sandbox=true
+surfmonkey doctor --json --strict       # for CI: machine readable, warnings fail too
+surfmonkey doctor --skip-browser        # the host and the configuration only; start nothing
 ```
 
-Prints the version, the configuration source, validation result, the job store (the SQLite database and how many jobs it holds, or the Redis connection and consumer group of a shared queue), the embedded browser (version and unpack directory) or a warning for slim builds, the browser executable that will run and whether it is `bundled` or `system`, the launched browser version, the sandbox state (`[ OK ] sandbox on`, or a warning when the browser runs without it or when the process runs as root), whether the hardening profile is on, a test render and a test screenshot. When the launch fails it adds a hint for the common causes (missing shared libraries with the packages to install, sandbox restrictions, permissions). Exit code 1 when any check fails. Run it as the service user to reproduce the service's environment.
+```text
+[ OK ] config         defaults (no file found)
+[ OK ] validate       configuration is valid
+[INFO] platform       linux/amd64, Debian GNU/Linux 12 (bookworm), kernel 6.1.0, docker container, 4 CPUs
+[WARN] shm            /dev/shm has 64 MiB, 60 MiB free; large pages and several tabs crash renderers when it runs out (use 512 MiB or more)
+       fix: start the container with --shm-size=1g (Compose: shm_size: 1gb)
+            or set browser.args: ["--disable-dev-shm-usage"] so Chromium keeps its buffers in /tmp instead
+[WARN] fonts          2 fonts, but none for Chinese, Japanese, Korean and emoji; those characters render as empty boxes in screenshots and PDFs
+       fix: sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-noto-cjk fonts-noto-color-emoji
+[ OK ] embedded       chrome-headless-shell 158.0.8127.36 (linux64), unpacks into /root/.cache/surfmonkey/browser
+…
+```
+
+Checks, in the order they run:
+
+- the configuration: its source, its validation, the [profile](/configuration/overview/#profiles) in use (for `production`, whether the server would start) and, when `logging.format` is `native`, whether the platform's log can be reached;
+- the host: platform and kernel, whether the process runs as root, `/dev/shm` size and free space, whether a test process can create user namespaces (what Chromium's sandbox needs, so a container's seccomp filter or an AppArmor restriction shows up here), AppArmor, the open-file limit, whether the clock follows NTP time, and the fonts available for Latin, Chinese, Japanese, Korean and emoji text;
+- the job store: the SQLite database and how many jobs it holds, or the Redis connection and consumer group of a shared queue;
+- the browser: the embedded build and where it unpacks (a warning for slim builds, which carry none), the executable that will run and whether it is the bundled or a system one, the launch with its protocol and V8 versions, the sandbox state, whether `browser.hardened` is on, a test render and a test screenshot; when the launch fails a hint names the common causes (missing shared libraries and the packages to install, sandbox restrictions, permissions);
+- the exposure: whether API keys are configured, and whether the server binds to a non-loopback address without authentication.
+
+Every `[WARN]` and `[FAIL]` line is followed by `fix:` with the exact command or setting that resolves it. Exit status `1` when a check fails (also on a warning with `--strict`), `0` otherwise; `--json` prints `{"version", "status", "checks": [{"name", "status", "detail", "fix"}]}` instead of the report. Run it as the service user to reproduce the service's environment.
 
 ## browser
 
@@ -177,7 +207,7 @@ surfmonkey profile trace --seconds 5 -o run.trace    # execution trace
 go tool pprof -http=:8080 cpu.pprof
 ```
 
-Captures a Go profile from a running server through `/debug/pprof`, which needs the admin scope and `telemetry.pprof.enabled`. Kinds: `cpu`, `heap`, `allocs`, `goroutine`, `block`, `mutex`, `threadcreate`, `trace`. `-o` names the file (default `surfmonkey-<kind>-<time>.pprof`, `-` for stdout), `--text` prints the text form of the non-CPU profiles. The address and the admin key come from `--url` and `--key`, `SURFMONKEY_URL` and `SURFMONKEY_ADMIN_KEY`, or the configuration file (`--config`); `--insecure` skips certificate verification. See [Observability](/operations/observability/#profiling-a-running-server).
+Captures a Go profile from a running server through `/debug/pprof`, which needs the admin scope and `telemetry.pprof.enabled`. Kinds: `cpu`, `heap`, `allocs`, `goroutine`, `block`, `mutex`, `threadcreate`, `trace`. `-o` names the file (default `surfmonkey-<kind>-<time>.pprof`, `-` for stdout), `--text` prints the text form of the non-CPU profiles. It takes the [connection flags](#connection-flags): `--url`, `--key`, `--timeout` and `--insecure`. See [Observability](/operations/observability/#profiling-a-running-server).
 
 ## keys
 
@@ -198,7 +228,65 @@ sm_Ls0V-_FmySiot1zx0zz723AgCM4gtlfbRskbR0rwrlI
     scopes: [capture]
 ```
 
-Secrets are 32 random bytes with the `sm_` prefix; the configuration keeps only the SHA-256 hash. Keys created this way are read-only in the file and reload on `SIGHUP` or `POST /api/v1/admin/reload`; keys that should be rotated or revoked at run time are better created through `POST /api/v1/admin/keys`. See [Authentication](/api/authentication/#named-keys).
+Secrets are 32 random bytes with the `sm_` prefix; the configuration keeps only the SHA-256 hash. Keys created this way are read-only in the file and reload on `SIGHUP`, `POST /api/v1/admin/reload` or `surfmonkey reload`; keys that should be rotated or revoked at run time are better created on the running server:
+
+```sh
+surfmonkey keys list                                          # names, scopes, expiry, last use
+surfmonkey keys create reports --scopes capture --expires-in 720h
+surfmonkey keys create ci --scopes capture,sessions --hosts "*.example.com" --meta team=qa --quiet   # only the secret
+surfmonkey keys update reports --scopes capture --no-expiry
+surfmonkey keys rotate reports --grace 1h --quiet             # new secret; the old one works for another hour
+surfmonkey keys disable ci                                    # refuse it without deleting it (enable undoes it)
+surfmonkey keys revoke ci
+```
+
+`list`, `get NAME…`, `create`, `update`, `enable`, `disable`, `rotate` and `revoke` call `/api/v1/admin/keys` with an admin key (see [the connection flags](#connection-flags)); a secret is printed once, when a key is created or rotated. Keys named in `security.keys` belong to the configuration file and are changed there. `surfmonkey keys` without a subcommand shows the help. See [Authentication](/api/authentication/#named-keys).
+
+## sessions
+
+```sh
+surfmonkey sessions list                  # open sessions with age, idle time and pages
+surfmonkey sessions list --all            # including the short-lived sessions of one-shot requests
+surfmonkey sessions kill 3f9a1c 77b2e0    # close sessions by id
+surfmonkey sessions kill --all --yes      # close every session
+```
+
+Calls `/api/v1/sessions` with an admin key. `kill --all` asks for `--yes` so a stray command cannot close everyone's sessions.
+
+## jobs
+
+```sh
+surfmonkey jobs list --status failed --limit 10     # newest first; --type screenshot,pdf; -q text; --limit 0 for all
+surfmonkey jobs get 7f3a9c
+surfmonkey jobs cancel 7f3a9c 81d2b4                # queued or running jobs
+surfmonkey jobs delete 7f3a9c                       # finished jobs and their results
+surfmonkey jobs stats                               # queued, running, workers and outcomes
+```
+
+Calls `/api/v1/jobs` with an admin key; `list` shows the status, type, age and error of each job, `--json` the server's own documents.
+
+## reload
+
+```sh
+surfmonkey reload --dry-run     # validate the configuration and show what would change
+surfmonkey reload               # apply it
+```
+
+Does what `SIGHUP` does, through `POST /api/v1/admin/reload`, so it works in containers, Kubernetes and on Windows where there is no signal to send: the URL policy, limits, guard thresholds, log level, request sampling, named keys and registered scripts change without dropping sessions, and the answer lists what was applied and what still needs a restart (the profile, the listen address, `browser.poolSize`, …). `--dry-run` applies nothing. See [Reloading the configuration](/operations/reload/).
+
+## Connection flags
+
+`keys` (the run-time verbs), `sessions`, `jobs`, `reload` and `profile` talk to a running server and share these flags:
+
+| Flag | Meaning |
+| --- | --- |
+| `--url URL` | Server base URL (default `SURFMONKEY_URL`, then the configured listen address) |
+| `--key KEY` | Admin API key (default `SURFMONKEY_ADMIN_KEY`, `SURFMONKEY_API_KEY`, then the configuration) |
+| `--timeout DURATION` | Request timeout (default `30s`) |
+| `--insecure` | Skip TLS certificate verification |
+| `--json` | Print the server's JSON instead of a table (not for `profile`, which saves a file) |
+
+On the host that runs the server no flag is needed: the address comes from the configuration (`--config`, `SURFMONKEY_CONFIG` or the discovered file) and so does a plain key, `security.adminKeys` or else `security.apiKeys`, in the file or the environment. A key that exists only as a hash in `security.keys` cannot be recovered, so give those commands `--key` or `SURFMONKEY_ADMIN_KEY`. Exit status `1` when the server refuses the request or cannot be reached.
 
 ## proxy
 
@@ -228,7 +316,7 @@ The proxy answers `/_proxy/status` (JSON: nodes, readiness, tracked ids, probes,
 surfmonkey shot https://example.com -o example.png --full --device "iPhone 14 Pro" --wait networkidle
 surfmonkey shot https://example.com --width 1440 --height 900 --format jpeg --quality 80 --selector main
 surfmonkey pdf https://example.com -o example.pdf --format A4
-surfmonkey shot http://localhost:3000 --security.url-policy.allow-localhost=true
+surfmonkey shot http://localhost:3000
 ```
 
 | Flag | Meaning |
@@ -242,4 +330,18 @@ surfmonkey shot http://localhost:3000 --security.url-policy.allow-localhost=true
 | `--width`, `--height` | Viewport |
 | `--quality` | JPEG/WebP quality |
 
-Both start a private browser, perform the capture, print a summary line (`url -> file (WxH, bytes, HTTP status, title)`) and exit — handy for cron jobs and quick checks without the server.
+Both start a private browser, perform the capture, print a summary line (`url -> file (WxH, bytes, HTTP status, title)`) and exit — handy for cron jobs and quick checks without the server. Because they run on your own machine they do not apply the URL policy's private-network block, so `localhost`, private addresses and local files can be captured without a setting.
+
+## completion and man
+
+```sh
+source <(surfmonkey completion bash)                                    # the current bash
+surfmonkey completion zsh > "${fpath[1]}/_surfmonkey"                   # zsh, once
+surfmonkey completion fish > ~/.config/fish/completions/surfmonkey.fish # fish, once
+surfmonkey man sessions | man -l -                                      # read one page
+sudo surfmonkey man --dir /usr/local/share/man/man1                     # install every page
+```
+
+`completion bash|zsh|fish` prints a script that completes commands, subcommands, flags, the accepted values of enumerated flags (`--profile`, `--format`, …), the paths of file and directory flags, and every `--<section>.<key>` setting once you type more than the dashes; `-o FILE` writes it instead of printing it. `man [command]` prints the manual page of `surfmonkey` or of one command in roff, and `man --dir DIR` writes them all (`surfmonkey.1` and `surfmonkey-<command>.1`).
+
+The `.deb` and `.rpm` packages install the pages and the completions for bash, zsh and fish, and so does the Homebrew formula; the macOS package installs the pages and the zsh completion; the Unix release archives carry `man/` and `completions/` directories for a manual install.

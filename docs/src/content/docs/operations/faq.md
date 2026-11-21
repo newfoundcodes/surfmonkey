@@ -32,7 +32,7 @@ Yes — pass `cookies`, `headers` (bearer tokens) or `credentials` (HTTP auth) o
 
 ## Can it render localhost or internal URLs?
 
-By default no (SSRF protection). Set `security.urlPolicy.allowLocalhost: true` for local development, or add internal hosts to `allowedHosts` with `blockPrivateNetworks: false` on an isolated deployment — read the [security model](/concepts/security-model/) first.
+By default no (SSRF protection). Run with `--profile development` (which sets `security.urlPolicy.allowLocalhost: true`) for local development, or add internal hosts to `allowedHosts` with `blockPrivateNetworks: false` on an isolated deployment — read the [security model](/concepts/security-model/) first.
 
 ## Why does my request return 502 `navigation_failed`?
 

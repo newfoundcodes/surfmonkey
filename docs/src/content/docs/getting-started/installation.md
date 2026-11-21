@@ -3,7 +3,7 @@ title: Installation
 description: Packages for Linux, macOS and Windows, the Docker image and building from source. Every artifact embeds its own Chromium build, so there is no browser to install.
 sidebar:
   order: 3
-keywords: [installation, deb, rpm, msi, pkg, docker, homebrew, build from source, embedded browser, chrome for testing]
+keywords: [installation, deb, rpm, msi, pkg, docker, homebrew, build from source, embedded browser, chrome for testing, man page, shell completion, bash, zsh, fish]
 ---
 
 Surfmonkey is a single self-contained binary: the Chromium build it drives — Chrome for Testing's `chrome-headless-shell` — is compiled into the executable and unpacked on first start. **You do not install Chromium or Google Chrome.** The release pipeline builds the binary for six targets and wraps it in native installers; the container image ships the browser already unpacked.
@@ -16,11 +16,11 @@ The executable carries a verified, zstd compressed archive of the browser (about
 
 | Platform | Artifact | Installs |
 | --- | --- | --- |
-| Debian, Ubuntu and derivatives | `surfmonkey_<version>-1_amd64.deb`, `…_arm64.deb` | `/usr/bin/surfmonkey`, `/etc/surfmonkey/config.yaml`, `/etc/default/surfmonkey`, a hardened systemd unit, an AppArmor profile for the browser, man page, the `surfmonkey` system user, `/var/lib/surfmonkey` and `/var/cache/surfmonkey/browser` (the unpacked browser) |
+| Debian, Ubuntu and derivatives | `surfmonkey_<version>-1_amd64.deb`, `…_arm64.deb` | `/usr/bin/surfmonkey`, `/etc/surfmonkey/config.yaml`, `/etc/default/surfmonkey`, a hardened systemd unit, an AppArmor profile for the browser, manual pages and bash, zsh and fish completions, the `surfmonkey` system user, `/var/lib/surfmonkey` and `/var/cache/surfmonkey/browser` (the unpacked browser) |
 | Fedora, RHEL, Rocky, Alma, openSUSE | `surfmonkey-<version>-1.x86_64.rpm`, `…aarch64.rpm` | Same layout as the Debian package |
 | Windows 10/11, Server 2019+ | `Surfmonkey-<version>-windows-amd64.msi`, `…arm64.msi` | `C:\Program Files\Surfmonkey\surfmonkey.exe` (added to `PATH`), the **Surfmonkey** Windows service (automatic, delayed start), `C:\ProgramData\Surfmonkey\config.yaml`, `…\browser` for the unpacked browser |
-| macOS 12+ | `Surfmonkey-<version>-macos-intel.pkg`, `…apple-silicon.pkg`, `…universal.pkg` | `/usr/local/bin/surfmonkey`, `/usr/local/etc/surfmonkey/config.yaml`, `/usr/local/var/surfmonkey/browser`, the `io.github.newfoundcodes.surfmonkey` launch daemon |
-| Any | `surfmonkey-<version>-<os>-<arch>.tar.gz` / `.zip` | The self-contained binary plus `LICENSE` and `README.md` |
+| macOS 12+ | `Surfmonkey-<version>-macos-intel.pkg`, `…apple-silicon.pkg`, `…universal.pkg` | `/usr/local/bin/surfmonkey`, `/usr/local/etc/surfmonkey/config.yaml`, `/usr/local/var/surfmonkey/browser`, the `io.github.newfoundcodes.surfmonkey` launch daemon, manual pages and the zsh completion |
+| Any | `surfmonkey-<version>-<os>-<arch>.tar.gz` / `.zip` | The self-contained binary plus `LICENSE` and `README.md`; the Linux and macOS archives also carry `man/` and `completions/` |
 | Containers | `ghcr.io/newfoundcodes/surfmonkey:<version>`, `:latest`, `:edge` | Debian based image with the browser unpacked, fonts and `tini`; runs as UID 10001 |
 
 Every release ships a `SHA256SUMS` file signed with Sigstore, SLSA build provenance for each asset and CycloneDX SBOMs. `sha256sum -c SHA256SUMS --ignore-missing` checks a download; [Verifying releases](/deployment/verifying-releases/) shows how to check the signature and provenance too. The release notes name the exact Chromium version embedded in that release; `surfmonkey version` prints it too.
@@ -41,6 +41,17 @@ The packages depend on the shared libraries Chromium links against (`libnss3`, `
 
 The service reads `/etc/surfmonkey/config.yaml` and the environment file `/etc/default/surfmonkey`. It runs as the unprivileged `surfmonkey` user with a restricted filesystem view (`ProtectSystem=strict`, `PrivateTmp`, `NoNewPrivileges`, `CacheDirectory=surfmonkey`); downloads and the browser profile live under `/var/lib/surfmonkey`. On Ubuntu 24.04 and later the shipped AppArmor profile `/etc/apparmor.d/surfmonkey-browser` lets the unpacked browser create the user namespaces its sandbox needs. See [Linux with systemd](/deployment/linux-systemd/).
 
+## Manual pages and shell completion
+
+The `.deb` and `.rpm` packages install a manual page for `surfmonkey` and one for each command (`man surfmonkey`, `man surfmonkey-sessions`) and the completion scripts for bash, zsh and fish, where those shells look for them; the macOS package installs the pages and the zsh completion. A tarball or a source build installs them from the binary itself, which generates them from the same command table that produces `surfmonkey help`:
+
+```sh
+sudo surfmonkey man --dir /usr/local/share/man/man1       # every page
+source <(surfmonkey completion bash)                      # this shell only; zsh and fish: see the reference
+```
+
+[Completion and man](/reference/cli/#completion-and-man) lists the commands for each shell. Windows has neither.
+
 ## Windows
 
 ```powershell
@@ -59,7 +70,7 @@ sudo installer -pkg Surfmonkey-1.0.0-macos-universal.pkg -target /
 
 Three installers are published: **intel** (x86_64), **apple-silicon** (arm64) and **universal** (a fat binary containing both, built with `lipo`; each slice carries the browser for its architecture). The post-install script unpacks the browser into `/usr/local/var/surfmonkey/browser` and loads the launch daemon, which logs to `/usr/local/var/log/surfmonkey.log`. Nothing needs to be present in `/Applications`. See [macOS](/deployment/macos/).
 
-A Homebrew formula template lives at `packaging/homebrew/surfmonkey.rb` in the repository for anyone maintaining a tap; it installs the release tarball, whose binary embeds the browser as well.
+A Homebrew formula template lives at `packaging/homebrew/surfmonkey.rb` in the repository for anyone maintaining a tap; it installs the release tarball, whose binary embeds the browser as well, together with the manual pages and the bash, zsh and fish completions.
 
 ## Docker
 

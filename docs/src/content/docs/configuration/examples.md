@@ -13,7 +13,7 @@ Loopback only, no keys, localhost pages allowed, verbose logs.
 ```yaml title="surfmonkey.yaml"
 server: { host: 127.0.0.1, port: 9876 }
 security:
-  urlPolicy: { allowLocalhost: true }
+  urlPolicy: { allowLocalhost: true }   # what --profile development sets
 logging: { level: debug }
 ```
 
