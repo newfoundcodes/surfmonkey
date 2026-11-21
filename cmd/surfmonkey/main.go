@@ -113,6 +113,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return cmdProxy(args, stdout, stderr)
 	case "keys":
 		return cmdKeys(args, stdout, stderr)
+	case "sessions", "session":
+		return cmdSessions(args, stdout, stderr)
+	case "jobs", "job":
+		return cmdJobs(args, stdout, stderr)
+	case "reload":
+		return cmdReload(args, stdout, stderr)
 	case "profile", "pprof":
 		return cmdProfile(args, stdout, stderr)
 	case "shot", "screenshot":
@@ -130,21 +136,61 @@ func run(args []string, stdout, stderr io.Writer) int {
 // loadConfig builds the configuration from file, environment and flags. The
 // --config flag is read first so that the remaining flags override the file.
 func loadConfig(fs *flag.FlagSet, args []string) (*config.Config, string, error) {
+	cfg, path, _, err := loadConfigArgs(fs, args, false)
+	return cfg, path, err
+}
+
+// loadConfigInterspersed is loadConfig for commands that take operands among
+// their flags (sessions kill ID --url ...): it returns the operands in order.
+// Everything after a bare -- is an operand.
+func loadConfigInterspersed(fs *flag.FlagSet, args []string) (*config.Config, []string, error) {
+	cfg, _, operands, err := loadConfigArgs(fs, args, true)
+	return cfg, operands, err
+}
+
+func loadConfigArgs(fs *flag.FlagSet, args []string, interspersed bool) (*config.Config, string, []string, error) {
 	path := scanConfigFlag(args)
 	cfg, usedPath, err := config.Load(path, true)
 	if err != nil {
-		return nil, usedPath, err
+		return nil, usedPath, nil, err
 	}
 	var ignore string
 	fs.StringVar(&ignore, "config", "", "configuration file (YAML or JSON)")
 	config.RegisterFlags(cfg, fs)
-	if err := fs.Parse(args); err != nil {
-		return nil, usedPath, err
+	var operands []string
+	if interspersed {
+		operands, err = parseInterspersed(fs, args)
+	} else {
+		err = fs.Parse(args)
+	}
+	if err != nil {
+		return nil, usedPath, nil, err
 	}
 	if err := config.ResolveSecrets(cfg); err != nil {
-		return nil, usedPath, err
+		return nil, usedPath, nil, err
 	}
-	return cfg, usedPath, nil
+	return cfg, usedPath, operands, nil
+}
+
+// parseInterspersed parses flags that may come before, between or after the
+// operands, which the flag package alone does not (it stops at the first
+// operand).
+func parseInterspersed(fs *flag.FlagSet, args []string) ([]string, error) {
+	var operands []string
+	for {
+		if err := fs.Parse(args); err != nil {
+			return nil, err
+		}
+		rest := fs.Args()
+		if len(rest) == 0 {
+			return operands, nil
+		}
+		if used := len(args) - len(rest); used > 0 && args[used-1] == "--" {
+			return append(operands, rest...), nil
+		}
+		operands = append(operands, rest[0])
+		args = rest[1:]
+	}
 }
 
 // scanConfigFlag extracts the value of --config from the raw arguments.

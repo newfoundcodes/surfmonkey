@@ -16,7 +16,7 @@ var stdinReader io.Reader = os.Stdin
 
 const keysUsage = `Usage: surfmonkey keys <command>
 
-Commands:
+Offline, no server needed:
   generate [--name NAME] [--scopes a,b] [--json]
       Print a fresh API key and the security.keys entry that stores only its
       sha256, ready to paste into the configuration file.
@@ -24,17 +24,44 @@ Commands:
       Print the sha256:<hex> form of an existing key for security.keys[].hash.
       Reads the key from standard input when the argument is "-".
 
+Against a running server (needs an admin key):
+  list                      Every named key with its scopes, expiry and last use
+  get NAME...               Show keys
+  create NAME [flags]       Mint a key; its secret is printed once
+  update NAME [flags]       Change scopes, expiry, allowed hosts or metadata
+  enable NAME...            Accept keys again
+  disable NAME...           Refuse keys without deleting them
+  rotate NAME [--grace D]   Issue a new secret; the old one keeps working for the grace period
+  revoke NAME...            Delete keys created through the API
+
+Flags of create and update:
+  --scopes a,b      capture, sessions, cdp, admin (create defaults to capture,sessions)
+  --expires-in D    Lifetime as a Go duration, e.g. 720h for 30 days
+  --expires-at T    Absolute expiry (RFC 3339)
+  --no-expiry       Remove the expiry (update)
+  --hosts a,b       Host globs the key may navigate to
+  --tenant NAME     Tenant the key belongs to (create; must exist in security.tenants)
+  --meta K=V        Metadata; repeat for several (update replaces them all)
+  --quiet           Print only the secret (create, rotate)
+
 Scopes: capture (one-shot renders, batches, automation, jobs), sessions
 (sessions and pages), cdp (raw DevTools passthrough), admin.
-`
+
+Keys defined in security.keys belong to the configuration file: change them
+there and run "surfmonkey reload".
+` + connectionHelp
 
 func cmdKeys(args []string, stdout, stderr io.Writer) int {
-	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || args[0] == "help" {
+	if len(args) == 0 {
 		fmt.Fprint(stderr, keysUsage)
-		if len(args) == 0 {
-			return 2
-		}
+		return 2
+	}
+	if args[0] == "-h" || args[0] == "--help" || args[0] == "help" {
+		fmt.Fprint(stdout, keysUsage)
 		return 0
+	}
+	if code, ok := cmdKeysRemote(args[0], args[1:], stdout, stderr); ok {
+		return code
 	}
 	switch args[0] {
 	case "generate", "new":

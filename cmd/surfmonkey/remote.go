@@ -122,7 +122,7 @@ func (r *remote) do(ctx context.Context, method, path string, body any) ([]byte,
 		}
 		rd = bytes.NewReader(b)
 	}
-	req, err := http.NewRequestWithContext(ctx, method, r.base+path, rd)
+	req, err := http.NewRequestWithContext(ctx, method, r.base+path, rd) //nolint:gosec // G704: the operator names the server to talk to
 	if err != nil {
 		return nil, nil, err
 	}
@@ -134,11 +134,11 @@ func (r *remote) do(ctx context.Context, method, path string, body any) ([]byte,
 	if r.key != "" {
 		req.Header.Set(r.header, r.key)
 	}
-	resp, err := r.client.Do(req)
+	resp, err := r.client.Do(req) //nolint:gosec // G704: the operator names the server to talk to
 	if err != nil {
 		return nil, nil, fmt.Errorf("%s %s: %w", method, r.base+path, err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 64<<20))
 	if err != nil {
 		return nil, resp.Header, err
@@ -157,21 +157,9 @@ func (r *remote) do(ctx context.Context, method, path string, body any) ([]byte,
 	return data, resp.Header, nil
 }
 
-// getJSON decodes a GET response into v.
-func (r *remote) getJSON(ctx context.Context, path string, v any) error {
-	data, _, err := r.do(ctx, http.MethodGet, path, nil)
-	if err != nil {
-		return err
-	}
-	if v == nil {
-		return nil
-	}
-	return json.Unmarshal(data, v)
-}
-
 // download streams a GET response into w.
 func (r *remote) download(ctx context.Context, path string, w io.Writer) (int64, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, r.base+path, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, r.base+path, nil) //nolint:gosec // G704: the operator names the server to talk to
 	if err != nil {
 		return 0, err
 	}
@@ -179,11 +167,11 @@ func (r *remote) download(ctx context.Context, path string, w io.Writer) (int64,
 	if r.key != "" {
 		req.Header.Set(r.header, r.key)
 	}
-	resp, err := r.client.Do(req)
+	resp, err := r.client.Do(req) //nolint:gosec // G704: the operator names the server to talk to
 	if err != nil {
 		return 0, fmt.Errorf("GET %s: %w", r.base+path, err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode >= 400 {
 		data, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<16))
 		re := &remoteError{Status: resp.StatusCode, Body: string(data)}
