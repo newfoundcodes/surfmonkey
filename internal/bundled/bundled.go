@@ -113,7 +113,15 @@ type LockPlatform struct {
 	URL      string `json:"url"`
 	SHA256   string `json:"sha256"`
 	Size     int64  `json:"size"`
-	Emulated bool   `json:"emulated,omitempty"`
+	// ArchiveSHA256 and ArchiveSize pin the embeddable archive that
+	// `tools/bundle fetch` builds from this download. The archive is
+	// reproducible (sorted entries, fixed times and owners, a fixed encoder
+	// configuration), so every build of this entry has to produce exactly
+	// these bytes; `tools/bundle reproduce` rebuilds and compares, and the
+	// release notes publish them. Empty until `reproduce --update` ran.
+	ArchiveSHA256 string `json:"archiveSha256,omitempty"`
+	ArchiveSize   int64  `json:"archiveSize,omitempty"`
+	Emulated      bool   `json:"emulated,omitempty"`
 }
 
 // FlavorNames lists the embeddable builds: the default first, then the
@@ -139,6 +147,16 @@ func (l *Lock) PlatformsFor(flavor string) (map[string]LockPlatform, bool) {
 	}
 	f, ok := l.Flavors[flavor]
 	return f.Platforms, ok
+}
+
+// Entry returns one entry of a flavour ("" selects the default).
+func (l *Lock) Entry(flavor, key string) (LockPlatform, bool) {
+	plats, ok := l.PlatformsFor(flavor)
+	if !ok {
+		return LockPlatform{}, false
+	}
+	lp, ok := plats[key]
+	return lp, ok
 }
 
 //go:embed browsers.lock.json

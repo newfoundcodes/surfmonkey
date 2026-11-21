@@ -32,6 +32,10 @@ func TestEmbeddedArchive(t *testing.T) {
 	if m.Platform != "custom" && m.Version != lock.Version {
 		t.Fatalf("embedded version %s differs from lock %s", m.Version, lock.Version)
 	}
+	// The archive is reproducible: it has to be the one the lock file pins.
+	if lp, ok := lock.Entry(m.Name, Key(m.OS, m.Arch)); ok && m.Platform != "custom" && lp.ArchiveSHA256 != "" && !strings.EqualFold(lp.ArchiveSHA256, m.ArchiveSHA) {
+		t.Fatalf("the embedded archive has sha256 %s but browsers.lock.json pins %s; rebuild it with `go run ./tools/bundle fetch --force` (a zstd level other than the default gives other bytes)", m.ArchiveSHA, lp.ArchiveSHA256)
+	}
 	dir := t.TempDir()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()

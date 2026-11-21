@@ -217,7 +217,7 @@ complete -c surfmonkey -n '__surfmonkey_needs_sub config' -a 'schema' -d 'Print 
 complete -c surfmonkey -n '__surfmonkey_needs_sub browser' -a 'info' -d 'Describe the embedded browser, where it is unpacked and which browser would run'
 complete -c surfmonkey -n '__surfmonkey_needs_sub browser' -a 'install' -d 'Unpack the embedded browser now (done automatically on first start)'
 complete -c surfmonkey -n '__surfmonkey_needs_sub browser' -a 'path' -d 'Print the browser executable that serve would use (unpacking it if needed)'
-complete -c surfmonkey -n '__surfmonkey_needs_sub browser' -a 'verify' -d 'Hash the embedded archive and check the unpacked installation'
+complete -c surfmonkey -n '__surfmonkey_needs_sub browser' -a 'verify' -d 'Hash the embedded archive, print its hashes and check the unpacked installation'
 complete -c surfmonkey -n '__surfmonkey_needs_sub browser' -a 'clean' -d 'Remove unpacked browsers of other versions and leftover temporary files'
 complete -c surfmonkey -n '__surfmonkey_needs_sub browser' -a 'lock' -d 'Print the pinned browser versions (browsers.lock.json)'
 complete -c surfmonkey -n '__surfmonkey_needs_sub browser' -a 'flags' -d 'Print the Chromium switches of the hardening profile (browser.hardened)'

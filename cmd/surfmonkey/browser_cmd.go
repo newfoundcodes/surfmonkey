@@ -160,6 +160,12 @@ func cmdBrowser(args []string, stdout, stderr io.Writer) int {
 		default:
 			result["archive"] = "ok"
 			result["version"] = m.Version
+			// The hashes a release publishes: compare them with the release
+			// notes, or with `go run ./tools/bundle hashes` of the same tag.
+			result["archiveSha256"] = m.ArchiveSHA
+			if m.SourceSHA256 != "" {
+				result["sourceSha256"] = m.SourceSHA256
+			}
 			inst, ok, lerr := bundled.Locate(dir)
 			switch {
 			case lerr != nil:
@@ -180,7 +186,7 @@ func cmdBrowser(args []string, stdout, stderr io.Writer) int {
 		if asJSON {
 			_ = printJSON(stdout, result)
 		} else {
-			for _, k := range []string{"embedded", "archive", "version", "installation", "executable"} {
+			for _, k := range []string{"embedded", "archive", "version", "archiveSha256", "sourceSha256", "installation", "executable"} {
 				if v, ok := result[k]; ok {
 					fmt.Fprintf(stdout, "%-13s %v\n", k, v)
 				}
@@ -223,7 +229,11 @@ func cmdBrowser(args []string, stdout, stderr io.Writer) int {
 			if p.Emulated {
 				note = "  (x64 build, runs through emulation)"
 			}
-			fmt.Fprintf(stdout, "  %-14s %-12s %4d MB  sha256:%s%s\n", k, p.Platform, p.Size>>20, p.SHA256[:12], note)
+			archiveHash := ""
+			if p.ArchiveSHA256 != "" {
+				archiveHash = "  archive:" + p.ArchiveSHA256[:12]
+			}
+			fmt.Fprintf(stdout, "  %-14s %-12s %4d MB  sha256:%s%s%s\n", k, p.Platform, p.Size>>20, p.SHA256[:12], archiveHash, note)
 		}
 		return 0
 	}

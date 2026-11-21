@@ -140,7 +140,7 @@ Every subcommand reads the configuration; browser.bundle-dir (--browser.bundle-d
 						sw("warm", "Start the browser once afterwards so font and shader caches are built now instead of on the first request"),
 					}},
 				{Name: "path", Aliases: []string{"which"}, Summary: "Print the browser executable that serve would use (unpacking it if needed)", Config: true},
-				{Name: "verify", Aliases: []string{"check"}, Summary: "Hash the embedded archive and check the unpacked installation", Config: true},
+				{Name: "verify", Aliases: []string{"check"}, Summary: "Hash the embedded archive, print its hashes and check the unpacked installation", Config: true},
 				{Name: "clean", Aliases: []string{"prune"}, Summary: "Remove unpacked browsers of other versions and leftover temporary files", Config: true},
 				{Name: "lock", Aliases: []string{"versions"}, Summary: "Print the pinned browser versions (browsers.lock.json)", Config: true},
 				{Name: "flags", Aliases: []string{"hardened"}, Summary: "Print the Chromium switches of the hardening profile (browser.hardened)", Config: true},

@@ -9,37 +9,49 @@
       "platform": "mac-x64",
       "url": "https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.36/mac-x64/chrome-headless-shell-mac-x64.zip",
       "sha256": "e0c5d07d8f5bcc5bdd5ef370e7daf3770856b585fcc9eecf441c7e3bb2e3d1cf",
-      "size": 112306247
+      "size": 112306247,
+      "archiveSha256": "9875260a22146df984db6f2fd2e6576a7527ff4d1aa66448fc26ffac9bba5d87",
+      "archiveSize": 88466990
     },
     "darwin-arm64": {
       "platform": "mac-arm64",
       "url": "https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.36/mac-arm64/chrome-headless-shell-mac-arm64.zip",
       "sha256": "c24d40a3786322ff3a5e3ac6eed162226cbaf07ebe468715407827226b0f8897",
-      "size": 105057133
+      "size": 105057133,
+      "archiveSha256": "093e3e478dd9da590b815c63954982727a4a3b025052b07c0e26e66e27b0521c",
+      "archiveSize": 83088346
     },
     "linux-amd64": {
       "platform": "linux64",
       "url": "https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.36/linux64/chrome-headless-shell-linux64.zip",
       "sha256": "2d3a23017323c54fd457a678e4351f895c4076d8050e39d5aa6247f93448b73a",
-      "size": 132087165
+      "size": 132087165,
+      "archiveSha256": "7283404af02e6c0f6e240c0475f9da6045b3cc774b578009b37c910089331777",
+      "archiveSize": 103475922
     },
     "linux-arm64": {
       "platform": "linux-arm64",
       "url": "https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.36/linux-arm64/chrome-headless-shell-linux-arm64.zip",
       "sha256": "176ee5c55486c22de43128871189061365ea28e881fc96016fd18e7cb59437c8",
-      "size": 129938239
+      "size": 129938239,
+      "archiveSha256": "d846a2b65e5596bf36789540c09f6b18ba4ecd05ad864ae9a70fe7c20f4d9b5d",
+      "archiveSize": 101863098
     },
     "windows-amd64": {
       "platform": "win64",
       "url": "https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.36/win64/chrome-headless-shell-win64.zip",
       "sha256": "9655950dfeddf565561cd64cfe8ee716ccd6482fa3798503b632219efc65a71e",
-      "size": 127876264
+      "size": 127876264,
+      "archiveSha256": "f3d902c2d868e20fa15c47fd19ca4dee3cc36d5496883236a26c550737fbf7c5",
+      "archiveSize": 110072330
     },
     "windows-arm64": {
       "platform": "win64",
       "url": "https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.36/win64/chrome-headless-shell-win64.zip",
       "sha256": "9655950dfeddf565561cd64cfe8ee716ccd6482fa3798503b632219efc65a71e",
       "size": 127876264,
+      "archiveSha256": "f3d902c2d868e20fa15c47fd19ca4dee3cc36d5496883236a26c550737fbf7c5",
+      "archiveSize": 110072330,
       "emulated": true
     }
   },
@@ -50,37 +62,49 @@
           "platform": "mac-x64",
           "url": "https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.36/mac-x64/chrome-mac-x64.zip",
           "sha256": "1390e9b1386a1fd8ec2c4940b9ff59cbbda71b896b85182d7efbd73c58213802",
-          "size": 213549680
+          "size": 213549680,
+          "archiveSha256": "adb741872f57ce758316ef97f02d3992d22ee38cfdfacc6b80178b8b890d2ec7",
+          "archiveSize": 170095978
         },
         "darwin-arm64": {
           "platform": "mac-arm64",
           "url": "https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.36/mac-arm64/chrome-mac-arm64.zip",
           "sha256": "b86d3b393def1f87d369b022abff0a51acb015d6fcb79ddfd1c379c9d72fbbe2",
-          "size": 200339070
+          "size": 200339070,
+          "archiveSha256": "2d2fcb1f5b164172cf5e100da00284046239cd71593704407aed93d5b0409baa",
+          "archiveSize": 160860039
         },
         "linux-amd64": {
           "platform": "linux64",
           "url": "https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.36/linux64/chrome-linux64.zip",
           "sha256": "dba9cc838e1ce269c33ea68170881127bd15d078fc3ca5891c90802819a4d7c7",
-          "size": 208062943
+          "size": 208062943,
+          "archiveSha256": "55ec59e00319cc1fce6e8577f4d517e2a82f821c9f964017e28560c25912a764",
+          "archiveSize": 168045049
         },
         "linux-arm64": {
           "platform": "linux-arm64",
           "url": "https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.36/linux-arm64/chrome-linux-arm64.zip",
           "sha256": "f811b64a50cbc73f94fda7b3f3b3bf62be5d9409b3207e6ead9b61e6706afffe",
-          "size": 205790900
+          "size": 205790900,
+          "archiveSha256": "ba4fd5fa54903d6096fee0b3dbbbe5fb719f887abfba78b8deb59f12be05e4b0",
+          "archiveSize": 166565555
         },
         "windows-amd64": {
           "platform": "win64",
           "url": "https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.36/win64/chrome-win64.zip",
           "sha256": "6a8ad290952cc612c7777ffb3eb62f345539a2a1a8d440cfac190c6d36b34d2c",
-          "size": 214927656
+          "size": 214927656,
+          "archiveSha256": "9372e19534d05d4b37bdd0ff7106a046dc9dd09d805681c67b2ac60ba01758c0",
+          "archiveSize": 180454156
         },
         "windows-arm64": {
           "platform": "win64",
           "url": "https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.36/win64/chrome-win64.zip",
           "sha256": "6a8ad290952cc612c7777ffb3eb62f345539a2a1a8d440cfac190c6d36b34d2c",
           "size": 214927656,
+          "archiveSha256": "9372e19534d05d4b37bdd0ff7106a046dc9dd09d805681c67b2ac60ba01758c0",
+          "archiveSize": 180454156,
           "emulated": true
         }
       }

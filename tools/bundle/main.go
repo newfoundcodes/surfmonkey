@@ -6,6 +6,8 @@
 //	go run ./tools/bundle fetch --flavor chrome           # the full Chrome build instead of the shell
 //	go run ./tools/bundle pack --os linux --arch amd64 --from /path/to/chromium --version 158.0.0.0
 //	go run ./tools/bundle lock [--channel Stable] [--version X.Y.Z.W] [--flavors chrome-headless-shell,chrome]
+//	go run ./tools/bundle reproduce [--update]            # rebuild every archive and compare it with the lock
+//	go run ./tools/bundle hashes --format markdown        # the archive hashes, for release notes
 //	go run ./tools/bundle verify
 //	go run ./tools/bundle clean
 //
@@ -15,6 +17,13 @@
 // into a zstd compressed tar archive and writes it together with a manifest
 // into internal/bundled/assets/<goos>-<goarch>/. Building with -tags bundled
 // then embeds the archive into the binary.
+//
+// The archive is reproducible: the same download always becomes the same
+// bytes, on any machine. browsers.lock.json pins the SHA-256 of each archive
+// next to the SHA-256 of the download it is made from; fetch refuses an
+// archive that differs, reproduce rebuilds all of them from scratch (CI runs
+// it on four operating system and architecture combinations) and hashes
+// prints the pins for the release notes.
 package main
 
 import (
@@ -52,7 +61,27 @@ const (
 	cftDownload   = "https://storage.googleapis.com/chrome-for-testing-public/%s/%s/%s-%s.zip" // version, platform, flavour, platform
 	browserName   = "chrome-headless-shell"
 	chromeFlavor  = "chrome"
+	// defaultLevel is the zstd level of every published archive (4 selects
+	// the encoder's best compression). The pinned hashes in the lock file
+	// are those of archives built at this level; other levels are for quick
+	// local experiments and skip the comparison.
+	defaultLevel = 4
 )
+
+// encoderConcurrency is the number of goroutines the zstd encoder may use.
+// It is a constant, not runtime.NumCPU(): the machine a bundle is built on
+// must not be an input of the archive. The encoder's output does not depend
+// on it either (TestArchiveIgnoresEncoderConcurrency proves that), so a
+// variable that tests can change is all it takes.
+var encoderConcurrency = 4
+
+// logw receives the progress and result lines; commands that print a
+// document on standard output (reproduce --format json) point it at standard
+// error for the time they run.
+var logw io.Writer = os.Stdout
+
+func logf(format string, a ...any) { _, _ = fmt.Fprintf(logw, format, a...) }
+func logln(a ...any)               { _, _ = fmt.Fprintln(logw, a...) }
 
 // knownFlavors are the Chrome for Testing builds Surfmonkey can embed: the
 // headless-only shell (default, smaller) and the full browser (new headless
@@ -121,6 +150,10 @@ func run() int {
 		err = cmdPack(ctx, os.Args[2:])
 	case "lock":
 		err = cmdLock(ctx, os.Args[2:])
+	case "reproduce":
+		err = cmdReproduce(ctx, os.Args[2:])
+	case "hashes":
+		err = cmdHashes(os.Args[2:])
 	case "verify":
 		err = cmdVerify(os.Args[2:])
 	case "clean":
@@ -145,6 +178,8 @@ commands:
   fetch   download the pinned build (chrome-headless-shell, or chrome with --flavor) and write the embeddable archive
   pack    build an embeddable archive from a local browser directory
   lock    resolve the latest Chrome for Testing version and refresh browsers.lock.json for every flavour
+  reproduce  rebuild every archive from the pinned downloads and compare it with the hash pinned in the lock file
+  hashes  print the pinned archive hashes (markdown for release notes)
   verify  check the archives in internal/bundled/assets against the lock file
   clean   remove internal/bundled/assets/*/ and the download cache
 
@@ -189,7 +224,7 @@ func cmdFetch(ctx context.Context, args []string) error {
 	out := flags.String("out", defaultAssets, "assets directory")
 	cache := flags.String("cache", cacheDir(), "download cache directory")
 	force := flags.Bool("force", false, "rebuild the archive even when it is up to date")
-	level := flags.Int("level", 4, "zstd level: 1 fastest, 2 default, 3 better, 4 best")
+	level := flags.Int("level", defaultLevel, "zstd level: 1 fastest, 2 default, 3 better, 4 best (only 4 produces the pinned archive)")
 	flavor := flags.String("flavor", envOr("SURFMONKEY_BUNDLE_FLAVOR", browserName), "browser build to embed: chrome-headless-shell (default) or chrome")
 	_ = flags.Parse(args)
 
@@ -215,31 +250,49 @@ func cmdFetch(ctx context.Context, args []string) error {
 		}
 		dest := filepath.Join(*out, key)
 		if !*force && upToDate(dest, lock, *flavor, lp) {
-			fmt.Printf("%s: up to date (%s %s)\n", key, *flavor, lock.Version)
+			logf("%s: up to date (%s %s)\n", key, *flavor, lock.Version)
 			continue
 		}
 		zipPath, err := download(ctx, *cache, lock.Version, lp)
 		if err != nil {
 			return err
 		}
-		parts := strings.SplitN(key, "-", 2)
-		m := bundled.Manifest{
-			Name:         *flavor,
-			Version:      lock.Version,
-			Revision:     lock.Revision,
-			Channel:      lock.Channel,
-			Platform:     lp.Platform,
-			OS:           parts[0],
-			Arch:         parts[1],
-			Emulated:     lp.Emulated,
-			Source:       lp.URL,
-			SourceSHA256: lp.SHA256,
-		}
-		if err := repackZip(ctx, zipPath, dest, m, encoderLevel(*level)); err != nil {
+		built, err := repackZip(ctx, zipPath, dest, newManifest(lock, *flavor, key, lp), encoderLevel(*level))
+		if err != nil {
 			return fmt.Errorf("%s: %w", key, err)
+		}
+		switch {
+		case lp.ArchiveSHA256 == "":
+			logf("%s: the lock file pins no archive hash yet (run: go run ./tools/bundle reproduce --update)\n", key)
+		case *level != defaultLevel:
+			logf("%s: built at level %d, not compared with the pinned archive hash\n", key, *level)
+		case !strings.EqualFold(built.ArchiveSHA, lp.ArchiveSHA256):
+			// The archive is already in place; fail loudly so a release
+			// build never embeds bytes nobody pinned.
+			return fmt.Errorf("%s: the archive built from %s has sha256 %s, the lock file pins %s: the build is not reproducible (a different Go or zstd version?) or the packing changed on purpose (then run: go run ./tools/bundle reproduce --update --accept)", key, path.Base(lp.URL), built.ArchiveSHA, lp.ArchiveSHA256)
+		default:
+			logf("%s: archive sha256 %s matches the lock file\n", key, built.ArchiveSHA[:12])
 		}
 	}
 	return nil
+}
+
+// newManifest returns the manifest of the archive built from one lock entry,
+// before the archive itself is written.
+func newManifest(lock *bundled.Lock, flavor, key string, lp bundled.LockPlatform) bundled.Manifest {
+	parts := strings.SplitN(key, "-", 2)
+	return bundled.Manifest{
+		Name:         flavor,
+		Version:      lock.Version,
+		Revision:     lock.Revision,
+		Channel:      lock.Channel,
+		Platform:     lp.Platform,
+		OS:           parts[0],
+		Arch:         parts[1],
+		Emulated:     lp.Emulated,
+		Source:       lp.URL,
+		SourceSHA256: lp.SHA256,
+	}
 }
 
 func envOr(key, def string) string {
@@ -260,6 +313,9 @@ func upToDate(dest string, lock *bundled.Lock, flavor string, lp bundled.LockPla
 		return false
 	}
 	if m.Name != flavor || m.Version != lock.Version || m.Platform != lp.Platform || !strings.EqualFold(m.SourceSHA256, lp.SHA256) {
+		return false
+	}
+	if lp.ArchiveSHA256 != "" && !strings.EqualFold(m.ArchiveSHA, lp.ArchiveSHA256) {
 		return false
 	}
 	st, err := os.Stat(filepath.Join(dest, m.Archive))
@@ -293,15 +349,15 @@ func download(ctx context.Context, cache, version string, lp bundled.LockPlatfor
 	dest := filepath.Join(dir, name)
 	if st, err := os.Stat(dest); err == nil && st.Size() > 0 {
 		if lp.SHA256 == "" {
-			fmt.Printf("using cached %s\n", dest)
+			logf("using cached %s\n", dest)
 			return dest, nil
 		}
 		if sum, err := fileSHA256(dest); err == nil && strings.EqualFold(sum, lp.SHA256) {
-			fmt.Printf("using cached %s\n", dest)
+			logf("using cached %s\n", dest)
 			return dest, nil
 		}
 	}
-	fmt.Printf("downloading %s\n", lp.URL)
+	logf("downloading %s\n", lp.URL)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, lp.URL, nil)
 	if err != nil {
 		return "", err
@@ -355,16 +411,16 @@ func (p *progress) Write(b []byte) (int, error) {
 	if time.Since(p.last) > 2*time.Second {
 		p.last = time.Now()
 		if p.total > 0 {
-			fmt.Printf("  %s: %d%% (%d/%d MB)\n", p.label, p.n*100/p.total, p.n>>20, p.total>>20)
+			logf("  %s: %d%% (%d/%d MB)\n", p.label, p.n*100/p.total, p.n>>20, p.total>>20)
 		} else {
-			fmt.Printf("  %s: %d MB\n", p.label, p.n>>20)
+			logf("  %s: %d MB\n", p.label, p.n>>20)
 		}
 	}
 	return len(b), nil
 }
 
 func (p *progress) done() {
-	fmt.Printf("  %s: %d MB in %s\n", p.label, p.n>>20, time.Since(p.started).Round(time.Second))
+	logf("  %s: %d MB in %s\n", p.label, p.n>>20, time.Since(p.started).Round(time.Second))
 }
 
 func fileSHA256(p string) (string, error) {
@@ -394,10 +450,10 @@ type entry struct {
 }
 
 // repackZip converts a Chrome for Testing zip into the embeddable archive.
-func repackZip(ctx context.Context, zipPath, dest string, m bundled.Manifest, level zstd.EncoderLevel) error {
+func repackZip(ctx context.Context, zipPath, dest string, m bundled.Manifest, level zstd.EncoderLevel) (bundled.Manifest, error) {
 	zr, err := zip.OpenReader(zipPath)
 	if err != nil {
-		return fmt.Errorf("open %s: %w", zipPath, err)
+		return bundled.Manifest{}, fmt.Errorf("open %s: %w", zipPath, err)
 	}
 	defer func() { _ = zr.Close() }()
 	var entries []entry
@@ -407,18 +463,18 @@ func repackZip(ctx context.Context, zipPath, dest string, m bundled.Manifest, le
 			continue
 		}
 		if f.UncompressedSize64 > math.MaxInt64 {
-			return fmt.Errorf("%s: entry too large", name)
+			return bundled.Manifest{}, fmt.Errorf("%s: entry too large", name)
 		}
 		e := entry{name: name, mode: f.Mode(), size: int64(f.UncompressedSize64), modTime: f.Modified}
 		if f.Mode()&fs.ModeSymlink != 0 {
 			rc, err := f.Open()
 			if err != nil {
-				return err
+				return bundled.Manifest{}, err
 			}
 			target, err := io.ReadAll(rc)
 			_ = rc.Close()
 			if err != nil {
-				return err
+				return bundled.Manifest{}, err
 			}
 			e.link = string(target)
 		} else {
@@ -453,8 +509,15 @@ func stripCommonRoot(entries []entry) {
 	}
 }
 
-// writeArchive produces dest/bundle.tar.zst and dest/manifest.json.
-func writeArchive(ctx context.Context, entries []entry, dest string, m bundled.Manifest, level zstd.EncoderLevel) error {
+// writeArchive produces dest/bundle.tar.zst and dest/manifest.json and
+// returns the manifest it wrote.
+//
+// The archive is a function of the entry names, modes, link targets and
+// contents and of the encoder settings, and of nothing else: entries are
+// sorted by name, every header carries the same modification time and no
+// owner, the tar format is fixed, and the encoder configuration does not
+// depend on the machine. Only the manifest's createdAt records when it ran.
+func writeArchive(ctx context.Context, entries []entry, dest string, m bundled.Manifest, level zstd.EncoderLevel) (bundled.Manifest, error) {
 	sort.Slice(entries, func(i, j int) bool { return entries[i].name < entries[j].name })
 	exe := m.Executable
 	if exe == "" {
@@ -468,32 +531,32 @@ func writeArchive(ctx context.Context, entries []entry, dest string, m bundled.M
 		}
 	}
 	if !found {
-		return fmt.Errorf("executable %s not found in archive", exe)
+		return bundled.Manifest{}, fmt.Errorf("executable %s not found in archive", exe)
 	}
 	if err := os.MkdirAll(dest, 0o755); err != nil {
-		return err
+		return bundled.Manifest{}, err
 	}
 	archivePath := filepath.Join(dest, "bundle.tar.zst")
 	tmp := archivePath + ".tmp"
 	f, err := os.Create(tmp)
 	if err != nil {
-		return err
+		return bundled.Manifest{}, err
 	}
 	defer func() { _ = os.Remove(tmp) }()
 	h := sha256.New()
 	cw := &countWriter{w: io.MultiWriter(f, h)}
-	enc, err := zstd.NewWriter(cw, zstd.WithEncoderLevel(level), zstd.WithWindowSize(64<<20), zstd.WithEncoderConcurrency(runtime.NumCPU()))
+	enc, err := zstd.NewWriter(cw, zstd.WithEncoderLevel(level), zstd.WithWindowSize(64<<20), zstd.WithEncoderConcurrency(encoderConcurrency))
 	if err != nil {
-		return err
+		return bundled.Manifest{}, err
 	}
 	tw := tar.NewWriter(enc)
 	var unpacked int64
 	files := 0
 	fixed := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
-	fmt.Printf("packing %d entries for %s/%s (%s %s)\n", len(entries), m.OS, m.Arch, m.Name, m.Version)
+	logf("packing %d entries for %s/%s (%s %s)\n", len(entries), m.OS, m.Arch, m.Name, m.Version)
 	for _, e := range entries {
 		if err := ctx.Err(); err != nil {
-			return err
+			return bundled.Manifest{}, err
 		}
 		hdr := &tar.Header{Name: e.name, ModTime: fixed, Format: tar.FormatPAX}
 		switch {
@@ -502,7 +565,7 @@ func writeArchive(ctx context.Context, entries []entry, dest string, m bundled.M
 			hdr.Linkname = e.link
 			hdr.Mode = 0o777
 			if err := tw.WriteHeader(hdr); err != nil {
-				return err
+				return bundled.Manifest{}, err
 			}
 		default:
 			hdr.Typeflag = tar.TypeReg
@@ -519,32 +582,32 @@ func writeArchive(ctx context.Context, entries []entry, dest string, m bundled.M
 			}
 			hdr.Mode = perm
 			if err := tw.WriteHeader(hdr); err != nil {
-				return err
+				return bundled.Manifest{}, err
 			}
 			rc, err := e.open()
 			if err != nil {
-				return err
+				return bundled.Manifest{}, err
 			}
 			n, err := io.Copy(tw, rc)
 			_ = rc.Close()
 			if err != nil {
-				return fmt.Errorf("write %s: %w", e.name, err)
+				return bundled.Manifest{}, fmt.Errorf("write %s: %w", e.name, err)
 			}
 			if n != e.size {
-				return fmt.Errorf("%s: wrote %d bytes, expected %d", e.name, n, e.size)
+				return bundled.Manifest{}, fmt.Errorf("%s: wrote %d bytes, expected %d", e.name, n, e.size)
 			}
 			unpacked += n
 		}
 		files++
 	}
 	if err := tw.Close(); err != nil {
-		return err
+		return bundled.Manifest{}, err
 	}
 	if err := enc.Close(); err != nil {
-		return err
+		return bundled.Manifest{}, err
 	}
 	if err := f.Close(); err != nil {
-		return err
+		return bundled.Manifest{}, err
 	}
 	m.Executable = exe
 	m.Archive = "bundle.tar.zst"
@@ -554,17 +617,17 @@ func writeArchive(ctx context.Context, entries []entry, dest string, m bundled.M
 	m.Files = files
 	m.CreatedAt = time.Now().UTC().Truncate(time.Second)
 	if err := os.Rename(tmp, archivePath); err != nil {
-		return err
+		return bundled.Manifest{}, err
 	}
 	data, err := json.MarshalIndent(m, "", "  ")
 	if err != nil {
-		return err
+		return bundled.Manifest{}, err
 	}
 	if err := os.WriteFile(filepath.Join(dest, "manifest.json"), append(data, '\n'), 0o644); err != nil {
-		return err
+		return bundled.Manifest{}, err
 	}
-	fmt.Printf("wrote %s (%d MB compressed, %d MB unpacked, %d files, sha256 %s)\n", archivePath, cw.n>>20, unpacked>>20, files, m.ArchiveSHA[:12])
-	return nil
+	logf("wrote %s (%d MB compressed, %d MB unpacked, %d files, sha256 %s)\n", archivePath, cw.n>>20, unpacked>>20, files, m.ArchiveSHA[:12])
+	return m, nil
 }
 
 type countWriter struct {
@@ -590,7 +653,7 @@ func cmdPack(ctx context.Context, args []string) error {
 	name := flags.String("name", browserName, "browser build name (chrome-headless-shell, chrome or a custom label)")
 	executable := flags.String("executable", "", "executable path relative to --from (default: derived from --name and --os)")
 	out := flags.String("out", defaultAssets, "assets directory")
-	level := flags.Int("level", 4, "zstd level: 1 fastest, 2 default, 3 better, 4 best")
+	level := flags.Int("level", defaultLevel, "zstd level: 1 fastest, 2 default, 3 better, 4 best")
 	_ = flags.Parse(args)
 	if *from == "" || *version == "" {
 		return errors.New("pack requires --from and --version")
@@ -629,7 +692,8 @@ func cmdPack(ctx context.Context, args []string) error {
 		return err
 	}
 	m := bundled.Manifest{Name: *name, Version: *version, Platform: "custom", OS: *goos, Arch: *goarch, Source: "file://" + root, Executable: filepath.ToSlash(*executable)}
-	return writeArchive(ctx, entries, filepath.Join(*out, bundled.Key(*goos, *goarch)), m, encoderLevel(*level))
+	_, err = writeArchive(ctx, entries, filepath.Join(*out, bundled.Key(*goos, *goarch)), m, encoderLevel(*level))
+	return err
 }
 
 // ---------------------------------------------------------------------------
@@ -668,6 +732,14 @@ func cmdLock(ctx context.Context, args []string) error {
 	}
 	if len(flavors) == 0 {
 		return errors.New("no flavours selected")
+	}
+	// Entries whose download did not change keep their pinned archive hash,
+	// so running lock twice, or for the version that is already pinned,
+	// loses nothing.
+	previous, _ := readLock(*lockPath)
+	oldVersion := ""
+	if previous != nil {
+		oldVersion = previous.Version
 	}
 	lock := &bundled.Lock{Name: browserName, Channel: *channel, Version: *version, Platforms: map[string]bundled.LockPlatform{}, Flavors: map[string]bundled.LockFlavor{}}
 	urls := map[string]map[string]string{} // flavour -> platform -> url
@@ -708,10 +780,10 @@ func cmdLock(ctx context.Context, args []string) error {
 	}
 	if u := urls[browserName]["win-arm64"]; u != "" {
 		targets["windows-arm64"] = bundled.LockPlatform{Platform: "win-arm64"}
-		fmt.Println("Chrome for Testing publishes win-arm64: pinning the native Windows on Arm build")
+		logln("Chrome for Testing publishes win-arm64: pinning the native Windows on Arm build")
 	}
 	for _, flavor := range flavors {
-		fmt.Printf("pinning %s %s (%s)\n", flavor, lock.Version, *channel)
+		logf("pinning %s %s (%s)\n", flavor, lock.Version, *channel)
 		plats := map[string]bundled.LockPlatform{}
 		for _, key := range sortedKeys(targets) {
 			p := targets[key]
@@ -733,8 +805,13 @@ func cmdLock(ctx context.Context, args []string) error {
 				return err
 			}
 			lp.SHA256, lp.Size = sum, st.Size()
+			if previous != nil {
+				if old, ok := previous.Entry(flavor, key); ok && strings.EqualFold(old.SHA256, lp.SHA256) {
+					lp.ArchiveSHA256, lp.ArchiveSize = old.ArchiveSHA256, old.ArchiveSize
+				}
+			}
 			plats[key] = lp
-			fmt.Printf("  %-14s %s  %d MB  %s\n", key, p.Platform, lp.Size>>20, sum[:16])
+			logf("  %-14s %s  %d MB  %s\n", key, p.Platform, lp.Size>>20, sum[:16])
 		}
 		if flavor == browserName {
 			lock.Platforms = plats
@@ -755,15 +832,36 @@ func cmdLock(ctx context.Context, args []string) error {
 		}
 	}
 	lock.UpdatedAt = time.Now().UTC().Truncate(time.Second)
+	if err := writeLock(*lockPath, lock); err != nil {
+		return err
+	}
+	logf("wrote %s\n", *lockPath)
+	if lock.Version != oldVersion || missingPins(lock) {
+		logln("archive hashes are not pinned for the new downloads yet: run `go run ./tools/bundle reproduce --update`")
+	}
+	return nil
+}
+
+// writeLock stores the lock file the way every command does.
+func writeLock(path string, lock *bundled.Lock) error {
 	data, err := json.MarshalIndent(lock, "", "  ")
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(*lockPath, append(data, '\n'), 0o644); err != nil {
-		return err
+	return os.WriteFile(path, append(data, '\n'), 0o644)
+}
+
+// missingPins reports whether an entry of the lock lacks its archive hash.
+func missingPins(lock *bundled.Lock) bool {
+	for _, flavor := range lock.FlavorNames() {
+		plats, _ := lock.PlatformsFor(flavor)
+		for _, lp := range plats {
+			if lp.ArchiveSHA256 == "" {
+				return true
+			}
+		}
 	}
-	fmt.Printf("wrote %s\n", *lockPath)
-	return nil
+	return false
 }
 
 func sortedKeys[V any](m map[string]V) []string {
@@ -792,12 +890,12 @@ func cmdVerify(args []string) error {
 		dir := filepath.Join(*out, key)
 		data, err := os.ReadFile(filepath.Join(dir, "manifest.json"))
 		if err != nil {
-			fmt.Printf("%-14s missing (run: go run ./tools/bundle fetch --os %s --arch %s)\n", key, strings.SplitN(key, "-", 2)[0], strings.SplitN(key, "-", 2)[1])
+			logf("%-14s missing (run: go run ./tools/bundle fetch --os %s --arch %s)\n", key, strings.SplitN(key, "-", 2)[0], strings.SplitN(key, "-", 2)[1])
 			continue
 		}
 		var m bundled.Manifest
 		if err := json.Unmarshal(data, &m); err != nil {
-			fmt.Printf("%-14s invalid manifest: %v\n", key, err)
+			logf("%-14s invalid manifest: %v\n", key, err)
 			failed++
 			continue
 		}
@@ -805,19 +903,22 @@ func cmdVerify(args []string) error {
 		plats, known := lock.PlatformsFor(m.Name)
 		switch {
 		case err != nil:
-			fmt.Printf("%-14s archive unreadable: %v\n", key, err)
+			logf("%-14s archive unreadable: %v\n", key, err)
 			failed++
 		case !strings.EqualFold(sum, m.ArchiveSHA):
-			fmt.Printf("%-14s archive checksum mismatch\n", key)
+			logf("%-14s archive checksum mismatch\n", key)
 			failed++
 		case m.Version != lock.Version:
-			fmt.Printf("%-14s version %s differs from lock %s\n", key, m.Version, lock.Version)
+			logf("%-14s version %s differs from lock %s\n", key, m.Version, lock.Version)
 			failed++
 		case m.Platform != "custom" && known && !strings.EqualFold(plats[key].SHA256, m.SourceSHA256):
-			fmt.Printf("%-14s source checksum differs from the lock entry for %s\n", key, m.Name)
+			logf("%-14s source checksum differs from the lock entry for %s\n", key, m.Name)
+			failed++
+		case m.Platform != "custom" && known && plats[key].ArchiveSHA256 != "" && !strings.EqualFold(plats[key].ArchiveSHA256, m.ArchiveSHA):
+			logf("%-14s archive sha256 %s differs from the %s the lock file pins (built at another level, or not reproducible: run reproduce)\n", key, m.ArchiveSHA[:12], plats[key].ArchiveSHA256[:12])
 			failed++
 		default:
-			fmt.Printf("%-14s ok (%s %s, %d MB)\n", key, m.Name, m.Version, m.ArchiveSize>>20)
+			logf("%-14s ok (%s %s, %d MB)\n", key, m.Name, m.Version, m.ArchiveSize>>20)
 		}
 	}
 	if failed > 0 {
@@ -839,14 +940,14 @@ func cmdClean(args []string) error {
 	for _, e := range entries {
 		if e.IsDir() {
 			p := filepath.Join(*out, e.Name())
-			fmt.Println("removing", p)
+			logln("removing", p)
 			if err := os.RemoveAll(p); err != nil {
 				return err
 			}
 		}
 	}
 	if !*keepCache {
-		fmt.Println("removing", *cache)
+		logln("removing", *cache)
 		return os.RemoveAll(*cache)
 	}
 	return nil
