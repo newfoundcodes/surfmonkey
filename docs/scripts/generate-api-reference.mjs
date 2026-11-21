@@ -583,13 +583,20 @@ function generateReferencePages() {
 		const body = [
 			'Every error response is an `application/problem+json` document (RFC 9457) whose `code` field is one of the values below. Match on the code, not on the message. See [Errors](/api/errors/) for the document format and handling advice.',
 			'',
-			'| Code | HTTP status | Meaning |',
-			'| --- | --- | --- |',
+			'| Code | HTTP status | Meaning | Retry? | What to do |',
+			'| --- | --- | --- | --- | --- |',
 			// Each row carries the code as its anchor: the `type` URI of a problem
-			// document (<site>/errors/<code>) redirects here.
-			...ref.errorCodes.map((e) => `| <a id="${e.code}" class="sm-anchor-target"></a>${code(e.code)} | ${e.status} | ${cell(md(e.description))} |`),
+			// document (<site>/errors/<code>) redirects here. The runbook column
+			// links the page with the diagnosis steps; problem documents carry
+			// the same link in their `runbook` member.
+			...ref.errorCodes.map((e) => {
+				const runbook = (e.runbook || '').replace(/^https:\/\/newfoundcodes\.github\.io\/surfmonkey/, '');
+				const action = cell(md(e.action || ''));
+				const link = runbook ? ` [Runbook](${runbook})` : '';
+				return `| <a id="${e.code}" class="sm-anchor-target"></a>${code(e.code)} | ${e.status} | ${cell(md(e.description))} | ${e.retry || ''} | ${action}${link} |`;
+			}),
 			'',
-			'The `type` member of every problem document is `https://newfoundcodes.github.io/surfmonkey/errors/<code>`, which resolves to the matching row of this table.',
+			'The `type` member of every problem document is `https://newfoundcodes.github.io/surfmonkey/errors/<code>`, which resolves to the matching row of this table; its `runbook` member is the link in the last column. **Retry?** reads: `no` — fix the request first; `yes` — retry after `Retry-After` or a short wait; `later` — when capacity or a quota frees up; `maybe` — with a change to the request or the environment.',
 		];
 		pages['error-codes.md'] = page({ title: 'Error codes', description: 'Stable machine readable error codes and the HTTP statuses they map to.', order: 13, keywords: ['errors', 'problem details', 'rfc 9457', 'status codes'], body });
 	}

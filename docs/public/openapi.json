@@ -19830,6 +19830,7 @@
           "Reference"
         ],
         "summary": "List error codes",
+        "description": "Every code a problem document can carry, with its usual HTTP status, whether a retry can help, what to do and a link to the runbook page.",
         "operationId": "listErrorCodes",
         "responses": {
           "200": {
@@ -21769,6 +21770,10 @@
           "traceId": {
             "type": "string",
             "description": "Trace id of the request when tracing is on or a traceparent was received; quote it with the request id."
+          },
+          "runbook": {
+            "type": "string",
+            "description": "Documentation page with the diagnosis steps and fixes for this code."
           },
           "details": {
             "description": "Structured details such as the navigation result or a JavaScript stack."
@@ -40000,12 +40005,26 @@
           "description": {
             "type": "string",
             "description": "Meaning."
+          },
+          "retry": {
+            "type": "string",
+            "description": "Whether a retry can help: no, yes (after Retry-After or a short wait), maybe (with a change to the request) or later (when capacity frees up)."
+          },
+          "runbook": {
+            "type": "string",
+            "description": "Documentation page with the diagnosis steps and fixes for this code."
+          },
+          "action": {
+            "type": "string",
+            "description": "What to do, in one line."
           }
         },
         "required": [
           "code",
           "status",
-          "description"
+          "description",
+          "retry",
+          "runbook"
         ]
       },
       "AdminConfigResponse": {
@@ -44132,207 +44151,330 @@
     {
       "code": "invalid_argument",
       "status": 400,
-      "description": "The request is malformed or a parameter is out of range."
+      "description": "The request is malformed or a parameter is out of range.",
+      "retry": "no",
+      "runbook": "https://newfoundcodes.github.io/surfmonkey/api/errors/#handling-errors-in-clients",
+      "action": "Fix the request; detail names the field and the limit."
     },
     {
       "code": "unauthorized",
       "status": 401,
-      "description": "The API key is missing or invalid."
+      "description": "The API key is missing or invalid.",
+      "retry": "no",
+      "runbook": "https://newfoundcodes.github.io/surfmonkey/api/authentication/#sending-credentials",
+      "action": "Send a valid key in the configured header or as a bearer token; expired and disabled keys say so in detail."
     },
     {
       "code": "forbidden",
       "status": 403,
-      "description": "The key lacks admin rights."
+      "description": "The key lacks admin rights.",
+      "retry": "no",
+      "runbook": "https://newfoundcodes.github.io/surfmonkey/api/authentication/#admin-endpoints",
+      "action": "Use a key with the admin scope, or call from loopback on servers without keys."
     },
     {
       "code": "url_denied",
       "status": 403,
-      "description": "The URL policy refused the URL (scheme, host or private network)."
+      "description": "The URL policy refused the URL (scheme, host or private network).",
+      "retry": "no",
+      "runbook": "https://newfoundcodes.github.io/surfmonkey/configuration/security/#url-policy",
+      "action": "The URL policy or an allow-list refused the host; details and the log name the reason. Widen allowedHosts or allowLocalhost deliberately, never by disabling blockPrivateNetworks."
     },
     {
       "code": "not_found",
       "status": 404,
-      "description": "The session, page, job, rule or download does not exist."
+      "description": "The session, page, job, rule or download does not exist.",
+      "retry": "no",
+      "runbook": "https://newfoundcodes.github.io/surfmonkey/guides/sessions/#lifecycle-and-cleanup",
+      "action": "The object expired or belongs to another tenant; create it again."
     },
     {
       "code": "element_not_found",
       "status": 404,
-      "description": "No element matched the selector."
+      "description": "No element matched the selector.",
+      "retry": "maybe",
+      "runbook": "https://newfoundcodes.github.io/surfmonkey/guides/selectors-and-frames/#choosing-a-selector",
+      "action": "Wait for the element (waitForSelector, a wait step) or fix the selector; check frames."
     },
     {
       "code": "conflict",
       "status": 409,
-      "description": "The resource is in a conflicting state."
+      "description": "The resource is in a conflicting state.",
+      "retry": "maybe",
+      "runbook": "https://newfoundcodes.github.io/surfmonkey/api/errors/#handling-errors-in-clients",
+      "action": "Stop the conflicting activity first (a running recording, a drain)."
     },
     {
       "code": "session_closed",
       "status": 409,
-      "description": "The page or session was closed."
+      "description": "The page or session was closed.",
+      "retry": "maybe",
+      "runbook": "https://newfoundcodes.github.io/surfmonkey/guides/sessions/#lifecycle-and-cleanup",
+      "action": "The session hit its TTL or the browser restarted; create a new session and touch long-lived ones."
     },
     {
       "code": "payload_too_large",
       "status": 413,
-      "description": "The request body exceeds server.maxBodyBytes."
+      "description": "The request body exceeds server.maxBodyBytes.",
+      "retry": "no",
+      "runbook": "https://newfoundcodes.github.io/surfmonkey/configuration/server/#body-and-header-limits",
+      "action": "Shrink the body or raise server.maxBodyBytes."
     },
     {
       "code": "headers_too_large",
       "status": 431,
-      "description": "The request carries more header fields than server.maxHeaderCount allows; Go's HTTP server answers 431 itself when the request line and headers exceed server.maxHeaderBytes."
+      "description": "The request carries more header fields than server.maxHeaderCount allows; Go's HTTP server answers 431 itself when the request line and headers exceed server.maxHeaderBytes.",
+      "retry": "no",
+      "runbook": "https://newfoundcodes.github.io/surfmonkey/configuration/server/#body-and-header-limits",
+      "action": "Send fewer or smaller headers, or raise server.maxHeaderCount / maxHeaderBytes."
     },
     {
       "code": "javascript_exception",
       "status": 422,
-      "description": "Client supplied JavaScript threw."
+      "description": "Client supplied JavaScript threw.",
+      "retry": "no",
+      "runbook": "https://newfoundcodes.github.io/surfmonkey/guides/automation/#patterns",
+      "action": "The page's JavaScript threw; details carry the message and stack."
     },
     {
       "code": "assertion_failed",
       "status": 422,
-      "description": "An assert step evaluated to false."
+      "description": "An assert step evaluated to false.",
+      "retry": "no",
+      "runbook": "https://newfoundcodes.github.io/surfmonkey/guides/automation/#waiting-and-control-flow",
+      "action": "The assert step was falsy; details carry the value."
     },
     {
       "code": "step_failed",
       "status": 422,
-      "description": "An automation step failed."
+      "description": "An automation step failed.",
+      "retry": "maybe",
+      "runbook": "https://newfoundcodes.github.io/surfmonkey/guides/automation/#a-script",
+      "action": "details.step names the failing step and its own error; fix that step or mark it optional."
     },
     {
       "code": "rate_limited",
       "status": 429,
-      "description": "The client exceeded the rate limit."
+      "description": "The client exceeded the rate limit.",
+      "retry": "yes",
+      "runbook": "https://newfoundcodes.github.io/surfmonkey/api/authentication/#rate-limiting",
+      "action": "Wait Retry-After seconds; raise security.rateLimit for trusted clients."
     },
     {
       "code": "too_many_concurrent",
       "status": 429,
-      "description": "The client already holds its maximum number of browser slots (security.maxConcurrentPerClient)."
+      "description": "The client already holds its maximum number of browser slots (security.maxConcurrentPerClient).",
+      "retry": "later",
+      "runbook": "https://newfoundcodes.github.io/surfmonkey/concepts/concurrency-and-limits/#fairness-between-clients",
+      "action": "Finish or cancel one of this client's running requests; raise security.maxConcurrentPerClient if the client is trusted."
     },
     {
       "code": "idempotency_key_reused",
       "status": 422,
-      "description": "The Idempotency-Key was already used with a different request body or path."
+      "description": "The Idempotency-Key was already used with a different request body or path.",
+      "retry": "no",
+      "runbook": "https://newfoundcodes.github.io/surfmonkey/api/conventions/#idempotency-keys",
+      "action": "A different request reused the key; use a new key per distinct request."
     },
     {
       "code": "deadline_exceeded",
       "status": 504,
-      "description": "A job's deadline passed before it finished (reported in the job document, not as an HTTP status)."
+      "description": "A job's deadline passed before it finished (reported in the job document, not as an HTTP status).",
+      "retry": "maybe",
+      "runbook": "https://newfoundcodes.github.io/surfmonkey/guides/jobs/#scheduling-and-deadlines",
+      "action": "Give the job a later deadline or a larger timeout; check queue latency."
     },
     {
       "code": "idempotency_in_progress",
       "status": 409,
-      "description": "A request with the same Idempotency-Key is still running; retry after it finishes."
+      "description": "A request with the same Idempotency-Key is still running; retry after it finishes.",
+      "retry": "yes",
+      "runbook": "https://newfoundcodes.github.io/surfmonkey/api/conventions/#idempotency-keys",
+      "action": "The first request with this key is still running; retry after it finishes."
     },
     {
       "code": "limit_exceeded",
       "status": 429,
-      "description": "A capacity limit (sessions, pages, rules, queue) was reached."
+      "description": "A capacity limit (sessions, pages, rules, queue) was reached.",
+      "retry": "later",
+      "runbook": "https://newfoundcodes.github.io/surfmonkey/concepts/concurrency-and-limits/#browser-slots",
+      "action": "A sessions, pages, rules or queue cap was hit; close what you no longer need or raise the limit."
     },
     {
       "code": "draining",
       "status": 503,
-      "description": "The instance is draining: readiness is off and no new sessions or jobs are accepted; existing sessions keep working. Retry-After says when to try again (elsewhere)."
+      "description": "The instance is draining: readiness is off and no new sessions or jobs are accepted; existing sessions keep working. Retry-After says when to try again (elsewhere).",
+      "retry": "yes",
+      "runbook": "https://newfoundcodes.github.io/surfmonkey/operations/guards-and-breaker/#operating-it",
+      "action": "The instance is shutting down or paused; send new work to another node and retry after Retry-After."
     },
     {
       "code": "insufficient_resources",
       "status": 503,
-      "description": "A resource guard is tripped (free disk, shared memory or browser memory below the configured threshold); new browser work is refused until it clears. Retry-After is set."
+      "description": "A resource guard is tripped (free disk, shared memory or browser memory below the configured threshold); new browser work is refused until it clears. Retry-After is set.",
+      "retry": "yes",
+      "runbook": "https://newfoundcodes.github.io/surfmonkey/operations/guards-and-breaker/#resource-guards",
+      "action": "Free disk, /dev/shm or browser memory is below its threshold; clear space or raise the threshold, then retry."
     },
     {
       "code": "interrupted",
       "status": 500,
-      "description": "A server restart interrupted the job while it was running and it was not put back on the queue (reported in the job document)."
+      "description": "A server restart interrupted the job while it was running and it was not put back on the queue (reported in the job document).",
+      "retry": "maybe",
+      "runbook": "https://newfoundcodes.github.io/surfmonkey/guides/jobs/#what-survives-a-restart",
+      "action": "A restart cut the job; resubmit it."
     },
     {
       "code": "quota_exceeded",
       "status": 429,
-      "description": "The caller's daily or monthly operation quota is exhausted; details name the window and resetAt, Retry-After the seconds until it resets."
+      "description": "The caller's daily or monthly operation quota is exhausted; details name the window and resetAt, Retry-After the seconds until it resets.",
+      "retry": "later",
+      "runbook": "https://newfoundcodes.github.io/surfmonkey/guides/tenants-and-quotas/#when-a-window-is-exhausted",
+      "action": "The tenant's daily or monthly quota is used up; wait for resetAt or raise the quota."
     },
     {
       "code": "quota_unavailable",
       "status": 503,
-      "description": "The quota counter (Redis) is unreachable and the server is configured to fail closed."
+      "description": "The quota counter (Redis) is unreachable and the server is configured to fail closed.",
+      "retry": "yes",
+      "runbook": "https://newfoundcodes.github.io/surfmonkey/guides/tenants-and-quotas/#where-the-counters-live",
+      "action": "The quota counter (Redis) is unreachable and the server fails closed; restore Redis or set failOpen."
     },
     {
       "code": "queue_unavailable",
       "status": 503,
-      "description": "The shared job queue (jobs.queue.backend redis) is unreachable; retry shortly."
+      "description": "The shared job queue (jobs.queue.backend redis) is unreachable; retry shortly.",
+      "retry": "yes",
+      "runbook": "https://newfoundcodes.github.io/surfmonkey/guides/jobs/#several-nodes-one-queue",
+      "action": "The shared job queue (Redis) is unreachable; retry shortly and check Redis."
     },
     {
       "code": "insufficient_scope",
       "status": 403,
-      "description": "The API key or token does not hold the scope the operation needs (capture, sessions, cdp or admin); details name the required and granted scopes."
+      "description": "The API key or token does not hold the scope the operation needs (capture, sessions, cdp or admin); details name the required and granted scopes.",
+      "retry": "no",
+      "runbook": "https://newfoundcodes.github.io/surfmonkey/api/authentication/#scopes",
+      "action": "Use a key that holds the scope named in details.required, or grant it."
     },
     {
       "code": "tokens_disabled",
       "status": 501,
-      "description": "Short-lived tokens are disabled (security.tokens.enabled)."
+      "description": "Short-lived tokens are disabled (security.tokens.enabled).",
+      "retry": "no",
+      "runbook": "https://newfoundcodes.github.io/surfmonkey/api/authentication/#short-lived-tokens-for-urls",
+      "action": "Enable security.tokens or use a key header."
     },
     {
       "code": "internal_error",
       "status": 500,
-      "description": "Unexpected failure."
+      "description": "Unexpected failure.",
+      "retry": "maybe",
+      "runbook": "https://newfoundcodes.github.io/surfmonkey/operations/troubleshooting/#getting-help",
+      "action": "Check the server log with the request id and trace id; report it with both if it repeats."
     },
     {
       "code": "unsupported",
       "status": 501,
-      "description": "The feature is disabled or unsupported by the browser."
+      "description": "The feature is disabled or unsupported by the browser.",
+      "retry": "no",
+      "runbook": "https://newfoundcodes.github.io/surfmonkey/api/conventions/#feature-detection",
+      "action": "The feature is off or missing in this browser build; GET /api/v1/capabilities says which."
     },
     {
       "code": "evaluate_disabled",
       "status": 501,
-      "description": "security.disableEvaluate is set and the request carried client supplied JavaScript; scripts registered under security.scripts.dir still run by scriptId."
+      "description": "security.disableEvaluate is set and the request carried client supplied JavaScript; scripts registered under security.scripts.dir still run by scriptId.",
+      "retry": "no",
+      "runbook": "https://newfoundcodes.github.io/surfmonkey/configuration/security/#registered-scripts",
+      "action": "Client JavaScript is disabled here; use a registered script id."
     },
     {
       "code": "script_not_found",
       "status": 404,
-      "description": "No script with that id is registered under security.scripts.dir; GET /api/v1/scripts lists them."
+      "description": "No script with that id is registered under security.scripts.dir; GET /api/v1/scripts lists them.",
+      "retry": "no",
+      "runbook": "https://newfoundcodes.github.io/surfmonkey/configuration/security/#registered-scripts",
+      "action": "Register the script under security.scripts.dir and reload, or use an id from GET /api/v1/scripts."
     },
     {
       "code": "cdp_disabled",
       "status": 501,
-      "description": "security.disableRawCdp is set."
+      "description": "security.disableRawCdp is set.",
+      "retry": "no",
+      "runbook": "https://newfoundcodes.github.io/surfmonkey/guides/raw-cdp/#turning-it-off",
+      "action": "Raw CDP is disabled here (security.disableRawCdp)."
     },
     {
       "code": "navigation_failed",
       "status": 502,
-      "description": "The browser could not load the page (DNS, TLS, connection errors)."
+      "description": "The browser could not load the page (DNS, TLS, connection errors).",
+      "retry": "maybe",
+      "runbook": "https://newfoundcodes.github.io/surfmonkey/operations/troubleshooting/#captures",
+      "action": "The browser could not load the page; details.navigation.errorText names the network error. Check DNS, TLS and the proxy; transient errors are worth one retry."
     },
     {
       "code": "http_error",
       "status": 502,
-      "description": "The document responded with an HTTP error and failOnHttpError was set."
+      "description": "The document responded with an HTTP error and failOnHttpError was set.",
+      "retry": "maybe",
+      "runbook": "https://newfoundcodes.github.io/surfmonkey/concepts/navigation/#the-navigation-result",
+      "action": "The document answered 4xx/5xx and failOnHttpError was set; drop the flag to render error pages."
     },
     {
       "code": "browser_unavailable",
       "status": 503,
-      "description": "No browser process or slot is available."
+      "description": "No browser process or slot is available.",
+      "retry": "yes",
+      "runbook": "https://newfoundcodes.github.io/surfmonkey/concepts/concurrency-and-limits/#browser-slots",
+      "action": "No slot came free within security.queueTimeout or no browser is healthy; retry after Retry-After, add capacity or lower per-request work."
     },
     {
       "code": "too_many_redirects",
       "status": 502,
-      "description": "The document request followed more redirects than limits.maxRedirects allows; details carry the last URL, the count and the chain."
+      "description": "The document request followed more redirects than limits.maxRedirects allows; details carry the last URL, the count and the chain.",
+      "retry": "no",
+      "runbook": "https://newfoundcodes.github.io/surfmonkey/configuration/limits/#egress-controls",
+      "action": "The redirect chain exceeded limits.maxRedirects; details list the hops."
     },
     {
       "code": "resource_too_large",
       "status": 502,
-      "description": "The document declared or streamed a body larger than limits.maxResourceBytes; details carry url, bytes and limit. Oversized sub-resources are refused without failing the operation."
+      "description": "The document declared or streamed a body larger than limits.maxResourceBytes; details carry url, bytes and limit. Oversized sub-resources are refused without failing the operation.",
+      "retry": "no",
+      "runbook": "https://newfoundcodes.github.io/surfmonkey/configuration/limits/#egress-controls",
+      "action": "The document is larger than limits.maxResourceBytes; raise the limit for this deployment or render another page."
     },
     {
       "code": "host_circuit_open",
       "status": 503,
-      "description": "The target host is short-circuited by the circuit breaker (limits.breaker) after repeated failures or by an administrator; details carry host, retryAfterMs, since, trips and lastFailure, and Retry-After is set."
+      "description": "The target host is short-circuited by the circuit breaker (limits.breaker) after repeated failures or by an administrator; details carry host, retryAfterMs, since, trips and lastFailure, and Retry-After is set.",
+      "retry": "yes",
+      "runbook": "https://newfoundcodes.github.io/surfmonkey/operations/guards-and-breaker/#circuit-breaker",
+      "action": "The target host keeps failing and is short-circuited; wait Retry-After or close the circuit through the admin API."
     },
     {
       "code": "timeout",
       "status": 504,
-      "description": "The operation exceeded its timeout."
+      "description": "The operation exceeded its timeout.",
+      "retry": "maybe",
+      "runbook": "https://newfoundcodes.github.io/surfmonkey/guides/waiting/#how-timeouts-compose",
+      "action": "Raise timeout, pick a cheaper waitUntil, or wait for a specific element instead of the whole page."
     },
     {
       "code": "protocol_error",
       "status": 500,
-      "description": "The DevTools protocol returned an error."
+      "description": "The DevTools protocol returned an error.",
+      "retry": "maybe",
+      "runbook": "https://newfoundcodes.github.io/surfmonkey/guides/raw-cdp/#page-level",
+      "action": "The DevTools protocol refused the command; details carry its message."
     },
     {
       "code": "canceled",
       "status": 499,
-      "description": "The client went away."
+      "description": "The client went away.",
+      "retry": "no",
+      "runbook": "https://newfoundcodes.github.io/surfmonkey/api/conventions/#time-budget-of-a-request",
+      "action": "The client went away; nothing to retry on the server side."
     }
   ]
 }

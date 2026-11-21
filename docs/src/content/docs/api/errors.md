@@ -17,6 +17,8 @@ Every error is an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem det
   "instance": "/api/v1/screenshot",
   "code": "navigation_failed",
   "requestId": "4d1c8a2f9e7b",
+  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+  "runbook": "https://newfoundcodes.github.io/surfmonkey/operations/troubleshooting/#captures",
   "details": {
     "url": "https://does-not-exist.invalid/",
     "requestedUrl": "https://does-not-exist.invalid/",
@@ -35,6 +37,8 @@ Every error is an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem det
 | `instance` | Request path |
 | `code` | **Stable machine readable code** — match on this |
 | `requestId` | Same value as the `X-Request-ID` header; quote it when asking for help |
+| `traceId` | The OpenTelemetry trace id of the request, the same value as the `X-Trace-ID` header. Present when [tracing](/operations/observability/#tracing-requests-end-to-end) is enabled or the caller sent a sampled `traceparent` |
+| `runbook` | A link to the page that explains the code and what to do about it |
 | `details` | Optional structured data: the navigation result, a JavaScript exception with stack, the step index that failed, limit values |
 
 Stack traces of the server are never included. The browser's own error text (`net::ERR_*`) is.
@@ -69,7 +73,7 @@ Stack traces of the server are never included. The browser's own error text (`ne
 | `timeout` | 504 | The operation exceeded its time budget | Maybe — with a larger `timeout` or a different wait strategy |
 | `canceled` | 499 | The client disconnected before the operation finished (only visible in logs and batch results) | — |
 
-The live list with descriptions is at `GET /api/v1/reference/error-codes` and in the [error code reference](/reference/error-codes/).
+The live list is at `GET /api/v1/reference/error-codes` and in the [error code reference](/reference/error-codes/): each entry carries the code, the usual status, `retry` (`no`, `yes`, `later`, `maybe`), a one-line `action` and a `runbook` link to the page with the fix. Problem documents include the same `runbook` link, plus `traceId` when the request carried or started a trace, so an alert can quote both the request id and the trace id and point straight at the runbook.
 
 ## Handling errors in clients
 

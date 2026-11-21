@@ -399,6 +399,7 @@ func isLoopback(ip string) bool {
 func (s *Server) writeError(c *Ctx, err error) {
 	p := toProblem(err, c.R.URL.Path, c.RequestID)
 	p.TraceID = traceIDOf(c.R)
+	p.Runbook = runbookFor(p.Code)
 	c.problem = p.Code
 	if p.Code == browser.CodeHostCircuitOpen {
 		s.mBreakerRefused.Inc()

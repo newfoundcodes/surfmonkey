@@ -278,7 +278,7 @@ func New(opts Options) (*Server, error) {
 	spec := s.router.spec.Finish()
 	spec.Extensions = map[string]any{
 		"x-surfmonkey-actions":     s.actionCatalogue(),
-		"x-surfmonkey-error-codes": errorCodes,
+		"x-surfmonkey-error-codes": decorateErrorCodes(errorCodes),
 	}
 	s.spec = spec
 	if s.specJSON, err = spec.JSON(); err != nil {
