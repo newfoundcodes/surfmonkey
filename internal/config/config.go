@@ -106,7 +106,7 @@ type Config struct {
 // ServerConfig configures the HTTP listener.
 type ServerConfig struct {
 	Host               string            `yaml:"host" json:"host" env:"HOST" flag:"host" doc:"Interface to bind. Use 0.0.0.0 to listen on all interfaces."`
-	Port               int               `yaml:"port" json:"port" env:"PORT" flag:"port" doc:"TCP port to listen on."`
+	Port               int               `yaml:"port" json:"port" env:"PORT" flag:"port" min:"0" max:"65535" doc:"TCP port to listen on."`
 	PublicURL          string            `yaml:"publicUrl" json:"publicUrl" env:"PUBLIC_URL" flag:"public-url" doc:"Externally reachable base URL, used in the OpenAPI document and job callbacks."`
 	ReadTimeout        Duration          `yaml:"readTimeout" json:"readTimeout" env:"READ_TIMEOUT" flag:"read-timeout" doc:"Maximum duration for reading the entire request."`
 	WriteTimeout       Duration          `yaml:"writeTimeout" json:"writeTimeout" env:"WRITE_TIMEOUT" flag:"write-timeout" doc:"Maximum duration before timing out writes of the response. Zero disables it (recommended for long-running operations and SSE)."`
@@ -117,8 +117,8 @@ type ServerConfig struct {
 	DrainGracePeriod   Duration          `yaml:"drainGracePeriod" json:"drainGracePeriod" env:"DRAIN_GRACE_PERIOD" flag:"drain-grace-period" doc:"Default grace period of POST /api/v1/admin/drain when the request names none."`
 	RequestTimeout     Duration          `yaml:"requestTimeout" json:"requestTimeout" env:"REQUEST_TIMEOUT" flag:"request-timeout" doc:"Default time budget for a browser operation when the request does not specify one."`
 	MaxBodyBytes       int64             `yaml:"maxBodyBytes" json:"maxBodyBytes" env:"MAX_BODY_BYTES" flag:"max-body-bytes" doc:"Maximum accepted request body size in bytes."`
-	MaxHeaderBytes     int               `yaml:"maxHeaderBytes" json:"maxHeaderBytes" env:"MAX_HEADER_BYTES" flag:"max-header-bytes" doc:"Maximum size of a request's line and headers together; larger requests are refused with 431 before a handler runs."`
-	MaxHeaderCount     int               `yaml:"maxHeaderCount" json:"maxHeaderCount" env:"MAX_HEADER_COUNT" flag:"max-header-count" doc:"Maximum number of header fields in a request (431 beyond it)."`
+	MaxHeaderBytes     int               `yaml:"maxHeaderBytes" json:"maxHeaderBytes" env:"MAX_HEADER_BYTES" flag:"max-header-bytes" min:"4096" doc:"Maximum size of a request's line and headers together; larger requests are refused with 431 before a handler runs."`
+	MaxHeaderCount     int               `yaml:"maxHeaderCount" json:"maxHeaderCount" env:"MAX_HEADER_COUNT" flag:"max-header-count" min:"8" doc:"Maximum number of header fields in a request (431 beyond it)."`
 	StreamWriteTimeout Duration          `yaml:"streamWriteTimeout" json:"streamWriteTimeout" env:"STREAM_WRITE_TIMEOUT" flag:"stream-write-timeout" doc:"Deadline for each write of a streaming response (events, screencasts, NDJSON batches): a client that stops reading is disconnected after this long instead of holding the connection and its page open. Zero disables it."`
 	TrustedProxies     []string          `yaml:"trustedProxies" json:"trustedProxies" env:"TRUSTED_PROXIES" flag:"trusted-proxies" doc:"CIDR ranges of reverse proxies whose X-Forwarded-For header is trusted."`
 	NodeName           string            `yaml:"nodeName" json:"nodeName" env:"NODE_NAME" flag:"node-name" doc:"Name of this instance, sent as the Surfmonkey-Node header on every response and reported in session, job and health documents, so load balancers and surfmonkey proxy can route session requests to the node that holds the session. Defaults to the host name." example:"render-2"`
@@ -140,7 +140,7 @@ type AffinityConfig struct {
 	Path     string   `yaml:"path" json:"path" env:"PATH" flag:"path" doc:"Cookie path."`
 	Secure   bool     `yaml:"secure" json:"secure" env:"SECURE" flag:"secure" doc:"Set the Secure attribute (HTTPS only)."`
 	MaxAge   Duration `yaml:"maxAge" json:"maxAge" env:"MAX_AGE" flag:"max-age" doc:"Cookie lifetime; zero makes it a browser-session cookie."`
-	SameSite string   `yaml:"sameSite" json:"sameSite" env:"SAME_SITE" flag:"same-site" doc:"SameSite attribute: lax, strict or none (none requires secure)."`
+	SameSite string   `yaml:"sameSite" json:"sameSite" env:"SAME_SITE" flag:"same-site" enum:"lax,strict,none" doc:"SameSite attribute: lax, strict or none (none requires secure)."`
 }
 
 // CompressionConfig controls gzip/brotli response encoding.
@@ -166,9 +166,9 @@ type TLSConfig struct {
 	Enabled    bool     `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Serve HTTPS instead of HTTP."`
 	CertFile   string   `yaml:"certFile" json:"certFile" env:"CERT_FILE" flag:"cert-file" doc:"Path to the PEM encoded certificate chain."`
 	KeyFile    string   `yaml:"keyFile" json:"keyFile" env:"KEY_FILE" flag:"key-file" doc:"Path to the PEM encoded private key."`
-	MinVersion string   `yaml:"minVersion" json:"minVersion" env:"MIN_VERSION" flag:"min-version" doc:"Lowest TLS version accepted: 1.2 or 1.3."`
+	MinVersion string   `yaml:"minVersion" json:"minVersion" env:"MIN_VERSION" flag:"min-version" enum:"1.2,1.3" doc:"Lowest TLS version accepted: 1.2 or 1.3."`
 	ClientCAs  []string `yaml:"clientCAs" json:"clientCAs" env:"CLIENT_CAS" flag:"client-cas" doc:"PEM files (bundles allowed) with the authorities client certificates must chain to. Setting any turns on mutual TLS: connections without a valid client certificate are refused unless clientAuth is optional."`
-	ClientAuth string   `yaml:"clientAuth" json:"clientAuth" env:"CLIENT_AUTH" flag:"client-auth" doc:"require (default with clientCAs): every connection must present a certificate signed by one of the clientCAs; optional: a certificate is verified when presented and the connection is accepted without one."`
+	ClientAuth string   `yaml:"clientAuth" json:"clientAuth" env:"CLIENT_AUTH" flag:"client-auth" enum:"require,optional" doc:"require (default with clientCAs): every connection must present a certificate signed by one of the clientCAs; optional: a certificate is verified when presented and the connection is accepted without one."`
 }
 
 // ScriptsConfig points at the directory of pre-registered scripts.
@@ -189,7 +189,7 @@ type EgressConfig struct {
 type ClientCertConfig struct {
 	Name     string   `yaml:"name" json:"name" doc:"Identity name used in the audit log and listings."`
 	Subjects []string `yaml:"subjects" json:"subjects" doc:"Patterns matched against the certificate's subject common name, DNS and URI subject alternative names (globs such as *.render.svc or spiffe://cluster/ns/render/*)."`
-	Scopes   []string `yaml:"scopes" json:"scopes" doc:"capture, sessions, cdp, admin; empty = capture and sessions."`
+	Scopes   []string `yaml:"scopes" json:"scopes" itemEnum:"capture,sessions,cdp,admin" doc:"capture, sessions, cdp, admin; empty = capture and sessions."`
 	Tenant   string   `yaml:"tenant" json:"tenant" doc:"Tenant the identity belongs to."`
 }
 
@@ -206,7 +206,7 @@ type CORSConfig struct {
 
 // BrowserConfig configures the Chromium processes.
 type BrowserConfig struct {
-	Source                  string         `yaml:"source" json:"source" env:"SOURCE" flag:"source" doc:"Which browser to run: auto uses the Chromium build embedded in the Surfmonkey binary when present and falls back to a system installation; bundled requires the embedded browser; system only uses browser.path or an installed browser."`
+	Source                  string         `yaml:"source" json:"source" env:"SOURCE" flag:"source" enum:"auto,bundled,system" doc:"Which browser to run: auto uses the Chromium build embedded in the Surfmonkey binary when present and falls back to a system installation; bundled requires the embedded browser; system only uses browser.path or an installed browser."`
 	Path                    string         `yaml:"path" json:"path" env:"PATH" flag:"path" doc:"Path to a Chromium/Chrome executable. Selects a system browser instead of the embedded one when set; auto-detected when empty and no browser is embedded."`
 	BundleDir               string         `yaml:"bundleDir" json:"bundleDir" env:"BUNDLE_DIR" flag:"bundle-dir" doc:"Directory the embedded browser is unpacked into on first start. Defaults to the per user cache directory (for example ~/.cache/surfmonkey/browser)."`
 	CleanOnStart            bool           `yaml:"cleanOnStart" json:"cleanOnStart" env:"CLEAN_ON_START" flag:"clean-on-start" doc:"After a successful start, remove temporary unpack directories older than an hour left behind by interrupted starts (bundleDir/.tmp-*). Other browser versions are kept; surfmonkey browser clean removes those."`
@@ -224,8 +224,8 @@ type BrowserConfig struct {
 	ProxyBypass             string         `yaml:"proxyBypass" json:"proxyBypass" env:"PROXY_BYPASS" flag:"proxy-bypass" doc:"Comma separated hosts that bypass the proxy."`
 	Language                string         `yaml:"language" json:"language" env:"LANGUAGE" flag:"language" doc:"Default Accept-Language value."`
 	UserAgent               string         `yaml:"userAgent" json:"userAgent" env:"USER_AGENT" flag:"user-agent" doc:"Default User-Agent override. The browser default is used when empty."`
-	PoolSize                int            `yaml:"poolSize" json:"poolSize" env:"POOL_SIZE" flag:"pool-size" doc:"Number of Chromium processes started up front and kept running (the pool's minimum)."`
-	MaxPoolSize             int            `yaml:"maxPoolSize" json:"maxPoolSize" env:"MAX_POOL_SIZE" flag:"max-pool-size" doc:"Upper bound for the pool: when every process is at maxPagesPerBrowser, extra processes are started on demand up to this many. Zero or poolSize keeps the pool fixed."`
+	PoolSize                int            `yaml:"poolSize" json:"poolSize" env:"POOL_SIZE" flag:"pool-size" min:"1" max:"64" doc:"Number of Chromium processes started up front and kept running (the pool's minimum)."`
+	MaxPoolSize             int            `yaml:"maxPoolSize" json:"maxPoolSize" env:"MAX_POOL_SIZE" flag:"max-pool-size" min:"0" max:"256" doc:"Upper bound for the pool: when every process is at maxPagesPerBrowser, extra processes are started on demand up to this many. Zero or poolSize keeps the pool fixed."`
 	IdleRetireAfter         Duration       `yaml:"idleRetireAfter" json:"idleRetireAfter" env:"IDLE_RETIRE_AFTER" flag:"idle-retire-after" doc:"Processes started on demand are stopped again after being idle (no open pages) for this long."`
 	RecycleAfterPages       int            `yaml:"recycleAfterPages" json:"recycleAfterPages" env:"RECYCLE_AFTER_PAGES" flag:"recycle-after-pages" doc:"Restart a browser process after it opened this many pages. Zero disables recycling."`
 	RecycleAfter            Duration       `yaml:"recycleAfter" json:"recycleAfter" env:"RECYCLE_AFTER" flag:"recycle-after" doc:"Restart a browser process once it is older than this. The process stops taking new pages and is replaced when its last page closes. Zero disables age based recycling."`
@@ -326,7 +326,7 @@ type TenantConfig struct {
 	Name         string            `yaml:"name" json:"name" doc:"Unique name (letters, digits, dot, dash, underscore); appears in logs, metrics, session and job documents."`
 	Keys         []string          `yaml:"keys" json:"keys" secret:"true" doc:"API keys of the tenant; several keys allow rotation. Entries may be file:<path> or exec:<command> providers."`
 	Admin        bool              `yaml:"admin" json:"admin" doc:"The tenant's keys may call admin endpoints."`
-	Scopes       []string          `yaml:"scopes" json:"scopes" doc:"Scopes of the tenant's own keys (capture, sessions, cdp); empty = capture, sessions and cdp. Named keys that belong to the tenant carry their own scopes."`
+	Scopes       []string          `yaml:"scopes" json:"scopes" itemEnum:"capture,sessions,cdp" doc:"Scopes of the tenant's own keys (capture, sessions, cdp); empty = capture, sessions and cdp. Named keys that belong to the tenant carry their own scopes."`
 	Defaults     TenantDefaults    `yaml:"defaults" json:"defaults" doc:"Values applied to requests that do not set them."`
 	AllowedHosts []string          `yaml:"allowedHosts" json:"allowedHosts" doc:"Glob patterns of hosts the tenant may navigate to, checked on top of security.urlPolicy. Empty allows every host the policy allows."`
 	Limits       TenantLimits      `yaml:"limits" json:"limits" doc:"Caps for this tenant; zero values inherit the global settings."`
@@ -351,7 +351,7 @@ type KeyConfig struct {
 	Name         string            `yaml:"name" json:"name" doc:"Unique name (letters, digits, dot, dash, underscore, @); appears in the audit log, metrics and listings."`
 	Key          string            `yaml:"key" json:"key" secret:"true" doc:"The secret in the clear (at least 16 characters), or a file:/exec: provider. Prefer hash in committed files."`
 	Hash         string            `yaml:"hash" json:"hash" doc:"sha256:<hex> of the secret, as printed by surfmonkey keys hash; the secret itself never has to be on disk." example:"sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"`
-	Scopes       []string          `yaml:"scopes" json:"scopes" doc:"capture, sessions, cdp, admin; empty = capture and sessions." example:"[\"capture\",\"sessions\"]"`
+	Scopes       []string          `yaml:"scopes" json:"scopes" itemEnum:"capture,sessions,cdp,admin" doc:"capture, sessions, cdp, admin; empty = capture and sessions." example:"[\"capture\",\"sessions\"]"`
 	ExpiresAt    *time.Time        `yaml:"expiresAt" json:"expiresAt" doc:"The key stops working at this time (RFC 3339)."`
 	AllowedHosts []string          `yaml:"allowedHosts" json:"allowedHosts" doc:"Glob patterns of hosts this key may navigate to, on top of the URL policy and the tenant's list."`
 	Tenant       string            `yaml:"tenant" json:"tenant" doc:"Name of the tenant the key belongs to; its defaults, limits, quota and scoping apply."`
@@ -368,7 +368,7 @@ type TenantDefaults struct {
 	Locale            string   `yaml:"locale" json:"locale" doc:"Default locale."`
 	Timezone          string   `yaml:"timezone" json:"timezone" doc:"Default timezone."`
 	Timeout           Duration `yaml:"timeout" json:"timeout" doc:"Default operation timeout."`
-	WaitUntil         string   `yaml:"waitUntil" json:"waitUntil" doc:"Default navigation wait strategy."`
+	WaitUntil         string   `yaml:"waitUntil" json:"waitUntil" enum:"load,domcontentloaded,networkidle,networkalmostidle,commit,none" doc:"Default navigation wait strategy."`
 }
 
 // TenantLimits cap a tenant.
@@ -429,7 +429,7 @@ type BreakerConfig struct {
 	Enabled           bool     `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Short-circuit navigations to hosts that keep failing."`
 	Window            Duration `yaml:"window" json:"window" env:"WINDOW" flag:"window" doc:"Sliding window over which failures are counted."`
 	MinRequests       int      `yaml:"minRequests" json:"minRequests" env:"MIN_REQUESTS" flag:"min-requests" doc:"Navigations to a host within the window before it may trip."`
-	FailureRatio      float64  `yaml:"failureRatio" json:"failureRatio" env:"FAILURE_RATIO" flag:"failure-ratio" doc:"Share of failed navigations (0-1) that trips the host."`
+	FailureRatio      float64  `yaml:"failureRatio" json:"failureRatio" env:"FAILURE_RATIO" flag:"failure-ratio" exclusiveMin:"0" max:"1" doc:"Share of failed navigations (0-1) that trips the host."`
 	Cooldown          Duration `yaml:"cooldown" json:"cooldown" env:"COOLDOWN" flag:"cooldown" doc:"How long a host stays open after its first trip; doubles with each consecutive trip."`
 	MaxCooldown       Duration `yaml:"maxCooldown" json:"maxCooldown" env:"MAX_COOLDOWN" flag:"max-cooldown" doc:"Longest open period."`
 	HalfOpenProbes    int      `yaml:"halfOpenProbes" json:"halfOpenProbes" env:"HALF_OPEN_PROBES" flag:"half-open-probes" doc:"Navigations let through at a time once the cooldown ended, to test the host."`
@@ -463,7 +463,7 @@ type LimitsConfig struct {
 	MaxScrollSteps        int           `yaml:"maxScrollSteps" json:"maxScrollSteps" env:"MAX_SCROLL_STEPS" flag:"max-scroll-steps" doc:"Maximum steps when auto-scrolling to trigger lazy content."`
 	MaxImageDiffPixels    int64         `yaml:"maxImageDiffPixels" json:"maxImageDiffPixels" env:"MAX_IMAGE_DIFF_PIXELS" flag:"max-image-diff-pixels" doc:"Maximum pixel count accepted by the visual comparison endpoint."`
 	MaxConcurrentBatchOps int           `yaml:"maxConcurrentBatchOps" json:"maxConcurrentBatchOps" env:"MAX_CONCURRENT_BATCH_OPS" flag:"max-concurrent-batch-ops" doc:"Operations of one batch executed in parallel."`
-	MaxRedirects          int           `yaml:"maxRedirects" json:"maxRedirects" env:"MAX_REDIRECTS" flag:"max-redirects" doc:"Redirects followed for one document request (navigations and frames) before it fails with too_many_redirects. 0 leaves Chromium's own limit of 20."`
+	MaxRedirects          int           `yaml:"maxRedirects" json:"maxRedirects" env:"MAX_REDIRECTS" flag:"max-redirects" min:"0" max:"100" doc:"Redirects followed for one document request (navigations and frames) before it fails with too_many_redirects. 0 leaves Chromium's own limit of 20."`
 	MaxResourceBytes      int64         `yaml:"maxResourceBytes" json:"maxResourceBytes" env:"MAX_RESOURCE_BYTES" flag:"max-resource-bytes" doc:"Largest response body the browser may fetch for one resource. Responses declaring a larger Content-Length are refused before the body is read; a document streamed past the limit stops the page and fails the operation with resource_too_large. 0 = unlimited."`
 	Guards                GuardsConfig  `yaml:"guards" json:"guards" doc:"Resource guards: free disk, shared memory and browser memory thresholds below which the instance reports not ready and refuses new browser work."`
 }
@@ -473,7 +473,7 @@ type GuardsConfig struct {
 	Enabled            bool     `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Sample free disk, shared memory and browser memory and refuse new work when a threshold is crossed."`
 	Interval           Duration `yaml:"interval" json:"interval" env:"INTERVAL" flag:"interval" doc:"How often the resources are sampled."`
 	MinFreeDiskBytes   int64    `yaml:"minFreeDiskBytes" json:"minFreeDiskBytes" env:"MIN_FREE_DISK_BYTES" flag:"min-free-disk-bytes" doc:"Minimum free bytes on the filesystems holding the download, data and browser directories (0 disables the byte threshold)."`
-	MinFreeDiskPercent float64  `yaml:"minFreeDiskPercent" json:"minFreeDiskPercent" env:"MIN_FREE_DISK_PERCENT" flag:"min-free-disk-percent" doc:"Minimum free space on those filesystems as a percentage (0 disables)."`
+	MinFreeDiskPercent float64  `yaml:"minFreeDiskPercent" json:"minFreeDiskPercent" env:"MIN_FREE_DISK_PERCENT" flag:"min-free-disk-percent" min:"0" max:"100" doc:"Minimum free space on those filesystems as a percentage (0 disables)."`
 	MinFreeShmBytes    int64    `yaml:"minFreeShmBytes" json:"minFreeShmBytes" env:"MIN_FREE_SHM_BYTES" flag:"min-free-shm-bytes" doc:"Minimum free bytes on /dev/shm (Linux). Chromium renderers share memory there; a full /dev/shm crashes tabs."`
 	MaxBrowserRssMb    int64    `yaml:"maxBrowserRssMb" json:"maxBrowserRssMb" env:"MAX_BROWSER_RSS_MB" flag:"max-browser-rss-mb" doc:"Maximum resident memory of all browser process trees together, in MiB (Linux; 0 disables). Unlike browser.maxRssMb, which recycles one process, this refuses new work for the whole instance."`
 	Paths              []string `yaml:"paths" json:"paths" env:"PATHS" flag:"paths" doc:"Additional directories whose filesystems are watched with the same thresholds."`
@@ -505,7 +505,7 @@ type JobsConfig struct {
 // s3), because any node may run a job and any node may serve its result.
 // Job records live in Redis in this mode; jobs.persistence is not used.
 type JobQueueConfig struct {
-	Backend   string          `yaml:"backend" json:"backend" env:"BACKEND" flag:"backend" doc:"memory runs jobs on the node that accepted them; redis shares the queue between every node pointed at the same Redis."`
+	Backend   string          `yaml:"backend" json:"backend" env:"BACKEND" flag:"backend" enum:"memory,redis" doc:"memory runs jobs on the node that accepted them; redis shares the queue between every node pointed at the same Redis."`
 	Redis     RedisConnection `yaml:"redis" json:"redis" doc:"Redis connection for the shared queue. When address is empty, security.rateLimit.redis is used."`
 	KeyPrefix string          `yaml:"keyPrefix" json:"keyPrefix" env:"KEY_PREFIX" flag:"key-prefix" doc:"Prefix of the queue keys." example:"surfmonkey:jobs:"`
 	Group     string          `yaml:"group" json:"group" env:"GROUP" flag:"group" doc:"Consumer group name; nodes in the same group share the work."`
@@ -524,14 +524,14 @@ type RedisConnection struct {
 
 // PersistenceConfig selects the job record store.
 type PersistenceConfig struct {
-	Backend            string `yaml:"backend" json:"backend" env:"BACKEND" flag:"backend" doc:"sqlite keeps job records, queue state and webhook attempts in an embedded database so they survive restarts; memory forgets everything when the process stops."`
+	Backend            string `yaml:"backend" json:"backend" env:"BACKEND" flag:"backend" enum:"memory,sqlite" doc:"sqlite keeps job records, queue state and webhook attempts in an embedded database so they survive restarts; memory forgets everything when the process stops."`
 	Path               string `yaml:"path" json:"path" env:"PATH" flag:"path" doc:"Database file for the sqlite backend. Defaults to <dataDir>/jobs.db."`
 	RequeueInterrupted bool   `yaml:"requeueInterrupted" json:"requeueInterrupted" env:"REQUEUE_INTERRUPTED" flag:"requeue-interrupted" doc:"Put jobs that were running when the server stopped back on the queue (up to two times) instead of failing them with interrupted."`
 }
 
 // ResultsConfig selects the job result store.
 type ResultsConfig struct {
-	Backend    string          `yaml:"backend" json:"backend" env:"BACKEND" flag:"backend" doc:"memory keeps results in RAM (bounded by maxResultBytes and retention); dir writes them to a directory; s3 uploads them to an S3-compatible bucket and hands out pre-signed download links."`
+	Backend    string          `yaml:"backend" json:"backend" env:"BACKEND" flag:"backend" enum:"memory,dir,s3" doc:"memory keeps results in RAM (bounded by maxResultBytes and retention); dir writes them to a directory; s3 uploads them to an S3-compatible bucket and hands out pre-signed download links."`
 	Dir        string          `yaml:"dir" json:"dir" env:"DIR" flag:"dir" doc:"Directory for the dir backend."`
 	PresignTTL Duration        `yaml:"presignTtl" json:"presignTtl" env:"PRESIGN_TTL" flag:"presign-ttl" doc:"Lifetime of pre-signed result links (s3)."`
 	S3         ResultsS3Config `yaml:"s3" json:"s3" doc:"S3-compatible object storage settings."`
@@ -552,8 +552,8 @@ type ResultsS3Config struct {
 
 // LoggingConfig configures logging.
 type LoggingConfig struct {
-	Level          string         `yaml:"level" json:"level" env:"LEVEL" flag:"level" doc:"Minimum level: debug, info, warn or error."`
-	Format         string         `yaml:"format" json:"format" env:"FORMAT" flag:"format" doc:"Output format: text or json."`
+	Level          string         `yaml:"level" json:"level" env:"LEVEL" flag:"level" enum:"debug,info,warn,error" doc:"Minimum level: debug, info, warn or error."`
+	Format         string         `yaml:"format" json:"format" env:"FORMAT" flag:"format" enum:"text,json" doc:"Output format: text or json."`
 	RequestLogging bool           `yaml:"requestLogging" json:"requestLogging" env:"REQUEST_LOGGING" flag:"request-logging" doc:"Log one line per HTTP request."`
 	BrowserLogging bool           `yaml:"browserLogging" json:"browserLogging" env:"BROWSER_LOGGING" flag:"browser-logging" doc:"Forward Chromium process output to the log."`
 	AddSource      bool           `yaml:"addSource" json:"addSource" env:"ADD_SOURCE" flag:"add-source" doc:"Include source file and line in log records."`
@@ -566,9 +566,9 @@ type LoggingConfig struct {
 type SamplingConfig struct {
 	Enabled       bool     `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Keep the first maxBodyBytes of every request body and log it, redacted, when the request turns out slow or fails with a 5xx."`
 	SlowThreshold Duration `yaml:"slowThreshold" json:"slowThreshold" env:"SLOW_THRESHOLD" flag:"slow-threshold" doc:"Requests that take longer than this are sampled."`
-	SlowRate      float64  `yaml:"slowRate" json:"slowRate" env:"SLOW_RATE" flag:"slow-rate" doc:"Fraction of slow requests logged, 0 to 1."`
-	FailureRate   float64  `yaml:"failureRate" json:"failureRate" env:"FAILURE_RATE" flag:"failure-rate" doc:"Fraction of requests failing with a 5xx logged, 0 to 1."`
-	MaxBodyBytes  int      `yaml:"maxBodyBytes" json:"maxBodyBytes" env:"MAX_BODY_BYTES" flag:"max-body-bytes" doc:"How much of each request body is kept for the sample; longer bodies are marked truncated."`
+	SlowRate      float64  `yaml:"slowRate" json:"slowRate" env:"SLOW_RATE" flag:"slow-rate" min:"0" max:"1" doc:"Fraction of slow requests logged, 0 to 1."`
+	FailureRate   float64  `yaml:"failureRate" json:"failureRate" env:"FAILURE_RATE" flag:"failure-rate" min:"0" max:"1" doc:"Fraction of requests failing with a 5xx logged, 0 to 1."`
+	MaxBodyBytes  int      `yaml:"maxBodyBytes" json:"maxBodyBytes" env:"MAX_BODY_BYTES" flag:"max-body-bytes" min:"0" max:"1048576" doc:"How much of each request body is kept for the sample; longer bodies are marked truncated."`
 }
 
 // AuditConfig configures the audit log: one JSON line per authenticated
@@ -601,11 +601,11 @@ type TelemetryConfig struct {
 // TracingConfig configures the OpenTelemetry exporter.
 type TracingConfig struct {
 	Enabled            bool              `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Record spans for requests, slot waits, navigations, captures, steps and jobs and export them. Incoming traceparent headers are honoured and echoed even when disabled."`
-	Exporter           string            `yaml:"exporter" json:"exporter" env:"EXPORTER" flag:"exporter" doc:"otlp (OTLP over HTTP/protobuf, port 4318), otlp-grpc (port 4317), stdout (spans as JSON on stderr, for development) or none."`
+	Exporter           string            `yaml:"exporter" json:"exporter" env:"EXPORTER" flag:"exporter" enum:"otlp,otlp-grpc,stdout,none" doc:"otlp (OTLP over HTTP/protobuf, port 4318), otlp-grpc (port 4317), stdout (spans as JSON on stderr, for development) or none."`
 	Endpoint           string            `yaml:"endpoint" json:"endpoint" env:"ENDPOINT" flag:"endpoint" doc:"Collector address as host:port or a URL (https://otel.example.com:4318/v1/traces). Empty uses the exporter's default and the OTEL_EXPORTER_OTLP_* environment variables."`
 	Insecure           bool              `yaml:"insecure" json:"insecure" env:"INSECURE" flag:"insecure" doc:"Export without TLS (plain HTTP or gRPC)."`
 	Headers            map[string]string `yaml:"headers" json:"headers" doc:"Headers sent with every export, such as an authorization token (YAML only)."`
-	SampleRatio        float64           `yaml:"sampleRatio" json:"sampleRatio" env:"SAMPLE_RATIO" flag:"sample-ratio" doc:"Fraction of new traces recorded, 0 to 1; traces that arrive with a sampled traceparent are always recorded."`
+	SampleRatio        float64           `yaml:"sampleRatio" json:"sampleRatio" env:"SAMPLE_RATIO" flag:"sample-ratio" min:"0" max:"1" doc:"Fraction of new traces recorded, 0 to 1; traces that arrive with a sampled traceparent are always recorded."`
 	ServiceName        string            `yaml:"serviceName" json:"serviceName" env:"SERVICE_NAME" flag:"service-name" doc:"service.name of the exported resource."`
 	Attributes         map[string]string `yaml:"attributes" json:"attributes" doc:"Extra resource attributes, such as deployment.environment (YAML only)."`
 	Timeout            Duration          `yaml:"timeout" json:"timeout" env:"TIMEOUT" flag:"timeout" doc:"Deadline for one export batch."`

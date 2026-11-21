@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://newfoundcodes.github.io/surfmonkey/config.schema.json
 # Surfmonkey configuration (installed by the package, never overwritten on upgrade).
 # Run `surfmonkey config env` to list every setting, or `surfmonkey config init`
 # to print a fully commented configuration.

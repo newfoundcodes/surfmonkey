@@ -44,23 +44,26 @@ type Server struct {
 	idem    *idempotencyStore
 	closers []func() error
 
-	recordingOnce sync.Once
-	recordingMu   sync.Mutex
-	recording     *bool
-	slots         *fairqueue.Queue
-	router        *Router
-	spec          *openapi.Spec
-	specJSON      []byte
-	specYAML      []byte
-	http          *http.Server
-	started       time.Time
-	sampling      atomic.Pointer[config.SamplingConfig] // logging.sampling, replaced on reload
-	live          atomic.Pointer[config.Config]         // what the server runs with: the start configuration plus reloaded settings
-	reloadMu      sync.Mutex
-	logLevel      *slog.LevelVar
-	loader        func() (*config.Config, error)
-	node          string
-	configPath    string
+	recordingOnce    sync.Once
+	recordingMu      sync.Mutex
+	recording        *bool
+	slots            *fairqueue.Queue
+	router           *Router
+	spec             *openapi.Spec
+	specJSON         []byte
+	specYAML         []byte
+	http             *http.Server
+	started          time.Time
+	sampling         atomic.Pointer[config.SamplingConfig] // logging.sampling, replaced on reload
+	live             atomic.Pointer[config.Config]         // what the server runs with: the start configuration plus reloaded settings
+	configSchema     []byte
+	configSchemaErr  error
+	configSchemaOnce sync.Once
+	reloadMu         sync.Mutex
+	logLevel         *slog.LevelVar
+	loader           func() (*config.Config, error)
+	node             string
+	configPath       string
 
 	drain        drainState
 	shutdownReq  chan struct{}

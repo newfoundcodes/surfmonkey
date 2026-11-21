@@ -105,14 +105,24 @@ lint:
 vuln:
 	go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 
-## openapi: Regenerate docs/public/openapi.json, openapi.yaml and reference.json.
-openapi:
+## openapi: Regenerate docs/public/openapi.json, openapi.yaml, reference.json and config.schema.json.
+openapi: schema
 	go run ./cmd/$(BINARY) openapi -o docs/public/openapi.json
 	go run ./cmd/$(BINARY) openapi --yaml -o docs/public/openapi.yaml
 	go run ./cmd/$(BINARY) reference -o docs/public/reference.json
 
+## schema: Regenerate the JSON Schema of the configuration file (docs/public/config.schema.json).
+schema:
+	go run ./cmd/$(BINARY) config schema -o docs/public/config.schema.json
+
+## schema-check: Fail when the committed configuration schema is stale.
+schema-check:
+	@go run ./cmd/$(BINARY) config schema > /tmp/config.schema.json
+	@diff -q /tmp/config.schema.json docs/public/config.schema.json >/dev/null || (echo "docs/public/config.schema.json is stale; run make schema" && exit 1)
+	@echo "configuration schema is up to date"
+
 ## openapi-check: Fail when the committed OpenAPI document is stale.
-openapi-check:
+openapi-check: schema-check
 	@go run ./cmd/$(BINARY) openapi > /tmp/openapi.json
 	@diff -q /tmp/openapi.json docs/public/openapi.json >/dev/null || (echo "docs/public/openapi.json is stale; run make openapi" && exit 1)
 	@go run ./cmd/$(BINARY) reference --json > /tmp/reference.json
@@ -165,4 +175,4 @@ docs-dev:
 clean:
 	rm -rf bin dist coverage.txt coverage.html docs/dist docs/.astro
 
-.PHONY: help bundle bundle-all bundle-lock build build-slim install run cross test test-bundled test-short soak chaos cover fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docs docs-dev clean
+.PHONY: help schema schema-check bundle bundle-all bundle-lock build build-slim install run cross test test-bundled test-short soak chaos cover fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docs docs-dev clean

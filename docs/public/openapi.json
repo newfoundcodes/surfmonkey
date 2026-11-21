@@ -802,6 +802,54 @@
         ]
       }
     },
+    "/config.schema.json": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "JSON Schema of the configuration file",
+        "description": "A JSON Schema (draft-07) generated from the configuration structs of this version: every setting with its type, default, allowed values and description, and whether it reloads live. Point an editor at it (`# yaml-language-server: $schema=http://localhost:9876/config.schema.json`) to validate and complete a configuration file; `surfmonkey config schema` prints the same document.",
+        "operationId": "configSchema",
+        "responses": {
+          "200": {
+            "description": "JSON Schema document.",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Unique id of the request."
+              },
+              "X-Surfmonkey-Duration": {
+                "description": "Server side processing time in milliseconds.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/schema+json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          }
+        },
+        "security": [
+          {}
+        ]
+      }
+    },
     "/openapi.yaml": {
       "get": {
         "tags": [
@@ -23310,7 +23358,9 @@
           },
           "maxRedirects": {
             "type": "integer",
-            "description": "Redirects followed for one document request (navigations and frames) before it fails with too_many_redirects. 0 leaves Chromium's own limit of 20."
+            "description": "Redirects followed for one document request (navigations and frames) before it fails with too_many_redirects. 0 leaves Chromium's own limit of 20.",
+            "minimum": 0,
+            "maximum": 100
           },
           "maxResourceBytes": {
             "type": "integer",
@@ -23373,7 +23423,8 @@
           },
           "failureRatio": {
             "type": "number",
-            "description": "Share of failed navigations (0-1) that trips the host."
+            "description": "Share of failed navigations (0-1) that trips the host.",
+            "maximum": 1
           },
           "cooldown": {
             "type": "integer",
@@ -23439,7 +23490,9 @@
           },
           "minFreeDiskPercent": {
             "type": "number",
-            "description": "Minimum free space on those filesystems as a percentage (0 disables)."
+            "description": "Minimum free space on those filesystems as a percentage (0 disables).",
+            "minimum": 0,
+            "maximum": 100
           },
           "minFreeShmBytes": {
             "type": "integer",
@@ -40184,7 +40237,9 @@
           },
           "port": {
             "type": "integer",
-            "description": "TCP port to listen on."
+            "description": "TCP port to listen on.",
+            "minimum": 0,
+            "maximum": 65535
           },
           "publicUrl": {
             "type": "string",
@@ -40237,11 +40292,13 @@
           },
           "maxHeaderBytes": {
             "type": "integer",
-            "description": "Maximum size of a request's line and headers together; larger requests are refused with 431 before a handler runs."
+            "description": "Maximum size of a request's line and headers together; larger requests are refused with 431 before a handler runs.",
+            "minimum": 4096
           },
           "maxHeaderCount": {
             "type": "integer",
-            "description": "Maximum number of header fields in a request (431 beyond it)."
+            "description": "Maximum number of header fields in a request (431 beyond it).",
+            "minimum": 8
           },
           "streamWriteTimeout": {
             "type": "integer",
@@ -40348,7 +40405,12 @@
           },
           "sameSite": {
             "type": "string",
-            "description": "SameSite attribute: lax, strict or none (none requires secure)."
+            "description": "SameSite attribute: lax, strict or none (none requires secure).",
+            "enum": [
+              "lax",
+              "strict",
+              "none"
+            ]
           }
         },
         "required": [
@@ -40376,7 +40438,11 @@
           },
           "minVersion": {
             "type": "string",
-            "description": "Lowest TLS version accepted: 1.2 or 1.3."
+            "description": "Lowest TLS version accepted: 1.2 or 1.3.",
+            "enum": [
+              "1.2",
+              "1.3"
+            ]
           },
           "clientCAs": {
             "type": "array",
@@ -40387,7 +40453,11 @@
           },
           "clientAuth": {
             "type": "string",
-            "description": "require (default with clientCAs): every connection must present a certificate signed by one of the clientCAs; optional: a certificate is verified when presented and the connection is accepted without one."
+            "description": "require (default with clientCAs): every connection must present a certificate signed by one of the clientCAs; optional: a certificate is verified when presented and the connection is accepted without one.",
+            "enum": [
+              "require",
+              "optional"
+            ]
           }
         },
         "required": [
@@ -40504,7 +40574,12 @@
         "properties": {
           "source": {
             "type": "string",
-            "description": "Which browser to run: auto uses the Chromium build embedded in the Surfmonkey binary when present and falls back to a system installation; bundled requires the embedded browser; system only uses browser.path or an installed browser."
+            "description": "Which browser to run: auto uses the Chromium build embedded in the Surfmonkey binary when present and falls back to a system installation; bundled requires the embedded browser; system only uses browser.path or an installed browser.",
+            "enum": [
+              "auto",
+              "bundled",
+              "system"
+            ]
           },
           "path": {
             "type": "string",
@@ -40582,11 +40657,15 @@
           },
           "poolSize": {
             "type": "integer",
-            "description": "Number of Chromium processes started up front and kept running (the pool's minimum)."
+            "description": "Number of Chromium processes started up front and kept running (the pool's minimum).",
+            "minimum": 1,
+            "maximum": 64
           },
           "maxPoolSize": {
             "type": "integer",
-            "description": "Upper bound for the pool: when every process is at maxPagesPerBrowser, extra processes are started on demand up to this many. Zero or poolSize keeps the pool fixed."
+            "description": "Upper bound for the pool: when every process is at maxPagesPerBrowser, extra processes are started on demand up to this many. Zero or poolSize keeps the pool fixed.",
+            "minimum": 0,
+            "maximum": 256
           },
           "idleRetireAfter": {
             "type": "integer",
@@ -41169,7 +41248,15 @@
           },
           "waitUntil": {
             "type": "string",
-            "description": "Default navigation wait strategy."
+            "description": "Default navigation wait strategy.",
+            "enum": [
+              "load",
+              "domcontentloaded",
+              "networkidle",
+              "networkalmostidle",
+              "commit",
+              "none"
+            ]
           }
         },
         "required": [
@@ -41457,7 +41544,12 @@
         "properties": {
           "backend": {
             "type": "string",
-            "description": "memory keeps results in RAM (bounded by maxResultBytes and retention); dir writes them to a directory; s3 uploads them to an S3-compatible bucket and hands out pre-signed download links."
+            "description": "memory keeps results in RAM (bounded by maxResultBytes and retention); dir writes them to a directory; s3 uploads them to an S3-compatible bucket and hands out pre-signed download links.",
+            "enum": [
+              "memory",
+              "dir",
+              "s3"
+            ]
           },
           "dir": {
             "type": "string",
@@ -41542,7 +41634,11 @@
         "properties": {
           "backend": {
             "type": "string",
-            "description": "sqlite keeps job records, queue state and webhook attempts in an embedded database so they survive restarts; memory forgets everything when the process stops."
+            "description": "sqlite keeps job records, queue state and webhook attempts in an embedded database so they survive restarts; memory forgets everything when the process stops.",
+            "enum": [
+              "memory",
+              "sqlite"
+            ]
           },
           "path": {
             "type": "string",
@@ -41564,7 +41660,11 @@
         "properties": {
           "backend": {
             "type": "string",
-            "description": "memory runs jobs on the node that accepted them; redis shares the queue between every node pointed at the same Redis."
+            "description": "memory runs jobs on the node that accepted them; redis shares the queue between every node pointed at the same Redis.",
+            "enum": [
+              "memory",
+              "redis"
+            ]
           },
           "redis": {
             "description": "Redis connection for the shared queue. When address is empty, security.rateLimit.redis is used.",
@@ -41641,11 +41741,21 @@
         "properties": {
           "level": {
             "type": "string",
-            "description": "Minimum level: debug, info, warn or error."
+            "description": "Minimum level: debug, info, warn or error.",
+            "enum": [
+              "debug",
+              "info",
+              "warn",
+              "error"
+            ]
           },
           "format": {
             "type": "string",
-            "description": "Output format: text or json."
+            "description": "Output format: text or json.",
+            "enum": [
+              "text",
+              "json"
+            ]
           },
           "requestLogging": {
             "type": "boolean",
@@ -41742,15 +41852,21 @@
           },
           "slowRate": {
             "type": "number",
-            "description": "Fraction of slow requests logged, 0 to 1."
+            "description": "Fraction of slow requests logged, 0 to 1.",
+            "minimum": 0,
+            "maximum": 1
           },
           "failureRate": {
             "type": "number",
-            "description": "Fraction of requests failing with a 5xx logged, 0 to 1."
+            "description": "Fraction of requests failing with a 5xx logged, 0 to 1.",
+            "minimum": 0,
+            "maximum": 1
           },
           "maxBodyBytes": {
             "type": "integer",
-            "description": "How much of each request body is kept for the sample; longer bodies are marked truncated."
+            "description": "How much of each request body is kept for the sample; longer bodies are marked truncated.",
+            "minimum": 0,
+            "maximum": 1048576
           }
         },
         "required": [
@@ -41817,7 +41933,13 @@
           },
           "exporter": {
             "type": "string",
-            "description": "otlp (OTLP over HTTP/protobuf, port 4318), otlp-grpc (port 4317), stdout (spans as JSON on stderr, for development) or none."
+            "description": "otlp (OTLP over HTTP/protobuf, port 4318), otlp-grpc (port 4317), stdout (spans as JSON on stderr, for development) or none.",
+            "enum": [
+              "otlp",
+              "otlp-grpc",
+              "stdout",
+              "none"
+            ]
           },
           "endpoint": {
             "type": "string",
@@ -41836,7 +41958,9 @@
           },
           "sampleRatio": {
             "type": "number",
-            "description": "Fraction of new traces recorded, 0 to 1; traces that arrive with a sampled traceparent are always recorded."
+            "description": "Fraction of new traces recorded, 0 to 1; traces that arrive with a sampled traceparent are always recorded.",
+            "minimum": 0,
+            "maximum": 1
           },
           "serviceName": {
             "type": "string",

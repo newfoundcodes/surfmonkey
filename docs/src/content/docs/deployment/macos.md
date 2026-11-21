@@ -34,6 +34,7 @@ The installer is a standard signed-ready flat package; organisations can distrib
 ```sh
 sudo launchctl bootstrap system /Library/LaunchDaemons/io.github.newfoundcodes.surfmonkey.plist   # load
 sudo launchctl kickstart -k system/io.github.newfoundcodes.surfmonkey                             # restart
+sudo launchctl kill SIGHUP system/io.github.newfoundcodes.surfmonkey                              # reload the configuration
 sudo launchctl bootout system/io.github.newfoundcodes.surfmonkey                                  # unload
 sudo launchctl print system/io.github.newfoundcodes.surfmonkey | head -20                         # status
 tail -f /usr/local/var/log/surfmonkey.log

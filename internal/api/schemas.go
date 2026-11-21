@@ -10,9 +10,25 @@ import (
 	"strings"
 
 	"github.com/newfoundcodes/surfmonkey/internal/browser"
+	"github.com/newfoundcodes/surfmonkey/internal/config"
 	"github.com/newfoundcodes/surfmonkey/internal/openapi"
 	"github.com/newfoundcodes/surfmonkey/internal/version"
 )
+
+// handleConfigSchema serves the JSON Schema of the configuration file for
+// the running version, so an editor can validate a file against the exact
+// settings of the binary that will read it.
+func (s *Server) handleConfigSchema(c *Ctx) error {
+	s.configSchemaOnce.Do(func() { s.configSchema, s.configSchemaErr = config.Schema() })
+	if s.configSchemaErr != nil {
+		return s.configSchemaErr
+	}
+	c.W.Header().Set("Content-Type", "application/schema+json; charset=utf-8")
+	c.W.Header().Set("Cache-Control", "public, max-age=3600")
+	c.W.WriteHeader(http.StatusOK)
+	_, err := c.W.Write(s.configSchema)
+	return err
+}
 
 // actionsSchema renders the automation step language as a standalone JSON
 // Schema (draft 2020-12) so editors and CI can validate scripts without the

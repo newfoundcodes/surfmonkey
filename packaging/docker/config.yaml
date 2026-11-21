@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://newfoundcodes.github.io/surfmonkey/config.schema.json
 # Surfmonkey configuration for the container image.
 # Every value can be overridden with SURFMONKEY_* environment variables.
 server:

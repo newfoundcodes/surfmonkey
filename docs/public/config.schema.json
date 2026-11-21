@@ -1,0 +1,2792 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://newfoundcodes.github.io/surfmonkey/config.schema.json",
+  "title": "Surfmonkey configuration",
+  "description": "Configuration file of the Surfmonkey server, in YAML or JSON. Every setting can also be given as an environment variable or a command line flag; later sources override earlier ones in the order defaults, file, environment, flags. Reference: https://newfoundcodes.github.io/surfmonkey/reference/configuration/",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "dataDir": {
+      "description": "Directory for state that outlives a process: the job database and session snapshots. Defaults to the per-user state directory (~/.local/state/surfmonkey on Linux, ~/Library/Application Support/surfmonkey on macOS, %LocalAppData%\\surfmonkey\\state on Windows).",
+      "markdownDescription": "Directory for state that outlives a process: the job database and session snapshots. Defaults to the per-user state directory (~/.local/state/surfmonkey on Linux, ~/Library/Application Support/surfmonkey on macOS, %LocalAppData%\\surfmonkey\\state on Windows).\n\n`SURFMONKEY_DATA_DIR` · `--data-dir`",
+      "type": "string"
+    },
+    "server": {
+      "description": "HTTP server settings.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "host": {
+          "description": "Interface to bind. Use 0.0.0.0 to listen on all interfaces.",
+          "markdownDescription": "Interface to bind. Use 0.0.0.0 to listen on all interfaces.\n\n`SURFMONKEY_SERVER_HOST` · `--server.host`",
+          "type": "string",
+          "default": "127.0.0.1"
+        },
+        "port": {
+          "description": "TCP port to listen on.",
+          "markdownDescription": "TCP port to listen on.\n\n`SURFMONKEY_SERVER_PORT` · `--server.port`",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535,
+          "default": 9876
+        },
+        "publicUrl": {
+          "description": "Externally reachable base URL, used in the OpenAPI document and job callbacks.",
+          "markdownDescription": "Externally reachable base URL, used in the OpenAPI document and job callbacks.\n\n`SURFMONKEY_SERVER_PUBLIC_URL` · `--server.public-url`",
+          "type": "string"
+        },
+        "readTimeout": {
+          "description": "Maximum duration for reading the entire request.",
+          "markdownDescription": "Maximum duration for reading the entire request.\n\n`SURFMONKEY_SERVER_READ_TIMEOUT` · `--server.read-timeout`",
+          "type": [
+            "string",
+            "number"
+          ],
+          "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+          "minimum": 0,
+          "default": "30s",
+          "examples": [
+            "30s"
+          ]
+        },
+        "writeTimeout": {
+          "description": "Maximum duration before timing out writes of the response. Zero disables it (recommended for long-running operations and SSE).",
+          "markdownDescription": "Maximum duration before timing out writes of the response. Zero disables it (recommended for long-running operations and SSE).\n\n`SURFMONKEY_SERVER_WRITE_TIMEOUT` · `--server.write-timeout`",
+          "type": [
+            "string",
+            "number"
+          ],
+          "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+          "minimum": 0,
+          "examples": [
+            "30s"
+          ]
+        },
+        "idleTimeout": {
+          "description": "Maximum time to wait for the next request on a keep-alive connection.",
+          "markdownDescription": "Maximum time to wait for the next request on a keep-alive connection.\n\n`SURFMONKEY_SERVER_IDLE_TIMEOUT` · `--server.idle-timeout`",
+          "type": [
+            "string",
+            "number"
+          ],
+          "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+          "minimum": 0,
+          "default": "2m0s",
+          "examples": [
+            "30s"
+          ]
+        },
+        "shutdownTimeout": {
+          "description": "Grace period for in-flight requests during shutdown.",
+          "markdownDescription": "Grace period for in-flight requests during shutdown.\n\n`SURFMONKEY_SERVER_SHUTDOWN_TIMEOUT` · `--server.shutdown-timeout`",
+          "type": [
+            "string",
+            "number"
+          ],
+          "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+          "minimum": 0,
+          "default": "20s",
+          "examples": [
+            "30s"
+          ]
+        },
+        "drainDelay": {
+          "description": "On SIGTERM, how long to keep serving after the readiness probe starts failing before the listener closes, so load balancers notice the instance is leaving. New sessions are refused during the delay.",
+          "markdownDescription": "On SIGTERM, how long to keep serving after the readiness probe starts failing before the listener closes, so load balancers notice the instance is leaving. New sessions are refused during the delay.\n\n`SURFMONKEY_SERVER_DRAIN_DELAY` · `--server.drain-delay`",
+          "type": [
+            "string",
+            "number"
+          ],
+          "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+          "minimum": 0,
+          "examples": [
+            "30s"
+          ]
+        },
+        "sessionHandoff": {
+          "description": "On SIGTERM, after the drain delay, how long to wait for open sessions to end before they are closed. Zero closes them right away.",
+          "markdownDescription": "On SIGTERM, after the drain delay, how long to wait for open sessions to end before they are closed. Zero closes them right away.\n\n`SURFMONKEY_SERVER_SESSION_HANDOFF` · `--server.session-handoff`",
+          "type": [
+            "string",
+            "number"
+          ],
+          "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+          "minimum": 0,
+          "examples": [
+            "30s"
+          ]
+        },
+        "drainGracePeriod": {
+          "description": "Default grace period of POST /api/v1/admin/drain when the request names none.",
+          "markdownDescription": "Default grace period of POST /api/v1/admin/drain when the request names none.\n\n`SURFMONKEY_SERVER_DRAIN_GRACE_PERIOD` · `--server.drain-grace-period`",
+          "type": [
+            "string",
+            "number"
+          ],
+          "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+          "minimum": 0,
+          "default": "30s",
+          "examples": [
+            "30s"
+          ]
+        },
+        "requestTimeout": {
+          "description": "Default time budget for a browser operation when the request does not specify one.",
+          "markdownDescription": "Default time budget for a browser operation when the request does not specify one.\n\n`SURFMONKEY_SERVER_REQUEST_TIMEOUT` · `--server.request-timeout`",
+          "type": [
+            "string",
+            "number"
+          ],
+          "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+          "minimum": 0,
+          "default": "1m0s",
+          "examples": [
+            "30s"
+          ]
+        },
+        "maxBodyBytes": {
+          "description": "Maximum accepted request body size in bytes.",
+          "markdownDescription": "Maximum accepted request body size in bytes.\n\n`SURFMONKEY_SERVER_MAX_BODY_BYTES` · `--server.max-body-bytes`",
+          "type": "integer",
+          "default": 33554432
+        },
+        "maxHeaderBytes": {
+          "description": "Maximum size of a request's line and headers together; larger requests are refused with 431 before a handler runs.",
+          "markdownDescription": "Maximum size of a request's line and headers together; larger requests are refused with 431 before a handler runs.\n\n`SURFMONKEY_SERVER_MAX_HEADER_BYTES` · `--server.max-header-bytes`",
+          "type": "integer",
+          "minimum": 4096,
+          "default": 262144
+        },
+        "maxHeaderCount": {
+          "description": "Maximum number of header fields in a request (431 beyond it).",
+          "markdownDescription": "Maximum number of header fields in a request (431 beyond it).\n\n`SURFMONKEY_SERVER_MAX_HEADER_COUNT` · `--server.max-header-count`",
+          "type": "integer",
+          "minimum": 8,
+          "default": 100
+        },
+        "streamWriteTimeout": {
+          "description": "Deadline for each write of a streaming response (events, screencasts, NDJSON batches): a client that stops reading is disconnected after this long instead of holding the connection and its page open. Zero disables it.",
+          "markdownDescription": "Deadline for each write of a streaming response (events, screencasts, NDJSON batches): a client that stops reading is disconnected after this long instead of holding the connection and its page open. Zero disables it.\n\n`SURFMONKEY_SERVER_STREAM_WRITE_TIMEOUT` · `--server.stream-write-timeout`",
+          "type": [
+            "string",
+            "number"
+          ],
+          "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+          "minimum": 0,
+          "default": "30s",
+          "examples": [
+            "30s"
+          ]
+        },
+        "trustedProxies": {
+          "description": "CIDR ranges of reverse proxies whose X-Forwarded-For header is trusted.",
+          "markdownDescription": "CIDR ranges of reverse proxies whose X-Forwarded-For header is trusted.\n\n`SURFMONKEY_SERVER_TRUSTED_PROXIES` · `--server.trusted-proxies`",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "nodeName": {
+          "description": "Name of this instance, sent as the Surfmonkey-Node header on every response and reported in session, job and health documents, so load balancers and surfmonkey proxy can route session requests to the node that holds the session. Defaults to the host name.",
+          "markdownDescription": "Name of this instance, sent as the Surfmonkey-Node header on every response and reported in session, job and health documents, so load balancers and surfmonkey proxy can route session requests to the node that holds the session. Defaults to the host name.\n\n`SURFMONKEY_SERVER_NODE_NAME` · `--server.node-name`",
+          "type": "string",
+          "pattern": "^$|^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$",
+          "examples": [
+            "render-2"
+          ]
+        },
+        "affinity": {
+          "description": "Session affinity cookie for cookie-aware load balancers.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "cookie": {
+              "description": "Cookie name; empty disables the cookie. The value is the node name. Set on session creation and on every session-scoped response.",
+              "markdownDescription": "Cookie name; empty disables the cookie. The value is the node name. Set on session creation and on every session-scoped response.\n\n`SURFMONKEY_SERVER_AFFINITY_COOKIE` · `--server.affinity.cookie`",
+              "type": "string",
+              "pattern": "^$|^[A-Za-z0-9!#$%&'*+.^_`|~-]+$",
+              "examples": [
+                "surfmonkey_node"
+              ]
+            },
+            "path": {
+              "description": "Cookie path.",
+              "markdownDescription": "Cookie path.\n\n`SURFMONKEY_SERVER_AFFINITY_PATH` · `--server.affinity.path`",
+              "type": "string",
+              "default": "/"
+            },
+            "secure": {
+              "description": "Set the Secure attribute (HTTPS only).",
+              "markdownDescription": "Set the Secure attribute (HTTPS only).\n\n`SURFMONKEY_SERVER_AFFINITY_SECURE` · `--server.affinity.secure`",
+              "type": "boolean",
+              "default": false
+            },
+            "maxAge": {
+              "description": "Cookie lifetime; zero makes it a browser-session cookie.",
+              "markdownDescription": "Cookie lifetime; zero makes it a browser-session cookie.\n\n`SURFMONKEY_SERVER_AFFINITY_MAX_AGE` · `--server.affinity.max-age`",
+              "type": [
+                "string",
+                "number"
+              ],
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+              "minimum": 0,
+              "examples": [
+                "30s"
+              ]
+            },
+            "sameSite": {
+              "description": "SameSite attribute: lax, strict or none (none requires secure).",
+              "markdownDescription": "SameSite attribute: lax, strict or none (none requires secure).\n\n`SURFMONKEY_SERVER_AFFINITY_SAME_SITE` · `--server.affinity.same-site`",
+              "type": "string",
+              "enum": [
+                "lax",
+                "strict",
+                "none"
+              ],
+              "default": "lax"
+            }
+          }
+        },
+        "tls": {
+          "description": "TLS termination settings.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "description": "Serve HTTPS instead of HTTP.",
+              "markdownDescription": "Serve HTTPS instead of HTTP.\n\n`SURFMONKEY_SERVER_TLS_ENABLED` · `--server.tls.enabled`",
+              "type": "boolean",
+              "default": false
+            },
+            "certFile": {
+              "description": "Path to the PEM encoded certificate chain.",
+              "markdownDescription": "Path to the PEM encoded certificate chain.\n\n`SURFMONKEY_SERVER_TLS_CERT_FILE` · `--server.tls.cert-file`",
+              "type": "string"
+            },
+            "keyFile": {
+              "description": "Path to the PEM encoded private key.",
+              "markdownDescription": "Path to the PEM encoded private key.\n\n`SURFMONKEY_SERVER_TLS_KEY_FILE` · `--server.tls.key-file`",
+              "type": "string"
+            },
+            "minVersion": {
+              "description": "Lowest TLS version accepted: 1.2 or 1.3.",
+              "markdownDescription": "Lowest TLS version accepted: 1.2 or 1.3.\n\n`SURFMONKEY_SERVER_TLS_MIN_VERSION` · `--server.tls.min-version`",
+              "type": "string",
+              "enum": [
+                "",
+                "1.2",
+                "1.3"
+              ]
+            },
+            "clientCAs": {
+              "description": "PEM files (bundles allowed) with the authorities client certificates must chain to. Setting any turns on mutual TLS: connections without a valid client certificate are refused unless clientAuth is optional.",
+              "markdownDescription": "PEM files (bundles allowed) with the authorities client certificates must chain to. Setting any turns on mutual TLS: connections without a valid client certificate are refused unless clientAuth is optional.\n\n`SURFMONKEY_SERVER_TLS_CLIENT_CAS` · `--server.tls.client-c-as`",
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string"
+              }
+            },
+            "clientAuth": {
+              "description": "require (default with clientCAs): every connection must present a certificate signed by one of the clientCAs; optional: a certificate is verified when presented and the connection is accepted without one.",
+              "markdownDescription": "require (default with clientCAs): every connection must present a certificate signed by one of the clientCAs; optional: a certificate is verified when presented and the connection is accepted without one.\n\n`SURFMONKEY_SERVER_TLS_CLIENT_AUTH` · `--server.tls.client-auth`",
+              "type": "string",
+              "enum": [
+                "",
+                "require",
+                "optional"
+              ]
+            }
+          }
+        },
+        "cors": {
+          "description": "Cross-Origin Resource Sharing settings.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "description": "Enable CORS headers.",
+              "markdownDescription": "Enable CORS headers.\n\n`SURFMONKEY_SERVER_CORS_ENABLED` · `--server.cors.enabled`",
+              "type": "boolean",
+              "default": false
+            },
+            "allowedOrigins": {
+              "description": "Origins allowed to call the API. Use * for any origin.",
+              "markdownDescription": "Origins allowed to call the API. Use * for any origin.\n\n`SURFMONKEY_SERVER_CORS_ALLOWED_ORIGINS` · `--server.cors.allowed-origins`",
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string"
+              },
+              "default": [
+                "*"
+              ]
+            },
+            "allowedMethods": {
+              "description": "HTTP methods allowed for cross-origin requests.",
+              "markdownDescription": "HTTP methods allowed for cross-origin requests.\n\n`SURFMONKEY_SERVER_CORS_ALLOWED_METHODS` · `--server.cors.allowed-methods`",
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string"
+              },
+              "default": [
+                "GET",
+                "POST",
+                "PUT",
+                "PATCH",
+                "DELETE",
+                "OPTIONS"
+              ]
+            },
+            "allowedHeaders": {
+              "description": "Request headers allowed for cross-origin requests.",
+              "markdownDescription": "Request headers allowed for cross-origin requests.\n\n`SURFMONKEY_SERVER_CORS_ALLOWED_HEADERS` · `--server.cors.allowed-headers`",
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string"
+              },
+              "default": [
+                "Authorization",
+                "Content-Type",
+                "X-API-Key",
+                "X-Request-ID"
+              ]
+            },
+            "exposedHeaders": {
+              "description": "Response headers exposed to browsers.",
+              "markdownDescription": "Response headers exposed to browsers.\n\n`SURFMONKEY_SERVER_CORS_EXPOSED_HEADERS` · `--server.cors.exposed-headers`",
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string"
+              },
+              "default": [
+                "X-Request-ID",
+                "X-Surfmonkey-Duration",
+                "X-Surfmonkey-Final-URL",
+                "X-Surfmonkey-Status",
+                "Surfmonkey-Node",
+                "RateLimit",
+                "RateLimit-Policy"
+              ]
+            },
+            "allowCredentials": {
+              "description": "Allow credentials on cross-origin requests.",
+              "markdownDescription": "Allow credentials on cross-origin requests.\n\n`SURFMONKEY_SERVER_CORS_ALLOW_CREDENTIALS` · `--server.cors.allow-credentials`",
+              "type": "boolean",
+              "default": false
+            },
+            "maxAge": {
+              "description": "How long browsers may cache preflight responses.",
+              "markdownDescription": "How long browsers may cache preflight responses.\n\n`SURFMONKEY_SERVER_CORS_MAX_AGE` · `--server.cors.max-age`",
+              "type": [
+                "string",
+                "number"
+              ],
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+              "minimum": 0,
+              "default": "10m0s",
+              "examples": [
+                "30s"
+              ]
+            }
+          }
+        },
+        "compression": {
+          "description": "Response compression for text and JSON bodies.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "description": "Compress JSON, text, HTML, XML, SVG and JavaScript responses when the client sends Accept-Encoding (gzip or br). Images, PDFs, videos and event streams are never compressed.",
+              "markdownDescription": "Compress JSON, text, HTML, XML, SVG and JavaScript responses when the client sends Accept-Encoding (gzip or br). Images, PDFs, videos and event streams are never compressed.\n\n`SURFMONKEY_SERVER_COMPRESSION_ENABLED` · `--server.compression.enabled`",
+              "type": "boolean",
+              "default": true
+            },
+            "minBytes": {
+              "description": "Bodies smaller than this are sent uncompressed.",
+              "markdownDescription": "Bodies smaller than this are sent uncompressed.\n\n`SURFMONKEY_SERVER_COMPRESSION_MIN_BYTES` · `--server.compression.min-bytes`",
+              "type": "integer",
+              "default": 1024
+            },
+            "level": {
+              "description": "Compression level 1 (fastest) to 9 (smallest); applies to gzip and, scaled, to brotli.",
+              "markdownDescription": "Compression level 1 (fastest) to 9 (smallest); applies to gzip and, scaled, to brotli.\n\n`SURFMONKEY_SERVER_COMPRESSION_LEVEL` · `--server.compression.level`",
+              "type": "integer",
+              "default": 5
+            }
+          }
+        },
+        "idempotency": {
+          "description": "Replay protection for POST requests carrying an Idempotency-Key header.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "description": "Honour Idempotency-Key on session, page, job and batch creation: a repeated key returns the stored response instead of running the request again.",
+              "markdownDescription": "Honour Idempotency-Key on session, page, job and batch creation: a repeated key returns the stored response instead of running the request again.\n\n`SURFMONKEY_SERVER_IDEMPOTENCY_ENABLED` · `--server.idempotency.enabled`",
+              "type": "boolean",
+              "default": true
+            },
+            "ttl": {
+              "description": "How long a stored response can be replayed.",
+              "markdownDescription": "How long a stored response can be replayed.\n\n`SURFMONKEY_SERVER_IDEMPOTENCY_TTL` · `--server.idempotency.ttl`",
+              "type": [
+                "string",
+                "number"
+              ],
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+              "minimum": 0,
+              "default": "24h0m0s",
+              "examples": [
+                "30s"
+              ]
+            },
+            "maxEntries": {
+              "description": "Maximum keys kept in memory; the oldest are evicted first.",
+              "markdownDescription": "Maximum keys kept in memory; the oldest are evicted first.\n\n`SURFMONKEY_SERVER_IDEMPOTENCY_MAX_ENTRIES` · `--server.idempotency.max-entries`",
+              "type": "integer",
+              "default": 10000
+            },
+            "maxBodyBytes": {
+              "description": "Responses larger than this are not stored (the request still runs; a replay re-executes it).",
+              "markdownDescription": "Responses larger than this are not stored (the request still runs; a replay re-executes it).\n\n`SURFMONKEY_SERVER_IDEMPOTENCY_MAX_BODY_BYTES` · `--server.idempotency.max-body-bytes`",
+              "type": "integer",
+              "default": 1048576
+            }
+          }
+        }
+      }
+    },
+    "browser": {
+      "description": "Chromium process and pool settings.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "description": "Which browser to run: auto uses the Chromium build embedded in the Surfmonkey binary when present and falls back to a system installation; bundled requires the embedded browser; system only uses browser.path or an installed browser.",
+          "markdownDescription": "Which browser to run: auto uses the Chromium build embedded in the Surfmonkey binary when present and falls back to a system installation; bundled requires the embedded browser; system only uses browser.path or an installed browser.\n\n`SURFMONKEY_BROWSER_SOURCE` · `--browser.source`",
+          "type": "string",
+          "enum": [
+            "auto",
+            "bundled",
+            "system"
+          ],
+          "default": "auto"
+        },
+        "path": {
+          "description": "Path to a Chromium/Chrome executable. Selects a system browser instead of the embedded one when set; auto-detected when empty and no browser is embedded.",
+          "markdownDescription": "Path to a Chromium/Chrome executable. Selects a system browser instead of the embedded one when set; auto-detected when empty and no browser is embedded.\n\n`SURFMONKEY_BROWSER_PATH` · `--browser.path`",
+          "type": "string"
+        },
+        "bundleDir": {
+          "description": "Directory the embedded browser is unpacked into on first start. Defaults to the per user cache directory (for example ~/.cache/surfmonkey/browser).",
+          "markdownDescription": "Directory the embedded browser is unpacked into on first start. Defaults to the per user cache directory (for example ~/.cache/surfmonkey/browser).\n\n`SURFMONKEY_BROWSER_BUNDLE_DIR` · `--browser.bundle-dir`",
+          "type": "string"
+        },
+        "cleanOnStart": {
+          "description": "After a successful start, remove temporary unpack directories older than an hour left behind by interrupted starts (bundleDir/.tmp-*). Other browser versions are kept; surfmonkey browser clean removes those.",
+          "markdownDescription": "After a successful start, remove temporary unpack directories older than an hour left behind by interrupted starts (bundleDir/.tmp-*). Other browser versions are kept; surfmonkey browser clean removes those.\n\n`SURFMONKEY_BROWSER_CLEAN_ON_START` · `--browser.clean-on-start`",
+          "type": "boolean",
+          "default": true
+        },
+        "headless": {
+          "description": "Run the browser without a visible window. The embedded chrome-headless-shell cannot show a window: with headless=false a system browser is used when one is installed, otherwise start-up fails with a hint.",
+          "markdownDescription": "Run the browser without a visible window. The embedded chrome-headless-shell cannot show a window: with headless=false a system browser is used when one is installed, otherwise start-up fails with a hint.\n\n`SURFMONKEY_BROWSER_HEADLESS` · `--browser.headless`",
+          "type": "boolean",
+          "default": true
+        },
+        "noSandbox": {
+          "description": "Disable the Chromium sandbox (required when running as root, e.g. in containers).",
+          "markdownDescription": "Disable the Chromium sandbox (required when running as root, e.g. in containers).\n\n`SURFMONKEY_BROWSER_NO_SANDBOX` · `--browser.no-sandbox`",
+          "type": "boolean",
+          "default": false
+        },
+        "sandboxFallback": {
+          "description": "Linux only: when the browser fails to start with the sandbox enabled (running as root, user namespaces restricted), retry once without it. The fallback is logged and reported by the system endpoints.",
+          "markdownDescription": "Linux only: when the browser fails to start with the sandbox enabled (running as root, user namespaces restricted), retry once without it. The fallback is logged and reported by the system endpoints.\n\n`SURFMONKEY_BROWSER_SANDBOX_FALLBACK` · `--browser.sandbox-fallback`",
+          "type": "boolean",
+          "default": true
+        },
+        "disableGpu": {
+          "description": "Disable GPU hardware acceleration.",
+          "markdownDescription": "Disable GPU hardware acceleration.\n\n`SURFMONKEY_BROWSER_DISABLE_GPU` · `--browser.disable-gpu`",
+          "type": "boolean",
+          "default": true
+        },
+        "ignoreCertificateErrors": {
+          "description": "Ignore TLS certificate errors for all pages.",
+          "markdownDescription": "Ignore TLS certificate errors for all pages.\n\n`SURFMONKEY_BROWSER_IGNORE_CERTIFICATE_ERRORS` · `--browser.ignore-certificate-errors`",
+          "type": "boolean",
+          "default": false
+        },
+        "args": {
+          "description": "Additional command line switches passed to Chromium (e.g. --lang=en-US). A --disable-features entry adds to the default list instead of replacing it.",
+          "markdownDescription": "Additional command line switches passed to Chromium (e.g. --lang=en-US). A --disable-features entry adds to the default list instead of replacing it.\n\n`SURFMONKEY_BROWSER_ARGS` · `--browser.args`",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "hardened": {
+          "description": "Run Chromium with the server hardening profile: no traffic the browser starts on its own (component, variations and optimisation-hint downloads, field trials, media routing, crash and domain-reliability reports, network-time and safe-browsing lookups), no local integrations (background mode, speech, printing, cloud import, keychains) and no prompts; device APIs (WebUSB, WebHID, WebBluetooth, Web Serial, WebNFC, WebAuthn, FedCM) and advertising APIs (Topics, FLEDGE, attribution reporting, shared storage) are turned off. Pages render exactly as before. surfmonkey browser flags prints the switches.",
+          "markdownDescription": "Run Chromium with the server hardening profile: no traffic the browser starts on its own (component, variations and optimisation-hint downloads, field trials, media routing, crash and domain-reliability reports, network-time and safe-browsing lookups), no local integrations (background mode, speech, printing, cloud import, keychains) and no prompts; device APIs (WebUSB, WebHID, WebBluetooth, Web Serial, WebNFC, WebAuthn, FedCM) and advertising APIs (Topics, FLEDGE, attribution reporting, shared storage) are turned off. Pages render exactly as before. surfmonkey browser flags prints the switches.\n\n`SURFMONKEY_BROWSER_HARDENED` · `--browser.hardened`",
+          "type": "boolean",
+          "default": false
+        },
+        "env": {
+          "description": "Additional environment variables for the Chromium process (KEY=VALUE).",
+          "markdownDescription": "Additional environment variables for the Chromium process (KEY=VALUE).\n\n`SURFMONKEY_BROWSER_ENV` · `--browser.env`",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "userDataDir": {
+          "description": "Profile directory. A temporary directory is used when empty.",
+          "markdownDescription": "Profile directory. A temporary directory is used when empty.\n\n`SURFMONKEY_BROWSER_USER_DATA_DIR` · `--browser.user-data-dir`",
+          "type": "string"
+        },
+        "downloadDir": {
+          "description": "Directory where page downloads are stored. A temporary directory is used when empty.",
+          "markdownDescription": "Directory where page downloads are stored. A temporary directory is used when empty.\n\n`SURFMONKEY_BROWSER_DOWNLOAD_DIR` · `--browser.download-dir`",
+          "type": "string"
+        },
+        "proxy": {
+          "description": "Default proxy server (e.g. http://proxy:3128 or socks5://proxy:1080). Accepts file: and exec: providers because the URL may carry credentials.",
+          "markdownDescription": "Default proxy server (e.g. http://proxy:3128 or socks5://proxy:1080). Accepts file: and exec: providers because the URL may carry credentials.\n\n`SURFMONKEY_BROWSER_PROXY` · `--browser.proxy`",
+          "type": "string",
+          "writeOnly": true
+        },
+        "proxyBypass": {
+          "description": "Comma separated hosts that bypass the proxy.",
+          "markdownDescription": "Comma separated hosts that bypass the proxy.\n\n`SURFMONKEY_BROWSER_PROXY_BYPASS` · `--browser.proxy-bypass`",
+          "type": "string"
+        },
+        "language": {
+          "description": "Default Accept-Language value.",
+          "markdownDescription": "Default Accept-Language value.\n\n`SURFMONKEY_BROWSER_LANGUAGE` · `--browser.language`",
+          "type": "string",
+          "default": "en-US,en"
+        },
+        "userAgent": {
+          "description": "Default User-Agent override. The browser default is used when empty.",
+          "markdownDescription": "Default User-Agent override. The browser default is used when empty.\n\n`SURFMONKEY_BROWSER_USER_AGENT` · `--browser.user-agent`",
+          "type": "string"
+        },
+        "poolSize": {
+          "description": "Number of Chromium processes started up front and kept running (the pool's minimum).",
+          "markdownDescription": "Number of Chromium processes started up front and kept running (the pool's minimum).\n\n`SURFMONKEY_BROWSER_POOL_SIZE` · `--browser.pool-size`",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64,
+          "default": 1
+        },
+        "maxPoolSize": {
+          "description": "Upper bound for the pool: when every process is at maxPagesPerBrowser, extra processes are started on demand up to this many. Zero or poolSize keeps the pool fixed.",
+          "markdownDescription": "Upper bound for the pool: when every process is at maxPagesPerBrowser, extra processes are started on demand up to this many. Zero or poolSize keeps the pool fixed.\n\n`SURFMONKEY_BROWSER_MAX_POOL_SIZE` · `--browser.max-pool-size`",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 256,
+          "default": 0
+        },
+        "idleRetireAfter": {
+          "description": "Processes started on demand are stopped again after being idle (no open pages) for this long.",
+          "markdownDescription": "Processes started on demand are stopped again after being idle (no open pages) for this long.\n\n`SURFMONKEY_BROWSER_IDLE_RETIRE_AFTER` · `--browser.idle-retire-after`",
+          "type": [
+            "string",
+            "number"
+          ],
+          "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+          "minimum": 0,
+          "default": "5m0s",
+          "examples": [
+            "30s"
+          ]
+        },
+        "recycleAfterPages": {
+          "description": "Restart a browser process after it opened this many pages. Zero disables recycling.",
+          "markdownDescription": "Restart a browser process after it opened this many pages. Zero disables recycling.\n\n`SURFMONKEY_BROWSER_RECYCLE_AFTER_PAGES` · `--browser.recycle-after-pages`",
+          "type": "integer",
+          "default": 0
+        },
+        "recycleAfter": {
+          "description": "Restart a browser process once it is older than this. The process stops taking new pages and is replaced when its last page closes. Zero disables age based recycling.",
+          "markdownDescription": "Restart a browser process once it is older than this. The process stops taking new pages and is replaced when its last page closes. Zero disables age based recycling.\n\n`SURFMONKEY_BROWSER_RECYCLE_AFTER` · `--browser.recycle-after`",
+          "type": [
+            "string",
+            "number"
+          ],
+          "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+          "minimum": 0,
+          "examples": [
+            "30s"
+          ]
+        },
+        "maxRssMb": {
+          "description": "Restart a browser process whose process tree (browser, renderers, GPU) uses more resident memory than this many MiB. Checked every few seconds; the process drains first. Linux only, zero disables.",
+          "markdownDescription": "Restart a browser process whose process tree (browser, renderers, GPU) uses more resident memory than this many MiB. Checked every few seconds; the process drains first. Linux only, zero disables.\n\n`SURFMONKEY_BROWSER_MAX_RSS_MB` · `--browser.max-rss-mb`",
+          "type": "integer",
+          "default": 0
+        },
+        "hostRules": {
+          "description": "Chromium host resolver rules applied to every page, e.g. MAP staging.example.com 10.0.0.5, MAP *.test 127.0.0.1:8080, EXCLUDE localhost. Lets pages resolve names without touching DNS.",
+          "markdownDescription": "Chromium host resolver rules applied to every page, e.g. MAP staging.example.com 10.0.0.5, MAP *.test 127.0.0.1:8080, EXCLUDE localhost. Lets pages resolve names without touching DNS.\n\n`SURFMONKEY_BROWSER_HOST_RULES` · `--browser.host-rules`",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "examples": [
+            [
+              "MAP app.local 127.0.0.1"
+            ]
+          ]
+        },
+        "startupTimeout": {
+          "description": "Maximum time to wait for a browser process to become ready.",
+          "markdownDescription": "Maximum time to wait for a browser process to become ready.\n\n`SURFMONKEY_BROWSER_STARTUP_TIMEOUT` · `--browser.startup-timeout`",
+          "type": [
+            "string",
+            "number"
+          ],
+          "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+          "minimum": 0,
+          "default": "45s",
+          "examples": [
+            "30s"
+          ]
+        },
+        "restartBackoff": {
+          "description": "Delay before restarting a crashed browser process.",
+          "markdownDescription": "Delay before restarting a crashed browser process.\n\n`SURFMONKEY_BROWSER_RESTART_BACKOFF` · `--browser.restart-backoff`",
+          "type": [
+            "string",
+            "number"
+          ],
+          "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+          "minimum": 0,
+          "default": "2s",
+          "examples": [
+            "30s"
+          ]
+        },
+        "defaultViewport": {
+          "description": "Viewport applied to new pages unless the request overrides it.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "width": {
+              "description": "Viewport width in CSS pixels.",
+              "markdownDescription": "Viewport width in CSS pixels.\n\n`SURFMONKEY_BROWSER_DEFAULT_VIEWPORT_WIDTH` · `--browser.default-viewport.width`",
+              "type": "integer",
+              "default": 1280
+            },
+            "height": {
+              "description": "Viewport height in CSS pixels.",
+              "markdownDescription": "Viewport height in CSS pixels.\n\n`SURFMONKEY_BROWSER_DEFAULT_VIEWPORT_HEIGHT` · `--browser.default-viewport.height`",
+              "type": "integer",
+              "default": 800
+            },
+            "deviceScaleFactor": {
+              "description": "Device pixel ratio.",
+              "markdownDescription": "Device pixel ratio.\n\n`SURFMONKEY_BROWSER_DEFAULT_VIEWPORT_DEVICE_SCALE_FACTOR` · `--browser.default-viewport.device-scale-factor`",
+              "type": "number",
+              "default": 1
+            },
+            "mobile": {
+              "description": "Emulate a mobile viewport (meta viewport, overlay scrollbars).",
+              "markdownDescription": "Emulate a mobile viewport (meta viewport, overlay scrollbars).\n\n`SURFMONKEY_BROWSER_DEFAULT_VIEWPORT_MOBILE` · `--browser.default-viewport.mobile`",
+              "type": "boolean",
+              "default": false
+            }
+          }
+        },
+        "defaultTimezone": {
+          "description": "IANA timezone applied to new pages. Browser default when empty.",
+          "markdownDescription": "IANA timezone applied to new pages. Browser default when empty.\n\n`SURFMONKEY_BROWSER_DEFAULT_TIMEZONE` · `--browser.default-timezone`",
+          "type": "string"
+        },
+        "defaultLocale": {
+          "description": "Locale applied to new pages. Browser default when empty.",
+          "markdownDescription": "Locale applied to new pages. Browser default when empty.\n\n`SURFMONKEY_BROWSER_DEFAULT_LOCALE` · `--browser.default-locale`",
+          "type": "string"
+        },
+        "blockedUrls": {
+          "description": "URL patterns blocked on every page (Chromium wildcard syntax).",
+          "markdownDescription": "URL patterns blocked on every page (Chromium wildcard syntax).\n\n`SURFMONKEY_BROWSER_BLOCKED_URLS` · `--browser.blocked-urls`",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "maxPagesPerBrowser": {
+          "description": "Maximum simultaneously open pages per browser process.",
+          "markdownDescription": "Maximum simultaneously open pages per browser process.\n\n`SURFMONKEY_BROWSER_MAX_PAGES_PER_BROWSER` · `--browser.max-pages-per-browser`",
+          "type": "integer",
+          "default": 64
+        }
+      }
+    },
+    "sessions": {
+      "description": "Stateful browser session settings.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "max": {
+          "description": "Maximum number of concurrently alive sessions.",
+          "markdownDescription": "Maximum number of concurrently alive sessions.\n\n`SURFMONKEY_SESSIONS_MAX` · `--sessions.max`",
+          "type": "integer",
+          "default": 32
+        },
+        "defaultTtl": {
+          "description": "Idle time after which a session is reaped unless the client specifies a TTL.",
+          "markdownDescription": "Idle time after which a session is reaped unless the client specifies a TTL.\n\n`SURFMONKEY_SESSIONS_DEFAULT_TTL` · `--sessions.default-ttl`",
+          "type": [
+            "string",
+            "number"
+          ],
+          "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+          "minimum": 0,
+          "default": "10m0s",
+          "examples": [
+            "30s"
+          ]
+        },
+        "maxTtl": {
+          "description": "Upper bound for client requested TTLs.",
+          "markdownDescription": "Upper bound for client requested TTLs.\n\n`SURFMONKEY_SESSIONS_MAX_TTL` · `--sessions.max-ttl`",
+          "type": [
+            "string",
+            "number"
+          ],
+          "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+          "minimum": 0,
+          "default": "2h0m0s",
+          "examples": [
+            "30s"
+          ]
+        },
+        "maxPagesPerSession": {
+          "description": "Maximum pages (tabs) per session.",
+          "markdownDescription": "Maximum pages (tabs) per session.\n\n`SURFMONKEY_SESSIONS_MAX_PAGES_PER_SESSION` · `--sessions.max-pages-per-session`",
+          "type": "integer",
+          "default": 16
+        },
+        "reapInterval": {
+          "description": "How often expired sessions are collected.",
+          "markdownDescription": "How often expired sessions are collected.\n\n`SURFMONKEY_SESSIONS_REAP_INTERVAL` · `--sessions.reap-interval`",
+          "type": [
+            "string",
+            "number"
+          ],
+          "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+          "minimum": 0,
+          "default": "30s",
+          "examples": [
+            "30s"
+          ]
+        },
+        "maxConsoleEntries": {
+          "description": "Console messages buffered per page.",
+          "markdownDescription": "Console messages buffered per page.\n\n`SURFMONKEY_SESSIONS_MAX_CONSOLE_ENTRIES` · `--sessions.max-console-entries`",
+          "type": "integer",
+          "default": 500
+        },
+        "maxNetworkEntries": {
+          "description": "Network requests buffered per page.",
+          "markdownDescription": "Network requests buffered per page.\n\n`SURFMONKEY_SESSIONS_MAX_NETWORK_ENTRIES` · `--sessions.max-network-entries`",
+          "type": "integer",
+          "default": 1000
+        },
+        "maxWebSocketFrames": {
+          "description": "WebSocket frames buffered per connection; older frames are dropped first.",
+          "markdownDescription": "WebSocket frames buffered per connection; older frames are dropped first.\n\n`SURFMONKEY_SESSIONS_MAX_WEBSOCKET_FRAMES` · `--sessions.max-web-socket-frames`",
+          "type": "integer",
+          "default": 1000
+        },
+        "maxWebSocketPayloadBytes": {
+          "description": "Bytes kept per WebSocket frame payload; longer payloads are truncated and flagged.",
+          "markdownDescription": "Bytes kept per WebSocket frame payload; longer payloads are truncated and flagged.\n\n`SURFMONKEY_SESSIONS_MAX_WEBSOCKET_PAYLOAD_BYTES` · `--sessions.max-web-socket-payload-bytes`",
+          "type": "integer",
+          "default": 65536
+        },
+        "maxDialogEntries": {
+          "description": "Dialog records buffered per page.",
+          "markdownDescription": "Dialog records buffered per page.\n\n`SURFMONKEY_SESSIONS_MAX_DIALOG_ENTRIES` · `--sessions.max-dialog-entries`",
+          "type": "integer",
+          "default": 100
+        },
+        "maxEventSubscribers": {
+          "description": "Maximum concurrent SSE subscribers per page.",
+          "markdownDescription": "Maximum concurrent SSE subscribers per page.\n\n`SURFMONKEY_SESSIONS_MAX_EVENT_SUBSCRIBERS` · `--sessions.max-event-subscribers`",
+          "type": "integer",
+          "default": 8
+        },
+        "eventBufferSize": {
+          "description": "Buffered events per SSE subscriber before slow clients drop events.",
+          "markdownDescription": "Buffered events per SSE subscriber before slow clients drop events.\n\n`SURFMONKEY_SESSIONS_EVENT_BUFFER_SIZE` · `--sessions.event-buffer-size`",
+          "type": "integer",
+          "default": 256
+        },
+        "persistence": {
+          "description": "Snapshot sessions at shutdown and restore them at start.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "description": "Write a snapshot of every session at shutdown and restore it at start.",
+              "markdownDescription": "Write a snapshot of every session at shutdown and restore it at start.\n\n`SURFMONKEY_SESSIONS_PERSISTENCE_ENABLED` · `--sessions.persistence.enabled`",
+              "type": "boolean",
+              "default": false
+            },
+            "path": {
+              "description": "Snapshot file (default <dataDir>/sessions.json).",
+              "markdownDescription": "Snapshot file (default <dataDir>/sessions.json).\n\n`SURFMONKEY_SESSIONS_PERSISTENCE_PATH` · `--sessions.persistence.path`",
+              "type": "string"
+            },
+            "interval": {
+              "description": "Also snapshot periodically so a crash loses at most this much (0 = only at shutdown).",
+              "markdownDescription": "Also snapshot periodically so a crash loses at most this much (0 = only at shutdown).\n\n`SURFMONKEY_SESSIONS_PERSISTENCE_INTERVAL` · `--sessions.persistence.interval`",
+              "type": [
+                "string",
+                "number"
+              ],
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+              "minimum": 0,
+              "examples": [
+                "30s"
+              ]
+            },
+            "restorePages": {
+              "description": "Reopen pages at their last URL; otherwise they come back blank with their ids.",
+              "markdownDescription": "Reopen pages at their last URL; otherwise they come back blank with their ids.\n\n`SURFMONKEY_SESSIONS_PERSISTENCE_RESTORE_PAGES` · `--sessions.persistence.restore-pages`",
+              "type": "boolean",
+              "default": true
+            },
+            "navigateTimeout": {
+              "description": "Time budget per page reopened at start and per session's storage export at shutdown.",
+              "markdownDescription": "Time budget per page reopened at start and per session's storage export at shutdown.\n\n`SURFMONKEY_SESSIONS_PERSISTENCE_NAVIGATE_TIMEOUT` · `--sessions.persistence.navigate-timeout`",
+              "type": [
+                "string",
+                "number"
+              ],
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+              "minimum": 0,
+              "default": "10s",
+              "examples": [
+                "30s"
+              ]
+            },
+            "includeSessionStorage": {
+              "description": "Also capture sessionStorage of open pages.",
+              "markdownDescription": "Also capture sessionStorage of open pages.\n\n`SURFMONKEY_SESSIONS_PERSISTENCE_INCLUDE_SESSION_STORAGE` · `--sessions.persistence.include-session-storage`",
+              "type": "boolean",
+              "default": false
+            }
+          }
+        }
+      }
+    },
+    "security": {
+      "description": "Authentication, URL policy and rate limiting.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "apiKeys": {
+          "description": "API keys accepted for regular endpoints. Anonymous access is allowed when empty. Entries may be file:<path> or exec:<command> providers.",
+          "markdownDescription": "API keys accepted for regular endpoints. Anonymous access is allowed when empty. Entries may be file:<path> or exec:<command> providers.\n\n`SURFMONKEY_SECURITY_API_KEYS` · `--security.api-keys`",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "writeOnly": true
+        },
+        "adminKeys": {
+          "description": "API keys accepted for admin endpoints. Falls back to apiKeys when empty. Entries may be file:<path> or exec:<command> providers.",
+          "markdownDescription": "API keys accepted for admin endpoints. Falls back to apiKeys when empty. Entries may be file:<path> or exec:<command> providers.\n\n`SURFMONKEY_SECURITY_ADMIN_KEYS` · `--security.admin-keys`",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "writeOnly": true
+        },
+        "apiKeyHeader": {
+          "description": "Header carrying the API key. Authorization: Bearer is always accepted too.",
+          "markdownDescription": "Header carrying the API key. Authorization: Bearer is always accepted too.\n\n`SURFMONKEY_SECURITY_API_KEY_HEADER` · `--security.api-key-header`",
+          "type": "string",
+          "default": "X-API-Key"
+        },
+        "allowQueryKey": {
+          "description": "Deprecated: also accept long-lived API keys as the api_key query parameter. Mint short-lived tokens (POST /api/v1/auth/tokens) and pass them as ?token= instead; they are always accepted in URLs.",
+          "markdownDescription": "Deprecated: also accept long-lived API keys as the api_key query parameter. Mint short-lived tokens (POST /api/v1/auth/tokens) and pass them as ?token= instead; they are always accepted in URLs.\n\n`SURFMONKEY_SECURITY_ALLOW_QUERY_KEY` · `--security.allow-query-key`",
+          "type": "boolean",
+          "default": false
+        },
+        "disableAdminApi": {
+          "description": "Do not register the /api/v1/admin endpoints.",
+          "markdownDescription": "Do not register the /api/v1/admin endpoints.\n\n`SURFMONKEY_SECURITY_DISABLE_ADMIN_API` · `--security.disable-admin-api`",
+          "type": "boolean",
+          "default": false
+        },
+        "disableRawCdp": {
+          "description": "Do not register the raw Chrome DevTools Protocol passthrough endpoints.",
+          "markdownDescription": "Do not register the raw Chrome DevTools Protocol passthrough endpoints.\n\n`SURFMONKEY_SECURITY_DISABLE_RAW_CDP` · `--security.disable-raw-cdp`",
+          "type": "boolean",
+          "default": false
+        },
+        "disableEvaluate": {
+          "description": "Reject requests that execute client supplied JavaScript. Scripts registered under security.scripts.dir stay available by id.",
+          "markdownDescription": "Reject requests that execute client supplied JavaScript. Scripts registered under security.scripts.dir stay available by id.\n\n`SURFMONKEY_SECURITY_DISABLE_EVALUATE` · `--security.disable-evaluate`",
+          "type": "boolean",
+          "default": false
+        },
+        "scripts": {
+          "description": "JavaScript pre-registered on the server, runnable by id even when client JavaScript is disabled.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "dir": {
+              "description": "Directory of *.js files. The file name without .js is the script id (letters, digits, dot, underscore, hyphen); the first comment line is its description. Scripts are read at start and again on SIGHUP or POST /api/v1/admin/reload. A file may hold an expression, statements or a function (functions take the request's args).",
+              "markdownDescription": "Directory of *.js files. The file name without .js is the script id (letters, digits, dot, underscore, hyphen); the first comment line is its description. Scripts are read at start and again on SIGHUP or POST /api/v1/admin/reload. A file may hold an expression, statements or a function (functions take the request's args).\n\n`SURFMONKEY_SECURITY_SCRIPTS_DIR` · `--security.scripts.dir`",
+              "type": "string"
+            }
+          }
+        },
+        "secureHeaders": {
+          "description": "Add defensive HTTP response headers.",
+          "markdownDescription": "Add defensive HTTP response headers.\n\n`SURFMONKEY_SECURITY_SECURE_HEADERS` · `--security.secure-headers`",
+          "type": "boolean",
+          "default": true
+        },
+        "maxConcurrentRequests": {
+          "description": "Maximum browser operations executed at the same time.",
+          "markdownDescription": "Maximum browser operations executed at the same time.\n\n`SURFMONKEY_SECURITY_MAX_CONCURRENT_REQUESTS` · `--security.max-concurrent-requests`",
+          "type": "integer",
+          "default": 8
+        },
+        "maxConcurrentPerClient": {
+          "description": "Browser slots one client (API key, or IP without keys) may hold at the same time; zero means no cap. Waiting requests are served round-robin between clients either way, so one busy caller cannot starve the others.",
+          "markdownDescription": "Browser slots one client (API key, or IP without keys) may hold at the same time; zero means no cap. Waiting requests are served round-robin between clients either way, so one busy caller cannot starve the others.\n\n`SURFMONKEY_SECURITY_MAX_CONCURRENT_PER_CLIENT` · `--security.max-concurrent-per-client`",
+          "type": "integer",
+          "default": 0
+        },
+        "queueTimeout": {
+          "description": "How long a request may wait for a free browser slot before 503.",
+          "markdownDescription": "How long a request may wait for a free browser slot before 503.\n\n`SURFMONKEY_SECURITY_QUEUE_TIMEOUT` · `--security.queue-timeout`",
+          "type": [
+            "string",
+            "number"
+          ],
+          "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+          "minimum": 0,
+          "default": "30s",
+          "examples": [
+            "30s"
+          ]
+        },
+        "urlPolicy": {
+          "description": "Rules deciding which URLs pages may open.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "allowedSchemes": {
+              "description": "URL schemes that may be navigated to.",
+              "markdownDescription": "URL schemes that may be navigated to.\n\n`SURFMONKEY_SECURITY_URL_POLICY_ALLOWED_SCHEMES` · `--security.url-policy.allowed-schemes` · reloads live",
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string"
+              },
+              "default": [
+                "http",
+                "https"
+              ],
+              "x-reload": "live"
+            },
+            "allowedHosts": {
+              "description": "Glob patterns of hosts that may be navigated to. Any host when empty.",
+              "markdownDescription": "Glob patterns of hosts that may be navigated to. Any host when empty.\n\n`SURFMONKEY_SECURITY_URL_POLICY_ALLOWED_HOSTS` · `--security.url-policy.allowed-hosts` · reloads live",
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string"
+              },
+              "x-reload": "live"
+            },
+            "deniedHosts": {
+              "description": "Glob patterns of hosts that must never be navigated to.",
+              "markdownDescription": "Glob patterns of hosts that must never be navigated to.\n\n`SURFMONKEY_SECURITY_URL_POLICY_DENIED_HOSTS` · `--security.url-policy.denied-hosts` · reloads live",
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string"
+              },
+              "x-reload": "live"
+            },
+            "blockPrivateNetworks": {
+              "description": "Refuse hosts that resolve to loopback, link-local or private addresses.",
+              "markdownDescription": "Refuse hosts that resolve to loopback, link-local or private addresses.\n\n`SURFMONKEY_SECURITY_URL_POLICY_BLOCK_PRIVATE_NETWORKS` · `--security.url-policy.block-private-networks` · reloads live",
+              "type": "boolean",
+              "default": true,
+              "x-reload": "live"
+            },
+            "allowLocalhost": {
+              "description": "Allow localhost even when private networks are blocked.",
+              "markdownDescription": "Allow localhost even when private networks are blocked.\n\n`SURFMONKEY_SECURITY_URL_POLICY_ALLOW_LOCALHOST` · `--security.url-policy.allow-localhost` · reloads live",
+              "type": "boolean",
+              "default": false,
+              "x-reload": "live"
+            },
+            "allowFileUrls": {
+              "description": "Allow file:// URLs.",
+              "markdownDescription": "Allow file:// URLs.\n\n`SURFMONKEY_SECURITY_URL_POLICY_ALLOW_FILE_URLS` · `--security.url-policy.allow-file-urls` · reloads live",
+              "type": "boolean",
+              "default": false,
+              "x-reload": "live"
+            },
+            "allowDataUrls": {
+              "description": "Allow data: URLs.",
+              "markdownDescription": "Allow data: URLs.\n\n`SURFMONKEY_SECURITY_URL_POLICY_ALLOW_DATA_URLS` · `--security.url-policy.allow-data-urls` · reloads live",
+              "type": "boolean",
+              "default": false,
+              "x-reload": "live"
+            },
+            "maxUrlLength": {
+              "description": "Maximum accepted URL length.",
+              "markdownDescription": "Maximum accepted URL length.\n\n`SURFMONKEY_SECURITY_URL_POLICY_MAX_URL_LENGTH` · `--security.url-policy.max-url-length` · reloads live",
+              "type": "integer",
+              "default": 8192,
+              "x-reload": "live"
+            }
+          }
+        },
+        "rateLimit": {
+          "description": "Token bucket rate limiting.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "description": "Enable rate limiting.",
+              "markdownDescription": "Enable rate limiting.\n\n`SURFMONKEY_SECURITY_RATE_LIMIT_ENABLED` · `--security.rate-limit.enabled`",
+              "type": "boolean",
+              "default": false
+            },
+            "requestsPerSecond": {
+              "description": "Sustained requests per second per client.",
+              "markdownDescription": "Sustained requests per second per client.\n\n`SURFMONKEY_SECURITY_RATE_LIMIT_REQUESTS_PER_SECOND` · `--security.rate-limit.requests-per-second`",
+              "type": "number",
+              "default": 20
+            },
+            "burst": {
+              "description": "Burst capacity per client.",
+              "markdownDescription": "Burst capacity per client.\n\n`SURFMONKEY_SECURITY_RATE_LIMIT_BURST` · `--security.rate-limit.burst`",
+              "type": "integer",
+              "default": 40
+            },
+            "perApiKey": {
+              "description": "Key buckets by API key instead of client IP when a key is present.",
+              "markdownDescription": "Key buckets by API key instead of client IP when a key is present.\n\n`SURFMONKEY_SECURITY_RATE_LIMIT_PER_API_KEY` · `--security.rate-limit.per-api-key`",
+              "type": "boolean",
+              "default": false
+            },
+            "maxClients": {
+              "description": "Maximum tracked clients before the oldest buckets are evicted (in-process limiter).",
+              "markdownDescription": "Maximum tracked clients before the oldest buckets are evicted (in-process limiter).\n\n`SURFMONKEY_SECURITY_RATE_LIMIT_MAX_CLIENTS` · `--security.rate-limit.max-clients`",
+              "type": "integer",
+              "default": 10000
+            },
+            "redis": {
+              "description": "Share the limiter between replicas through Redis. Without it every process enforces the limit on its own, so N replicas allow N times the configured rate.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "enabled": {
+                  "description": "Keep token buckets in Redis so the limit applies across all replicas.",
+                  "markdownDescription": "Keep token buckets in Redis so the limit applies across all replicas.\n\n`SURFMONKEY_SECURITY_RATE_LIMIT_REDIS_ENABLED` · `--security.rate-limit.redis.enabled`",
+                  "type": "boolean",
+                  "default": false
+                },
+                "address": {
+                  "description": "Redis host:port or a redis:// / rediss:// URL.",
+                  "markdownDescription": "Redis host:port or a redis:// / rediss:// URL.\n\n`SURFMONKEY_SECURITY_RATE_LIMIT_REDIS_ADDRESS` · `--security.rate-limit.redis.address`",
+                  "type": "string",
+                  "examples": [
+                    "redis://cache.internal:6379/0"
+                  ]
+                },
+                "username": {
+                  "description": "Redis ACL user (optional).",
+                  "markdownDescription": "Redis ACL user (optional).\n\n`SURFMONKEY_SECURITY_RATE_LIMIT_REDIS_USERNAME` · `--security.rate-limit.redis.username`",
+                  "type": "string"
+                },
+                "password": {
+                  "description": "Redis password (optional).",
+                  "markdownDescription": "Redis password (optional).\n\n`SURFMONKEY_SECURITY_RATE_LIMIT_REDIS_PASSWORD` · `--security.rate-limit.redis.password`",
+                  "type": "string",
+                  "writeOnly": true
+                },
+                "db": {
+                  "description": "Logical database.",
+                  "markdownDescription": "Logical database.\n\n`SURFMONKEY_SECURITY_RATE_LIMIT_REDIS_DB` · `--security.rate-limit.redis.db`",
+                  "type": "integer",
+                  "default": 0
+                },
+                "keyPrefix": {
+                  "description": "Prefix of the bucket keys.",
+                  "markdownDescription": "Prefix of the bucket keys.\n\n`SURFMONKEY_SECURITY_RATE_LIMIT_REDIS_KEY_PREFIX` · `--security.rate-limit.redis.key-prefix`",
+                  "type": "string",
+                  "default": "surfmonkey:ratelimit:",
+                  "examples": [
+                    "surfmonkey:ratelimit:"
+                  ]
+                },
+                "tls": {
+                  "description": "Connect with TLS (implied by rediss:// URLs).",
+                  "markdownDescription": "Connect with TLS (implied by rediss:// URLs).\n\n`SURFMONKEY_SECURITY_RATE_LIMIT_REDIS_TLS` · `--security.rate-limit.redis.tls`",
+                  "type": "boolean",
+                  "default": false
+                },
+                "timeout": {
+                  "description": "Per decision timeout; slower answers count as Redis failures.",
+                  "markdownDescription": "Per decision timeout; slower answers count as Redis failures.\n\n`SURFMONKEY_SECURITY_RATE_LIMIT_REDIS_TIMEOUT` · `--security.rate-limit.redis.timeout`",
+                  "type": [
+                    "string",
+                    "number"
+                  ],
+                  "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+                  "minimum": 0,
+                  "default": "200ms",
+                  "examples": [
+                    "30s"
+                  ]
+                },
+                "failOpen": {
+                  "description": "When Redis is unreachable, fall back to the in-process limiter instead of rejecting requests.",
+                  "markdownDescription": "When Redis is unreachable, fall back to the in-process limiter instead of rejecting requests.\n\n`SURFMONKEY_SECURITY_RATE_LIMIT_REDIS_FAIL_OPEN` · `--security.rate-limit.redis.fail-open`",
+                  "type": "boolean",
+                  "default": true
+                }
+              }
+            }
+          }
+        },
+        "quotas": {
+          "description": "Daily and monthly operation quotas per tenant, API key or client address.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "description": "Count browser operations per subject per UTC day and calendar month, report usage in RateLimit headers and answer 429 quota_exceeded above the limits.",
+              "markdownDescription": "Count browser operations per subject per UTC day and calendar month, report usage in RateLimit headers and answer 429 quota_exceeded above the limits.\n\n`SURFMONKEY_SECURITY_QUOTAS_ENABLED` · `--security.quotas.enabled`",
+              "type": "boolean",
+              "default": false
+            },
+            "daily": {
+              "description": "Operations allowed per subject per UTC day (0 = unlimited).",
+              "markdownDescription": "Operations allowed per subject per UTC day (0 = unlimited).\n\n`SURFMONKEY_SECURITY_QUOTAS_DAILY` · `--security.quotas.daily`",
+              "type": "integer",
+              "default": 0
+            },
+            "monthly": {
+              "description": "Operations allowed per subject per calendar month (0 = unlimited).",
+              "markdownDescription": "Operations allowed per subject per calendar month (0 = unlimited).\n\n`SURFMONKEY_SECURITY_QUOTAS_MONTHLY` · `--security.quotas.monthly`",
+              "type": "integer",
+              "default": 0
+            }
+          }
+        },
+        "tenants": {
+          "description": "Named API keys with their own defaults, allowed hosts and limits (YAML only). Tenant keys are accepted like apiKeys; sessions and jobs are scoped to the tenant that created them.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "description": "Unique name (letters, digits, dot, dash, underscore); appears in logs, metrics, session and job documents.",
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+              },
+              "keys": {
+                "description": "API keys of the tenant; several keys allow rotation. Entries may be file:<path> or exec:<command> providers.",
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "string"
+                },
+                "writeOnly": true
+              },
+              "admin": {
+                "description": "The tenant's keys may call admin endpoints.",
+                "type": "boolean",
+                "default": false
+              },
+              "scopes": {
+                "description": "Scopes of the tenant's own keys (capture, sessions, cdp); empty = capture, sessions and cdp. Named keys that belong to the tenant carry their own scopes.",
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "capture",
+                    "sessions",
+                    "cdp"
+                  ]
+                }
+              },
+              "defaults": {
+                "description": "Values applied to requests that do not set them.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "viewportWidth": {
+                    "description": "Default viewport width.",
+                    "type": "integer",
+                    "default": 0
+                  },
+                  "viewportHeight": {
+                    "description": "Default viewport height.",
+                    "type": "integer",
+                    "default": 0
+                  },
+                  "deviceScaleFactor": {
+                    "description": "Default device scale factor.",
+                    "type": "number",
+                    "default": 0
+                  },
+                  "userAgent": {
+                    "description": "Default user agent.",
+                    "type": "string"
+                  },
+                  "locale": {
+                    "description": "Default locale.",
+                    "type": "string"
+                  },
+                  "timezone": {
+                    "description": "Default timezone.",
+                    "type": "string"
+                  },
+                  "timeout": {
+                    "description": "Default operation timeout.",
+                    "type": [
+                      "string",
+                      "number"
+                    ],
+                    "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+                    "minimum": 0,
+                    "examples": [
+                      "30s"
+                    ]
+                  },
+                  "waitUntil": {
+                    "description": "Default navigation wait strategy.",
+                    "type": "string",
+                    "enum": [
+                      "",
+                      "load",
+                      "domcontentloaded",
+                      "networkidle",
+                      "networkalmostidle",
+                      "commit",
+                      "none"
+                    ]
+                  }
+                }
+              },
+              "allowedHosts": {
+                "description": "Glob patterns of hosts the tenant may navigate to, checked on top of security.urlPolicy. Empty allows every host the policy allows.",
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "string"
+                }
+              },
+              "limits": {
+                "description": "Caps for this tenant; zero values inherit the global settings.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "requestsPerSecond": {
+                    "description": "Token bucket rate for the tenant's keys together (0 = only the global limiter applies).",
+                    "type": "number",
+                    "default": 0
+                  },
+                  "burst": {
+                    "description": "Burst of the tenant limiter (defaults to requestsPerSecond).",
+                    "type": "integer",
+                    "default": 0
+                  },
+                  "maxConcurrent": {
+                    "description": "Browser slots the tenant may hold at once (0 = security.maxConcurrentPerClient).",
+                    "type": "integer",
+                    "default": 0
+                  },
+                  "maxSessions": {
+                    "description": "Open sessions the tenant may have (0 = no tenant cap).",
+                    "type": "integer",
+                    "default": 0
+                  },
+                  "maxPagesPerSession": {
+                    "description": "Pages per session for the tenant (0 = sessions.maxPagesPerSession).",
+                    "type": "integer",
+                    "default": 0
+                  },
+                  "daily": {
+                    "description": "Operations per UTC day (0 = security.quotas.daily, -1 = unlimited).",
+                    "type": "integer",
+                    "default": 0
+                  },
+                  "monthly": {
+                    "description": "Operations per calendar month (0 = security.quotas.monthly, -1 = unlimited).",
+                    "type": "integer",
+                    "default": 0
+                  }
+                }
+              },
+              "metadata": {
+                "description": "Free form labels returned by the admin tenant listing.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "clientCertificates": {
+          "description": "Identities for verified client certificates when server.tls.clientCAs is set (YAML only).",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "description": "Identity name used in the audit log and listings.",
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._@-]{0,63}$"
+              },
+              "subjects": {
+                "description": "Patterns matched against the certificate's subject common name, DNS and URI subject alternative names (globs such as *.render.svc or spiffe://cluster/ns/render/*).",
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "string"
+                }
+              },
+              "scopes": {
+                "description": "capture, sessions, cdp, admin; empty = capture and sessions.",
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "capture",
+                    "sessions",
+                    "cdp",
+                    "admin"
+                  ]
+                }
+              },
+              "tenant": {
+                "description": "Tenant the identity belongs to.",
+                "type": "string"
+              }
+            }
+          }
+        },
+        "egress": {
+          "description": "What leaves the browser towards sites other than the one a request was addressed to.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "thirdPartyCredentials": {
+              "description": "Send client supplied credentials to sites other than the one a navigation was addressed to. When false, requests and redirects to another registrable domain go without the Authorization, Proxy-Authorization and Cookie headers the client set, and HTTP authentication challenges from third parties are cancelled instead of answered with the page's credentials.",
+              "markdownDescription": "Send client supplied credentials to sites other than the one a navigation was addressed to. When false, requests and redirects to another registrable domain go without the Authorization, Proxy-Authorization and Cookie headers the client set, and HTTP authentication challenges from third parties are cancelled instead of answered with the page's credentials.\n\n`SURFMONKEY_SECURITY_EGRESS_THIRD_PARTY_CREDENTIALS` · `--security.egress.third-party-credentials`",
+              "type": "boolean",
+              "default": true
+            }
+          }
+        },
+        "keys": {
+          "description": "Named API keys with scopes, expiry, allowed hosts and optional tenant membership (YAML only). Store the sha256 of a key instead of the key itself with hash; surfmonkey keys hash prints it. Keys created through the admin API live in keysFile instead.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "description": "Unique name (letters, digits, dot, dash, underscore, @); appears in the audit log, metrics and listings.",
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._@-]{0,63}$"
+              },
+              "key": {
+                "description": "The secret in the clear (at least 16 characters), or a file:/exec: provider. Prefer hash in committed files.",
+                "type": "string",
+                "writeOnly": true
+              },
+              "hash": {
+                "description": "sha256:<hex> of the secret, as printed by surfmonkey keys hash; the secret itself never has to be on disk.",
+                "type": "string",
+                "pattern": "^$|^sha256:[0-9a-f]{64}$",
+                "examples": [
+                  "sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+                ]
+              },
+              "scopes": {
+                "description": "capture, sessions, cdp, admin; empty = capture and sessions.",
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "capture",
+                    "sessions",
+                    "cdp",
+                    "admin"
+                  ]
+                },
+                "examples": [
+                  [
+                    "capture",
+                    "sessions"
+                  ]
+                ]
+              },
+              "expiresAt": {
+                "description": "The key stops working at this time (RFC 3339).",
+                "type": "string",
+                "format": "date-time"
+              },
+              "allowedHosts": {
+                "description": "Glob patterns of hosts this key may navigate to, on top of the URL policy and the tenant's list.",
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "string"
+                }
+              },
+              "tenant": {
+                "description": "Name of the tenant the key belongs to; its defaults, limits, quota and scoping apply.",
+                "type": "string"
+              },
+              "disabled": {
+                "description": "Keep the entry but refuse the key.",
+                "type": "boolean",
+                "default": false
+              },
+              "metadata": {
+                "description": "Free form labels returned by the admin listing.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "keysFile": {
+          "description": "JSON file holding the keys created, rotated and revoked through /api/v1/admin/keys, plus last-used times (default <dataDir>/keys.json, mode 0600).",
+          "markdownDescription": "JSON file holding the keys created, rotated and revoked through /api/v1/admin/keys, plus last-used times (default <dataDir>/keys.json, mode 0600).\n\n`SURFMONKEY_SECURITY_KEYS_FILE` · `--security.keys-file`",
+          "type": "string"
+        },
+        "keyRotationGrace": {
+          "description": "Default time a rotated-out secret stays valid after POST /api/v1/admin/keys/{name}/rotate.",
+          "markdownDescription": "Default time a rotated-out secret stays valid after POST /api/v1/admin/keys/{name}/rotate.\n\n`SURFMONKEY_SECURITY_KEY_ROTATION_GRACE` · `--security.key-rotation-grace`",
+          "type": [
+            "string",
+            "number"
+          ],
+          "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+          "minimum": 0,
+          "default": "10m0s",
+          "examples": [
+            "30s"
+          ]
+        },
+        "tokens": {
+          "description": "Short-lived signed tokens minted by POST /api/v1/auth/tokens for URLs (EventSource, WebSocket, downloads).",
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "description": "Accept and mint tokens.",
+              "markdownDescription": "Accept and mint tokens.\n\n`SURFMONKEY_SECURITY_TOKENS_ENABLED` · `--security.tokens.enabled`",
+              "type": "boolean",
+              "default": true
+            },
+            "secret": {
+              "description": "HMAC secret the tokens are signed with (32+ random characters); share it between the nodes of a cluster. Generated at start when empty, so tokens then stop working at a restart or on another node.",
+              "markdownDescription": "HMAC secret the tokens are signed with (32+ random characters); share it between the nodes of a cluster. Generated at start when empty, so tokens then stop working at a restart or on another node.\n\n`SURFMONKEY_SECURITY_TOKENS_SECRET` · `--security.tokens.secret`",
+              "type": "string",
+              "writeOnly": true
+            },
+            "maxTtl": {
+              "description": "Longest lifetime a client may ask for.",
+              "markdownDescription": "Longest lifetime a client may ask for.\n\n`SURFMONKEY_SECURITY_TOKENS_MAX_TTL` · `--security.tokens.max-ttl`",
+              "type": [
+                "string",
+                "number"
+              ],
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+              "minimum": 0,
+              "default": "1h0m0s",
+              "examples": [
+                "30s"
+              ]
+            },
+            "defaultTtl": {
+              "description": "Lifetime when the request names none.",
+              "markdownDescription": "Lifetime when the request names none.\n\n`SURFMONKEY_SECURITY_TOKENS_DEFAULT_TTL` · `--security.tokens.default-ttl`",
+              "type": [
+                "string",
+                "number"
+              ],
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+              "minimum": 0,
+              "default": "10m0s",
+              "examples": [
+                "30s"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "limits": {
+      "description": "Hard limits that protect the server.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "breaker": {
+          "description": "Circuit breaker for hosts that keep failing.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "description": "Short-circuit navigations to hosts that keep failing.",
+              "markdownDescription": "Short-circuit navigations to hosts that keep failing.\n\n`SURFMONKEY_LIMITS_BREAKER_ENABLED` · `--limits.breaker.enabled`",
+              "type": "boolean",
+              "default": true
+            },
+            "window": {
+              "description": "Sliding window over which failures are counted.",
+              "markdownDescription": "Sliding window over which failures are counted.\n\n`SURFMONKEY_LIMITS_BREAKER_WINDOW` · `--limits.breaker.window`",
+              "type": [
+                "string",
+                "number"
+              ],
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+              "minimum": 0,
+              "default": "1m0s",
+              "examples": [
+                "30s"
+              ]
+            },
+            "minRequests": {
+              "description": "Navigations to a host within the window before it may trip.",
+              "markdownDescription": "Navigations to a host within the window before it may trip.\n\n`SURFMONKEY_LIMITS_BREAKER_MIN_REQUESTS` · `--limits.breaker.min-requests`",
+              "type": "integer",
+              "default": 20
+            },
+            "failureRatio": {
+              "description": "Share of failed navigations (0-1) that trips the host.",
+              "markdownDescription": "Share of failed navigations (0-1) that trips the host.\n\n`SURFMONKEY_LIMITS_BREAKER_FAILURE_RATIO` · `--limits.breaker.failure-ratio`",
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1,
+              "default": 0.75
+            },
+            "cooldown": {
+              "description": "How long a host stays open after its first trip; doubles with each consecutive trip.",
+              "markdownDescription": "How long a host stays open after its first trip; doubles with each consecutive trip.\n\n`SURFMONKEY_LIMITS_BREAKER_COOLDOWN` · `--limits.breaker.cooldown`",
+              "type": [
+                "string",
+                "number"
+              ],
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+              "minimum": 0,
+              "default": "30s",
+              "examples": [
+                "30s"
+              ]
+            },
+            "maxCooldown": {
+              "description": "Longest open period.",
+              "markdownDescription": "Longest open period.\n\n`SURFMONKEY_LIMITS_BREAKER_MAX_COOLDOWN` · `--limits.breaker.max-cooldown`",
+              "type": [
+                "string",
+                "number"
+              ],
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+              "minimum": 0,
+              "default": "10m0s",
+              "examples": [
+                "30s"
+              ]
+            },
+            "halfOpenProbes": {
+              "description": "Navigations let through at a time once the cooldown ended, to test the host.",
+              "markdownDescription": "Navigations let through at a time once the cooldown ended, to test the host.\n\n`SURFMONKEY_LIMITS_BREAKER_HALF_OPEN_PROBES` · `--limits.breaker.half-open-probes`",
+              "type": "integer",
+              "default": 1
+            },
+            "countServerErrors": {
+              "description": "Treat documents answered with HTTP 5xx as failures.",
+              "markdownDescription": "Treat documents answered with HTTP 5xx as failures.\n\n`SURFMONKEY_LIMITS_BREAKER_COUNT_SERVER_ERRORS` · `--limits.breaker.count-server-errors`",
+              "type": "boolean",
+              "default": true
+            },
+            "maxHosts": {
+              "description": "Hosts tracked at once; the least recently seen closed host is dropped beyond it.",
+              "markdownDescription": "Hosts tracked at once; the least recently seen closed host is dropped beyond it.\n\n`SURFMONKEY_LIMITS_BREAKER_MAX_HOSTS` · `--limits.breaker.max-hosts`",
+              "type": "integer",
+              "default": 10000
+            },
+            "exemptHosts": {
+              "description": "Hosts never short-circuited (exact names or *.suffix patterns).",
+              "markdownDescription": "Hosts never short-circuited (exact names or *.suffix patterns).\n\n`SURFMONKEY_LIMITS_BREAKER_EXEMPT_HOSTS` · `--limits.breaker.exempt-hosts`",
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string"
+              },
+              "examples": [
+                [
+                  "*.internal.example"
+                ]
+              ]
+            }
+          }
+        },
+        "maxViewportWidth": {
+          "description": "Largest accepted viewport width.",
+          "markdownDescription": "Largest accepted viewport width.\n\n`SURFMONKEY_LIMITS_MAX_VIEWPORT_WIDTH` · `--limits.max-viewport-width` · reloads live",
+          "type": "integer",
+          "default": 10000,
+          "x-reload": "live"
+        },
+        "maxViewportHeight": {
+          "description": "Largest accepted viewport height.",
+          "markdownDescription": "Largest accepted viewport height.\n\n`SURFMONKEY_LIMITS_MAX_VIEWPORT_HEIGHT` · `--limits.max-viewport-height` · reloads live",
+          "type": "integer",
+          "default": 20000,
+          "x-reload": "live"
+        },
+        "maxDeviceScaleFactor": {
+          "description": "Largest accepted device scale factor.",
+          "markdownDescription": "Largest accepted device scale factor.\n\n`SURFMONKEY_LIMITS_MAX_DEVICE_SCALE_FACTOR` · `--limits.max-device-scale-factor` · reloads live",
+          "type": "number",
+          "default": 4,
+          "x-reload": "live"
+        },
+        "maxOperationTimeout": {
+          "description": "Upper bound for client requested timeouts.",
+          "markdownDescription": "Upper bound for client requested timeouts.\n\n`SURFMONKEY_LIMITS_MAX_OPERATION_TIMEOUT` · `--limits.max-operation-timeout` · reloads live",
+          "type": [
+            "string",
+            "number"
+          ],
+          "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+          "minimum": 0,
+          "default": "5m0s",
+          "examples": [
+            "30s"
+          ],
+          "x-reload": "live"
+        },
+        "maxWaitTimeout": {
+          "description": "Upper bound for wait steps (selectors, functions, delays).",
+          "markdownDescription": "Upper bound for wait steps (selectors, functions, delays).\n\n`SURFMONKEY_LIMITS_MAX_WAIT_TIMEOUT` · `--limits.max-wait-timeout` · reloads live",
+          "type": [
+            "string",
+            "number"
+          ],
+          "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+          "minimum": 0,
+          "default": "2m0s",
+          "examples": [
+            "30s"
+          ],
+          "x-reload": "live"
+        },
+        "maxBatchSize": {
+          "description": "Maximum operations in one batch request.",
+          "markdownDescription": "Maximum operations in one batch request.\n\n`SURFMONKEY_LIMITS_MAX_BATCH_SIZE` · `--limits.max-batch-size` · reloads live",
+          "type": "integer",
+          "default": 25,
+          "x-reload": "live"
+        },
+        "maxActionsPerRequest": {
+          "description": "Maximum steps in one automation script.",
+          "markdownDescription": "Maximum steps in one automation script.\n\n`SURFMONKEY_LIMITS_MAX_ACTIONS_PER_REQUEST` · `--limits.max-actions-per-request` · reloads live",
+          "type": "integer",
+          "default": 200,
+          "x-reload": "live"
+        },
+        "maxScriptLength": {
+          "description": "Maximum length of a client supplied JavaScript snippet.",
+          "markdownDescription": "Maximum length of a client supplied JavaScript snippet.\n\n`SURFMONKEY_LIMITS_MAX_SCRIPT_LENGTH` · `--limits.max-script-length` · reloads live",
+          "type": "integer",
+          "default": 262144,
+          "x-reload": "live"
+        },
+        "maxHtmlLength": {
+          "description": "Maximum length of client supplied HTML to render.",
+          "markdownDescription": "Maximum length of client supplied HTML to render.\n\n`SURFMONKEY_LIMITS_MAX_HTML_LENGTH` · `--limits.max-html-length` · reloads live",
+          "type": "integer",
+          "default": 8388608,
+          "x-reload": "live"
+        },
+        "maxResponseBodyBytes": {
+          "description": "Maximum size of captured resource bodies returned to clients.",
+          "markdownDescription": "Maximum size of captured resource bodies returned to clients.\n\n`SURFMONKEY_LIMITS_MAX_RESPONSE_BODY_BYTES` · `--limits.max-response-body-bytes` · reloads live",
+          "type": "integer",
+          "default": 16777216,
+          "x-reload": "live"
+        },
+        "maxDownloadBytes": {
+          "description": "Maximum size of a page download kept on disk.",
+          "markdownDescription": "Maximum size of a page download kept on disk.\n\n`SURFMONKEY_LIMITS_MAX_DOWNLOAD_BYTES` · `--limits.max-download-bytes` · reloads live",
+          "type": "integer",
+          "default": 268435456,
+          "x-reload": "live"
+        },
+        "maxUploadBytes": {
+          "description": "Maximum size of files uploaded into file inputs.",
+          "markdownDescription": "Maximum size of files uploaded into file inputs.\n\n`SURFMONKEY_LIMITS_MAX_UPLOAD_BYTES` · `--limits.max-upload-bytes` · reloads live",
+          "type": "integer",
+          "default": 33554432,
+          "x-reload": "live"
+        },
+        "maxUploadFiles": {
+          "description": "Maximum number of files in one upload request.",
+          "markdownDescription": "Maximum number of files in one upload request.\n\n`SURFMONKEY_LIMITS_MAX_UPLOAD_FILES` · `--limits.max-upload-files` · reloads live",
+          "type": "integer",
+          "default": 50,
+          "x-reload": "live"
+        },
+        "maxPdfPages": {
+          "description": "Informational cap communicated to clients for PDF generation.",
+          "markdownDescription": "Informational cap communicated to clients for PDF generation.\n\n`SURFMONKEY_LIMITS_MAX_PDF_PAGES` · `--limits.max-pdf-pages` · reloads live",
+          "type": "integer",
+          "default": 500,
+          "x-reload": "live"
+        },
+        "maxInterceptRules": {
+          "description": "Maximum network interception rules per page.",
+          "markdownDescription": "Maximum network interception rules per page.\n\n`SURFMONKEY_LIMITS_MAX_INTERCEPT_RULES` · `--limits.max-intercept-rules` · reloads live",
+          "type": "integer",
+          "default": 100,
+          "x-reload": "live"
+        },
+        "maxCookies": {
+          "description": "Maximum cookies accepted in one request.",
+          "markdownDescription": "Maximum cookies accepted in one request.\n\n`SURFMONKEY_LIMITS_MAX_COOKIES` · `--limits.max-cookies` · reloads live",
+          "type": "integer",
+          "default": 200,
+          "x-reload": "live"
+        },
+        "maxHeaders": {
+          "description": "Maximum custom headers accepted in one request.",
+          "markdownDescription": "Maximum custom headers accepted in one request.\n\n`SURFMONKEY_LIMITS_MAX_HEADERS` · `--limits.max-headers` · reloads live",
+          "type": "integer",
+          "default": 100,
+          "x-reload": "live"
+        },
+        "maxTracingDuration": {
+          "description": "Maximum duration of a performance trace.",
+          "markdownDescription": "Maximum duration of a performance trace.\n\n`SURFMONKEY_LIMITS_MAX_TRACING_DURATION` · `--limits.max-tracing-duration` · reloads live",
+          "type": [
+            "string",
+            "number"
+          ],
+          "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+          "minimum": 0,
+          "default": "1m0s",
+          "examples": [
+            "30s"
+          ],
+          "x-reload": "live"
+        },
+        "maxRecordingDuration": {
+          "description": "Maximum duration of a screen recording.",
+          "markdownDescription": "Maximum duration of a screen recording.\n\n`SURFMONKEY_LIMITS_MAX_RECORDING_DURATION` · `--limits.max-recording-duration` · reloads live",
+          "type": [
+            "string",
+            "number"
+          ],
+          "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+          "minimum": 0,
+          "default": "1m0s",
+          "examples": [
+            "30s"
+          ],
+          "x-reload": "live"
+        },
+        "maxScrollSteps": {
+          "description": "Maximum steps when auto-scrolling to trigger lazy content.",
+          "markdownDescription": "Maximum steps when auto-scrolling to trigger lazy content.\n\n`SURFMONKEY_LIMITS_MAX_SCROLL_STEPS` · `--limits.max-scroll-steps` · reloads live",
+          "type": "integer",
+          "default": 200,
+          "x-reload": "live"
+        },
+        "maxImageDiffPixels": {
+          "description": "Maximum pixel count accepted by the visual comparison endpoint.",
+          "markdownDescription": "Maximum pixel count accepted by the visual comparison endpoint.\n\n`SURFMONKEY_LIMITS_MAX_IMAGE_DIFF_PIXELS` · `--limits.max-image-diff-pixels` · reloads live",
+          "type": "integer",
+          "default": 50000000,
+          "x-reload": "live"
+        },
+        "maxConcurrentBatchOps": {
+          "description": "Operations of one batch executed in parallel.",
+          "markdownDescription": "Operations of one batch executed in parallel.\n\n`SURFMONKEY_LIMITS_MAX_CONCURRENT_BATCH_OPS` · `--limits.max-concurrent-batch-ops` · reloads live",
+          "type": "integer",
+          "default": 4,
+          "x-reload": "live"
+        },
+        "maxRedirects": {
+          "description": "Redirects followed for one document request (navigations and frames) before it fails with too_many_redirects. 0 leaves Chromium's own limit of 20.",
+          "markdownDescription": "Redirects followed for one document request (navigations and frames) before it fails with too_many_redirects. 0 leaves Chromium's own limit of 20.\n\n`SURFMONKEY_LIMITS_MAX_REDIRECTS` · `--limits.max-redirects` · reloads live",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 0,
+          "x-reload": "live"
+        },
+        "maxResourceBytes": {
+          "description": "Largest response body the browser may fetch for one resource. Responses declaring a larger Content-Length are refused before the body is read; a document streamed past the limit stops the page and fails the operation with resource_too_large. 0 = unlimited.",
+          "markdownDescription": "Largest response body the browser may fetch for one resource. Responses declaring a larger Content-Length are refused before the body is read; a document streamed past the limit stops the page and fails the operation with resource_too_large. 0 = unlimited.\n\n`SURFMONKEY_LIMITS_MAX_RESOURCE_BYTES` · `--limits.max-resource-bytes` · reloads live",
+          "type": "integer",
+          "default": 0,
+          "x-reload": "live"
+        },
+        "guards": {
+          "description": "Resource guards: free disk, shared memory and browser memory thresholds below which the instance reports not ready and refuses new browser work.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "description": "Sample free disk, shared memory and browser memory and refuse new work when a threshold is crossed.",
+              "markdownDescription": "Sample free disk, shared memory and browser memory and refuse new work when a threshold is crossed.\n\n`SURFMONKEY_LIMITS_GUARDS_ENABLED` · `--limits.guards.enabled`",
+              "type": "boolean",
+              "default": true
+            },
+            "interval": {
+              "description": "How often the resources are sampled.",
+              "markdownDescription": "How often the resources are sampled.\n\n`SURFMONKEY_LIMITS_GUARDS_INTERVAL` · `--limits.guards.interval`",
+              "type": [
+                "string",
+                "number"
+              ],
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+              "minimum": 0,
+              "default": "5s",
+              "examples": [
+                "30s"
+              ]
+            },
+            "minFreeDiskBytes": {
+              "description": "Minimum free bytes on the filesystems holding the download, data and browser directories (0 disables the byte threshold).",
+              "markdownDescription": "Minimum free bytes on the filesystems holding the download, data and browser directories (0 disables the byte threshold).\n\n`SURFMONKEY_LIMITS_GUARDS_MIN_FREE_DISK_BYTES` · `--limits.guards.min-free-disk-bytes` · reloads live",
+              "type": "integer",
+              "default": 268435456,
+              "x-reload": "live"
+            },
+            "minFreeDiskPercent": {
+              "description": "Minimum free space on those filesystems as a percentage (0 disables).",
+              "markdownDescription": "Minimum free space on those filesystems as a percentage (0 disables).\n\n`SURFMONKEY_LIMITS_GUARDS_MIN_FREE_DISK_PERCENT` · `--limits.guards.min-free-disk-percent` · reloads live",
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100,
+              "default": 0,
+              "x-reload": "live"
+            },
+            "minFreeShmBytes": {
+              "description": "Minimum free bytes on /dev/shm (Linux). Chromium renderers share memory there; a full /dev/shm crashes tabs.",
+              "markdownDescription": "Minimum free bytes on /dev/shm (Linux). Chromium renderers share memory there; a full /dev/shm crashes tabs.\n\n`SURFMONKEY_LIMITS_GUARDS_MIN_FREE_SHM_BYTES` · `--limits.guards.min-free-shm-bytes` · reloads live",
+              "type": "integer",
+              "default": 16777216,
+              "x-reload": "live"
+            },
+            "maxBrowserRssMb": {
+              "description": "Maximum resident memory of all browser process trees together, in MiB (Linux; 0 disables). Unlike browser.maxRssMb, which recycles one process, this refuses new work for the whole instance.",
+              "markdownDescription": "Maximum resident memory of all browser process trees together, in MiB (Linux; 0 disables). Unlike browser.maxRssMb, which recycles one process, this refuses new work for the whole instance.\n\n`SURFMONKEY_LIMITS_GUARDS_MAX_BROWSER_RSS_MB` · `--limits.guards.max-browser-rss-mb` · reloads live",
+              "type": "integer",
+              "default": 0,
+              "x-reload": "live"
+            },
+            "paths": {
+              "description": "Additional directories whose filesystems are watched with the same thresholds.",
+              "markdownDescription": "Additional directories whose filesystems are watched with the same thresholds.\n\n`SURFMONKEY_LIMITS_GUARDS_PATHS` · `--limits.guards.paths` · reloads live",
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string"
+              },
+              "x-reload": "live"
+            }
+          }
+        }
+      }
+    },
+    "jobs": {
+      "description": "Asynchronous job queue settings.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "description": "Enable the asynchronous jobs API.",
+          "markdownDescription": "Enable the asynchronous jobs API.\n\n`SURFMONKEY_JOBS_ENABLED` · `--jobs.enabled`",
+          "type": "boolean",
+          "default": true
+        },
+        "workers": {
+          "description": "Number of concurrent job workers. With jobs.queue.backend redis, 0 makes a node that accepts and serves jobs but runs none.",
+          "markdownDescription": "Number of concurrent job workers. With jobs.queue.backend redis, 0 makes a node that accepts and serves jobs but runs none.\n\n`SURFMONKEY_JOBS_WORKERS` · `--jobs.workers`",
+          "type": "integer",
+          "default": 2
+        },
+        "queueSize": {
+          "description": "Maximum queued jobs before 429.",
+          "markdownDescription": "Maximum queued jobs before 429.\n\n`SURFMONKEY_JOBS_QUEUE_SIZE` · `--jobs.queue-size`",
+          "type": "integer",
+          "default": 256
+        },
+        "retention": {
+          "description": "How long finished jobs and their results are kept.",
+          "markdownDescription": "How long finished jobs and their results are kept.\n\n`SURFMONKEY_JOBS_RETENTION` · `--jobs.retention`",
+          "type": [
+            "string",
+            "number"
+          ],
+          "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+          "minimum": 0,
+          "default": "30m0s",
+          "examples": [
+            "30s"
+          ]
+        },
+        "maxResultBytes": {
+          "description": "Maximum stored result size per job.",
+          "markdownDescription": "Maximum stored result size per job.\n\n`SURFMONKEY_JOBS_MAX_RESULT_BYTES` · `--jobs.max-result-bytes`",
+          "type": "integer",
+          "default": 67108864
+        },
+        "callbackTimeout": {
+          "description": "Timeout for webhook callbacks.",
+          "markdownDescription": "Timeout for webhook callbacks.\n\n`SURFMONKEY_JOBS_CALLBACK_TIMEOUT` · `--jobs.callback-timeout`",
+          "type": [
+            "string",
+            "number"
+          ],
+          "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+          "minimum": 0,
+          "default": "15s",
+          "examples": [
+            "30s"
+          ]
+        },
+        "callbackRetries": {
+          "description": "Retries for failed webhook callbacks.",
+          "markdownDescription": "Retries for failed webhook callbacks.\n\n`SURFMONKEY_JOBS_CALLBACK_RETRIES` · `--jobs.callback-retries`",
+          "type": "integer",
+          "default": 3
+        },
+        "allowedCallbacks": {
+          "description": "Glob patterns of hosts allowed as webhook targets. Falls back to the URL policy when empty.",
+          "markdownDescription": "Glob patterns of hosts allowed as webhook targets. Falls back to the URL policy when empty.\n\n`SURFMONKEY_JOBS_ALLOWED_CALLBACKS` · `--jobs.allowed-callbacks`",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "webhookSecret": {
+          "description": "Secret used to sign webhook callbacks (Surfmonkey-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<body>\">). Jobs may override it with callbackSecret. Unsigned when empty.",
+          "markdownDescription": "Secret used to sign webhook callbacks (Surfmonkey-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<body>\">). Jobs may override it with callbackSecret. Unsigned when empty.\n\n`SURFMONKEY_JOBS_WEBHOOK_SECRET` · `--jobs.webhook-secret`",
+          "type": "string",
+          "writeOnly": true
+        },
+        "maxDelay": {
+          "description": "How far in the future a job's notBefore may lie.",
+          "markdownDescription": "How far in the future a job's notBefore may lie.\n\n`SURFMONKEY_JOBS_MAX_DELAY` · `--jobs.max-delay`",
+          "type": [
+            "string",
+            "number"
+          ],
+          "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+          "minimum": 0,
+          "default": "24h0m0s",
+          "examples": [
+            "30s"
+          ]
+        },
+        "results": {
+          "description": "Where binary job results (screenshots, PDFs, archives) are kept.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "backend": {
+              "description": "memory keeps results in RAM (bounded by maxResultBytes and retention); dir writes them to a directory; s3 uploads them to an S3-compatible bucket and hands out pre-signed download links.",
+              "markdownDescription": "memory keeps results in RAM (bounded by maxResultBytes and retention); dir writes them to a directory; s3 uploads them to an S3-compatible bucket and hands out pre-signed download links.\n\n`SURFMONKEY_JOBS_RESULTS_BACKEND` · `--jobs.results.backend`",
+              "type": "string",
+              "enum": [
+                "memory",
+                "dir",
+                "s3"
+              ],
+              "default": "memory"
+            },
+            "dir": {
+              "description": "Directory for the dir backend.",
+              "markdownDescription": "Directory for the dir backend.\n\n`SURFMONKEY_JOBS_RESULTS_DIR` · `--jobs.results.dir`",
+              "type": "string"
+            },
+            "presignTtl": {
+              "description": "Lifetime of pre-signed result links (s3).",
+              "markdownDescription": "Lifetime of pre-signed result links (s3).\n\n`SURFMONKEY_JOBS_RESULTS_PRESIGN_TTL` · `--jobs.results.presign-ttl`",
+              "type": [
+                "string",
+                "number"
+              ],
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+              "minimum": 0,
+              "default": "1h0m0s",
+              "examples": [
+                "30s"
+              ]
+            },
+            "s3": {
+              "description": "S3-compatible object storage settings.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "endpoint": {
+                  "description": "Service endpoint, e.g. https://s3.eu-central-1.amazonaws.com or http://minio:9000.",
+                  "markdownDescription": "Service endpoint, e.g. https://s3.eu-central-1.amazonaws.com or http://minio:9000.\n\n`SURFMONKEY_JOBS_RESULTS_S3_ENDPOINT` · `--jobs.results.s3.endpoint`",
+                  "type": "string"
+                },
+                "region": {
+                  "description": "Signing region (default us-east-1).",
+                  "markdownDescription": "Signing region (default us-east-1).\n\n`SURFMONKEY_JOBS_RESULTS_S3_REGION` · `--jobs.results.s3.region`",
+                  "type": "string"
+                },
+                "bucket": {
+                  "description": "Bucket name.",
+                  "markdownDescription": "Bucket name.\n\n`SURFMONKEY_JOBS_RESULTS_S3_BUCKET` · `--jobs.results.s3.bucket`",
+                  "type": "string"
+                },
+                "prefix": {
+                  "description": "Key prefix inside the bucket.",
+                  "markdownDescription": "Key prefix inside the bucket.\n\n`SURFMONKEY_JOBS_RESULTS_S3_PREFIX` · `--jobs.results.s3.prefix`",
+                  "type": "string",
+                  "examples": [
+                    "surfmonkey/results"
+                  ]
+                },
+                "accessKey": {
+                  "description": "Access key id.",
+                  "markdownDescription": "Access key id.\n\n`SURFMONKEY_JOBS_RESULTS_S3_ACCESS_KEY` · `--jobs.results.s3.access-key`",
+                  "type": "string",
+                  "writeOnly": true
+                },
+                "secretKey": {
+                  "description": "Secret access key.",
+                  "markdownDescription": "Secret access key.\n\n`SURFMONKEY_JOBS_RESULTS_S3_SECRET_KEY` · `--jobs.results.s3.secret-key`",
+                  "type": "string",
+                  "writeOnly": true
+                },
+                "sessionToken": {
+                  "description": "Session token for temporary credentials.",
+                  "markdownDescription": "Session token for temporary credentials.\n\n`SURFMONKEY_JOBS_RESULTS_S3_SESSION_TOKEN` · `--jobs.results.s3.session-token`",
+                  "type": "string"
+                },
+                "pathStyle": {
+                  "description": "Use path-style addressing (bucket in the path), needed by most self-hosted services.",
+                  "markdownDescription": "Use path-style addressing (bucket in the path), needed by most self-hosted services.\n\n`SURFMONKEY_JOBS_RESULTS_S3_PATH_STYLE` · `--jobs.results.s3.path-style`",
+                  "type": "boolean",
+                  "default": false
+                },
+                "publicBase": {
+                  "description": "Scheme and host substituted into pre-signed links when clients reach the storage through a different address than the server does.",
+                  "markdownDescription": "Scheme and host substituted into pre-signed links when clients reach the storage through a different address than the server does.\n\n`SURFMONKEY_JOBS_RESULTS_S3_PUBLIC_BASE` · `--jobs.results.s3.public-base`",
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "persistence": {
+          "description": "Where job records and webhook delivery attempts are kept between restarts.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "backend": {
+              "description": "sqlite keeps job records, queue state and webhook attempts in an embedded database so they survive restarts; memory forgets everything when the process stops.",
+              "markdownDescription": "sqlite keeps job records, queue state and webhook attempts in an embedded database so they survive restarts; memory forgets everything when the process stops.\n\n`SURFMONKEY_JOBS_PERSISTENCE_BACKEND` · `--jobs.persistence.backend`",
+              "type": "string",
+              "enum": [
+                "memory",
+                "sqlite"
+              ],
+              "default": "sqlite"
+            },
+            "path": {
+              "description": "Database file for the sqlite backend. Defaults to <dataDir>/jobs.db.",
+              "markdownDescription": "Database file for the sqlite backend. Defaults to <dataDir>/jobs.db.\n\n`SURFMONKEY_JOBS_PERSISTENCE_PATH` · `--jobs.persistence.path`",
+              "type": "string"
+            },
+            "requeueInterrupted": {
+              "description": "Put jobs that were running when the server stopped back on the queue (up to two times) instead of failing them with interrupted.",
+              "markdownDescription": "Put jobs that were running when the server stopped back on the queue (up to two times) instead of failing them with interrupted.\n\n`SURFMONKEY_JOBS_PERSISTENCE_REQUEUE_INTERRUPTED` · `--jobs.persistence.requeue-interrupted`",
+              "type": "boolean",
+              "default": true
+            }
+          }
+        },
+        "queue": {
+          "description": "Where queued jobs wait: in this process, or in Redis shared by several nodes.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "backend": {
+              "description": "memory runs jobs on the node that accepted them; redis shares the queue between every node pointed at the same Redis.",
+              "markdownDescription": "memory runs jobs on the node that accepted them; redis shares the queue between every node pointed at the same Redis.\n\n`SURFMONKEY_JOBS_QUEUE_BACKEND` · `--jobs.queue.backend`",
+              "type": "string",
+              "enum": [
+                "memory",
+                "redis"
+              ],
+              "default": "memory"
+            },
+            "redis": {
+              "description": "Redis connection for the shared queue. When address is empty, security.rateLimit.redis is used.",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "address": {
+                  "description": "Redis host:port or a redis:// / rediss:// URL.",
+                  "markdownDescription": "Redis host:port or a redis:// / rediss:// URL.\n\n`SURFMONKEY_JOBS_QUEUE_REDIS_ADDRESS` · `--jobs.queue.redis.address`",
+                  "type": "string",
+                  "examples": [
+                    "redis://cache.internal:6379/0"
+                  ]
+                },
+                "username": {
+                  "description": "Redis ACL user (optional).",
+                  "markdownDescription": "Redis ACL user (optional).\n\n`SURFMONKEY_JOBS_QUEUE_REDIS_USERNAME` · `--jobs.queue.redis.username`",
+                  "type": "string"
+                },
+                "password": {
+                  "description": "Redis password (optional).",
+                  "markdownDescription": "Redis password (optional).\n\n`SURFMONKEY_JOBS_QUEUE_REDIS_PASSWORD` · `--jobs.queue.redis.password`",
+                  "type": "string",
+                  "writeOnly": true
+                },
+                "db": {
+                  "description": "Logical database.",
+                  "markdownDescription": "Logical database.\n\n`SURFMONKEY_JOBS_QUEUE_REDIS_DB` · `--jobs.queue.redis.db`",
+                  "type": "integer",
+                  "default": 0
+                },
+                "tls": {
+                  "description": "Connect with TLS (implied by rediss:// URLs).",
+                  "markdownDescription": "Connect with TLS (implied by rediss:// URLs).\n\n`SURFMONKEY_JOBS_QUEUE_REDIS_TLS` · `--jobs.queue.redis.tls`",
+                  "type": "boolean",
+                  "default": false
+                },
+                "timeout": {
+                  "description": "Per command timeout.",
+                  "markdownDescription": "Per command timeout.\n\n`SURFMONKEY_JOBS_QUEUE_REDIS_TIMEOUT` · `--jobs.queue.redis.timeout`",
+                  "type": [
+                    "string",
+                    "number"
+                  ],
+                  "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+                  "minimum": 0,
+                  "default": "2s",
+                  "examples": [
+                    "30s"
+                  ]
+                }
+              }
+            },
+            "keyPrefix": {
+              "description": "Prefix of the queue keys.",
+              "markdownDescription": "Prefix of the queue keys.\n\n`SURFMONKEY_JOBS_QUEUE_KEY_PREFIX` · `--jobs.queue.key-prefix`",
+              "type": "string",
+              "default": "surfmonkey:jobs:",
+              "examples": [
+                "surfmonkey:jobs:"
+              ]
+            },
+            "group": {
+              "description": "Consumer group name; nodes in the same group share the work.",
+              "markdownDescription": "Consumer group name; nodes in the same group share the work.\n\n`SURFMONKEY_JOBS_QUEUE_GROUP` · `--jobs.queue.group`",
+              "type": "string",
+              "default": "workers"
+            },
+            "lease": {
+              "description": "How long a running job may go without a heartbeat from its node before another node takes it over. Longer than a GC pause or Redis hiccup, shorter than the time you accept losing on a crash.",
+              "markdownDescription": "How long a running job may go without a heartbeat from its node before another node takes it over. Longer than a GC pause or Redis hiccup, shorter than the time you accept losing on a crash.\n\n`SURFMONKEY_JOBS_QUEUE_LEASE` · `--jobs.queue.lease`",
+              "type": [
+                "string",
+                "number"
+              ],
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+              "minimum": 0,
+              "default": "1m0s",
+              "examples": [
+                "30s"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "logging": {
+      "description": "Logging settings.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "level": {
+          "description": "Minimum level: debug, info, warn or error.",
+          "markdownDescription": "Minimum level: debug, info, warn or error.\n\n`SURFMONKEY_LOGGING_LEVEL` · `--logging.level` · reloads live",
+          "type": "string",
+          "enum": [
+            "debug",
+            "info",
+            "warn",
+            "error"
+          ],
+          "default": "info",
+          "x-reload": "live"
+        },
+        "format": {
+          "description": "Output format: text or json.",
+          "markdownDescription": "Output format: text or json.\n\n`SURFMONKEY_LOGGING_FORMAT` · `--logging.format`",
+          "type": "string",
+          "enum": [
+            "text",
+            "json"
+          ],
+          "default": "text"
+        },
+        "requestLogging": {
+          "description": "Log one line per HTTP request.",
+          "markdownDescription": "Log one line per HTTP request.\n\n`SURFMONKEY_LOGGING_REQUEST_LOGGING` · `--logging.request-logging`",
+          "type": "boolean",
+          "default": true
+        },
+        "browserLogging": {
+          "description": "Forward Chromium process output to the log.",
+          "markdownDescription": "Forward Chromium process output to the log.\n\n`SURFMONKEY_LOGGING_BROWSER_LOGGING` · `--logging.browser-logging`",
+          "type": "boolean",
+          "default": false
+        },
+        "addSource": {
+          "description": "Include source file and line in log records.",
+          "markdownDescription": "Include source file and line in log records.\n\n`SURFMONKEY_LOGGING_ADD_SOURCE` · `--logging.add-source`",
+          "type": "boolean",
+          "default": false
+        },
+        "file": {
+          "description": "Append logs to this file instead of standard error. Rotation is left to the platform (logrotate, newsyslog). Used by the Windows service.",
+          "markdownDescription": "Append logs to this file instead of standard error. Rotation is left to the platform (logrotate, newsyslog). Used by the Windows service.\n\n`SURFMONKEY_LOGGING_FILE` · `--logging.file`",
+          "type": "string"
+        },
+        "audit": {
+          "description": "Append-only log of authenticated actions, separate from the request log.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "description": "Write the audit log.",
+              "markdownDescription": "Write the audit log.\n\n`SURFMONKEY_LOGGING_AUDIT_ENABLED` · `--logging.audit.enabled`",
+              "type": "boolean",
+              "default": false
+            },
+            "path": {
+              "description": "File to append to (default <dataDir>/audit.log, mode 0600, rotated by size).",
+              "markdownDescription": "File to append to (default <dataDir>/audit.log, mode 0600, rotated by size).\n\n`SURFMONKEY_LOGGING_AUDIT_PATH` · `--logging.audit.path`",
+              "type": "string"
+            },
+            "stdout": {
+              "description": "Also write events to standard output (for container log shippers); with an empty path, only there.",
+              "markdownDescription": "Also write events to standard output (for container log shippers); with an empty path, only there.\n\n`SURFMONKEY_LOGGING_AUDIT_STDOUT` · `--logging.audit.stdout`",
+              "type": "boolean",
+              "default": false
+            },
+            "maxSizeMb": {
+              "description": "Rotate the file when it grows past this size.",
+              "markdownDescription": "Rotate the file when it grows past this size.\n\n`SURFMONKEY_LOGGING_AUDIT_MAX_SIZE_MB` · `--logging.audit.max-size-mb`",
+              "type": "integer",
+              "default": 64
+            },
+            "maxFiles": {
+              "description": "Rotated files to keep.",
+              "markdownDescription": "Rotated files to keep.\n\n`SURFMONKEY_LOGGING_AUDIT_MAX_FILES` · `--logging.audit.max-files`",
+              "type": "integer",
+              "default": 5
+            },
+            "includeReads": {
+              "description": "Also log read-only operations (listings, status polls); by default only operations that make the browser work or change state are logged.",
+              "markdownDescription": "Also log read-only operations (listings, status polls); by default only operations that make the browser work or change state are logged.\n\n`SURFMONKEY_LOGGING_AUDIT_INCLUDE_READS` · `--logging.audit.include-reads`",
+              "type": "boolean",
+              "default": false
+            }
+          }
+        },
+        "sampling": {
+          "description": "Log the (redacted) request body of slow and failing requests, at a sampled rate.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "description": "Keep the first maxBodyBytes of every request body and log it, redacted, when the request turns out slow or fails with a 5xx.",
+              "markdownDescription": "Keep the first maxBodyBytes of every request body and log it, redacted, when the request turns out slow or fails with a 5xx.\n\n`SURFMONKEY_LOGGING_SAMPLING_ENABLED` · `--logging.sampling.enabled` · reloads live",
+              "type": "boolean",
+              "default": false,
+              "x-reload": "live"
+            },
+            "slowThreshold": {
+              "description": "Requests that take longer than this are sampled.",
+              "markdownDescription": "Requests that take longer than this are sampled.\n\n`SURFMONKEY_LOGGING_SAMPLING_SLOW_THRESHOLD` · `--logging.sampling.slow-threshold` · reloads live",
+              "type": [
+                "string",
+                "number"
+              ],
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+              "minimum": 0,
+              "default": "10s",
+              "examples": [
+                "30s"
+              ],
+              "x-reload": "live"
+            },
+            "slowRate": {
+              "description": "Fraction of slow requests logged, 0 to 1.",
+              "markdownDescription": "Fraction of slow requests logged, 0 to 1.\n\n`SURFMONKEY_LOGGING_SAMPLING_SLOW_RATE` · `--logging.sampling.slow-rate` · reloads live",
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "default": 1,
+              "x-reload": "live"
+            },
+            "failureRate": {
+              "description": "Fraction of requests failing with a 5xx logged, 0 to 1.",
+              "markdownDescription": "Fraction of requests failing with a 5xx logged, 0 to 1.\n\n`SURFMONKEY_LOGGING_SAMPLING_FAILURE_RATE` · `--logging.sampling.failure-rate` · reloads live",
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "default": 1,
+              "x-reload": "live"
+            },
+            "maxBodyBytes": {
+              "description": "How much of each request body is kept for the sample; longer bodies are marked truncated.",
+              "markdownDescription": "How much of each request body is kept for the sample; longer bodies are marked truncated.\n\n`SURFMONKEY_LOGGING_SAMPLING_MAX_BODY_BYTES` · `--logging.sampling.max-body-bytes` · reloads live",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1048576,
+              "default": 4096,
+              "x-reload": "live"
+            }
+          }
+        }
+      }
+    },
+    "metrics": {
+      "description": "Prometheus metrics settings.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "description": "Expose Prometheus metrics.",
+          "markdownDescription": "Expose Prometheus metrics.\n\n`SURFMONKEY_METRICS_ENABLED` · `--metrics.enabled`",
+          "type": "boolean",
+          "default": true
+        },
+        "path": {
+          "description": "Path of the metrics endpoint.",
+          "markdownDescription": "Path of the metrics endpoint.\n\n`SURFMONKEY_METRICS_PATH` · `--metrics.path`",
+          "type": "string",
+          "default": "/metrics"
+        },
+        "requireAuth": {
+          "description": "Protect the metrics endpoint with the API keys.",
+          "markdownDescription": "Protect the metrics endpoint with the API keys.\n\n`SURFMONKEY_METRICS_REQUIRE_AUTH` · `--metrics.require-auth`",
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "telemetry": {
+      "description": "Tracing and profiling.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "tracing": {
+          "description": "OpenTelemetry tracing.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "description": "Record spans for requests, slot waits, navigations, captures, steps and jobs and export them. Incoming traceparent headers are honoured and echoed even when disabled.",
+              "markdownDescription": "Record spans for requests, slot waits, navigations, captures, steps and jobs and export them. Incoming traceparent headers are honoured and echoed even when disabled.\n\n`SURFMONKEY_TELEMETRY_TRACING_ENABLED` · `--telemetry.tracing.enabled`",
+              "type": "boolean",
+              "default": false
+            },
+            "exporter": {
+              "description": "otlp (OTLP over HTTP/protobuf, port 4318), otlp-grpc (port 4317), stdout (spans as JSON on stderr, for development) or none.",
+              "markdownDescription": "otlp (OTLP over HTTP/protobuf, port 4318), otlp-grpc (port 4317), stdout (spans as JSON on stderr, for development) or none.\n\n`SURFMONKEY_TELEMETRY_TRACING_EXPORTER` · `--telemetry.tracing.exporter`",
+              "type": "string",
+              "enum": [
+                "otlp",
+                "otlp-grpc",
+                "stdout",
+                "none"
+              ],
+              "default": "otlp"
+            },
+            "endpoint": {
+              "description": "Collector address as host:port or a URL (https://otel.example.com:4318/v1/traces). Empty uses the exporter's default and the OTEL_EXPORTER_OTLP_* environment variables.",
+              "markdownDescription": "Collector address as host:port or a URL (https://otel.example.com:4318/v1/traces). Empty uses the exporter's default and the OTEL_EXPORTER_OTLP_* environment variables.\n\n`SURFMONKEY_TELEMETRY_TRACING_ENDPOINT` · `--telemetry.tracing.endpoint`",
+              "type": "string"
+            },
+            "insecure": {
+              "description": "Export without TLS (plain HTTP or gRPC).",
+              "markdownDescription": "Export without TLS (plain HTTP or gRPC).\n\n`SURFMONKEY_TELEMETRY_TRACING_INSECURE` · `--telemetry.tracing.insecure`",
+              "type": "boolean",
+              "default": false
+            },
+            "headers": {
+              "description": "Headers sent with every export, such as an authorization token (YAML only).",
+              "markdownDescription": "Headers sent with every export, such as an authorization token (YAML only).\n\n`SURFMONKEY_TELEMETRY_TRACING_HEADERS` · `--telemetry.tracing.headers`",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "sampleRatio": {
+              "description": "Fraction of new traces recorded, 0 to 1; traces that arrive with a sampled traceparent are always recorded.",
+              "markdownDescription": "Fraction of new traces recorded, 0 to 1; traces that arrive with a sampled traceparent are always recorded.\n\n`SURFMONKEY_TELEMETRY_TRACING_SAMPLE_RATIO` · `--telemetry.tracing.sample-ratio`",
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "default": 1
+            },
+            "serviceName": {
+              "description": "service.name of the exported resource.",
+              "markdownDescription": "service.name of the exported resource.\n\n`SURFMONKEY_TELEMETRY_TRACING_SERVICE_NAME` · `--telemetry.tracing.service-name`",
+              "type": "string",
+              "default": "surfmonkey"
+            },
+            "attributes": {
+              "description": "Extra resource attributes, such as deployment.environment (YAML only).",
+              "markdownDescription": "Extra resource attributes, such as deployment.environment (YAML only).\n\n`SURFMONKEY_TELEMETRY_TRACING_ATTRIBUTES` · `--telemetry.tracing.attributes`",
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "timeout": {
+              "description": "Deadline for one export batch.",
+              "markdownDescription": "Deadline for one export batch.\n\n`SURFMONKEY_TELEMETRY_TRACING_TIMEOUT` · `--telemetry.tracing.timeout`",
+              "type": [
+                "string",
+                "number"
+              ],
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+              "minimum": 0,
+              "default": "10s",
+              "examples": [
+                "30s"
+              ]
+            },
+            "propagateToTargets": {
+              "description": "Send the traceparent header with the browser's document requests to target sites, so your own services can join a render's trace. Off by default because it reveals trace ids to third parties.",
+              "markdownDescription": "Send the traceparent header with the browser's document requests to target sites, so your own services can join a render's trace. Off by default because it reveals trace ids to third parties.\n\n`SURFMONKEY_TELEMETRY_TRACING_PROPAGATE_TO_TARGETS` · `--telemetry.tracing.propagate-to-targets`",
+              "type": "boolean",
+              "default": false
+            }
+          }
+        },
+        "pprof": {
+          "description": "Go profiling endpoints.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "description": "Serve Go's profiling endpoints under /debug/pprof for callers with the admin scope (surfmonkey profile uses them).",
+              "markdownDescription": "Serve Go's profiling endpoints under /debug/pprof for callers with the admin scope (surfmonkey profile uses them).\n\n`SURFMONKEY_TELEMETRY_PPROF_ENABLED` · `--telemetry.pprof.enabled`",
+              "type": "boolean",
+              "default": true
+            }
+          }
+        }
+      }
+    },
+    "docs": {
+      "description": "Embedded API documentation settings.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "description": "Serve the interactive API reference at /docs.",
+          "markdownDescription": "Serve the interactive API reference at /docs.\n\n`SURFMONKEY_DOCS_ENABLED` · `--docs.enabled`",
+          "type": "boolean",
+          "default": true
+        },
+        "openapi": {
+          "description": "Serve /openapi.json and /openapi.yaml.",
+          "markdownDescription": "Serve /openapi.json and /openapi.yaml.\n\n`SURFMONKEY_DOCS_OPENAPI` · `--docs.openapi`",
+          "type": "boolean",
+          "default": true
+        },
+        "title": {
+          "description": "Title shown in the OpenAPI document.",
+          "markdownDescription": "Title shown in the OpenAPI document.\n\n`SURFMONKEY_DOCS_TITLE` · `--docs.title`",
+          "type": "string",
+          "default": "Surfmonkey API"
+        },
+        "description": {
+          "description": "Description shown in the OpenAPI document.",
+          "markdownDescription": "Description shown in the OpenAPI document.\n\n`SURFMONKEY_DOCS_DESCRIPTION` · `--docs.description`",
+          "type": "string",
+          "default": "HTTP API for driving headless Chromium: screenshots, PDFs, scraping, emulation, sessions and automation."
+        },
+        "contactName": {
+          "description": "Contact name in the OpenAPI document.",
+          "markdownDescription": "Contact name in the OpenAPI document.\n\n`SURFMONKEY_DOCS_CONTACT_NAME` · `--docs.contact-name`",
+          "type": "string",
+          "default": "Surfmonkey"
+        },
+        "contactUrl": {
+          "description": "Contact URL in the OpenAPI document.",
+          "markdownDescription": "Contact URL in the OpenAPI document.\n\n`SURFMONKEY_DOCS_CONTACT_URL` · `--docs.contact-url`",
+          "type": "string",
+          "default": "https://github.com/newfoundcodes/surfmonkey"
+        },
+        "licenseName": {
+          "description": "License name in the OpenAPI document.",
+          "markdownDescription": "License name in the OpenAPI document.\n\n`SURFMONKEY_DOCS_LICENSE_NAME` · `--docs.license-name`",
+          "type": "string",
+          "default": "MIT"
+        },
+        "licenseUrl": {
+          "description": "License URL in the OpenAPI document.",
+          "markdownDescription": "License URL in the OpenAPI document.\n\n`SURFMONKEY_DOCS_LICENSE_URL` · `--docs.license-url`",
+          "type": "string",
+          "default": "https://opensource.org/licenses/MIT"
+        },
+        "scriptUrl": {
+          "description": "Self-hosted copy of Scalar's standalone bundle for /docs instead of the pinned CDN file (air-gapped deployments). The page's Content Security Policy allows exactly this URL.",
+          "markdownDescription": "Self-hosted copy of Scalar's standalone bundle for /docs instead of the pinned CDN file (air-gapped deployments). The page's Content Security Policy allows exactly this URL.\n\n`SURFMONKEY_DOCS_SCRIPT_URL` · `--docs.script-url`",
+          "type": "string"
+        },
+        "scriptIntegrity": {
+          "description": "Subresource Integrity value (sha384-...) of the self-hosted bundle; the browser refuses a file that does not match. Empty disables the check for docs.scriptUrl only; the CDN file is always checked.",
+          "markdownDescription": "Subresource Integrity value (sha384-...) of the self-hosted bundle; the browser refuses a file that does not match. Empty disables the check for docs.scriptUrl only; the CDN file is always checked.\n\n`SURFMONKEY_DOCS_SCRIPT_INTEGRITY` · `--docs.script-integrity`",
+          "type": "string"
+        },
+        "externalUrl": {
+          "description": "URL of the full documentation site.",
+          "markdownDescription": "URL of the full documentation site.\n\n`SURFMONKEY_DOCS_EXTERNAL_URL` · `--docs.external-url`",
+          "type": "string",
+          "default": "https://newfoundcodes.github.io/surfmonkey"
+        }
+      }
+    }
+  }
+}

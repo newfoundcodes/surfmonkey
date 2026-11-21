@@ -46,6 +46,8 @@ Usage:
   surfmonkey config show            Print the effective configuration
   surfmonkey config validate        Validate the configuration and exit
   surfmonkey config env             List environment variables and flags
+  surfmonkey config schema [-o file]
+                                    Print the JSON Schema of the configuration file
   surfmonkey devices [query]        List device presets
   surfmonkey reference [--json] [-o file]
                                     Print every catalogue (devices, actions, error codes, config, ...)
@@ -390,11 +392,14 @@ func cmdConfig(args []string, stdout, stderr io.Writer) int {
 		if err := fs.Parse(args); err != nil {
 			return 2
 		}
-		data, err := config.Default().MarshalYAMLDocument()
+		doc, err := config.Default().MarshalYAMLDocument()
 		if err != nil {
 			fmt.Fprintf(stderr, "error: %v\n", err)
 			return 1
 		}
+		// The first line makes editors with a YAML language server validate
+		// and complete the file against the published schema.
+		data := append([]byte(config.SchemaHeader+"\n"), doc...)
 		if out == "" {
 			_, _ = stdout.Write(data)
 			return 0
@@ -437,6 +442,25 @@ func cmdConfig(args []string, stdout, stderr io.Writer) int {
 		}
 		_, _ = stdout.Write(data)
 		return 0
+	case "schema":
+		if err := fs.Parse(args); err != nil {
+			return 2
+		}
+		data, err := config.Schema()
+		if err != nil {
+			fmt.Fprintf(stderr, "error: %v\n", err)
+			return 1
+		}
+		if out == "" {
+			_, _ = stdout.Write(data)
+			return 0
+		}
+		if err := os.WriteFile(out, data, 0o644); err != nil {
+			fmt.Fprintf(stderr, "error: %v\n", err)
+			return 1
+		}
+		fmt.Fprintf(stdout, "wrote %s\n", out)
+		return 0
 	case "env", "vars", "flags":
 		tw := tabwriter.NewWriter(stdout, 0, 4, 2, ' ', 0)
 		fmt.Fprintln(tw, "FLAG\tENVIRONMENT VARIABLE\tTYPE\tDEFAULT\tDESCRIPTION")
@@ -446,7 +470,7 @@ func cmdConfig(args []string, stdout, stderr io.Writer) int {
 		_ = tw.Flush()
 		return 0
 	}
-	fmt.Fprintf(stderr, "unknown config subcommand %q (init, show, validate, env)\n", sub)
+	fmt.Fprintf(stderr, "unknown config subcommand %q (init, show, validate, env, schema)\n", sub)
 	return 2
 }
 

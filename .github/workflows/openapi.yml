@@ -3,9 +3,9 @@ name: OpenAPI
 on:
   push:
     branches: [main]
-    paths: ["internal/**", "cmd/**", "docs/public/openapi.*", ".github/workflows/openapi.yml"]
+    paths: ["internal/**", "cmd/**", "docs/public/openapi.*", "docs/public/config.schema.json", ".github/workflows/openapi.yml"]
   pull_request:
-    paths: ["internal/**", "cmd/**", "docs/public/openapi.*", ".github/workflows/openapi.yml"]
+    paths: ["internal/**", "cmd/**", "docs/public/openapi.*", "docs/public/config.schema.json", ".github/workflows/openapi.yml"]
 
 permissions:
   contents: read

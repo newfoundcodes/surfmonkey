@@ -59,6 +59,23 @@ metrics: { enabled: true, path: /metrics }
 
 Unknown keys are rejected so typos surface immediately. `${VAR}` expansion is **not** performed by the file loader; put secrets in the environment instead (see below) or in a file with restricted permissions.
 
+### Editor support
+
+The configuration has a [JSON Schema](https://newfoundcodes.github.io/surfmonkey/config.schema.json), generated from the same structs as the [reference](/reference/configuration/), so it lists every setting with its type, default, allowed values, range and description, flags unknown keys and wrong types as you type, and completes section and key names. Put this comment on the first line of a YAML file and editors with the YAML language server (VS Code with the YAML extension, IntelliJ, Neovim, Helix) pick it up:
+
+```yaml
+# yaml-language-server: $schema=https://newfoundcodes.github.io/surfmonkey/config.schema.json
+server:
+  port: 9876
+```
+
+`surfmonkey config init` writes the line for you, and so do the packaged configuration files. A JSON configuration can name the schema with a `"$schema"` member in editors that support it, or through the editor's own association setting (VS Code: `json.schemas`). Two other sources give the same document:
+
+- `surfmonkey config schema` prints the schema of the binary you are running (`-o config.schema.json` writes it to a file), which is what to use when the installed version is older than the published documentation.
+- `GET /config.schema.json` on a running server serves it too, for a server reachable from the editor: `# yaml-language-server: $schema=http://localhost:9876/config.schema.json`.
+
+The schema checks structure, types, enumerated values and numeric ranges; it cannot check what depends on other settings (a TLS certificate path when TLS is on, a key that names a tenant). `surfmonkey config validate` runs the full validation, with the same rules the server applies at start.
+
 ### Discovery
 
 With no `--config` flag and no `SURFMONKEY_CONFIG` variable, the server looks for the first existing file among:

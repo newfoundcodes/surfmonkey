@@ -221,6 +221,7 @@ func (s *Server) registerSystemRoutes(r *Router) {
 	if s.cfg.Docs.OpenAPI {
 		r.Handle("GET", "/openapi.json", s.handleOpenAPIJSON, openapi.Op{ID: "openapiJson", Summary: "OpenAPI document (JSON)", Tags: []string{"System"}, NoAuth: true, Responses: []openapi.Resp{{Status: 200, Description: "OpenAPI 3.1 document.", ContentType: "application/json"}}})
 		r.Handle("GET", "/asyncapi.json", s.handleAsyncAPI, openapi.Op{ID: "asyncapiJson", Summary: "AsyncAPI document", Description: "AsyncAPI 3.0 description of the event stream, screencast, NDJSON batch stream and the session WebSocket.", Tags: []string{"System"}, NoAuth: true, Responses: []openapi.Resp{{Status: 200, Description: "AsyncAPI 3.0 document.", ContentType: "application/json"}}})
+		r.Handle("GET", "/config.schema.json", s.handleConfigSchema, openapi.Op{ID: "configSchema", Summary: "JSON Schema of the configuration file", Description: "A JSON Schema (draft-07) generated from the configuration structs of this version: every setting with its type, default, allowed values and description, and whether it reloads live. Point an editor at it (`# yaml-language-server: $schema=http://localhost:9876/config.schema.json`) to validate and complete a configuration file; `surfmonkey config schema` prints the same document.", Tags: []string{"System"}, NoAuth: true, Responses: []openapi.Resp{{Status: 200, Description: "JSON Schema document.", ContentType: "application/schema+json"}}})
 		r.Handle("GET", "/openapi.yaml", s.handleOpenAPIYAML, openapi.Op{ID: "openapiYaml", Summary: "OpenAPI document (YAML)", Tags: []string{"System"}, NoAuth: true, Responses: []openapi.Resp{{Status: 200, Description: "OpenAPI 3.1 document.", ContentType: "application/yaml"}}})
 	}
 	if s.cfg.Docs.Enabled {
@@ -237,6 +238,7 @@ func (s *Server) handleRoot(c *Ctx) error {
 	if s.cfg.Docs.OpenAPI {
 		links["openapi"] = base + "/openapi.json"
 		links["asyncapi"] = base + "/asyncapi.json"
+		links["configSchema"] = base + "/config.schema.json"
 		links["actionsSchema"] = base + "/api/v1/reference/actions.schema.json"
 	}
 	if s.cfg.Docs.Enabled {

@@ -1,6 +1,10 @@
+# yaml-language-server: $schema=https://newfoundcodes.github.io/surfmonkey/config.schema.json
 # Surfmonkey configuration for Windows (C:\ProgramData\Surfmonkey\config.yaml).
 # The Surfmonkey service reads this file; restart the service after editing:
 #   sc stop Surfmonkey && sc start Surfmonkey
+# The URL policy, limits, log level, request sampling and named keys reload
+# without a restart:
+#   sc control Surfmonkey paramchange
 # Job database and session snapshots.
 dataDir: "C:\\ProgramData\\Surfmonkey\\state"
 server:
