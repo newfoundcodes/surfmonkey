@@ -11,6 +11,12 @@ browser:
   # The image runs as an unprivileged user, so the Chromium sandbox can stay on
   # when the kernel allows user namespaces. Set to true on hardened hosts.
   noSandbox: false
+  # Container runtimes differ in what they allow (user namespaces, seccomp);
+  # keep the automatic fallback here so the image starts everywhere. The
+  # fallback is logged and reported by /health and doctor. Set to false once
+  # the host is known to support the sandbox (see the seccomp profile shipped
+  # with the image).
+  sandboxFallback: true
   disableGpu: true
   poolSize: 1
 security:

@@ -15,6 +15,9 @@ browser:
   # source: system
   # path: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
   downloadDir: /usr/local/var/surfmonkey/downloads
+  # The daemon runs as the dedicated _surfmonkey user, so the Chromium sandbox
+  # is expected to work: fail loudly instead of silently retrying without it.
+  sandboxFallback: false
 security:
   apiKeys: []
   urlPolicy:

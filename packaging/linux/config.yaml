@@ -17,6 +17,10 @@ browser:
   headless: true
   disableGpu: true
   downloadDir: /var/lib/surfmonkey/downloads
+  # The service runs as the dedicated surfmonkey user under an AppArmor
+  # profile, so the Chromium sandbox is expected to work: fail loudly instead
+  # of silently retrying without it. Set to true only while diagnosing a host.
+  sandboxFallback: false
 security:
   # Add API keys before exposing the server beyond localhost.
   apiKeys: []

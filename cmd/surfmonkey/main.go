@@ -14,7 +14,10 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"os/user"
 	"path/filepath"
+	"runtime"
+	"strconv"
 	"strings"
 	"syscall"
 	"text/tabwriter"
@@ -516,6 +519,7 @@ func cmdDoctor(args []string, stdout, stderr io.Writer) int {
 		report("config", nil, "defaults (no file found)")
 	}
 	report("validate", cfg.Validate(), "configuration is valid")
+	reportUser(stdout)
 	if cfg.Jobs.Enabled && strings.EqualFold(cfg.Jobs.Queue.Backend, "redis") {
 		conn := cfg.JobQueueRedis()
 		rctx, rcancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -558,10 +562,15 @@ func cmdDoctor(args []string, stdout, stderr io.Writer) int {
 			if err == nil {
 				v := engine.Version()
 				report("launch", nil, fmt.Sprintf("%s (protocol %s, V8 %s)", v.Product, v.ProtocolVersion, v.JsVersion))
-				if rt := engine.Runtime(); rt.SandboxFallback {
-					fmt.Fprintln(stdout, "[WARN] sandbox        the Chromium sandbox is unavailable here; the browser runs without it")
-				} else if !rt.Sandbox {
+				switch rt := engine.Runtime(); {
+				case rt.SandboxFallback:
+					fmt.Fprintln(stdout, "[WARN] sandbox        the Chromium sandbox is unavailable here; the browser runs without it (browser.sandboxFallback)")
+				case !rt.Sandbox:
 					fmt.Fprintln(stdout, "[WARN] sandbox        browser.noSandbox is enabled")
+				case cfg.Browser.SandboxFallback && runtime.GOOS == "linux":
+					fmt.Fprintln(stdout, "[ OK ] sandbox        on (browser.sandboxFallback is true: a host that cannot sandbox would run without it; the packages set it to false)")
+				default:
+					fmt.Fprintln(stdout, "[ OK ] sandbox        on")
 				}
 				sctx, scancel := context.WithTimeout(context.Background(), 30*time.Second)
 				sess, serr := engine.Sessions.Create(sctx, browser.SessionOptions{}, true)
@@ -765,4 +774,22 @@ func cmdCapture(args []string, stdout, stderr io.Writer, pdf bool) int {
 		fmt.Fprintf(stdout, "%s -> %s (%d bytes, HTTP %d, %s)\n", nav.URL, out, cap.Size, nav.Status, nav.Title)
 	}
 	return 0
+}
+
+// reportUser warns when the server would run with more privilege than it
+// needs: as root (which also costs the Chromium sandbox) on Unix, or as an
+// administrator on Windows.
+func reportUser(stdout io.Writer) {
+	if runtime.GOOS == "windows" {
+		return
+	}
+	if os.Geteuid() == 0 {
+		fmt.Fprintln(stdout, "[WARN] user           running as root: Chromium cannot sandbox as root; run Surfmonkey as a dedicated unprivileged user (the packages and the container image do)")
+		return
+	}
+	u := strconv.Itoa(os.Geteuid())
+	if cur, err := user.Current(); err == nil && cur.Username != "" {
+		u = cur.Username
+	}
+	fmt.Fprintf(stdout, "[ OK ] user           %s (unprivileged)\n", u)
 }
