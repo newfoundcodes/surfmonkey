@@ -40,11 +40,13 @@ WixQuietExec:  "C:\Program Files\Surfmonkey\surfmonkey.exe" browser verify --con
 WixQuietExec:  embedded      true
 WixQuietExec:  archive       ok
 WixQuietExec:  version       158.0.8127.36
+WixQuietExec:  archiveSha256 f3d902c2d868…
+WixQuietExec:  sourceSha256  9655950dfeda…
 WixQuietExec:  installation  ok
 WixQuietExec:  executable    C:\ProgramData\Surfmonkey\browser\chrome-headless-shell-158.0.8127.36-windows-amd64\chrome-headless-shell.exe
 ```
 
-The actions use `Return="ignore"`: a browser that cannot be unpacked or verified (a full disk, a virus scanner that quarantines files) shows up in the log as a non-zero exit code and the installation still succeeds. The service then tries again on its first start and `surfmonkey doctor` says what is wrong. On an upgrade the old browser folder is removed with the old version and the new browser is unpacked before the service starts again.
+The hashes are shortened here; the log has all 64 characters of each. The actions use `Return="ignore"`: a browser that cannot be unpacked or verified (a full disk, a virus scanner that quarantines files) shows up in the log as a non-zero exit code and the installation still succeeds. The service then tries again on its first start and `surfmonkey doctor` says what is wrong. On an upgrade the old browser folder is removed with the old version and the new browser is unpacked before the service starts again.
 
 ## Configure and start
 

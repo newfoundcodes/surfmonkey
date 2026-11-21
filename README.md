@@ -134,7 +134,7 @@ make deb rpm          # Linux packages (nfpm)
 
 ### The embedded browser
 
-Release binaries contain Chrome for Testing's **`chrome-headless-shell`** — the headless-only Chromium distribution Google publishes for automation — as a zstd compressed archive pinned in [`internal/bundled/browsers.lock.json`](internal/bundled/browsers.lock.json) (version, download URLs and SHA-256 per platform). On first start the archive is verified and unpacked into a versioned directory (`~/.cache/surfmonkey/browser` by default, `browser.bundleDir` to change it); later starts reuse it instantly, upgrades unpack the new version next to the old one, and `surfmonkey browser clean` removes leftovers.
+Release binaries contain Chrome for Testing's **`chrome-headless-shell`** — the headless-only Chromium distribution Google publishes for automation — as a zstd compressed archive pinned in [`internal/bundled/browsers.lock.json`](internal/bundled/browsers.lock.json) (version, download URLs and SHA-256 per platform, and the SHA-256 of the reproducible archive built from each download; `surfmonkey browser verify` prints the hashes of the archive inside your binary, the release notes list the published ones). On first start the archive is verified and unpacked into a versioned directory (`~/.cache/surfmonkey/browser` by default, `browser.bundleDir` to change it); later starts reuse it instantly, upgrades unpack the new version next to the old one, and `surfmonkey browser clean` removes leftovers.
 
 | Command | Purpose |
 | --- | --- |

@@ -31,12 +31,14 @@ surfmonkey: the embedded browser was verified
 surfmonkey:   embedded      true
 surfmonkey:   archive       ok
 surfmonkey:   version       158.0.8127.36
+surfmonkey:   archiveSha256 093e3e478dd9…
+surfmonkey:   sourceSha256  c24d40a37863…
 surfmonkey:   installation  ok
 surfmonkey:   executable    /usr/local/var/surfmonkey/browser/chrome-headless-shell-158.0.8127.36-darwin-arm64/chrome-headless-shell
 surfmonkey: browser warmed up, the first request will be fast
 ```
 
-A step that does not work prints `WARNING` (with the report of `surfmonkey browser verify`) or a hint to run `sudo surfmonkey doctor --config /usr/local/etc/surfmonkey/config.yaml`, and the installation carries on — the script never fails the package.
+(The hashes are shortened here; the installer prints all 64 characters. They are those of the archive inside the binary: compare them with the [release notes](/deployment/verifying-releases/#the-embedded-browser).) A step that does not work prints `WARNING` (with the report of `surfmonkey browser verify`) or a hint to run `sudo surfmonkey doctor --config /usr/local/etc/surfmonkey/config.yaml`, and the installation carries on — the script never fails the package.
 
 ## The launch daemon
 

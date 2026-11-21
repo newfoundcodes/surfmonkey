@@ -20,7 +20,7 @@ make test-bundled                       # whole suite against the embedded brows
 
 ### Updating the embedded browser
 
-`internal/bundled/browsers.lock.json` pins the Chrome for Testing version with per platform URLs and SHA-256 checksums. `make bundle-lock` (or the *Embedded browser update* workflow, which runs weekly and opens a pull request) refreshes it to the current stable release; `go run ./tools/bundle lock --version 158.0.8127.36` pins a specific version. Never edit checksums by hand.
+`internal/bundled/browsers.lock.json` pins the Chrome for Testing version with per platform URLs and SHA-256 checksums, and the SHA-256 of the reproducible archive built from each download. `make bundle-lock` (or the *Embedded browser update* workflow, which runs weekly and opens a pull request) refreshes it to the current stable release and pins the archive hashes; `go run ./tools/bundle lock --version 158.0.8127.36` pins a specific version. `make bundle-reproduce` rebuilds every archive from scratch and compares it with the pins. A change to `tools/bundle`, to the zstd dependency or to the Go toolchain that alters the archive bytes fails `TestArchiveGolden` and `reproduce`; if that is intended, run `go run ./tools/bundle reproduce --update --accept` and commit the new hashes with the change. Never edit checksums by hand.
 
 ## Workflow
 

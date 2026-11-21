@@ -166,9 +166,9 @@ Every `[WARN]` and `[FAIL]` line is followed by `fix:` with the exact command or
 surfmonkey browser info                 # embedded version, integrity, unpack directory, what serve would use
 surfmonkey browser install [--force]    # unpack now (--force re-unpacks over a valid installation)
 surfmonkey browser path                 # print the executable serve would run, unpacking if necessary
-surfmonkey browser verify               # check the embedded archive and the unpacked installation
+surfmonkey browser verify               # check the embedded archive and the unpacked installation, print the archive hashes
 surfmonkey browser clean                # remove other unpacked versions and leftover temporary directories
-surfmonkey browser lock                 # the pinned version, URL, size and checksum per platform
+surfmonkey browser lock                 # the pinned version, size and checksums (download and archive) per platform
 surfmonkey browser flags                # the Chromium switches browser.hardened adds, and whether it is on
 ```
 

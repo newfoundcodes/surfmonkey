@@ -34,7 +34,7 @@ The lock file also pins the full `chrome` build of the same version under `flavo
   "version": "158.0.8127.36",
   "revision": "1727472",
   "platforms": {
-    "linux-amd64":   { "platform": "linux64",     "url": "https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.36/linux64/chrome-headless-shell-linux64.zip", "sha256": "2d3a2301…", "size": 132087165 },
+    "linux-amd64":   { "platform": "linux64",     "url": "https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.36/linux64/chrome-headless-shell-linux64.zip", "sha256": "2d3a2301…", "size": 132087165, "archiveSha256": "7283404a…", "archiveSize": 103475922 },
     "linux-arm64":   { "platform": "linux-arm64", "url": "…", "sha256": "…", "size": 129938239 },
     "darwin-amd64":  { "platform": "mac-x64",     "url": "…", "sha256": "…", "size": 112306247 },
     "darwin-arm64":  { "platform": "mac-arm64",   "url": "…", "sha256": "…", "size": 105057133 },
@@ -44,7 +44,7 @@ The lock file also pins the full `chrome` build of the same version under `flavo
 }
 ```
 
-The lock is embedded in every binary — slim ones included — so `surfmonkey browser lock` can always tell you which browser a release build would contain. `go run ./tools/bundle lock` refreshes it from Chrome for Testing's `last-known-good-versions-with-downloads.json` feed, downloading each archive to compute the checksums; the weekly *Embedded browser update* workflow does the same and opens a pull request, which CI then builds and tests on every platform before it can be merged. Checksums are never edited by hand.
+The lock is embedded in every binary — slim ones included — so `surfmonkey browser lock` can always tell you which browser a release build would contain. `go run ./tools/bundle lock` refreshes it from Chrome for Testing's `last-known-good-versions-with-downloads.json` feed, downloading each archive to compute the checksums, and `go run ./tools/bundle reproduce --update` then builds every embeddable archive once and pins its hash (`archiveSha256`, see [Reproducible archives](#reproducible-archives)); the weekly *Embedded browser update* workflow does both and opens a pull request, which CI then builds and tests on every platform before it can be merged. Checksums are never edited by hand.
 
 Windows on Arm has no native headless shell, so the arm64 Windows build carries the x64 browser; Windows runs it through its x64 emulation layer, and the manifest marks it `emulated` so `surfmonkey browser info` can say so.
 
@@ -59,7 +59,7 @@ flowchart LR
     G --> B["surfmonkey binary<br/>≈ 20 MB Go + ≈ 100 MB browser"]
 ```
 
-`tools/bundle fetch --os linux --arch amd64` downloads the pinned zip (cached under your user cache directory), checks it against the lock, strips the top-level directory, normalises permissions (the executable and `.exe` files keep their execute bit, everything else becomes read-only data) and writes a deterministic tar archive compressed with zstd. Next to it goes `manifest.json`:
+`tools/bundle fetch --os linux --arch amd64` downloads the pinned zip (cached under your user cache directory), checks it against the lock, strips the top-level directory, normalises permissions (the executable and `.exe` files keep their execute bit, everything else becomes read-only data) and writes a [reproducible](#reproducible-archives) tar archive compressed with zstd. Next to it goes `manifest.json`:
 
 ```json title="internal/bundled/assets/linux-amd64/manifest.json"
 {
@@ -82,6 +82,36 @@ flowchart LR
 The package `internal/bundled` has one tiny file per platform (`embed_linux_amd64.go`, `embed_darwin_arm64.go`, …) guarded by the `bundled` build tag and Go's file name constraints, each holding a `//go:embed` directive for its own archive and manifest. Cross-compiling therefore picks the right browser automatically, and all six archives can sit in `assets/` at the same time — `scripts/build.sh` fetches each target's archive right before building it. Without the tag (`make build-slim`, `go install …@latest`) the variables are empty and the binary is *slim*: it looks for an installed browser instead.
 
 Archives are never committed; `assets/.gitignore` excludes them and the `.deb`, `.rpm`, `.msi`, `.pkg`, tarballs and the container image are all produced from the same lock file in CI, so every artifact of a release embeds the same Chromium.
+
+## Reproducible archives
+
+The archive is a function of the pinned download and of nothing else. `tools/bundle` sorts the entries by name, gives every header the same modification time (2000-01-01 UTC) and no owner, uses one tar layout (PAX), keeps the permission bits that matter and compresses with zstd at its best level with an encoder configuration that does not depend on the machine. So the same download gives the same `bundle.tar.zst` on a laptop, on a CI runner and on another CPU architecture, whatever the time, the number of CPUs or the order of the entries in the zip. Only `createdAt` in the manifest records when the archive was made, and it is not part of the archive.
+
+The lock file pins the result: next to the `sha256` of every download it holds the `archiveSha256` and `archiveSize` of the archive made from it, for all six platforms and both flavours. Three things enforce the pin:
+
+- **Every build.** `tools/bundle fetch` compares the archive it just built with the pin and fails when they differ, so a release never embeds bytes that nobody pinned. A lower zstd level (`--level 1`, for quick experiments) gives other bytes and skips the comparison. `tools/bundle verify` and the test of the embedded build check the archive on disk and the one inside the test binary the same way.
+- **Independent rebuilds.** `go run ./tools/bundle reproduce` downloads every pinned build again, repacks it in a scratch directory and compares it with the pin; `--format json` prints a report without times or machine details. The [*Reproducible bundles* workflow](https://github.com/newfoundcodes/surfmonkey/blob/main/.github/workflows/reproducible-bundles.yml) runs it on Linux amd64 and arm64, macOS and Windows when the packer or the lock file changes, every week and before every release, and requires the four reports to be byte-identical.
+- **Published hashes.** The release notes list the pinned hashes of every platform, `surfmonkey-<version>.browsers.lock.json` is attached to the release and covered by its signed `SHA256SUMS`, and `surfmonkey browser verify` prints the hashes of the archive inside the binary in front of you:
+
+```sh
+surfmonkey browser verify
+```
+
+```text
+embedded      true
+archive       ok
+version       158.0.8127.36
+archiveSha256 7283404af02e6c0f6e240c0475f9da6045b3cc774b578009b37c910089331777
+sourceSha256  2d3a23017323c54fd457a678e4351f895c4076d8050e39d5aa6247f93448b73a
+installation  ok
+executable    /var/cache/surfmonkey/browser/chrome-headless-shell-158.0.8127.36-linux-amd64/chrome-headless-shell
+```
+
+`sourceSha256` is the hash of Google's download, so it can be compared with the file at the URL in the lock; `archiveSha256` is the hash of what was embedded. To rebuild an archive yourself, check out the release's tag and run `go run ./tools/bundle reproduce --platforms linux-amd64`.
+
+A change that alters the bytes shows up twice: the golden test `TestArchiveGolden` fails (a new zstd release, a different tar layout, a different encoder setting) and so does `reproduce`. When the change is intended, `go run ./tools/bundle reproduce --update --accept` pins the new hashes in the same pull request, where they can be reviewed.
+
+This covers the browser archive. The executable around it embeds its build time and is not claimed to be bit-for-bit reproducible; its provenance is the SLSA attestation described in [Verifying releases](/deployment/verifying-releases/).
 
 ## Run time
 
@@ -146,7 +176,7 @@ macOS and Windows have no such requirement; the embedded browser is sandboxed th
 ## Supply chain
 
 - Downloads come only from `https://storage.googleapis.com/chrome-for-testing-public/`, Google's bucket for Chrome for Testing, and must match the SHA-256 in the lock file before they are repacked.
-- The repacked archive's SHA-256 is recorded in the manifest, checked by `go run ./tools/bundle verify` before a build and by the binary itself before every unpack.
+- The repacked archive's SHA-256 is recorded in the manifest and pinned in the lock file; `fetch` refuses an archive that is not the pinned one, `go run ./tools/bundle verify` checks it before a build and the binary itself before every unpack. The pins are rebuilt from scratch on four platforms in CI ([Reproducible archives](#reproducible-archives)).
 - The binary never downloads anything at run time; air-gapped deployments work out of the box.
 - `surfmonkey browser verify` re-checks the embedded archive and the unpacked installation on demand; `surfmonkey version` and `/api/v1/system/info` name the exact Chromium version so fleets can be audited.
 - Chrome for Testing builds are regular Chromium releases and carry its security fixes; the weekly update workflow keeps the pin close to the current stable channel.

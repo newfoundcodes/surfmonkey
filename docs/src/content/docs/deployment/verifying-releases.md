@@ -74,11 +74,22 @@ trivy sbom surfmonkey-1.2.0-linux-amd64.cdx.json
 
 A binary's SBOM lists the Go modules compiled into it (from the Go build information) and the embedded Chrome for Testing build with its version, so a browser CVE is matched as readily as a Go one. The browser's own third-party components are not enumerated; the [release notes](https://github.com/newfoundcodes/surfmonkey/releases) name the exact Chromium version and the [embedded browser update](/concepts/embedded-browser/) workflow tracks new builds weekly.
 
+## The embedded browser
+
+Each binary carries a browser archive that is reproducible: the same Chrome for Testing download always becomes the same bytes. The release notes list, for every platform, the SHA-256 of the download and of the archive that was embedded, `surfmonkey-<version>.browsers.lock.json` carries the same values (it is one of the release assets, so the signed `SHA256SUMS` and the build provenance cover it), and the binary prints the hashes of its own archive:
+
+```sh
+surfmonkey browser verify --json | jq -r '.archiveSha256, .sourceSha256'
+jq -r '.platforms["linux-amd64"] | .archiveSha256, .sha256' surfmonkey-1.2.0.browsers.lock.json
+```
+
+The first command is what is inside the binary you run, the second what the release pinned: both lists must be equal. The release workflow does this comparison itself for the Linux amd64 binary, rebuilds every archive from scratch on Linux (amd64 and arm64), macOS and Windows before it publishes anything, and builds all other platforms with `tools/bundle fetch`, which fails on an archive that is not the pinned one. [Reproducible archives](/concepts/embedded-browser/#reproducible-archives) explains what makes the archive reproducible and how to rebuild it yourself.
+
 ## What is checked before a release is cut
 
 - `go mod verify` confirms that every module in the module cache matches `go.sum` on the runner that cuts the release, and CI fails on an untidy `go.mod`.
 - [govulncheck](https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck) and Trivy run on every push and daily; Dependabot and dependency review gate pull requests.
-- The embedded browser archive is verified against the SHA-256 pinned in `browsers.lock.json` at build time and again at unpack time on every start.
+- The embedded browser archive is verified against the SHA-256 pinned in `browsers.lock.json` at build time and again at unpack time on every start, and every archive is rebuilt from scratch on four operating system and CPU combinations, which must all produce the pinned bytes, before a release is published.
 - Workflows run with the least permissions they need; the release job alone holds `id-token: write` (for Sigstore) and `attestations: write`.
 
 The [threat model](/concepts/threat-model/) places these controls among the others; report a supply-chain concern as described in the [security policy](/project/security/).
