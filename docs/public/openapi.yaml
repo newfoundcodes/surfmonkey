@@ -14798,6 +14798,22 @@ components:
                     type: integer
                     format: int64
                     description: On-demand browser processes retired.
+                urlDenied:
+                    type: integer
+                    format: int64
+                    description: Document requests (redirects, frames) refused in flight by the URL policy.
+                redirectsCut:
+                    type: integer
+                    format: int64
+                    description: Document requests stopped at limits.maxRedirects.
+                oversize:
+                    type: integer
+                    format: int64
+                    description: Responses refused or stopped at limits.maxResourceBytes.
+                credentialsStripped:
+                    type: integer
+                    format: int64
+                    description: 'Requests sent to third parties without the client''s credentials, and third-party authentication challenges cancelled (security.egress.thirdPartyCredentials: false).'
             required:
                 - pagesOpened
                 - navigations
@@ -14809,6 +14825,10 @@ components:
                 - bytesCaptured
                 - poolGrowths
                 - poolShrinks
+                - urlDenied
+                - redirectsCut
+                - oversize
+                - credentialsStripped
         Stats:
             type: object
             properties:
@@ -15072,6 +15092,13 @@ components:
                 maxConcurrentBatchOps:
                     type: integer
                     description: Operations of one batch executed in parallel.
+                maxRedirects:
+                    type: integer
+                    description: Redirects followed for one document request (navigations and frames) before it fails with too_many_redirects. 0 leaves Chromium's own limit of 20.
+                maxResourceBytes:
+                    type: integer
+                    format: int64
+                    description: Largest response body the browser may fetch for one resource. Responses declaring a larger Content-Length are refused before the body is read; a document streamed past the limit stops the page and fails the operation with resource_too_large. 0 = unlimited.
                 guards:
                     description: 'Resource guards: free disk, shared memory and browser memory thresholds below which the instance reports not ready and refuses new browser work.'
                     allOf:
@@ -15099,6 +15126,8 @@ components:
                 - maxScrollSteps
                 - maxImageDiffPixels
                 - maxConcurrentBatchOps
+                - maxRedirects
+                - maxResourceBytes
                 - guards
         BreakerConfig:
             type: object
@@ -27592,6 +27621,10 @@ components:
                     description: Identities for verified client certificates when server.tls.clientCAs is set (YAML only).
                     items:
                         $ref: '#/components/schemas/ClientCertConfig'
+                egress:
+                    description: What leaves the browser towards sites other than the one a request was addressed to.
+                    allOf:
+                        - $ref: '#/components/schemas/EgressConfig'
                 keys:
                     type: array
                     description: Named API keys with scopes, expiry, allowed hosts and optional tenant membership (YAML only). Store the sha256 of a key instead of the key itself with hash; surfmonkey keys hash prints it. Keys created through the admin API live in keysFile instead.
@@ -27621,6 +27654,7 @@ components:
                 - urlPolicy
                 - rateLimit
                 - quotas
+                - egress
                 - keysFile
                 - keyRotationGrace
                 - tokens
@@ -27816,6 +27850,14 @@ components:
             required:
                 - name
                 - tenant
+        EgressConfig:
+            type: object
+            properties:
+                thirdPartyCredentials:
+                    type: boolean
+                    description: Send client supplied credentials to sites other than the one a navigation was addressed to. When false, requests and redirects to another registrable domain go without the Authorization, Proxy-Authorization and Cookie headers the client set, and HTTP authentication challenges from third parties are cancelled instead of answered with the page's credentials.
+            required:
+                - thirdPartyCredentials
         KeyConfig:
             type: object
             properties:
@@ -29840,6 +29882,12 @@ x-surfmonkey-error-codes:
     - code: browser_unavailable
       status: 503
       description: No browser process or slot is available.
+    - code: too_many_redirects
+      status: 502
+      description: The document request followed more redirects than limits.maxRedirects allows; details carry the last URL, the count and the chain.
+    - code: resource_too_large
+      status: 502
+      description: The document declared or streamed a body larger than limits.maxResourceBytes; details carry url, bytes and limit. Oversized sub-resources are refused without failing the operation.
     - code: host_circuit_open
       status: 503
       description: The target host is short-circuited by the circuit breaker (limits.breaker) after repeated failures or by an administrator; details carry host, retryAfterMs, since, trips and lastFailure, and Retry-After is set.

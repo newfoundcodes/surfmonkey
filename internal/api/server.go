@@ -419,6 +419,11 @@ func (s *Server) setupMetrics() {
 		r.GaugeFunc("surfmonkey_breaker_trips_total", "Times a host's circuit opened since start.", func() float64 { t, _ := b.Counters(); return float64(t) })
 		r.GaugeFunc("surfmonkey_breaker_short_circuits_total", "Navigations refused by the circuit breaker since start.", func() float64 { _, sc := b.Counters(); return float64(sc) })
 	}
+	st := &s.engine.Stats
+	r.GaugeFunc("surfmonkey_egress_url_denied_total", "Document requests (redirects, frames) refused in flight by the URL policy.", func() float64 { return float64(st.URLDenied.Load()) })
+	r.GaugeFunc("surfmonkey_egress_redirects_cut_total", "Document requests stopped at limits.maxRedirects.", func() float64 { return float64(st.RedirectsCut.Load()) })
+	r.GaugeFunc("surfmonkey_egress_oversize_total", "Responses refused or stopped at limits.maxResourceBytes.", func() float64 { return float64(st.Oversize.Load()) })
+	r.GaugeFunc("surfmonkey_egress_credentials_stripped_total", "Requests sent to third parties without the client's credentials (security.egress.thirdPartyCredentials: false).", func() float64 { return float64(st.CredentialsStripped.Load()) })
 	r.GaugeFunc("surfmonkey_sessions_active", "Live browser sessions.", func() float64 { return float64(s.engine.Sessions.Count()) })
 	r.GaugeFunc("surfmonkey_browser_instances_healthy", "Healthy browser processes.", func() float64 {
 		n := 0

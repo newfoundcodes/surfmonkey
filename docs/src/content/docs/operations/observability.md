@@ -58,6 +58,7 @@ The CLI `surfmonkey health [--url URL]` exits 0/1 accordingly and is what the co
 | `surfmonkey_draining` | 1 while the node refuses new work for a rolling deploy |
 | `surfmonkey_resource_guard_tripped`, `surfmonkey_disk_free_bytes{path}`, `surfmonkey_browser_rss_bytes` | Disk and memory pressure; the guard holds work back while tripped |
 | `surfmonkey_breaker_open_hosts`, `surfmonkey_breaker_trips_total`, `surfmonkey_breaker_refused_total` | Target hosts that keep failing and are being short-circuited |
+| `surfmonkey_egress_url_denied_total`, `surfmonkey_egress_redirects_cut_total`, `surfmonkey_egress_oversize_total`, `surfmonkey_egress_credentials_stripped_total` | What target sites tried to make the browser do and were stopped from: redirects and frames refused by the URL policy, chains cut at `limits.maxRedirects`, responses over `limits.maxResourceBytes`, requests sent to third parties without the client's credentials |
 
 ### Alert suggestions
 

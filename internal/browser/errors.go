@@ -29,6 +29,8 @@ const (
 	CodeCanceled           = "canceled"
 	CodeProtocol           = "protocol_error"
 	CodeHostCircuitOpen    = "host_circuit_open"
+	CodeTooManyRedirects   = "too_many_redirects"
+	CodeResourceTooLarge   = "resource_too_large"
 )
 
 // Error is a typed engine error.
@@ -59,7 +61,7 @@ func (e *Error) HTTPStatus() int {
 		return http.StatusNotFound
 	case CodeURLDenied:
 		return http.StatusForbidden
-	case CodeNavigationFailed, CodeHTTPError:
+	case CodeNavigationFailed, CodeHTTPError, CodeTooManyRedirects, CodeResourceTooLarge:
 		return http.StatusBadGateway
 	case CodeTimeout:
 		return http.StatusGatewayTimeout

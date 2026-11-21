@@ -102,6 +102,10 @@ type Page struct {
 	history       []string
 	mainResponse  map[cdp.LoaderID]*network.Response
 	redirects     map[cdp.LoaderID][]RedirectHop
+	// oversize counts responses that exceeded limits.maxResourceBytes and
+	// stripped the requests sent without credentials (security.egress).
+	oversize      int
+	stripped      int
 	traceChunks   []json.RawMessage
 	traceDone     chan struct{}
 	subscribers   map[int]*subscriber
@@ -434,10 +438,14 @@ func (p *Page) init(ctx context.Context, opts PageOptions) error {
 	if _, ok := p.engine.policy.(allowAll); !ok || p.session.RestrictsHosts() {
 		p.intercept.policy = true
 	}
+	if p.egressActive() {
+		p.intercept.egressOn = true
+		p.intercept.response = p.responseStage()
+	}
 	if creds := p.session.proxyCreds; creds != nil {
 		p.intercept.proxyAuth = creds
 	}
-	if p.intercept.policy || p.intercept.proxyAuth != nil {
+	if p.intercept.policy || p.intercept.proxyAuth != nil || p.intercept.egressOn {
 		if err := p.syncIntercept(ctx); err != nil {
 			return err
 		}
@@ -734,6 +742,8 @@ func (p *Page) onEvent(ev any) {
 		p.onRequestWillBeSent(e, now)
 	case *network.EventResponseReceived:
 		p.onResponseReceived(e, now)
+	case *network.EventDataReceived:
+		p.onDataReceived(e)
 	case *network.EventLoadingFinished:
 		p.evMu.Lock()
 		delete(p.inflight, e.RequestID)

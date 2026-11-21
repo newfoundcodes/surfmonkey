@@ -124,6 +124,15 @@ func (p *Page) navigate(ctx context.Context, o NavigateOptions) (*NavigateResult
 	} else if err := p.session.CheckURL(ctx, target); err != nil {
 		return nil, err
 	}
+	// The site this navigation is addressed to: credentials stay with it
+	// when security.egress.thirdPartyCredentials is off, and redirect
+	// counting starts afresh.
+	if o.HTML != "" {
+		p.setFirstParty(o.BaseURL)
+	} else {
+		p.setFirstParty(target)
+	}
+	navStart := time.Now()
 
 	// Circuit breaker: refuse hosts that keep failing and report how this
 	// navigation went. Only real navigations count, not rendered HTML.
@@ -190,6 +199,15 @@ func (p *Page) navigate(ctx context.Context, o NavigateOptions) (*NavigateResult
 	if res.ErrorText != "" {
 		result.ErrorText = res.ErrorText
 		record(true, res.ErrorText)
+		// A request the engine itself cut short (URL policy on a redirect,
+		// redirect limit, size limit) fails with its own code and details
+		// rather than Chromium's generic error text.
+		if v := p.takeViolation(navStart); v != nil {
+			p.evMu.Lock()
+			result.Redirects = append([]RedirectHop{}, p.redirects[res.LoaderID]...)
+			p.evMu.Unlock()
+			return result, violationError(v, result)
+		}
 		if failOnNet {
 			return result, NewError(CodeNavigationFailed, "navigation to %s failed: %s", target, res.ErrorText).WithDetails(result)
 		}
@@ -197,10 +215,20 @@ func (p *Page) navigate(ctx context.Context, o NavigateOptions) (*NavigateResult
 
 	if res.LoaderID != "" && waitUntil != "none" && res.ErrorText == "" {
 		if err := p.waitLifecycle(ctx, res.LoaderID, waitUntil); err != nil {
+			if v := p.takeViolation(navStart); v != nil {
+				p.fillNavigateResult(ctx, result, res.LoaderID)
+				return result, violationError(v, result)
+			}
 			if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 				record(true, "timeout waiting for "+waitUntil)
 			}
 			return result, err
+		}
+		// The document may have been stopped while streaming past the size
+		// limit; the lifecycle still completes in that case.
+		if v := p.takeViolation(navStart); v != nil {
+			p.fillNavigateResult(ctx, result, res.LoaderID)
+			return result, violationError(v, result)
 		}
 	}
 	// The document arrived: that is the breaker's verdict, whatever the
@@ -262,6 +290,10 @@ func (p *Page) waitLifecycle(ctx context.Context, loader cdp.LoaderID, name stri
 	for {
 		if p.lifecycleReached(loader, name) {
 			return nil
+		}
+		// A document stopped by the engine (size limit) never fires load.
+		if p.pendingViolation() {
+			return errStoppedByEngine
 		}
 		// A download or a same-document navigation never reaches "load".
 		if name != "commit" && p.lifecycleReached(loader, "load") && name == "DOMContentLoaded" {

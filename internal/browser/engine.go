@@ -48,6 +48,14 @@ type Stats struct {
 	BytesCaptured atomic.Int64
 	PoolGrowths   atomic.Int64
 	PoolShrinks   atomic.Int64
+	// Egress controls: documents refused by the URL policy in flight
+	// (redirects, frames), navigations cut at limits.maxRedirects,
+	// responses refused or stopped at limits.maxResourceBytes and requests
+	// sent to third parties without the client's credentials.
+	URLDenied           atomic.Int64
+	RedirectsCut        atomic.Int64
+	Oversize            atomic.Int64
+	CredentialsStripped atomic.Int64
 }
 
 // StatsSnapshot is a JSON friendly copy of Stats.
@@ -62,6 +70,11 @@ type StatsSnapshot struct {
 	BytesCaptured int64 `json:"bytesCaptured" doc:"Bytes of screenshots and PDFs produced."`
 	PoolGrowths   int64 `json:"poolGrowths" doc:"Browser processes started on demand."`
 	PoolShrinks   int64 `json:"poolShrinks" doc:"On-demand browser processes retired."`
+	// Egress controls.
+	URLDenied           int64 `json:"urlDenied" doc:"Document requests (redirects, frames) refused in flight by the URL policy."`
+	RedirectsCut        int64 `json:"redirectsCut" doc:"Document requests stopped at limits.maxRedirects."`
+	Oversize            int64 `json:"oversize" doc:"Responses refused or stopped at limits.maxResourceBytes."`
+	CredentialsStripped int64 `json:"credentialsStripped" doc:"Requests sent to third parties without the client's credentials, and third-party authentication challenges cancelled (security.egress.thirdPartyCredentials: false)."`
 }
 
 // Snapshot copies the counters.
@@ -77,6 +90,11 @@ func (s *Stats) Snapshot() StatsSnapshot {
 		BytesCaptured: s.BytesCaptured.Load(),
 		PoolGrowths:   s.PoolGrowths.Load(),
 		PoolShrinks:   s.PoolShrinks.Load(),
+
+		URLDenied:           s.URLDenied.Load(),
+		RedirectsCut:        s.RedirectsCut.Load(),
+		Oversize:            s.Oversize.Load(),
+		CredentialsStripped: s.CredentialsStripped.Load(),
 	}
 }
 
@@ -87,6 +105,7 @@ type Engine struct {
 	sessions config.SessionsConfig
 	log      *slog.Logger
 	policy   URLPolicy
+	egress   config.EgressConfig
 	breaker  *breaker.Breaker // limits.breaker; nil when disabled
 
 	execPath    string
@@ -118,6 +137,8 @@ type Options struct {
 	Sessions config.SessionsConfig
 	Logger   *slog.Logger
 	Policy   URLPolicy
+	// Egress holds security.egress: what the browser sends to third parties.
+	Egress config.EgressConfig
 }
 
 // New creates an engine. Call Start to launch the browsers.
@@ -134,6 +155,7 @@ func New(opts Options) (*Engine, error) {
 		sessions: opts.Sessions,
 		log:      opts.Logger.With("component", "browser"),
 		policy:   opts.Policy,
+		egress:   opts.Egress,
 		breaker:  newBreaker(opts.Limits.Breaker),
 	}
 	e.Sessions = newSessionManager(e)

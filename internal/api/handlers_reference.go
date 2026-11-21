@@ -111,6 +111,8 @@ var errorCodes = []ErrorCodeInfo{
 	{browser.CodeNavigationFailed, 502, "The browser could not load the page (DNS, TLS, connection errors)."},
 	{browser.CodeHTTPError, 502, "The document responded with an HTTP error and failOnHttpError was set."},
 	{browser.CodeBrowserUnavailable, 503, "No browser process or slot is available."},
+	{browser.CodeTooManyRedirects, 502, "The document request followed more redirects than limits.maxRedirects allows; details carry the last URL, the count and the chain."},
+	{browser.CodeResourceTooLarge, 502, "The document declared or streamed a body larger than limits.maxResourceBytes; details carry url, bytes and limit. Oversized sub-resources are refused without failing the operation."},
 	{browser.CodeHostCircuitOpen, 503, "The target host is short-circuited by the circuit breaker (limits.breaker) after repeated failures or by an administrator; details carry host, retryAfterMs, since, trips and lastFailure, and Retry-After is set."},
 	{browser.CodeTimeout, 504, "The operation exceeded its timeout."},
 	{browser.CodeProtocol, 500, "The DevTools protocol returned an error."},

@@ -166,6 +166,11 @@ type TLSConfig struct {
 	ClientAuth string   `yaml:"clientAuth" json:"clientAuth" env:"CLIENT_AUTH" flag:"client-auth" doc:"require (default with clientCAs): every connection must present a certificate signed by one of the clientCAs; optional: a certificate is verified when presented and the connection is accepted without one."`
 }
 
+// EgressConfig controls what the browser sends to third parties.
+type EgressConfig struct {
+	ThirdPartyCredentials bool `yaml:"thirdPartyCredentials" json:"thirdPartyCredentials" env:"THIRD_PARTY_CREDENTIALS" flag:"third-party-credentials" doc:"Send client supplied credentials to sites other than the one a navigation was addressed to. When false, requests and redirects to another registrable domain go without the Authorization, Proxy-Authorization and Cookie headers the client set, and HTTP authentication challenges from third parties are cancelled instead of answered with the page's credentials."`
+}
+
 // ClientCertConfig maps a verified client certificate to an identity, so
 // mutual TLS can replace API keys for services that already carry
 // certificates (service meshes, SPIFFE). A request that presents a key
@@ -284,6 +289,7 @@ type SecurityConfig struct {
 	Quotas                 QuotaConfig        `yaml:"quotas" json:"quotas" doc:"Daily and monthly operation quotas per tenant, API key or client address."`
 	Tenants                []TenantConfig     `yaml:"tenants" json:"tenants" doc:"Named API keys with their own defaults, allowed hosts and limits (YAML only). Tenant keys are accepted like apiKeys; sessions and jobs are scoped to the tenant that created them."`
 	ClientCertificates     []ClientCertConfig `yaml:"clientCertificates" json:"clientCertificates" doc:"Identities for verified client certificates when server.tls.clientCAs is set (YAML only)."`
+	Egress                 EgressConfig       `yaml:"egress" json:"egress" doc:"What leaves the browser towards sites other than the one a request was addressed to."`
 	Keys                   []KeyConfig        `yaml:"keys" json:"keys" doc:"Named API keys with scopes, expiry, allowed hosts and optional tenant membership (YAML only). Store the sha256 of a key instead of the key itself with hash; surfmonkey keys hash prints it. Keys created through the admin API live in keysFile instead."`
 	KeysFile               string             `yaml:"keysFile" json:"keysFile" env:"KEYS_FILE" flag:"keys-file" doc:"JSON file holding the keys created, rotated and revoked through /api/v1/admin/keys, plus last-used times (default <dataDir>/keys.json, mode 0600)."`
 	KeyRotationGrace       Duration           `yaml:"keyRotationGrace" json:"keyRotationGrace" env:"KEY_ROTATION_GRACE" flag:"key-rotation-grace" doc:"Default time a rotated-out secret stays valid after POST /api/v1/admin/keys/{name}/rotate."`
@@ -444,6 +450,8 @@ type LimitsConfig struct {
 	MaxScrollSteps        int           `yaml:"maxScrollSteps" json:"maxScrollSteps" env:"MAX_SCROLL_STEPS" flag:"max-scroll-steps" doc:"Maximum steps when auto-scrolling to trigger lazy content."`
 	MaxImageDiffPixels    int64         `yaml:"maxImageDiffPixels" json:"maxImageDiffPixels" env:"MAX_IMAGE_DIFF_PIXELS" flag:"max-image-diff-pixels" doc:"Maximum pixel count accepted by the visual comparison endpoint."`
 	MaxConcurrentBatchOps int           `yaml:"maxConcurrentBatchOps" json:"maxConcurrentBatchOps" env:"MAX_CONCURRENT_BATCH_OPS" flag:"max-concurrent-batch-ops" doc:"Operations of one batch executed in parallel."`
+	MaxRedirects          int           `yaml:"maxRedirects" json:"maxRedirects" env:"MAX_REDIRECTS" flag:"max-redirects" doc:"Redirects followed for one document request (navigations and frames) before it fails with too_many_redirects. 0 leaves Chromium's own limit of 20."`
+	MaxResourceBytes      int64         `yaml:"maxResourceBytes" json:"maxResourceBytes" env:"MAX_RESOURCE_BYTES" flag:"max-resource-bytes" doc:"Largest response body the browser may fetch for one resource. Responses declaring a larger Content-Length are refused before the body is read; a document streamed past the limit stops the page and fails the operation with resource_too_large. 0 = unlimited."`
 	Guards                GuardsConfig  `yaml:"guards" json:"guards" doc:"Resource guards: free disk, shared memory and browser memory thresholds below which the instance reports not ready and refuses new browser work."`
 }
 
@@ -637,6 +645,7 @@ func Default() *Config {
 			APIKeyHeader:          "X-API-Key",
 			KeyRotationGrace:      Duration(10 * time.Minute),
 			Tokens:                TokenConfig{Enabled: true, MaxTTL: Duration(time.Hour), DefaultTTL: Duration(10 * time.Minute)},
+			Egress:                EgressConfig{ThirdPartyCredentials: true},
 			SecureHeaders:         true,
 			MaxConcurrentRequests: 8,
 			QueueTimeout:          Duration(30 * time.Second),
@@ -676,6 +685,8 @@ func Default() *Config {
 			MaxScrollSteps:        200,
 			MaxImageDiffPixels:    50_000_000,
 			MaxConcurrentBatchOps: 4,
+			MaxRedirects:          0,
+			MaxResourceBytes:      0,
 			Guards: GuardsConfig{
 				Enabled:          true,
 				Interval:         Duration(5 * time.Second),
@@ -1102,6 +1113,12 @@ func (c *Config) Validate() error {
 	}
 	if c.Limits.MaxOperationTimeout <= 0 || c.Limits.MaxOperationTimeout < c.Server.RequestTimeout {
 		add("limits.maxOperationTimeout must be positive and at least server.requestTimeout")
+	}
+	if c.Limits.MaxRedirects < 0 || c.Limits.MaxRedirects > 100 {
+		add("limits.maxRedirects must be between 0 and 100")
+	}
+	if c.Limits.MaxResourceBytes < 0 {
+		add("limits.maxResourceBytes must not be negative")
 	}
 	if c.Limits.MaxBatchSize <= 0 {
 		add("limits.maxBatchSize must be positive")

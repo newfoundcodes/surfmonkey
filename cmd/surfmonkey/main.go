@@ -222,7 +222,7 @@ func serve(ctx context.Context, cfg *config.Config, configPath string, log *slog
 		ctx = context.Background()
 	}
 	policy := urlpolicy.New(cfg.Security.URLPolicy)
-	engine, err := browser.New(browser.Options{Browser: cfg.Browser, Limits: cfg.Limits, Sessions: cfg.Sessions, Logger: log, Policy: policy})
+	engine, err := browser.New(browser.Options{Browser: cfg.Browser, Limits: cfg.Limits, Sessions: cfg.Sessions, Logger: log, Policy: policy, Egress: cfg.Security.Egress})
 	if err != nil {
 		log.Error("engine setup failed", "error", err)
 		return 1

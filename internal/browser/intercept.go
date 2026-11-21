@@ -3,6 +3,7 @@ package browser
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"net/http"
 	"path"
@@ -48,12 +49,17 @@ type interceptState struct {
 	// proxyAuth answers proxy authentication challenges (session level).
 	proxyAuth *Credentials
 	policy    bool
-	ruleSeq   int
+	// egressOn enables the redirect, size and credential controls.
+	egressOn bool
+	// response adds the response stage to the patterns (size limit).
+	response bool
+	egress   egressState
+	ruleSeq  int
 }
 
 // needsEnable reports whether the Fetch domain must be active.
 func (s *interceptState) needsEnable() bool {
-	return len(s.rules) > 0 || s.override != nil || s.fulfill != nil || s.auth != nil || s.proxyAuth != nil || s.policy
+	return len(s.rules) > 0 || s.override != nil || s.fulfill != nil || s.auth != nil || s.proxyAuth != nil || s.policy || s.egressOn
 }
 
 // syncIntercept enables or disables Fetch interception according to the state.
@@ -63,6 +69,7 @@ func (p *Page) syncIntercept(ctx context.Context) error {
 	want := p.intercept.needsEnable()
 	have := p.intercept.enabled
 	auth := p.intercept.auth != nil || p.intercept.proxyAuth != nil
+	response := p.intercept.response
 	p.intercept.mu.Unlock()
 	if want == have && !want {
 		return nil
@@ -79,6 +86,9 @@ func (p *Page) syncIntercept(ctx context.Context) error {
 	params := fetch.EnableParams{
 		Patterns:           []*fetch.RequestPattern{{URLPattern: "*", RequestStage: fetch.RequestStageRequest}},
 		HandleAuthRequests: ptr(auth),
+	}
+	if response {
+		params.Patterns = append(params.Patterns, &fetch.RequestPattern{URLPattern: "*", RequestStage: fetch.RequestStageResponse})
 	}
 	if _, err := call(ctx, p, fetch.Enable, params); err != nil {
 		return WrapError(CodeProtocol, err, "enable interception")
@@ -237,6 +247,10 @@ func (p *Page) handlePaused(e *fetch.EventRequestPaused) {
 		_, _ = call(ctx, p, fetch.ContinueRequest, fetch.ContinueRequestParams{RequestID: e.RequestID})
 		return
 	}
+	if e.ResponseStatusCode != 0 || e.ResponseErrorReason != "" {
+		p.handlePausedResponse(ctx, e)
+		return
+	}
 	isMainDoc := e.ResourceType == network.ResourceTypeDocument && e.FrameID == p.frameID
 
 	// One-shot HTML fulfilment for the main document. The request is answered
@@ -266,13 +280,54 @@ func (p *Page) handlePaused(e *fetch.EventRequestPaused) {
 	// URL policy on documents (covers redirects and frames).
 	p.intercept.mu.Lock()
 	policy := p.intercept.policy
+	egressOn := p.intercept.egressOn
 	p.intercept.mu.Unlock()
 	if policy && e.ResourceType == network.ResourceTypeDocument {
 		if err := p.session.CheckURL(ctx, e.Request.URL); err != nil {
 			p.engine.log.Warn("navigation blocked by url policy", "page", p.ID, "url", e.Request.URL, "error", err)
+			p.engine.Stats.URLDenied.Add(1)
 			p.markIntercepted(e.NetworkID, "policy")
+			if isMainDoc {
+				var ee *Error
+				if errors.As(err, &ee) {
+					p.noteViolation(ee.Code, ee.Message, map[string]any{"url": e.Request.URL})
+				}
+			}
 			_, _ = call(ctx, p, fetch.FailRequest, fetch.FailRequestParams{RequestID: e.RequestID, ErrorReason: network.ErrorReasonBlockedByClient})
 			return
+		}
+	}
+
+	// Redirect limit on documents.
+	var stripped []*fetch.HeaderEntry
+	if egressOn {
+		if max := p.engine.limits.MaxRedirects; max > 0 && e.ResourceType == network.ResourceTypeDocument {
+			if hops := p.countRedirect(e.NetworkID); hops > max {
+				p.engine.log.Warn("navigation stopped: too many redirects", "page", p.ID, "url", e.Request.URL, "redirects", hops, "limit", max)
+				p.engine.Stats.RedirectsCut.Add(1)
+				p.markIntercepted(e.NetworkID, "redirects")
+				if isMainDoc {
+					p.noteViolation(CodeTooManyRedirects, fmt.Sprintf("the navigation followed more than %d redirects (limits.maxRedirects); the last one led to %s", max, e.Request.URL), map[string]any{"url": e.Request.URL, "redirects": hops, "limit": max})
+				}
+				_, _ = call(ctx, p, fetch.FailRequest, fetch.FailRequestParams{RequestID: e.RequestID, ErrorReason: network.ErrorReasonBlockedByClient})
+				return
+			}
+		}
+		// Credentials stay with the first party.
+		if !p.engine.egress.ThirdPartyCredentials && p.thirdParty(e.Request.URL) {
+			if stripped = stripCredentials(e.Request.Headers); stripped != nil {
+				p.markIntercepted(e.NetworkID, "credentials")
+				p.engine.Stats.CredentialsStripped.Add(1)
+				p.evMu.Lock()
+				p.stripped++
+				p.evMu.Unlock()
+				// Later steps read the request headers: keep them in step.
+				for k := range e.Request.Headers {
+					if containsFold(credentialHeaders, k) {
+						delete(e.Request.Headers, k)
+					}
+				}
+			}
 		}
 	}
 
@@ -303,7 +358,7 @@ func (p *Page) handlePaused(e *fetch.EventRequestPaused) {
 
 	rule := p.matchRule(e)
 	if rule == nil {
-		_, _ = call(ctx, p, fetch.ContinueRequest, fetch.ContinueRequestParams{RequestID: e.RequestID})
+		_, _ = call(ctx, p, fetch.ContinueRequest, fetch.ContinueRequestParams{RequestID: e.RequestID, Headers: stripped})
 		return
 	}
 	p.markIntercepted(e.NetworkID, rule.ID)
@@ -363,10 +418,12 @@ func (p *Page) handlePaused(e *fetch.EventRequestPaused) {
 		}
 		if len(rule.Headers) > 0 || len(rule.RemoveHeaders) > 0 {
 			params.Headers = mergeHeaders(e.Request.Headers, rule.Headers, rule.RemoveHeaders)
+		} else {
+			params.Headers = stripped
 		}
 		_, _ = call(ctx, p, fetch.ContinueRequest, params)
 	default:
-		_, _ = call(ctx, p, fetch.ContinueRequest, fetch.ContinueRequestParams{RequestID: e.RequestID})
+		_, _ = call(ctx, p, fetch.ContinueRequest, fetch.ContinueRequestParams{RequestID: e.RequestID, Headers: stripped})
 	}
 }
 
@@ -419,6 +476,16 @@ func (p *Page) handleAuthRequired(e *fetch.EventAuthRequired) {
 		creds = p.intercept.proxyAuth
 	}
 	p.intercept.mu.Unlock()
+	// Page credentials answer only the first party when third-party
+	// credentials are off (proxy challenges are not site challenges).
+	if creds != nil && !p.engine.egress.ThirdPartyCredentials && e.AuthChallenge != nil && e.AuthChallenge.Source != fetch.AuthChallengeSourceProxy && p.thirdParty(e.Request.URL) {
+		p.engine.log.Warn("authentication challenge from a third party cancelled", "page", p.ID, "url", e.Request.URL)
+		p.engine.Stats.CredentialsStripped.Add(1)
+		p.evMu.Lock()
+		p.stripped++
+		p.evMu.Unlock()
+		creds = nil
+	}
 	resp := &fetch.AuthChallengeResponse{Response: fetch.AuthChallengeResponseResponseCancelAuth}
 	if creds != nil {
 		resp = &fetch.AuthChallengeResponse{Response: fetch.AuthChallengeResponseResponseProvideCredentials, Username: creds.Username, Password: creds.Password}

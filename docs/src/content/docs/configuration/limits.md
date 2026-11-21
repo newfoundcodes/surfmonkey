@@ -29,6 +29,8 @@ limits:
   maxScrollSteps: 200
   maxImageDiffPixels: 50000000
   maxConcurrentBatchOps: 4
+  maxRedirects: 0                # 0 = Chromium's own limit (20)
+  maxResourceBytes: 0            # 0 = unlimited
   guards:
     enabled: true
     interval: 5s
@@ -70,8 +72,19 @@ Limits are validated **before** any browser work, so a violation costs nothing a
 | `maxTracingDuration`, `maxRecordingDuration` | Trace and recording length | Traces can reach hundreds of MB per minute |
 | `maxScrollSteps` | Auto-scroll iterations | `scrollToBottom` |
 | `maxImageDiffPixels` | Area compared by `/compare` | Two images are decoded in memory |
+| `maxRedirects`, `maxResourceBytes` | What a target site can make the browser fetch | See [Egress controls](#egress-controls) |
 
 Raise limits deliberately: each one maps to memory, disk or time on the server. Dedicated instances for heavy workloads (huge PDFs, long traces) keep the defaults sane for everyone else.
+
+## Egress controls
+
+The caps above bound what a *client* can ask for. Two more bound what a *target site* can make the browser do once a navigation is under way; both are off by default and ride on the same request interception the [URL policy](/configuration/security/#url-policy) uses, so they cost nothing extra.
+
+`maxRedirects` counts the redirects of one document request (the navigation itself and every frame) and stops the chain with `502 too_many_redirects` once it exceeds the limit; the details carry the last URL, the count and the chain so far. Chromium's own ceiling is 20, which is plenty for a redirect loop to burn a slot for seconds; 5 to 10 covers every legitimate login or geo redirect.
+
+`maxResourceBytes` bounds a single response body. A response declaring a larger `Content-Length` is refused before its body is read: an oversized document fails the operation with `502 resource_too_large` (details carry `url`, `bytes` and `limit`), an oversized image, script or download is simply dropped and shows up in the network log as intercepted by `size`, and the page renders without it. A response that streams without a length is counted as it arrives: a document that passes the limit is stopped and the operation fails the same way; a streamed sub-resource cannot be cut off individually once it flows (CDP offers no handle on a body in flight), so it is counted and logged instead. The engine's `oversize` counter and `surfmonkey_egress_oversize_total` keep the tally.
+
+Keeping the client's credentials away from third parties is the third control; it lives under [`security.egress`](/configuration/security/#egress) because it is about who receives what rather than how much.
 
 ## Resource guards
 
@@ -92,6 +105,8 @@ The defaults protect against the two things that silently break a render farm â€
 
 | Key | Default |
 | --- | --- |
+| `limits.maxRedirects` | `0` |
+| `limits.maxResourceBytes` | `0` |
 | `limits.guards.enabled` | `true` |
 | `limits.guards.interval` | `5s` |
 | `limits.guards.minFreeDiskBytes` | `268435456` |

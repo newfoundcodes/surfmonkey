@@ -3076,6 +3076,16 @@
       "description": "No browser process or slot is available."
     },
     {
+      "code": "too_many_redirects",
+      "status": 502,
+      "description": "The document request followed more redirects than limits.maxRedirects allows; details carry the last URL, the count and the chain."
+    },
+    {
+      "code": "resource_too_large",
+      "status": 502,
+      "description": "The document declared or streamed a body larger than limits.maxResourceBytes; details carry url, bytes and limit. Oversized sub-resources are refused without failing the operation."
+    },
+    {
       "code": "host_circuit_open",
       "status": 503,
       "description": "The target host is short-circuited by the circuit breaker (limits.breaker) after repeated failures or by an administrator; details carry host, retryAfterMs, since, trips and lastFailure, and Retry-After is set."
@@ -4145,6 +4155,14 @@
       "default": "0"
     },
     {
+      "path": "security.egress.thirdPartyCredentials",
+      "env": "SURFMONKEY_SECURITY_EGRESS_THIRD_PARTY_CREDENTIALS",
+      "flag": "security.egress.third-party-credentials",
+      "doc": "Send client supplied credentials to sites other than the one a navigation was addressed to. When false, requests and redirects to another registrable domain go without the Authorization, Proxy-Authorization and Cookie headers the client set, and HTTP authentication challenges from third parties are cancelled instead of answered with the page's credentials.",
+      "type": "bool",
+      "default": "true"
+    },
+    {
       "path": "security.keysFile",
       "env": "SURFMONKEY_SECURITY_KEYS_FILE",
       "flag": "security.keys-file",
@@ -4439,6 +4457,22 @@
       "doc": "Operations of one batch executed in parallel.",
       "type": "int",
       "default": "4"
+    },
+    {
+      "path": "limits.maxRedirects",
+      "env": "SURFMONKEY_LIMITS_MAX_REDIRECTS",
+      "flag": "limits.max-redirects",
+      "doc": "Redirects followed for one document request (navigations and frames) before it fails with too_many_redirects. 0 leaves Chromium's own limit of 20.",
+      "type": "int",
+      "default": "0"
+    },
+    {
+      "path": "limits.maxResourceBytes",
+      "env": "SURFMONKEY_LIMITS_MAX_RESOURCE_BYTES",
+      "flag": "limits.max-resource-bytes",
+      "doc": "Largest response body the browser may fetch for one resource. Responses declaring a larger Content-Length are refused before the body is read; a document streamed past the limit stops the page and fails the operation with resource_too_large. 0 = unlimited.",
+      "type": "int",
+      "default": "0"
     },
     {
       "path": "limits.guards.enabled",
@@ -5140,6 +5174,26 @@
       "name": "surfmonkey_breaker_short_circuits_total",
       "type": "gauge",
       "help": "Navigations refused by the circuit breaker since start."
+    },
+    {
+      "name": "surfmonkey_egress_url_denied_total",
+      "type": "gauge",
+      "help": "Document requests (redirects, frames) refused in flight by the URL policy."
+    },
+    {
+      "name": "surfmonkey_egress_redirects_cut_total",
+      "type": "gauge",
+      "help": "Document requests stopped at limits.maxRedirects."
+    },
+    {
+      "name": "surfmonkey_egress_oversize_total",
+      "type": "gauge",
+      "help": "Responses refused or stopped at limits.maxResourceBytes."
+    },
+    {
+      "name": "surfmonkey_egress_credentials_stripped_total",
+      "type": "gauge",
+      "help": "Requests sent to third parties without the client's credentials (security.egress.thirdPartyCredentials: false)."
     },
     {
       "name": "surfmonkey_sessions_active",

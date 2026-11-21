@@ -84,6 +84,20 @@ The policy decides which URLs the browser may load as documents (navigations, re
 
 How the policy is enforced inside the browser is described in [Security model](/concepts/security-model/#url-policy).
 
+## Egress
+
+The URL policy decides *where* the browser may go. `egress` decides *what it takes along*:
+
+```yaml
+security:
+  egress:
+    thirdPartyCredentials: false
+```
+
+A client that renders `https://app.example.com/report` with `headers: {Authorization: "Bearer …"}` or `credentials: {username, password}` means those for `app.example.com`. Chromium, however, sends extra headers with every request a page makes and answers every authentication challenge with the page's credentials, so a tracking pixel, a CDN or a redirect to another domain receives them too. With `thirdPartyCredentials: false` the engine strips the client's `Authorization`, `Proxy-Authorization` and `Cookie` headers from requests and redirects to any other registrable domain than the one the navigation was addressed to (`app.example.com`, `api.example.com` and `example.com` are one site; `cdn.other.net` is not), and cancels authentication challenges from third parties instead of answering them. Proxy challenges and Chromium's own cookie jar are unaffected: the jar scopes cookies by domain already. Stripped requests show in the network log as intercepted by `credentials`; `surfmonkey_egress_credentials_stripped_total` counts them.
+
+The default is `true` for compatibility with clients that rely on cross-domain headers; turn it off on any deployment that renders pages it does not control. The two size-shaped controls, `limits.maxRedirects` and `limits.maxResourceBytes`, are described under [Limits](/configuration/limits/#egress-controls).
+
 ## Rate limiting
 
 A token bucket per client: `burst` immediate requests, refilled at `requestsPerSecond`. Clients are keyed by IP (honouring `server.trustedProxies`) or, with `perApiKey`, by key when one is present. `maxClients` bounds memory by evicting the least recently seen buckets. Infrastructure endpoints are never limited. Limited requests get `429 rate_limited` with `Retry-After`.
@@ -157,6 +171,7 @@ Tenants share browser processes; isolation is at the browser-context, policy and
 | `security.urlPolicy.blockPrivateNetworks` | `true` |
 | `security.urlPolicy.allowLocalhost` / `allowFileUrls` / `allowDataUrls` | `false` |
 | `security.urlPolicy.maxUrlLength` | `8192` |
+| `security.egress.thirdPartyCredentials` | `true` |
 | `security.rateLimit.enabled` | `false` |
 | `security.rateLimit.requestsPerSecond` / `burst` | `20` / `40` |
 | `security.rateLimit.perApiKey` | `false` |

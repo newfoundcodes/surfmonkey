@@ -54,7 +54,7 @@ func startAPIWith(t *testing.T, mutate func(*config.Config)) *apiHarness {
 	}
 	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
 	policy := urlpolicy.New(cfg.Security.URLPolicy)
-	eng, err := browser.New(browser.Options{Browser: cfg.Browser, Limits: cfg.Limits, Sessions: cfg.Sessions, Logger: logger, Policy: policy})
+	eng, err := browser.New(browser.Options{Browser: cfg.Browser, Limits: cfg.Limits, Sessions: cfg.Sessions, Logger: logger, Policy: policy, Egress: cfg.Security.Egress})
 	if err != nil {
 		t.Fatal(err)
 	}
