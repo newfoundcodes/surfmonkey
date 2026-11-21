@@ -14,10 +14,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"os/user"
 	"path/filepath"
-	"runtime"
-	"strconv"
 	"strings"
 	"syscall"
 	"text/tabwriter"
@@ -28,8 +25,6 @@ import (
 	"github.com/newfoundcodes/surfmonkey/internal/bundled"
 	"github.com/newfoundcodes/surfmonkey/internal/config"
 	"github.com/newfoundcodes/surfmonkey/internal/devices"
-	"github.com/newfoundcodes/surfmonkey/internal/jobs"
-	"github.com/newfoundcodes/surfmonkey/internal/redisx"
 	"github.com/newfoundcodes/surfmonkey/internal/telemetry"
 	"github.com/newfoundcodes/surfmonkey/internal/urlpolicy"
 	"github.com/newfoundcodes/surfmonkey/internal/version"
@@ -595,135 +590,6 @@ func cmdReference(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-func cmdDoctor(args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("doctor", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	cfg, path, err := loadConfig(fs, args)
-	if err != nil {
-		fmt.Fprintf(stderr, "configuration error: %v\n", err)
-		return 2
-	}
-	ok := true
-	report := func(name string, err error, detail string) {
-		if err != nil {
-			ok = false
-			fmt.Fprintf(stdout, "[FAIL] %-14s %v\n", name, err)
-			return
-		}
-		fmt.Fprintf(stdout, "[ OK ] %-14s %s\n", name, detail)
-	}
-	fmt.Fprintln(stdout, version.String())
-	if path != "" {
-		report("config", nil, path)
-	} else {
-		report("config", nil, "defaults (no file found)")
-	}
-	report("validate", cfg.Validate(), "configuration is valid")
-	reportUser(stdout)
-	if cfg.Jobs.Enabled && strings.EqualFold(cfg.Jobs.Queue.Backend, "redis") {
-		conn := cfg.JobQueueRedis()
-		rctx, rcancel := context.WithTimeout(context.Background(), 5*time.Second)
-		client, err := redisx.Connect(rctx, redisx.Options{Address: conn.Address, Username: conn.Username, Password: conn.Password, DB: conn.DB, TLS: conn.TLS, Timeout: conn.Timeout.Std()})
-		if err != nil {
-			report("job queue", err, "")
-		} else {
-			n, _ := jobs.NewRedisStore(client, cfg.Jobs.Queue.KeyPrefix, cfg.Jobs.Retention.Std()).Count(rctx)
-			_ = client.Close()
-			report("job queue", nil, fmt.Sprintf("redis %s, group %s (%d stored jobs)", redisx.Redact(conn.Address), cfg.Jobs.Queue.Group, n))
-		}
-		rcancel()
-	} else if cfg.Jobs.Enabled && strings.EqualFold(cfg.Jobs.Persistence.Backend, "sqlite") {
-		dbPath := cfg.JobDatabasePath()
-		if st, err := jobs.NewSQLiteStore(dbPath); err != nil {
-			report("job store", err, "")
-		} else {
-			n, _ := st.Count(context.Background())
-			_ = st.Close()
-			report("job store", nil, fmt.Sprintf("sqlite %s (%d stored jobs)", dbPath, n))
-		}
-	}
-	if m, err := bundled.Verify(); err == nil {
-		report("embedded", nil, fmt.Sprintf("%s %s (%s), unpacks into %s", m.Name, m.Version, m.Platform, bundled.Dir(cfg.Browser.BundleDir)))
-	} else if errors.Is(err, bundled.ErrNotBundled) {
-		fmt.Fprintln(stdout, "[WARN] embedded        this build has no embedded browser; a system installation is required")
-	} else {
-		report("embedded", err, "")
-	}
-	rctx, rcancel := context.WithTimeout(context.Background(), 5*time.Minute)
-	exe, source, _, err := browser.ResolveExecutable(rctx, cfg.Browser, slog.New(slog.NewTextHandler(io.Discard, nil)))
-	rcancel()
-	report("browser", err, fmt.Sprintf("%s (%s)", exe, source))
-	if err == nil {
-		engine, err := browser.New(browser.Options{Browser: cfg.Browser, Limits: cfg.Limits, Sessions: cfg.Sessions, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
-		if err == nil {
-			ctx, cancel := context.WithTimeout(context.Background(), cfg.Browser.StartupTimeout.Std())
-			err = engine.Start(ctx)
-			cancel()
-			if err == nil {
-				v := engine.Version()
-				report("launch", nil, fmt.Sprintf("%s (protocol %s, V8 %s)", v.Product, v.ProtocolVersion, v.JsVersion))
-				switch rt := engine.Runtime(); {
-				case rt.SandboxFallback:
-					fmt.Fprintln(stdout, "[WARN] sandbox        the Chromium sandbox is unavailable here; the browser runs without it (browser.sandboxFallback)")
-				case !rt.Sandbox:
-					fmt.Fprintln(stdout, "[WARN] sandbox        browser.noSandbox is enabled")
-				case cfg.Browser.SandboxFallback && runtime.GOOS == "linux":
-					fmt.Fprintln(stdout, "[ OK ] sandbox        on (browser.sandboxFallback is true: a host that cannot sandbox would run without it; the packages set it to false)")
-				default:
-					fmt.Fprintln(stdout, "[ OK ] sandbox        on")
-				}
-				if cfg.Browser.Hardened {
-					fmt.Fprintln(stdout, "[ OK ] hardened       browser.hardened is on: no self-initiated network traffic, no local integrations, no prompts")
-				} else {
-					fmt.Fprintln(stdout, "[INFO] hardened       browser.hardened is off; turn it on when rendering pages you do not control (surfmonkey browser flags lists the switches)")
-				}
-				sctx, scancel := context.WithTimeout(context.Background(), 30*time.Second)
-				sess, serr := engine.Sessions.Create(sctx, browser.SessionOptions{}, true)
-				if serr == nil {
-					pg, perr := sess.NewPage(sctx, browser.PageOptions{})
-					if perr == nil {
-						_, nerr := pg.Navigate(sctx, browser.NavigateOptions{HTML: "<html><body><h1>Surfmonkey</h1></body></html>"})
-						report("render", nerr, "rendered a test document")
-						if nerr == nil {
-							shot, cerr := pg.Screenshot(sctx, browser.ScreenshotOptions{})
-							if cerr == nil {
-								report("screenshot", nil, fmt.Sprintf("%dx%d png, %d bytes", shot.Width, shot.Height, shot.Size))
-							} else {
-								report("screenshot", cerr, "")
-							}
-						}
-					} else {
-						report("render", perr, "")
-					}
-					_ = engine.Sessions.Close(sess.ID, "doctor")
-				} else {
-					report("render", serr, "")
-				}
-				scancel()
-				stopCtx, stopCancel := context.WithTimeout(context.Background(), 15*time.Second)
-				_ = engine.Stop(stopCtx)
-				stopCancel()
-			} else {
-				report("launch", err, "")
-				if hint := browser.StartHint(err); hint != "" {
-					fmt.Fprintf(stdout, "       hint: %s\n", hint)
-				}
-			}
-		}
-	}
-	if cfg.Security.APIKeys == nil {
-		fmt.Fprintln(stdout, "[WARN] auth           no API keys configured; the API is open to anyone who can reach it")
-	}
-	if cfg.Server.Host != "127.0.0.1" && cfg.Server.Host != "localhost" && !cfg.AuthRequired() {
-		fmt.Fprintln(stdout, "[WARN] exposure       the server binds to a non-loopback address without authentication")
-	}
-	if !ok {
-		return 1
-	}
-	fmt.Fprintln(stdout, "all checks passed")
-	return 0
-}
-
 // cmdHealth probes the health endpoint of a running server.
 func cmdHealth(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("health", flag.ContinueOnError)
@@ -879,24 +745,6 @@ func cmdCapture(args []string, stdout, stderr io.Writer, pdf bool) int {
 		fmt.Fprintf(stdout, "%s -> %s (%d bytes, HTTP %d, %s)\n", nav.URL, out, cap.Size, nav.Status, nav.Title)
 	}
 	return 0
-}
-
-// reportUser warns when the server would run with more privilege than it
-// needs: as root (which also costs the Chromium sandbox) on Unix, or as an
-// administrator on Windows.
-func reportUser(stdout io.Writer) {
-	if runtime.GOOS == "windows" {
-		return
-	}
-	if os.Geteuid() == 0 {
-		fmt.Fprintln(stdout, "[WARN] user           running as root: Chromium cannot sandbox as root; run Surfmonkey as a dedicated unprivileged user (the packages and the container image do)")
-		return
-	}
-	u := strconv.Itoa(os.Geteuid())
-	if cur, err := user.Current(); err == nil && cur.Username != "" {
-		u = cur.Username
-	}
-	fmt.Fprintf(stdout, "[ OK ] user           %s (unprivileged)\n", u)
 }
 
 // setupTracing installs the OpenTelemetry provider when telemetry.tracing is
