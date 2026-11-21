@@ -37,8 +37,13 @@ const slugify = (s) =>
 	s
 		.toLowerCase()
 		.replace(/&/g, 'and')
+		// Starlight (github-slugger) drops apostrophes instead of hyphenating them.
+		.replace(/['\u2019]/g, '')
 		.replace(/[^a-z0-9]+/g, '-')
 		.replace(/^-|-$/g, '');
+
+/** Links a schema name: Problem has its own page, everything else is on the current page. */
+const schemaLink = (name) => (name === 'Problem' ? `[Problem](/api/errors/)` : `[${name}](#schema-${slugify(name)})`);
 
 /** Escapes text for use inside a Markdown table cell. */
 const cell = (s = '') =>
@@ -82,7 +87,7 @@ function referenced(schema) {
 function typeLabel(schema, links = true) {
 	if (!schema) return 'any';
 	const name = referenced(schema);
-	const link = (n) => (links ? `[${n}](#schema-${slugify(n)})` : n);
+	const link = (n) => (links ? schemaLink(n) : n);
 	if (schema.$ref) return link(name);
 	if (schema.allOf?.length === 1 && schema.allOf[0].$ref) return link(name);
 	if (schema.type === 'array') return `array of ${typeLabel(schema.items ?? {}, links)}`;
@@ -276,7 +281,7 @@ function renderOperation(method, p, op) {
 			const name = referenced(media.schema);
 			if (name) {
 				seen.add(name);
-				out.push(`Content type \`application/json\` — schema [${name}](#schema-${slugify(name)}).`);
+				out.push(`Content type \`application/json\` — schema ${schemaLink(name)}.`);
 				out.push('');
 			}
 			out.push(propertiesTable(media.schema, seen));
@@ -320,7 +325,7 @@ function renderOperation(method, p, op) {
 				const sch = r.content[t].schema;
 				const name = referenced(sch);
 				if (name) seen.add(name);
-				return `${code(t)}${name ? ` → [${name}](#schema-${slugify(name)})` : sch?.format === 'binary' ? ' (binary)' : ''}`;
+				return `${code(t)}${name ? ` → ${schemaLink(name)}` : sch?.format === 'binary' ? ' (binary)' : ''}`;
 			})
 			.join('<br>');
 		out.push(`| ${code(status)} | ${cell(md(r.description ?? ''))} | ${content || '—'} |`);
