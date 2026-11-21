@@ -78,7 +78,7 @@ open http://localhost:9876/docs          # interactive reference
 curl http://localhost:9876/openapi.json  # machine readable
 ```
 
-`surfmonkey doctor` checks that the browser launches and renders a test page; `surfmonkey browser info` shows which Chromium build is embedded and where it is unpacked.
+`surfmonkey doctor` checks the host (`/dev/shm`, user namespaces, AppArmor, fonts, clock, open-file limit), the configuration and the browser, renders a test page and prints the exact fix for anything that is off; `surfmonkey browser info` shows which Chromium build is embedded and where it is unpacked. For local development `surfmonkey serve --profile development` allows `localhost` pages and logs at debug level.
 
 ## Installation
 
@@ -370,13 +370,16 @@ Read the full [architecture documentation](https://newfoundcodes.github.io/surfm
 
 ## Configuration
 
-Configuration is layered: built-in defaults → a YAML/JSON file → environment variables (`SURFMONKEY_<SECTION>_<KEY>`) → command line flags (`--<section>.<key>`). The file is discovered at `./surfmonkey.yaml`, `$XDG_CONFIG_HOME/surfmonkey/config.yaml`, `~/.config/surfmonkey/config.yaml` or `/etc/surfmonkey/config.yaml`, or given with `--config` / `SURFMONKEY_CONFIG`.
+Configuration is layered: built-in defaults → a profile (`--profile production|development`) → a YAML/JSON file → environment variables (`SURFMONKEY_<SECTION>_<KEY>`) → command line flags (`--<section>.<key>`). The file is discovered at `./surfmonkey.yaml`, `$XDG_CONFIG_HOME/surfmonkey/config.yaml`, `~/.config/surfmonkey/config.yaml` or `/etc/surfmonkey/config.yaml`, or given with `--config` / `SURFMONKEY_CONFIG`.
 
 ```sh
-surfmonkey config init -o surfmonkey.yaml   # fully commented defaults
+surfmonkey config init -o surfmonkey.yaml   # fully commented defaults, with the schema line for your editor
 surfmonkey config env                       # every flag, variable, type, default and description
 surfmonkey config show                      # effective configuration (secrets masked)
 surfmonkey config validate
+surfmonkey config profiles production       # what --profile production sets
+surfmonkey config schema -o config.schema.json   # JSON Schema for editor validation (also at /config.schema.json)
+surfmonkey reload                           # apply the URL policy, limits, log level and keys without a restart
 ```
 
 The most important settings:
@@ -490,22 +493,36 @@ One-shot requests balance over any number of nodes; sessions and jobs live on th
 ## CLI
 
 ```text
-surfmonkey [serve] [flags]          start the server (default)
+surfmonkey [serve] [flags]          start the server (default); --profile production|development
 surfmonkey version                  build information
+surfmonkey upgrade --check          is a newer release out? (reads the release feed; exit 3 when it is)
 surfmonkey openapi [-o file] [--yaml]
 surfmonkey reference [--json] [-o file]
                                     every catalogue (devices, steps, error codes, config, metrics)
-surfmonkey config init|show|validate|env
+surfmonkey config init|show|validate|env|profiles|schema
 surfmonkey devices [query]          device presets
-surfmonkey doctor                   check browser, config and a test render
-surfmonkey browser <info|install|path|verify|clean|lock>
+surfmonkey doctor [--json] [--strict]
+                                    check the host, configuration and browser, with the fix for each finding
+surfmonkey browser <info|install|path|verify|clean|lock|flags>
                                     inspect or unpack the Chromium build embedded in the binary
 surfmonkey health [--url URL]       probe a running server (used by the Docker healthcheck)
+surfmonkey keys generate|hash       mint and hash API keys offline
+surfmonkey keys list|get|create|update|enable|disable|rotate|revoke
+                                    manage the named keys of a running server
+surfmonkey sessions list|kill       list and close the sessions of a running server
+surfmonkey jobs list|get|cancel|delete|stats
+                                    inspect and cancel the asynchronous jobs of a running server
+surfmonkey reload [--dry-run]       re-read the configuration of a running server
 surfmonkey profile <kind>           capture a CPU, heap, goroutine or trace profile from a running server
 surfmonkey proxy --node URL ...     front several nodes, routing sessions and jobs to their node
 surfmonkey shot <url> [-o file] [--full] [--device NAME] [--width W --height H]
 surfmonkey pdf <url> [-o file] [--format A4]
+surfmonkey completion bash|zsh|fish shell completion script
+surfmonkey man [command] [--dir DIR]
+                                    manual pages
 ```
+
+The commands that talk to a running server (`keys`, `sessions`, `jobs`, `reload`, `profile`) take `--url`, `--key`, `--timeout` and `--insecure`; on the host that runs the server they read the address and a plain key from the configuration. Usage, completions and manual pages are generated from one command table, so `surfmonkey help <command>` is always what the command does.
 
 `shot` and `pdf` start a private browser, capture and exit — no server required.
 
