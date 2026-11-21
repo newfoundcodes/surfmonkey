@@ -18,6 +18,29 @@ sudo dnf install ./surfmonkey-1.0.0-1.x86_64.rpm
 
 The package creates the `surfmonkey` system user and group, `/var/lib/surfmonkey` (home, downloads, the job database and session snapshots — the packaged `dataDir`) and `/var/cache/surfmonkey/browser`, installs `/etc/surfmonkey/config.yaml` (kept on upgrade), `/etc/default/surfmonkey`, the systemd unit, an AppArmor profile, a man page (`man surfmonkey`), unpacks the [embedded browser](/concepts/embedded-browser/) as the service user and enables the service without starting it. Its dependencies are the shared libraries the browser links against and nothing else — no Chromium package is installed.
 
+### What the installer checks
+
+The post-install script does the slow first-run work while the package is being installed, as the service user, and says what happened:
+
+```text title="Output of apt install (dnf prints the same lines)"
+Setting up surfmonkey (1.0.0-1) ...
+surfmonkey: embedded browser 158.0.8127.36 unpacked and verified
+surfmonkey: browser warmed up, the first request will be fast
+surfmonkey installed. Start it with: sudo systemctl start surfmonkey
+```
+
+1. `fc-cache -f` rebuilds the font cache, which Chromium would otherwise build during the first request.
+2. `surfmonkey browser install` unpacks the browser into `/var/cache/surfmonkey/browser`.
+3. `surfmonkey browser verify` checks the archive embedded in the executable against its recorded SHA-256 and the unpacked tree against what the archive contains.
+4. `surfmonkey browser install --warm` starts the browser once, so the profile, the GPU/shader caches and the fontconfig data exist before the first client.
+
+Nothing here can fail the installation: when a step does not work, the package still installs and the script prints the reason after a `surfmonkey:` prefix (to standard error, so it stands out in the log) — a failed verification as `WARNING: the embedded browser failed verification` followed by the report of `browser verify`, a browser that does not start as a pointer to `surfmonkey doctor`, a browser that cannot be unpacked now as a note that it will be unpacked on the first start. `apt` keeps the output in `/var/log/apt/term.log`. The same checks can be repeated at any time:
+
+```sh
+sudo -u surfmonkey surfmonkey browser verify --config /etc/surfmonkey/config.yaml
+sudo -u surfmonkey surfmonkey doctor --config /etc/surfmonkey/config.yaml
+```
+
 ## Configure and start
 
 ```sh

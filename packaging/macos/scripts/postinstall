@@ -7,10 +7,31 @@ fi
 chmod 755 /usr/local/bin/surfmonkey
 chown root:wheel /Library/LaunchDaemons/io.github.newfoundcodes.surfmonkey.plist
 chmod 644 /Library/LaunchDaemons/io.github.newfoundcodes.surfmonkey.plist
-# Unpack the Chromium build embedded in the binary and start it once so the
-# first start is instant (shader and font caches are built now).
-/usr/local/bin/surfmonkey browser install --warm --config /usr/local/etc/surfmonkey/config.yaml >/dev/null 2>&1 || \
-  echo "surfmonkey: the embedded browser will be unpacked on first start" >&2
+# Unpack the Chromium build embedded in the binary, check it and start it once
+# so the first start is instant (shader and font caches are built now). The
+# Installer writes everything a script prints to /var/log/install.log, so what
+# happened is recorded there; none of it can fail the installation.
+CONFIG=/usr/local/etc/surfmonkey/config.yaml
+SM=/usr/local/bin/surfmonkey
+echo "surfmonkey: unpacking the embedded browser"
+if out="$("$SM" browser install --config "$CONFIG" 2>&1)"; then
+  printf '%s\n' "$out" | grep '^chrome-headless-shell ' | sed 's/^/surfmonkey: /'
+  if report="$("$SM" browser verify --config "$CONFIG" 2>&1)"; then
+    echo "surfmonkey: the embedded browser was verified"
+    printf '%s\n' "$report" | sed 's/^/surfmonkey:   /'
+    if "$SM" browser install --warm --config "$CONFIG" >/dev/null 2>&1; then
+      echo "surfmonkey: browser warmed up, the first request will be fast"
+    else
+      echo "surfmonkey: the browser could not be started; run 'sudo surfmonkey doctor --config $CONFIG' to see why" >&2
+    fi
+  else
+    echo "surfmonkey: WARNING: the embedded browser failed verification" >&2
+    printf '%s\n' "$report" | sed 's/^/surfmonkey:   /' >&2
+  fi
+else
+  echo "surfmonkey: the embedded browser could not be unpacked now and will be unpacked on first start" >&2
+  printf '%s\n' "$out" | sed 's/^/surfmonkey:   /' >&2
+fi
 # (Re)load the daemon.
 launchctl bootout system/io.github.newfoundcodes.surfmonkey >/dev/null 2>&1 || true
 launchctl bootstrap system /Library/LaunchDaemons/io.github.newfoundcodes.surfmonkey.plist >/dev/null 2>&1 || true

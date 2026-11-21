@@ -12,9 +12,31 @@ keywords: [macos, pkg, launchd, launch daemon, apple silicon, universal binary, 
 sudo installer -pkg Surfmonkey-1.0.0-macos-universal.pkg -target /
 ```
 
-Pick `intel` (x86_64), `apple-silicon` (arm64) or `universal` (both, built with `lipo`). The installer puts the binary at `/usr/local/bin/surfmonkey`, the configuration at `/usr/local/etc/surfmonkey/config.yaml` (a `.default` copy is always installed; the live file is kept on upgrade), state under `/usr/local/var/surfmonkey` and the launch daemon at `/Library/LaunchDaemons/io.github.newfoundcodes.surfmonkey.plist`. The post-install script unpacks the embedded browser into `/usr/local/var/surfmonkey/browser` and loads the daemon right away; nothing has to be present in `/Applications`. The universal package is a fat binary whose Intel and Apple Silicon slices each carry the matching native browser, so no Rosetta is involved on either architecture.
+Pick `intel` (x86_64), `apple-silicon` (arm64) or `universal` (both, built with `lipo`). The installer puts the binary at `/usr/local/bin/surfmonkey`, the configuration at `/usr/local/etc/surfmonkey/config.yaml` (a `.default` copy is always installed; the live file is kept on upgrade), state under `/usr/local/var/surfmonkey` and the launch daemon at `/Library/LaunchDaemons/io.github.newfoundcodes.surfmonkey.plist`. The post-install script unpacks the embedded browser into `/usr/local/var/surfmonkey/browser`, verifies it, starts it once to warm it up and loads the daemon right away; nothing has to be present in `/Applications`. The universal package is a fat binary whose Intel and Apple Silicon slices each carry the matching native browser, so no Rosetta is involved on either architecture.
 
 The installer is a standard signed-ready flat package; organisations can distribute it through MDM.
+
+### What the installer checks
+
+The post-install script prints what it did, and the macOS installer keeps the output of package scripts in its log, so an unattended installation (MDM, `installer -pkg`) leaves the evidence behind:
+
+```sh
+sudo grep -a "surfmonkey:" /var/log/install.log | tail -n 20
+```
+
+```text
+surfmonkey: unpacking the embedded browser
+surfmonkey: chrome-headless-shell 158.0.8127.36 (mac-arm64): unpacked in 912ms
+surfmonkey: the embedded browser was verified
+surfmonkey:   embedded      true
+surfmonkey:   archive       ok
+surfmonkey:   version       158.0.8127.36
+surfmonkey:   installation  ok
+surfmonkey:   executable    /usr/local/var/surfmonkey/browser/chrome-headless-shell-158.0.8127.36-darwin-arm64/chrome-headless-shell
+surfmonkey: browser warmed up, the first request will be fast
+```
+
+A step that does not work prints `WARNING` (with the report of `surfmonkey browser verify`) or a hint to run `sudo surfmonkey doctor --config /usr/local/etc/surfmonkey/config.yaml`, and the installation carries on — the script never fails the package.
 
 ## The launch daemon
 

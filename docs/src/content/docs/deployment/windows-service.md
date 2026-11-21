@@ -20,10 +20,31 @@ The installer:
 
 - copies `surfmonkey.exe`, `LICENSE.txt` and `README.md` to `C:\Program Files\Surfmonkey` and adds the folder to the system `PATH`;
 - registers the **Surfmonkey** Windows service (automatic, delayed start; restarted 5 seconds after a failure, up to three times a day) running `surfmonkey serve --config "C:\ProgramData\Surfmonkey\config.yaml"`;
-- creates `C:\ProgramData\Surfmonkey\config.yaml` (never overwritten on upgrade), `…\downloads`, `…\logs` and `…\browser` (where the embedded browser is unpacked on the first start);
+- creates `C:\ProgramData\Surfmonkey\config.yaml` (never overwritten on upgrade), `…\downloads`, `…\logs` and `…\browser` (where the embedded browser is unpacked while the files are installed);
+- unpacks and [verifies the embedded browser](#what-the-installer-checks) as `LocalSystem`, the account of the service;
 - leaves the service **stopped** on first install so you can edit the configuration first. Pass `STARTSERVICE=1` to start it immediately in unattended installations where the configuration is provisioned beforehand.
 
-No browser has to be installed: `surfmonkey.exe` contains Chrome for Testing's `chrome-headless-shell` and unpacks it in a few seconds on the first start (`surfmonkey browser install` does it ahead of time). An `arm64` installer is published for Windows on ARM; it carries the x64 browser, which Windows runs through its emulation layer because no native arm64 headless shell exists.
+No browser has to be installed: `surfmonkey.exe` contains Chrome for Testing's `chrome-headless-shell`, and the installer unpacks it in a few seconds. An `arm64` installer is published for Windows on ARM; it carries the x64 browser, which Windows runs through its emulation layer because no native arm64 headless shell exists.
+
+### What the installer checks
+
+Two custom actions run right after the files are copied: `surfmonkey browser install`, then `surfmonkey browser verify` (the same commands as on [Linux](/deployment/linux-systemd/#what-the-installer-checks)). The Windows Installer log holds the command lines and everything they print, each line prefixed with `WixQuietExec:` (the name of the WiX action that runs them), so an unattended installation leaves the evidence behind:
+
+```powershell
+msiexec /i Surfmonkey-1.0.0-windows-amd64.msi /qn /l*v surfmonkey-install.log
+Select-String -Path surfmonkey-install.log -Pattern "WixQuietExec:"
+```
+
+```text
+WixQuietExec:  "C:\Program Files\Surfmonkey\surfmonkey.exe" browser verify --config "C:\ProgramData\Surfmonkey\config.yaml"
+WixQuietExec:  embedded      true
+WixQuietExec:  archive       ok
+WixQuietExec:  version       158.0.8127.36
+WixQuietExec:  installation  ok
+WixQuietExec:  executable    C:\ProgramData\Surfmonkey\browser\chrome-headless-shell-158.0.8127.36-windows-amd64\chrome-headless-shell.exe
+```
+
+The actions use `Return="ignore"`: a browser that cannot be unpacked or verified (a full disk, a virus scanner that quarantines files) shows up in the log as a non-zero exit code and the installation still succeeds. The service then tries again on its first start and `surfmonkey doctor` says what is wrong. On an upgrade the old browser folder is removed with the old version and the new browser is unpacked before the service starts again.
 
 ## Configure and start
 
@@ -53,7 +74,7 @@ Windows has no `SIGHUP`; a parameter change is its reload. After editing the con
 
 ## Browser
 
-The service runs the embedded browser from `C:\ProgramData\Surfmonkey\browser`. `surfmonkey browser info --config C:\ProgramData\Surfmonkey\config.yaml` shows the version and whether it has been unpacked; `surfmonkey doctor` launches it. Upgrading the MSI upgrades the browser (the new version is unpacked on the next start) and uninstalling removes the folder.
+The service runs the embedded browser from `C:\ProgramData\Surfmonkey\browser`. `surfmonkey browser info --config C:\ProgramData\Surfmonkey\config.yaml` shows the version and whether it has been unpacked; `surfmonkey doctor` launches it. Upgrading the MSI upgrades the browser (the installer unpacks the new version) and uninstalling removes the folder.
 
 To use Google Chrome, Microsoft Edge (preinstalled on Windows 10/11 and Server 2022), Chromium or Brave instead, set `browser.path` or `browser.source: system`; the detection looks in `Program Files`, `Program Files (x86)` and `LocalAppData`. The service runs as `LocalSystem` by default, whose profile differs from your user's: per-user Chrome installs under *your* `LocalAppData` are not visible to it, so install such a browser machine-wide.
 

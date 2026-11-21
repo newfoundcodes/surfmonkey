@@ -134,7 +134,11 @@ jobs:
         run: |
           # The package must work on a machine without Chrome: hide the
           # runner's preinstalled browsers from PATH lookups for good measure.
-          sudo apt-get install -y ./dist/*.deb
+          set -o pipefail
+          sudo apt-get install -y ./dist/*.deb 2>&1 | tee /tmp/apt-install.log
+          # The post-install script unpacks, verifies and warms the browser and says so.
+          grep -F "surfmonkey: embedded browser" /tmp/apt-install.log | grep -F "unpacked and verified"
+          grep -F "surfmonkey: browser warmed up" /tmp/apt-install.log
           surfmonkey version
           sudo -u surfmonkey surfmonkey browser info --config /etc/surfmonkey/config.yaml
           surfmonkey config validate --config /etc/surfmonkey/config.yaml
@@ -197,6 +201,10 @@ jobs:
           $msi = (Get-ChildItem dist\*.msi | Select-Object -First 1).FullName
           Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /l*v install.log" -Wait
           Get-Content install.log | Select-String -Pattern "Installation success|error" | Select-Object -First 5
+          # The custom actions unpack and verify the embedded browser; WixQuietExec logs what they print.
+          $log = Get-Content install.log
+          $log | Select-String -Pattern "WixQuietExec" | Select-Object -First 20
+          if (-not ($log -match "archive\s+ok") -or -not ($log -match "installation\s+ok")) { throw "the install log does not show a successful browser verification" }
           & "C:\Program Files\Surfmonkey\surfmonkey.exe" version
           & "C:\Program Files\Surfmonkey\surfmonkey.exe" config validate --config "C:\ProgramData\Surfmonkey\config.yaml"
           & "C:\Program Files\Surfmonkey\surfmonkey.exe" browser info --config "C:\ProgramData\Surfmonkey\config.yaml"
@@ -250,6 +258,9 @@ jobs:
       - name: Install and verify (universal)
         run: |
           sudo installer -pkg dist/*universal.pkg -target / -verbose
+          # What the postinstall script printed is in the installer log.
+          sudo grep -a "surfmonkey:" /var/log/install.log | tail -n 20
+          sudo grep -a "surfmonkey: the embedded browser was verified" /var/log/install.log
           /usr/local/bin/surfmonkey version
           /usr/local/bin/surfmonkey config validate --config /usr/local/etc/surfmonkey/config.yaml
           sudo /usr/local/bin/surfmonkey browser info --config /usr/local/etc/surfmonkey/config.yaml
