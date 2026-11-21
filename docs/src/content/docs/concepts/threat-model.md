@@ -20,7 +20,7 @@ This page is the long form of the [security model](/concepts/security-model/): w
 
 ## Trust boundaries
 
-```
+```text
                  ┌────────────────────────────────────────────────┐
   Internet /     │ host                                           │
   clients ──────▶│  Surfmonkey process ──CDP──▶ Chromium browser  │──▶ target sites
