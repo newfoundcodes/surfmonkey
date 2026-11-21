@@ -48,6 +48,10 @@ type Server struct {
 	started       time.Time
 	configPath    string
 
+	drain        drainState
+	shutdownReq  chan struct{}
+	shutdownOnce sync.Once
+
 	metrics      *metrics.Registry
 	mRequests    *metrics.Counter
 	mDuration    *metrics.Histogram
@@ -82,12 +86,13 @@ func New(opts Options) (*Server, error) {
 		opts.Policy = urlpolicy.New(opts.Config.Security.URLPolicy)
 	}
 	s := &Server{
-		cfg:        opts.Config,
-		engine:     opts.Engine,
-		log:        opts.Logger.With("component", "api"),
-		policy:     opts.Policy,
-		started:    time.Now(),
-		configPath: opts.ConfigPath,
+		cfg:         opts.Config,
+		engine:      opts.Engine,
+		log:         opts.Logger.With("component", "api"),
+		policy:      opts.Policy,
+		started:     time.Now(),
+		configPath:  opts.ConfigPath,
+		shutdownReq: make(chan struct{}),
 	}
 	slots := opts.Config.Security.MaxConcurrentRequests
 	if slots <= 0 {
@@ -228,6 +233,12 @@ func (s *Server) Start() error {
 // Shutdown stops the HTTP server, the job queue and the browser engine.
 func (s *Server) Shutdown(ctx context.Context) error {
 	var errs []error
+	s.drain.mu.Lock()
+	if s.drain.timer != nil {
+		s.drain.timer.Stop()
+	}
+	s.drain.active, s.drain.done = true, true
+	s.drain.mu.Unlock()
 	if s.http != nil {
 		if err := s.http.Shutdown(ctx); err != nil {
 			errs = append(errs, err)
@@ -309,6 +320,12 @@ func (s *Server) setupMetrics() {
 	r.GaugeFunc("surfmonkey_browser_errors_total", "Failed browser operations since start.", func() float64 { return float64(s.engine.Stats.Errors.Load()) })
 	r.GaugeFunc("surfmonkey_browser_restarts_total", "Browser process restarts since start.", func() float64 { return float64(s.engine.Stats.Restarts.Load()) })
 	r.GaugeFunc("surfmonkey_uptime_seconds", "Server uptime.", func() float64 { return time.Since(s.started).Seconds() })
+	r.GaugeFunc("surfmonkey_draining", "1 while the instance refuses new work (drain in progress).", func() float64 {
+		if s.Draining() {
+			return 1
+		}
+		return 0
+	})
 	r.GaugeFunc("surfmonkey_jobs_queued", "Queued jobs.", func() float64 {
 		if s.jobs == nil {
 			return 0

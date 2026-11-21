@@ -93,20 +93,23 @@ type Config struct {
 
 // ServerConfig configures the HTTP listener.
 type ServerConfig struct {
-	Host            string            `yaml:"host" json:"host" env:"HOST" flag:"host" doc:"Interface to bind. Use 0.0.0.0 to listen on all interfaces."`
-	Port            int               `yaml:"port" json:"port" env:"PORT" flag:"port" doc:"TCP port to listen on."`
-	PublicURL       string            `yaml:"publicUrl" json:"publicUrl" env:"PUBLIC_URL" flag:"public-url" doc:"Externally reachable base URL, used in the OpenAPI document and job callbacks."`
-	ReadTimeout     Duration          `yaml:"readTimeout" json:"readTimeout" env:"READ_TIMEOUT" flag:"read-timeout" doc:"Maximum duration for reading the entire request."`
-	WriteTimeout    Duration          `yaml:"writeTimeout" json:"writeTimeout" env:"WRITE_TIMEOUT" flag:"write-timeout" doc:"Maximum duration before timing out writes of the response. Zero disables it (recommended for long-running operations and SSE)."`
-	IdleTimeout     Duration          `yaml:"idleTimeout" json:"idleTimeout" env:"IDLE_TIMEOUT" flag:"idle-timeout" doc:"Maximum time to wait for the next request on a keep-alive connection."`
-	ShutdownTimeout Duration          `yaml:"shutdownTimeout" json:"shutdownTimeout" env:"SHUTDOWN_TIMEOUT" flag:"shutdown-timeout" doc:"Grace period for in-flight requests during shutdown."`
-	RequestTimeout  Duration          `yaml:"requestTimeout" json:"requestTimeout" env:"REQUEST_TIMEOUT" flag:"request-timeout" doc:"Default time budget for a browser operation when the request does not specify one."`
-	MaxBodyBytes    int64             `yaml:"maxBodyBytes" json:"maxBodyBytes" env:"MAX_BODY_BYTES" flag:"max-body-bytes" doc:"Maximum accepted request body size in bytes."`
-	TrustedProxies  []string          `yaml:"trustedProxies" json:"trustedProxies" env:"TRUSTED_PROXIES" flag:"trusted-proxies" doc:"CIDR ranges of reverse proxies whose X-Forwarded-For header is trusted."`
-	TLS             TLSConfig         `yaml:"tls" json:"tls" doc:"TLS termination settings."`
-	CORS            CORSConfig        `yaml:"cors" json:"cors" doc:"Cross-Origin Resource Sharing settings."`
-	Compression     CompressionConfig `yaml:"compression" json:"compression" doc:"Response compression for text and JSON bodies."`
-	Idempotency     IdempotencyConfig `yaml:"idempotency" json:"idempotency" doc:"Replay protection for POST requests carrying an Idempotency-Key header."`
+	Host             string            `yaml:"host" json:"host" env:"HOST" flag:"host" doc:"Interface to bind. Use 0.0.0.0 to listen on all interfaces."`
+	Port             int               `yaml:"port" json:"port" env:"PORT" flag:"port" doc:"TCP port to listen on."`
+	PublicURL        string            `yaml:"publicUrl" json:"publicUrl" env:"PUBLIC_URL" flag:"public-url" doc:"Externally reachable base URL, used in the OpenAPI document and job callbacks."`
+	ReadTimeout      Duration          `yaml:"readTimeout" json:"readTimeout" env:"READ_TIMEOUT" flag:"read-timeout" doc:"Maximum duration for reading the entire request."`
+	WriteTimeout     Duration          `yaml:"writeTimeout" json:"writeTimeout" env:"WRITE_TIMEOUT" flag:"write-timeout" doc:"Maximum duration before timing out writes of the response. Zero disables it (recommended for long-running operations and SSE)."`
+	IdleTimeout      Duration          `yaml:"idleTimeout" json:"idleTimeout" env:"IDLE_TIMEOUT" flag:"idle-timeout" doc:"Maximum time to wait for the next request on a keep-alive connection."`
+	ShutdownTimeout  Duration          `yaml:"shutdownTimeout" json:"shutdownTimeout" env:"SHUTDOWN_TIMEOUT" flag:"shutdown-timeout" doc:"Grace period for in-flight requests during shutdown."`
+	DrainDelay       Duration          `yaml:"drainDelay" json:"drainDelay" env:"DRAIN_DELAY" flag:"drain-delay" doc:"On SIGTERM, how long to keep serving after the readiness probe starts failing before the listener closes, so load balancers notice the instance is leaving. New sessions are refused during the delay."`
+	SessionHandoff   Duration          `yaml:"sessionHandoff" json:"sessionHandoff" env:"SESSION_HANDOFF" flag:"session-handoff" doc:"On SIGTERM, after the drain delay, how long to wait for open sessions to end before they are closed. Zero closes them right away."`
+	DrainGracePeriod Duration          `yaml:"drainGracePeriod" json:"drainGracePeriod" env:"DRAIN_GRACE_PERIOD" flag:"drain-grace-period" doc:"Default grace period of POST /api/v1/admin/drain when the request names none."`
+	RequestTimeout   Duration          `yaml:"requestTimeout" json:"requestTimeout" env:"REQUEST_TIMEOUT" flag:"request-timeout" doc:"Default time budget for a browser operation when the request does not specify one."`
+	MaxBodyBytes     int64             `yaml:"maxBodyBytes" json:"maxBodyBytes" env:"MAX_BODY_BYTES" flag:"max-body-bytes" doc:"Maximum accepted request body size in bytes."`
+	TrustedProxies   []string          `yaml:"trustedProxies" json:"trustedProxies" env:"TRUSTED_PROXIES" flag:"trusted-proxies" doc:"CIDR ranges of reverse proxies whose X-Forwarded-For header is trusted."`
+	TLS              TLSConfig         `yaml:"tls" json:"tls" doc:"TLS termination settings."`
+	CORS             CORSConfig        `yaml:"cors" json:"cors" doc:"Cross-Origin Resource Sharing settings."`
+	Compression      CompressionConfig `yaml:"compression" json:"compression" doc:"Response compression for text and JSON bodies."`
+	Idempotency      IdempotencyConfig `yaml:"idempotency" json:"idempotency" doc:"Replay protection for POST requests carrying an Idempotency-Key header."`
 }
 
 // CompressionConfig controls gzip/brotli response encoding.
@@ -359,14 +362,15 @@ type DocsConfig struct {
 func Default() *Config {
 	return &Config{
 		Server: ServerConfig{
-			Host:            "127.0.0.1",
-			Port:            9876,
-			ReadTimeout:     Duration(30 * time.Second),
-			WriteTimeout:    0,
-			IdleTimeout:     Duration(120 * time.Second),
-			ShutdownTimeout: Duration(20 * time.Second),
-			RequestTimeout:  Duration(60 * time.Second),
-			MaxBodyBytes:    32 << 20,
+			Host:             "127.0.0.1",
+			Port:             9876,
+			ReadTimeout:      Duration(30 * time.Second),
+			WriteTimeout:     0,
+			IdleTimeout:      Duration(120 * time.Second),
+			ShutdownTimeout:  Duration(20 * time.Second),
+			DrainGracePeriod: Duration(30 * time.Second),
+			RequestTimeout:   Duration(60 * time.Second),
+			MaxBodyBytes:     32 << 20,
 			CORS: CORSConfig{
 				Enabled:        false,
 				AllowedOrigins: []string{"*"},

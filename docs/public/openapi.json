@@ -291,7 +291,7 @@
           "System"
         ],
         "summary": "Readiness probe",
-        "description": "Succeeds once at least one browser process is ready to accept work.",
+        "description": "Succeeds once at least one browser process is ready to accept work. Returns 503 while the instance is draining (checks.drain names the reason) so load balancers and Kubernetes stop routing new traffic here; /health and /livez keep succeeding during a drain.",
         "operationId": "readyz",
         "responses": {
           "200": {
@@ -316,7 +316,7 @@
             }
           },
           "503": {
-            "description": "Not ready.",
+            "description": "Not ready or draining.",
             "headers": {
               "X-Request-ID": {
                 "description": "Unique id of the request."
@@ -20045,6 +20045,188 @@
         ]
       }
     },
+    "/api/v1/admin/drain": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Drain status",
+        "description": "Whether the instance is draining, how long the grace period has left and how much work is still in flight.",
+        "operationId": "adminDrainStatus",
+        "responses": {
+          "200": {
+            "description": "Status.",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Unique id of the request."
+              },
+              "X-Surfmonkey-Duration": {
+                "description": "Server side processing time in milliseconds.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DrainStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          }
+        },
+        "security": [
+          {
+            "adminKey": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Start draining",
+        "description": "Flips the readiness probe to 503 immediately so load balancers stop routing here, refuses new sessions and job submissions with 503 draining, and lets existing sessions and one-shot requests finish during the grace period. Optionally closes the remaining sessions and shuts the process down when the grace period ends. Calling it again changes the parameters of the running drain.",
+        "operationId": "adminDrain",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DrainRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Drain started.",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Unique id of the request."
+              },
+              "X-Surfmonkey-Duration": {
+                "description": "Server side processing time in milliseconds.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DrainStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          }
+        },
+        "security": [
+          {
+            "adminKey": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Cancel a drain",
+        "description": "Turns readiness back on and accepts new work again. A drain whose grace period ended with shutdown requested cannot be cancelled.",
+        "operationId": "adminUndrain",
+        "responses": {
+          "200": {
+            "description": "Status after the cancel.",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Unique id of the request."
+              },
+              "X-Surfmonkey-Duration": {
+                "description": "Server side processing time in milliseconds.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DrainStatus"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The process is already shutting down.",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Unique id of the request."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          }
+        },
+        "security": [
+          {
+            "adminKey": []
+          }
+        ]
+      }
+    },
     "/api/v1/admin/metrics": {
       "get": {
         "tags": [
@@ -37719,6 +37901,21 @@
             "format": "int64",
             "description": "Grace period for in-flight requests during shutdown."
           },
+          "drainDelay": {
+            "type": "integer",
+            "format": "int64",
+            "description": "On SIGTERM, how long to keep serving after the readiness probe starts failing before the listener closes, so load balancers notice the instance is leaving. New sessions are refused during the delay."
+          },
+          "sessionHandoff": {
+            "type": "integer",
+            "format": "int64",
+            "description": "On SIGTERM, after the drain delay, how long to wait for open sessions to end before they are closed. Zero closes them right away."
+          },
+          "drainGracePeriod": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Default grace period of POST /api/v1/admin/drain when the request names none."
+          },
           "requestTimeout": {
             "type": "integer",
             "format": "int64",
@@ -37777,6 +37974,9 @@
           "writeTimeout",
           "idleTimeout",
           "shutdownTimeout",
+          "drainDelay",
+          "sessionHandoff",
+          "drainGracePeriod",
           "requestTimeout",
           "maxBodyBytes",
           "tls",
@@ -38754,6 +38954,96 @@
           "heapAfterBytes",
           "durationMs"
         ]
+      },
+      "DrainStatus": {
+        "type": "object",
+        "properties": {
+          "draining": {
+            "type": "boolean",
+            "description": "A drain is in progress."
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the drain started."
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the grace period ends."
+          },
+          "remainingSeconds": {
+            "type": "number",
+            "description": "Seconds left in the grace period."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Reason given when the drain started."
+          },
+          "source": {
+            "type": "string",
+            "description": "What started the drain: admin, signal."
+          },
+          "closeSessions": {
+            "type": "boolean",
+            "description": "Sessions are closed when the grace period ends."
+          },
+          "shutdown": {
+            "type": "boolean",
+            "description": "The process stops when the grace period ends."
+          },
+          "completed": {
+            "type": "boolean",
+            "description": "The grace period has ended; the end-of-drain actions ran."
+          },
+          "sessions": {
+            "type": "integer",
+            "description": "Sessions still open."
+          },
+          "inFlight": {
+            "type": "integer",
+            "description": "Browser operations currently running."
+          },
+          "waiting": {
+            "type": "integer",
+            "description": "Requests waiting for a browser slot."
+          },
+          "queuedJobs": {
+            "type": "integer",
+            "description": "Jobs still queued (they resume on the next start with sqlite persistence)."
+          },
+          "runningJobs": {
+            "type": "integer",
+            "description": "Jobs currently running."
+          }
+        },
+        "required": [
+          "draining",
+          "sessions",
+          "inFlight",
+          "waiting"
+        ]
+      },
+      "DrainRequest": {
+        "type": "object",
+        "properties": {
+          "gracePeriod": {
+            "type": "string",
+            "description": "How long existing sessions may keep working before the drain completes, as a Go duration (default server.drainGracePeriod, e.g. 30s, 5m)."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Free text shown in the readiness response and the status."
+          },
+          "closeSessions": {
+            "type": "boolean",
+            "description": "Close every remaining session when the grace period ends."
+          },
+          "shutdown": {
+            "type": "boolean",
+            "description": "Stop the process gracefully when the grace period ends (in-flight requests get server.shutdownTimeout)."
+          }
+        }
       },
       "StepAccessibilityParams": {
         "type": "object",

@@ -96,6 +96,9 @@ func (c *Ctx) page() (*browser.Page, error) {
 }
 
 func (s *Server) handleCreateSession(c *Ctx) error {
+	if err := s.refuseIfDraining(c, "sessions"); err != nil {
+		return err
+	}
 	var opts browser.SessionOptions
 	if err := c.Bind(&opts, true); err != nil {
 		return err

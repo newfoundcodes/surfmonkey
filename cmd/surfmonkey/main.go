@@ -243,8 +243,30 @@ func serve(ctx context.Context, cfg *config.Config, configPath string, log *slog
 			return 1
 		}
 		return 0
+	case <-srv.ShutdownRequests():
+		log.Info("shutting down (requested through the drain API)")
 	case <-sigCtx.Done():
-		log.Info("shutting down")
+		// Rolling restart etiquette: fail readiness first and keep serving
+		// while load balancers notice (drainDelay), then give open sessions
+		// a chance to finish (sessionHandoff), then close.
+		drainDelay, handoff := cfg.Server.DrainDelay.Std(), cfg.Server.SessionHandoff.Std()
+		log.Info("shutting down", "drainDelay", drainDelay.String(), "sessionHandoff", handoff.String())
+		srv.StartDrain(drainDelay+handoff, "shutting down", "signal", false, false)
+		stop() // a second signal interrupts the drain and shuts down at once
+		second, cancelSecond := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+		if drainDelay > 0 {
+			select {
+			case <-time.After(drainDelay):
+			case <-second.Done():
+				log.Warn("second signal received; skipping the drain delay")
+			}
+		}
+		if second.Err() == nil && handoff > 0 {
+			if left := srv.WaitForHandoff(second, handoff); left > 0 {
+				log.Warn("hand-off period over with sessions still open; closing them", "sessions", left)
+			}
+		}
+		cancelSecond()
 	}
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.Server.ShutdownTimeout.Std())
 	defer cancel()

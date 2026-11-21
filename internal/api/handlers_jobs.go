@@ -78,6 +78,9 @@ func (s *Server) handleJobCallbacks(c *Ctx) error {
 }
 
 func (s *Server) handleCreateJob(c *Ctx) error {
+	if err := s.refuseIfDraining(c, "jobs"); err != nil {
+		return err
+	}
 	var req JobRequest
 	if err := c.Bind(&req, false); err != nil {
 		return err

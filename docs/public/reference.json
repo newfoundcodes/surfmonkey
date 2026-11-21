@@ -3140,6 +3140,30 @@
       "default": "20s"
     },
     {
+      "path": "server.drainDelay",
+      "env": "SURFMONKEY_SERVER_DRAIN_DELAY",
+      "flag": "server.drain-delay",
+      "doc": "On SIGTERM, how long to keep serving after the readiness probe starts failing before the listener closes, so load balancers notice the instance is leaving. New sessions are refused during the delay.",
+      "type": "duration",
+      "default": "0s"
+    },
+    {
+      "path": "server.sessionHandoff",
+      "env": "SURFMONKEY_SERVER_SESSION_HANDOFF",
+      "flag": "server.session-handoff",
+      "doc": "On SIGTERM, after the drain delay, how long to wait for open sessions to end before they are closed. Zero closes them right away.",
+      "type": "duration",
+      "default": "0s"
+    },
+    {
+      "path": "server.drainGracePeriod",
+      "env": "SURFMONKEY_SERVER_DRAIN_GRACE_PERIOD",
+      "flag": "server.drain-grace-period",
+      "doc": "Default grace period of POST /api/v1/admin/drain when the request names none.",
+      "type": "duration",
+      "default": "30s"
+    },
+    {
       "path": "server.requestTimeout",
       "env": "SURFMONKEY_SERVER_REQUEST_TIMEOUT",
       "flag": "server.request-timeout",
@@ -4639,6 +4663,11 @@
       "name": "surfmonkey_uptime_seconds",
       "type": "gauge",
       "help": "Server uptime."
+    },
+    {
+      "name": "surfmonkey_draining",
+      "type": "gauge",
+      "help": "1 while the instance refuses new work (drain in progress)."
     },
     {
       "name": "surfmonkey_jobs_queued",

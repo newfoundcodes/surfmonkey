@@ -179,7 +179,7 @@ func (s *Server) registerSystemRoutes(r *Router) {
 	hz.ID = "healthz"
 	hz.Summary = "Health check (Kubernetes style)"
 	r.Handle("GET", "/healthz", s.handleHealth, hz)
-	r.Handle("GET", "/readyz", s.handleHealth, openapi.Op{ID: "readyz", Summary: "Readiness probe", Description: "Succeeds once at least one browser process is ready to accept work.", Tags: []string{"System"}, NoAuth: true, Responses: []openapi.Resp{{Status: 200, Description: "Ready.", Body: HealthResponse{}}, {Status: 503, Description: "Not ready.", Body: HealthResponse{}}}})
+	r.Handle("GET", "/readyz", s.handleReady, openapi.Op{ID: "readyz", Summary: "Readiness probe", Description: "Succeeds once at least one browser process is ready to accept work. Returns 503 while the instance is draining (checks.drain names the reason) so load balancers and Kubernetes stop routing new traffic here; /health and /livez keep succeeding during a drain.", Tags: []string{"System"}, NoAuth: true, Responses: []openapi.Resp{{Status: 200, Description: "Ready.", Body: HealthResponse{}}, {Status: 503, Description: "Not ready or draining.", Body: HealthResponse{}}}})
 	r.Handle("GET", "/livez", s.handleLive, openapi.Op{ID: "livez", Summary: "Liveness probe", Description: "Always succeeds while the process is running.", Tags: []string{"System"}, NoAuth: true, Responses: []openapi.Resp{{Status: 200, Description: "Alive.", Body: OKResult{}}}})
 	r.Handle("GET", "/version", s.handleVersion, openapi.Op{ID: "version", Summary: "Build information", Tags: []string{"System"}, NoAuth: true, Responses: []openapi.Resp{{Status: 200, Description: "Build information.", Body: version.Info{}}}})
 	r.Handle("GET", "/api/v1/ping", func(c *Ctx) error { return c.OK(map[string]any{"pong": true, "time": time.Now().UTC()}) }, openapi.Op{ID: "ping", Summary: "Ping", Description: "Cheap authenticated round trip, useful to validate an API key.", Tags: []string{"System"}, Responses: []openapi.Resp{{Status: 200, Description: "Pong."}}})
@@ -251,12 +251,32 @@ func (s *Server) health() HealthResponse {
 	if s.slots.InUse() >= s.slots.Capacity() {
 		checks["slots"] = "all browser slots busy"
 	}
+	if ds := s.drainStatus(); ds.Draining {
+		msg := "draining"
+		if ds.Reason != "" {
+			msg += ": " + ds.Reason
+		}
+		if ds.RemainingSeconds > 0 {
+			msg += fmt.Sprintf(" (%.0fs of grace left)", ds.RemainingSeconds)
+		}
+		checks["drain"] = msg
+		status = "draining"
+	}
 	return HealthResponse{Status: status, Version: version.Version, UptimeSeconds: time.Since(s.started).Seconds(), Browser: bh, Sessions: s.engine.Sessions.Count(), Slots: SlotHealth{Used: s.slots.InUse(), Total: s.slots.Capacity(), Waiting: s.slots.Waiting()}, Checks: checks, Time: time.Now().UTC()}
 }
 
 func (s *Server) handleHealth(c *Ctx) error {
 	h := s.health()
 	if !h.Browser.Healthy {
+		return c.JSON(http.StatusServiceUnavailable, h)
+	}
+	return c.OK(h)
+}
+
+// handleReady is the readiness probe: health plus "willing to take new work".
+func (s *Server) handleReady(c *Ctx) error {
+	h := s.health()
+	if !h.Browser.Healthy || s.Draining() {
 		return c.JSON(http.StatusServiceUnavailable, h)
 	}
 	return c.OK(h)
