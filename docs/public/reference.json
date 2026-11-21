@@ -3058,7 +3058,12 @@
     {
       "code": "evaluate_disabled",
       "status": 501,
-      "description": "security.disableEvaluate is set."
+      "description": "security.disableEvaluate is set and the request carried client supplied JavaScript; scripts registered under security.scripts.dir still run by scriptId."
+    },
+    {
+      "code": "script_not_found",
+      "status": 404,
+      "description": "No script with that id is registered under security.scripts.dir; GET /api/v1/scripts lists them."
     },
     {
       "code": "cdp_disabled",
@@ -3955,9 +3960,17 @@
       "path": "security.disableEvaluate",
       "env": "SURFMONKEY_SECURITY_DISABLE_EVALUATE",
       "flag": "security.disable-evaluate",
-      "doc": "Reject requests that execute client supplied JavaScript.",
+      "doc": "Reject requests that execute client supplied JavaScript. Scripts registered under security.scripts.dir stay available by id.",
       "type": "bool",
       "default": "false"
+    },
+    {
+      "path": "security.scripts.dir",
+      "env": "SURFMONKEY_SECURITY_SCRIPTS_DIR",
+      "flag": "security.scripts.dir",
+      "doc": "Directory of *.js files. The file name without .js is the script id (letters, digits, dot, underscore, hyphen); the first comment line is its description. Scripts are read at start and again on SIGHUP or POST /api/v1/admin/reload. A file may hold an expression, statements or a function (functions take the request's args).",
+      "type": "string",
+      "default": ""
     },
     {
       "path": "security.secureHeaders",

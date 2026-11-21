@@ -11,6 +11,7 @@ func (s *Server) registerRoutes() {
 	s.registerSystemRoutes(r)
 	s.registerQuotaRoutes(r)
 	s.registerTokenRoutes(r)
+	s.registerScriptRoutes(r)
 	s.registerOneShotRoutes(r)
 	s.registerSessionRoutes(r)
 	s.registerPageRoutes(r)

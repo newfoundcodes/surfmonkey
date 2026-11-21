@@ -114,8 +114,8 @@ The catalogue below is generated from the server; `GET /api/v1/reference/actions
 | `cookies`, `setCookies`, `deleteCookies`, `clearCookies` | Cookie management |
 | `storage` | `op` = `list`, `get`, `set`, `remove`, `clear` on `area` `local`/`session` with `key`, `value` or `items` |
 | `intercept`, `clearIntercept` | Interception rules |
-| `initScript` | Register a script for every new document |
-| `evaluate` | Run JavaScript; result in `result` |
+| `initScript` | Register a script for every new document (`source`, or `scriptId` of a [registered script](/configuration/security/#registered-scripts)) |
+| `evaluate` | Run JavaScript (`expression`, or `scriptId` of a registered script with `args`); result in `result` |
 | `cdp` | Raw DevTools command (`method`, `params`) |
 
 ## Patterns
@@ -127,6 +127,8 @@ The catalogue below is generated from the server; `GET /api/v1/reference/actions
 **Deterministic captures.** Start with `emulate` (fixed viewport, locale, timezone, `reducedMotion`), `initScript` to freeze `Date.now`, `intercept` rules to mock volatile APIs, then capture.
 
 **Reusing a logged-in state.** Run the login script once with `keepPage: true` and a `sessionId`; subsequent one-shot requests pass the same `sessionId` and reuse the cookies.
+
+**JavaScript on a locked-down server.** When `security.disableEvaluate` is on, `evaluate`, `assert`, function waits, `initScript` and `injectScripts` refuse client code — but scripts the operator placed under `security.scripts.dir` still run: `{"type": "evaluate", "scriptId": "sum", "args": [40, 2]}`, `{"type": "wait", "scriptId": "app-ready"}`, `{"type": "initScript", "scriptId": "freeze-time"}`, `{"type": "emulate", "injectScriptIds": ["cookie-banner"]}`. `GET /api/v1/scripts` lists what is registered. See [Registered scripts](/configuration/security/#registered-scripts).
 
 ## Validation
 

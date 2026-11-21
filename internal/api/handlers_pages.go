@@ -242,8 +242,9 @@ type ClearOriginRequest struct {
 
 // InitScriptRequest registers an init script.
 type InitScriptRequest struct {
-	Source string `json:"source" doc:"JavaScript evaluated before any page script in every new document." example:"Object.defineProperty(navigator, 'webdriver', {get: () => false})"`
-	ID     string `json:"id,omitempty" doc:"Client chosen id."`
+	Source   string `json:"source,omitempty" doc:"JavaScript evaluated before any page script in every new document. Required unless scriptId is set." example:"Object.defineProperty(navigator, 'webdriver', {get: () => false})"`
+	ScriptID string `json:"scriptId,omitempty" doc:"Register a script pre-registered on the server (security.scripts.dir) instead of source; allowed even when client JavaScript is disabled."`
+	ID       string `json:"id,omitempty" doc:"Client chosen id."`
 }
 
 // InitScriptResponse identifies a registered script.
@@ -584,7 +585,7 @@ func (s *Server) handleWait(c *Ctx) error {
 	if err := c.Bind(&o, false); err != nil {
 		return err
 	}
-	if err := s.checkClientJS(o.Function != ""); err != nil {
+	if err := s.prepareWait(&o); err != nil {
 		return err
 	}
 	return s.pageOp(c, o.Timeout, func(ctx context.Context, pg *browser.Page) (any, error) { return pg.WaitFor(ctx, o) })
@@ -990,8 +991,8 @@ func (s *Server) handleApplyEmulation(c *Ctx) error {
 	if err := c.Bind(&o, false); err != nil {
 		return err
 	}
-	if len(o.InjectScripts) > 0 && s.cfg.Security.DisableEvaluate {
-		return Errorf(http.StatusNotImplemented, "evaluate_disabled", "client supplied JavaScript is disabled on this server")
+	if err := s.prepareEmulation(&o); err != nil {
+		return err
 	}
 	return s.pageOp(c, 0, func(ctx context.Context, pg *browser.Page) (any, error) {
 		if err := pg.ApplyEmulation(ctx, o); err != nil {
@@ -1794,11 +1795,11 @@ func (s *Server) handleDeleteDownload(c *Ctx) error {
 // --- scripting ---
 
 func (s *Server) handlePageEvaluate(c *Ctx) error {
-	if s.cfg.Security.DisableEvaluate {
-		return Errorf(http.StatusNotImplemented, "evaluate_disabled", "client supplied JavaScript is disabled on this server")
-	}
 	var o browser.EvaluateOptions
 	if err := c.Bind(&o, false); err != nil {
+		return err
+	}
+	if err := s.prepareEvaluate(&o); err != nil {
 		return err
 	}
 	return s.pageOp(c, o.Timeout, func(ctx context.Context, pg *browser.Page) (any, error) {
@@ -1816,15 +1817,24 @@ func (s *Server) handleListScripts(c *Ctx) error {
 }
 
 func (s *Server) handleAddScript(c *Ctx) error {
-	if s.cfg.Security.DisableEvaluate {
-		return Errorf(http.StatusNotImplemented, "evaluate_disabled", "client supplied JavaScript is disabled on this server")
-	}
 	var o InitScriptRequest
 	if err := c.Bind(&o, false); err != nil {
 		return err
 	}
+	if o.ScriptID != "" {
+		if o.Source != "" {
+			return BadRequest("source and scriptId are mutually exclusive")
+		}
+		src, err := s.registeredScript(o.ScriptID)
+		if err != nil {
+			return err
+		}
+		o.Source = src
+	} else if s.cfg.Security.DisableEvaluate {
+		return errEvaluateDisabled
+	}
 	if o.Source == "" {
-		return BadRequest("source is required")
+		return BadRequest("source or scriptId is required")
 	}
 	if l := s.cfg.Limits.MaxScriptLength; l > 0 && len(o.Source) > l {
 		return BadRequest("source exceeds %d bytes", l)

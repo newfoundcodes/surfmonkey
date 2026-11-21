@@ -169,6 +169,11 @@ type TLSConfig struct {
 	ClientAuth string   `yaml:"clientAuth" json:"clientAuth" env:"CLIENT_AUTH" flag:"client-auth" doc:"require (default with clientCAs): every connection must present a certificate signed by one of the clientCAs; optional: a certificate is verified when presented and the connection is accepted without one."`
 }
 
+// ScriptsConfig points at the directory of pre-registered scripts.
+type ScriptsConfig struct {
+	Dir string `yaml:"dir" json:"dir" env:"DIR" flag:"dir" doc:"Directory of *.js files. The file name without .js is the script id (letters, digits, dot, underscore, hyphen); the first comment line is its description. Scripts are read at start and again on SIGHUP or POST /api/v1/admin/reload. A file may hold an expression, statements or a function (functions take the request's args)."`
+}
+
 // EgressConfig controls what the browser sends to third parties.
 type EgressConfig struct {
 	ThirdPartyCredentials bool `yaml:"thirdPartyCredentials" json:"thirdPartyCredentials" env:"THIRD_PARTY_CREDENTIALS" flag:"third-party-credentials" doc:"Send client supplied credentials to sites other than the one a navigation was addressed to. When false, requests and redirects to another registrable domain go without the Authorization, Proxy-Authorization and Cookie headers the client set, and HTTP authentication challenges from third parties are cancelled instead of answered with the page's credentials."`
@@ -283,7 +288,8 @@ type SecurityConfig struct {
 	AllowQueryKey          bool               `yaml:"allowQueryKey" json:"allowQueryKey" env:"ALLOW_QUERY_KEY" flag:"allow-query-key" doc:"Deprecated: also accept long-lived API keys as the api_key query parameter. Mint short-lived tokens (POST /api/v1/auth/tokens) and pass them as ?token= instead; they are always accepted in URLs."`
 	DisableAdminAPI        bool               `yaml:"disableAdminApi" json:"disableAdminApi" env:"DISABLE_ADMIN_API" flag:"disable-admin-api" doc:"Do not register the /api/v1/admin endpoints."`
 	DisableRawCDP          bool               `yaml:"disableRawCdp" json:"disableRawCdp" env:"DISABLE_RAW_CDP" flag:"disable-raw-cdp" doc:"Do not register the raw Chrome DevTools Protocol passthrough endpoints."`
-	DisableEvaluate        bool               `yaml:"disableEvaluate" json:"disableEvaluate" env:"DISABLE_EVALUATE" flag:"disable-evaluate" doc:"Reject requests that execute client supplied JavaScript."`
+	DisableEvaluate        bool               `yaml:"disableEvaluate" json:"disableEvaluate" env:"DISABLE_EVALUATE" flag:"disable-evaluate" doc:"Reject requests that execute client supplied JavaScript. Scripts registered under security.scripts.dir stay available by id."`
+	Scripts                ScriptsConfig      `yaml:"scripts" json:"scripts" doc:"JavaScript pre-registered on the server, runnable by id even when client JavaScript is disabled."`
 	SecureHeaders          bool               `yaml:"secureHeaders" json:"secureHeaders" env:"SECURE_HEADERS" flag:"secure-headers" doc:"Add defensive HTTP response headers."`
 	MaxConcurrentRequests  int                `yaml:"maxConcurrentRequests" json:"maxConcurrentRequests" env:"MAX_CONCURRENT_REQUESTS" flag:"max-concurrent-requests" doc:"Maximum browser operations executed at the same time."`
 	MaxConcurrentPerClient int                `yaml:"maxConcurrentPerClient" json:"maxConcurrentPerClient" env:"MAX_CONCURRENT_PER_CLIENT" flag:"max-concurrent-per-client" doc:"Browser slots one client (API key, or IP without keys) may hold at the same time; zero means no cap. Waiting requests are served round-robin between clients either way, so one busy caller cannot starve the others."`

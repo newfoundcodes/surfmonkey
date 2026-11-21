@@ -127,6 +127,7 @@ type EmulationOptions struct {
 	BlockResourceTypes  []string           `json:"blockResourceTypes,omitempty" doc:"Resource types to block (Image, Stylesheet, Font, Media, Script, XHR, Fetch, WebSocket, ...)."`
 	Credentials         *Credentials       `json:"credentials,omitempty" doc:"HTTP authentication credentials."`
 	InjectScripts       []string           `json:"injectScripts,omitempty" doc:"JavaScript sources evaluated in every new document before any page script."`
+	InjectScriptIDs     []string           `json:"injectScriptIds,omitempty" doc:"Ids of scripts pre-registered on the server (security.scripts.dir) evaluated in every new document, in addition to injectScripts; allowed even when client JavaScript is disabled." example:"[\"cookie-banner\"]"`
 	InjectStyles        []string           `json:"injectStyles,omitempty" doc:"CSS sources injected into every new document."`
 	Fonts               []FontFace         `json:"fonts,omitempty" doc:"Web fonts made available to every document as @font-face rules (uploaded as base64 or referenced by URL), for rendering HTML with brand fonts without installing them on the server."`
 	Cookies             []Cookie           `json:"cookies,omitempty" doc:"Cookies set before navigating."`
@@ -344,6 +345,7 @@ type WaitOptions struct {
 	State    string `json:"state,omitempty" doc:"Required element state." enum:"attached,visible,hidden,detached,enabled,disabled,selected,checked,unchecked" example:"visible"`
 	FrameRef
 	Function           string `json:"function,omitempty" doc:"JavaScript expression or function polled until truthy." example:"document.readyState === 'complete'"`
+	ScriptID           string `json:"scriptId,omitempty" doc:"Poll a script pre-registered on the server (security.scripts.dir) instead of function; allowed even when client JavaScript is disabled." example:"app-ready"`
 	PollingMs          int    `json:"pollingMs,omitempty" doc:"Polling interval for function waits (default raf)."`
 	URL                string `json:"url,omitempty" doc:"Glob the current URL must match."`
 	LoadState          string `json:"loadState,omitempty" doc:"Wait for a lifecycle state of the current document." enum:"load,domcontentloaded,networkidle,networkalmostidle"`

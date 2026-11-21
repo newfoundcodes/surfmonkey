@@ -27,6 +27,7 @@ import (
 	"github.com/newfoundcodes/surfmonkey/internal/quota"
 	"github.com/newfoundcodes/surfmonkey/internal/ratelimit"
 	"github.com/newfoundcodes/surfmonkey/internal/redisx"
+	"github.com/newfoundcodes/surfmonkey/internal/scripts"
 	"github.com/newfoundcodes/surfmonkey/internal/urlpolicy"
 	"github.com/newfoundcodes/surfmonkey/internal/version"
 )
@@ -66,6 +67,7 @@ type Server struct {
 	snapshots      snapshotState
 	keys           *keys.Store
 	tokens         *tokenSigner
+	scripts        *scripts.Store
 	keysStop       chan struct{}
 	auditLog       *auditSink
 
@@ -123,6 +125,14 @@ func New(opts Options) (*Server, error) {
 		return nil, fmt.Errorf("api keys: %w", err)
 	}
 	s.keys = keyStore
+	scriptStore, err := scripts.New(opts.Config.Security.Scripts.Dir, opts.Config.Limits.MaxScriptLength)
+	if err != nil {
+		return nil, fmt.Errorf("registered scripts: %w", err)
+	}
+	s.scripts = scriptStore
+	if n := scriptStore.Count(); n > 0 {
+		s.log.Info("registered scripts loaded", "count", n, "dir", opts.Config.Security.Scripts.Dir)
+	}
 	if s.tokens, err = newTokenSigner(opts.Config.Security.Tokens.Secret); err != nil {
 		return nil, fmt.Errorf("token signer: %w", err)
 	}

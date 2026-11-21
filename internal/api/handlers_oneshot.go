@@ -604,11 +604,11 @@ func (s *Server) handleText(c *Ctx) error {
 }
 
 func (s *Server) handleEvaluate(c *Ctx) error {
-	if s.cfg.Security.DisableEvaluate {
-		return Errorf(http.StatusNotImplemented, "evaluate_disabled", "client supplied JavaScript is disabled on this server")
-	}
 	var req EvaluateRequest
 	if err := c.Bind(&req, false); err != nil {
+		return err
+	}
+	if err := s.prepareEvaluate(&req.EvaluateOptions); err != nil {
 		return err
 	}
 	start := time.Now()

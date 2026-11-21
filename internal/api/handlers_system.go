@@ -105,6 +105,7 @@ type QuotaCapability struct {
 type Capabilities struct {
 	Jobs            bool                  `json:"jobs" doc:"Asynchronous jobs API."`
 	Evaluate        bool                  `json:"evaluate" doc:"Client supplied JavaScript."`
+	Scripts         int                   `json:"scripts" doc:"Scripts pre-registered on the server (security.scripts.dir), runnable by id whatever evaluate says."`
 	RawCDP          bool                  `json:"rawCdp" doc:"Raw DevTools protocol passthrough."`
 	Admin           bool                  `json:"admin" doc:"Admin endpoints."`
 	Metrics         bool                  `json:"metrics" doc:"Prometheus metrics."`
@@ -319,7 +320,7 @@ func (s *Server) handleVersion(c *Ctx) error { return c.OK(version.Get()) }
 
 func (s *Server) capabilities() Capabilities {
 	caps := Capabilities{
-		Jobs: s.jobs != nil, Evaluate: !s.cfg.Security.DisableEvaluate, RawCDP: !s.cfg.Security.DisableRawCDP, Admin: !s.cfg.Security.DisableAdminAPI,
+		Jobs: s.jobs != nil, Evaluate: !s.cfg.Security.DisableEvaluate, Scripts: s.scripts.Count(), RawCDP: !s.cfg.Security.DisableRawCDP, Admin: !s.cfg.Security.DisableAdminAPI,
 		Metrics: s.cfg.Metrics.Enabled, Docs: s.cfg.Docs.Enabled, SSE: true,
 		FileURLs: s.cfg.Security.URLPolicy.AllowFileURLs, DataURLs: s.cfg.Security.URLPolicy.AllowDataURLs, PrivateNetworks: !s.cfg.Security.URLPolicy.BlockPrivateNetworks,
 		Formats: []string{"png", "jpeg", "webp"}, WaitUntil: []string{"load", "domcontentloaded", "networkidle", "networkalmostidle", "commit", "none"},
@@ -370,7 +371,7 @@ func (s *Server) capabilities() Capabilities {
 		tr.Compression = []string{}
 	}
 	caps.Transport = tr
-	caps.Features = []string{"selector-engines", "frames", "popups", "websocket-capture", "storage-state", "proxy-auth", "screenshot-mask", "pdf-metadata", "pdf-merge", "html-templates", "font-upload", "coverage", "heap-snapshot", "clipboard", "ime", "service-workers", "cache-storage", "pool-elasticity", "host-rules", "screencast", "websocket-api", "idempotency-keys", "etags", "compression", "cursor-pagination", "signed-webhooks", "job-scheduling", "result-store", "job-persistence", "distributed-jobs", "session-snapshots", "scoped-keys", "short-lived-tokens", "mutual-tls", "secret-providers", "audit-log", "quotas", "circuit-breaker", "cbor", "msgpack", "ndjson-batch", "fields-projection", "cookie-import", "actions-schema", "asyncapi"}
+	caps.Features = []string{"selector-engines", "frames", "popups", "websocket-capture", "storage-state", "proxy-auth", "screenshot-mask", "pdf-metadata", "pdf-merge", "html-templates", "font-upload", "coverage", "heap-snapshot", "clipboard", "ime", "service-workers", "cache-storage", "pool-elasticity", "host-rules", "screencast", "websocket-api", "idempotency-keys", "etags", "compression", "cursor-pagination", "signed-webhooks", "job-scheduling", "result-store", "job-persistence", "distributed-jobs", "session-snapshots", "scoped-keys", "short-lived-tokens", "mutual-tls", "secret-providers", "audit-log", "registered-scripts", "egress-controls", "quotas", "circuit-breaker", "cbor", "msgpack", "ndjson-batch", "fields-projection", "cookie-import", "actions-schema", "asyncapi"}
 	return caps
 }
 

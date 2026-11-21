@@ -47,7 +47,10 @@ func (s *Server) withPage(c *Ctx, req *RenderRequest, fn func(rc *renderContext)
 	if err != nil {
 		return err
 	}
-	if err := s.checkClientJS(len(req.InjectScripts) > 0 || req.WaitForFunction != ""); err != nil {
+	if err := s.prepareEmulation(&req.EmulationOptions); err != nil {
+		return err
+	}
+	if err := s.checkClientJS(req.WaitForFunction != ""); err != nil {
 		return err
 	}
 	if len(req.TemplateData) > 0 && !bytes.Equal(bytes.TrimSpace(req.TemplateData), []byte("null")) {

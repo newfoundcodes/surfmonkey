@@ -203,6 +203,12 @@ func (s *Server) Reload() (ReloadResponse, error) {
 		return resp, err
 	}
 	resp.Keys = s.keys.Count()
-	s.log.Info("reloaded", "keys", resp.Keys, "config", resp.Config)
+	if s.scripts != nil {
+		if err := s.scripts.Reload(); err != nil {
+			return resp, err
+		}
+		resp.Scripts = s.scripts.Count()
+	}
+	s.log.Info("reloaded", "keys", resp.Keys, "scripts", resp.Scripts, "config", resp.Config)
 	return resp, nil
 }

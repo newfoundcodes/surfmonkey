@@ -42,7 +42,8 @@ func (p *Page) callJSInto(ctx context.Context, fn string, args any, out any) err
 
 // EvaluateOptions configure script evaluation.
 type EvaluateOptions struct {
-	Expression            string            `json:"expression" doc:"JavaScript expression, function or statements to evaluate. Promises are awaited." example:"document.title"`
+	Expression            string            `json:"expression,omitempty" doc:"JavaScript expression, function or statements to evaluate. Promises are awaited. Required unless scriptId is set." example:"document.title"`
+	ScriptID              string            `json:"scriptId,omitempty" doc:"Run a script pre-registered on the server (security.scripts.dir) instead of expression; args apply when the script is a function. Allowed even when client JavaScript is disabled." example:"cookie-banner"`
 	Args                  []json.RawMessage `json:"args,omitempty" doc:"Arguments passed to the function when expression is a function."`
 	AwaitPromise          *bool             `json:"awaitPromise,omitempty" doc:"Await a returned promise (default true)."`
 	Timeout               Millis            `json:"timeout,omitempty" doc:"Evaluation timeout in milliseconds."`

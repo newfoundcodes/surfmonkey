@@ -196,7 +196,8 @@ type cssParams struct {
 }
 
 type sourceParams struct {
-	Source string `json:"source" doc:"JavaScript source evaluated in every new document."`
+	Source   string `json:"source,omitempty" doc:"JavaScript source evaluated in every new document."`
+	ScriptID string `json:"scriptId,omitempty" doc:"A script pre-registered on the server (security.scripts.dir) instead of source."`
 }
 
 type selectorsParams struct {
@@ -440,7 +441,7 @@ func (s *Server) stepDefs() map[string]*stepDef {
 			if err != nil {
 				return nil, err
 			}
-			if err := s.checkClientJS(o.Function != ""); err != nil {
+			if err := s.prepareWait(&o); err != nil {
 				return nil, err
 			}
 			return p.WaitFor(ctx, o)
@@ -472,11 +473,11 @@ func (s *Server) stepDefs() map[string]*stepDef {
 			}
 		}},
 		{Name: "evaluate", Description: "Run JavaScript and return the result.", Params: browser.EvaluateOptions{}, Returns: "EvaluateResult", run: func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
-			if s.cfg.Security.DisableEvaluate {
-				return nil, Errorf(501, "evaluate_disabled", "client supplied JavaScript is disabled on this server")
-			}
 			o, err := decodeStep[browser.EvaluateOptions](raw)
 			if err != nil {
+				return nil, err
+			}
+			if err := s.prepareEvaluate(&o); err != nil {
 				return nil, err
 			}
 			return p.Evaluate(ctx, o)
@@ -647,7 +648,7 @@ func (s *Server) stepDefs() map[string]*stepDef {
 			if err != nil {
 				return nil, err
 			}
-			if err := s.checkClientJS(len(o.InjectScripts) > 0); err != nil {
+			if err := s.prepareEmulation(&o); err != nil {
 				return nil, err
 			}
 			return OKResult{OK: true}, p.ApplyEmulation(ctx, o)
@@ -735,12 +736,22 @@ func (s *Server) stepDefs() map[string]*stepDef {
 			return OKResult{OK: true}, p.InjectStyle(ctx, o.CSS, o.ID)
 		}},
 		{Name: "initScript", Description: "Register a script for every new document.", Params: sourceParams{}, Returns: "object with id", run: func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
-			if s.cfg.Security.DisableEvaluate {
-				return nil, Errorf(501, "evaluate_disabled", "client supplied JavaScript is disabled on this server")
-			}
 			o, err := decodeStep[sourceParams](raw)
 			if err != nil {
 				return nil, err
+			}
+			if o.ScriptID != "" {
+				if o.Source != "" {
+					return nil, BadRequest("source and scriptId are mutually exclusive")
+				}
+				if o.Source, err = s.registeredScript(o.ScriptID); err != nil {
+					return nil, err
+				}
+			} else if s.cfg.Security.DisableEvaluate {
+				return nil, errEvaluateDisabled
+			}
+			if o.Source == "" {
+				return nil, BadRequest("source or scriptId is required")
 			}
 			var id string
 			err = p.Do(ctx, 0, func(ctx context.Context) error {

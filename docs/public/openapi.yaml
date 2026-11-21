@@ -788,6 +788,35 @@ paths:
                     $ref: '#/components/responses/429'
                 "500":
                     $ref: '#/components/responses/500'
+    /api/v1/scripts:
+        get:
+            tags:
+                - Automate
+            summary: List registered scripts
+            description: Scripts pre-registered on the server under security.scripts.dir, runnable by id through scriptId (evaluate, waits, init scripts) and injectScriptIds (emulation) even when client JavaScript is disabled. Sources are not returned.
+            operationId: listScripts
+            responses:
+                "200":
+                    description: Registered scripts.
+                    headers:
+                        X-Request-ID:
+                            description: Unique id of the request.
+                        X-Surfmonkey-Duration:
+                            description: Server side processing time in milliseconds.
+                            schema:
+                                type: integer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ScriptListResponse'
+                "400":
+                    $ref: '#/components/responses/400'
+                "401":
+                    $ref: '#/components/responses/401'
+                "429":
+                    $ref: '#/components/responses/429'
+                "500":
+                    $ref: '#/components/responses/500'
     /api/v1/screenshot:
         get:
             tags:
@@ -14469,6 +14498,9 @@ components:
                 evaluate:
                     type: boolean
                     description: Client supplied JavaScript.
+                scripts:
+                    type: integer
+                    description: Scripts pre-registered on the server (security.scripts.dir), runnable by id whatever evaluate says.
                 rawCdp:
                     type: boolean
                     description: Raw DevTools protocol passthrough.
@@ -14562,6 +14594,7 @@ components:
             required:
                 - jobs
                 - evaluate
+                - scripts
                 - rawCdp
                 - admin
                 - metrics
@@ -15454,6 +15487,45 @@ components:
                 - token
                 - expiresAt
                 - subject
+        ScriptListResponse:
+            type: object
+            properties:
+                scripts:
+                    type: array
+                    description: Registered scripts, sorted by id.
+                    items:
+                        $ref: '#/components/schemas/Script'
+                dir:
+                    type: string
+                    description: Directory they are read from (admins only).
+        Script:
+            type: object
+            properties:
+                id:
+                    type: string
+                    description: 'Script id: the file name without .js.'
+                description:
+                    type: string
+                    description: First comment line of the file.
+                size:
+                    type: integer
+                    description: Source size in bytes.
+                sha256:
+                    type: string
+                    description: Hex SHA-256 of the source.
+                modified:
+                    type: string
+                    format: date-time
+                    description: Modification time of the file.
+                function:
+                    type: boolean
+                    description: The source is a function expression and accepts arguments.
+            required:
+                - id
+                - size
+                - sha256
+                - modified
+                - function
         ScreenshotRequest:
             type: object
             properties:
@@ -15692,6 +15764,13 @@ components:
                 injectScripts:
                     type: array
                     description: JavaScript sources evaluated in every new document before any page script.
+                    items:
+                        type: string
+                injectScriptIds:
+                    type: array
+                    description: Ids of scripts pre-registered on the server (security.scripts.dir) evaluated in every new document, in addition to injectScripts; allowed even when client JavaScript is disabled.
+                    example:
+                        - cookie-banner
                     items:
                         type: string
                 injectStyles:
@@ -16913,6 +16992,13 @@ components:
                     description: JavaScript sources evaluated in every new document before any page script.
                     items:
                         type: string
+                injectScriptIds:
+                    type: array
+                    description: Ids of scripts pre-registered on the server (security.scripts.dir) evaluated in every new document, in addition to injectScripts; allowed even when client JavaScript is disabled.
+                    example:
+                        - cookie-banner
+                    items:
+                        type: string
                 injectStyles:
                     type: array
                     description: CSS sources injected into every new document.
@@ -17404,6 +17490,13 @@ components:
                     description: JavaScript sources evaluated in every new document before any page script.
                     items:
                         type: string
+                injectScriptIds:
+                    type: array
+                    description: Ids of scripts pre-registered on the server (security.scripts.dir) evaluated in every new document, in addition to injectScripts; allowed even when client JavaScript is disabled.
+                    example:
+                        - cookie-banner
+                    items:
+                        type: string
                 injectStyles:
                     type: array
                     description: CSS sources injected into every new document.
@@ -17845,6 +17938,13 @@ components:
                     description: JavaScript sources evaluated in every new document before any page script.
                     items:
                         type: string
+                injectScriptIds:
+                    type: array
+                    description: Ids of scripts pre-registered on the server (security.scripts.dir) evaluated in every new document, in addition to injectScripts; allowed even when client JavaScript is disabled.
+                    example:
+                        - cookie-banner
+                    items:
+                        type: string
                 injectStyles:
                     type: array
                     description: CSS sources injected into every new document.
@@ -18149,6 +18249,13 @@ components:
                 injectScripts:
                     type: array
                     description: JavaScript sources evaluated in every new document before any page script.
+                    items:
+                        type: string
+                injectScriptIds:
+                    type: array
+                    description: Ids of scripts pre-registered on the server (security.scripts.dir) evaluated in every new document, in addition to injectScripts; allowed even when client JavaScript is disabled.
+                    example:
+                        - cookie-banner
                     items:
                         type: string
                 injectStyles:
@@ -18477,6 +18584,13 @@ components:
                 injectScripts:
                     type: array
                     description: JavaScript sources evaluated in every new document before any page script.
+                    items:
+                        type: string
+                injectScriptIds:
+                    type: array
+                    description: Ids of scripts pre-registered on the server (security.scripts.dir) evaluated in every new document, in addition to injectScripts; allowed even when client JavaScript is disabled.
+                    example:
+                        - cookie-banner
                     items:
                         type: string
                 injectStyles:
@@ -18871,6 +18985,13 @@ components:
                     description: JavaScript sources evaluated in every new document before any page script.
                     items:
                         type: string
+                injectScriptIds:
+                    type: array
+                    description: Ids of scripts pre-registered on the server (security.scripts.dir) evaluated in every new document, in addition to injectScripts; allowed even when client JavaScript is disabled.
+                    example:
+                        - cookie-banner
+                    items:
+                        type: string
                 injectStyles:
                     type: array
                     description: CSS sources injected into every new document.
@@ -18938,8 +19059,12 @@ components:
                     description: Fail the request when the template references a missing key.
                 expression:
                     type: string
-                    description: JavaScript expression, function or statements to evaluate. Promises are awaited.
+                    description: JavaScript expression, function or statements to evaluate. Promises are awaited. Required unless scriptId is set.
                     example: document.title
+                scriptId:
+                    type: string
+                    description: Run a script pre-registered on the server (security.scripts.dir) instead of expression; args apply when the script is a function. Allowed even when client JavaScript is disabled.
+                    example: cookie-banner
                 args:
                     type: array
                     description: Arguments passed to the function when expression is a function.
@@ -18960,8 +19085,6 @@ components:
                 includeCommandLineApi:
                     type: boolean
                     description: Expose the DevTools console API ($, $$, copy, ...).
-            required:
-                - expression
         EvaluateResponse:
             type: object
             properties:
@@ -19226,6 +19349,13 @@ components:
                 injectScripts:
                     type: array
                     description: JavaScript sources evaluated in every new document before any page script.
+                    items:
+                        type: string
+                injectScriptIds:
+                    type: array
+                    description: Ids of scripts pre-registered on the server (security.scripts.dir) evaluated in every new document, in addition to injectScripts; allowed even when client JavaScript is disabled.
+                    example:
+                        - cookie-banner
                     items:
                         type: string
                 injectStyles:
@@ -19606,6 +19736,13 @@ components:
                 injectScripts:
                     type: array
                     description: JavaScript sources evaluated in every new document before any page script.
+                    items:
+                        type: string
+                injectScriptIds:
+                    type: array
+                    description: Ids of scripts pre-registered on the server (security.scripts.dir) evaluated in every new document, in addition to injectScripts; allowed even when client JavaScript is disabled.
+                    example:
+                        - cookie-banner
                     items:
                         type: string
                 injectStyles:
@@ -20024,6 +20161,13 @@ components:
                     description: JavaScript sources evaluated in every new document before any page script.
                     items:
                         type: string
+                injectScriptIds:
+                    type: array
+                    description: Ids of scripts pre-registered on the server (security.scripts.dir) evaluated in every new document, in addition to injectScripts; allowed even when client JavaScript is disabled.
+                    example:
+                        - cookie-banner
+                    items:
+                        type: string
                 injectStyles:
                     type: array
                     description: CSS sources injected into every new document.
@@ -20347,6 +20491,13 @@ components:
                     description: JavaScript sources evaluated in every new document before any page script.
                     items:
                         type: string
+                injectScriptIds:
+                    type: array
+                    description: Ids of scripts pre-registered on the server (security.scripts.dir) evaluated in every new document, in addition to injectScripts; allowed even when client JavaScript is disabled.
+                    example:
+                        - cookie-banner
+                    items:
+                        type: string
                 injectStyles:
                     type: array
                     description: CSS sources injected into every new document.
@@ -20654,6 +20805,13 @@ components:
                 injectScripts:
                     type: array
                     description: JavaScript sources evaluated in every new document before any page script.
+                    items:
+                        type: string
+                injectScriptIds:
+                    type: array
+                    description: Ids of scripts pre-registered on the server (security.scripts.dir) evaluated in every new document, in addition to injectScripts; allowed even when client JavaScript is disabled.
+                    example:
+                        - cookie-banner
                     items:
                         type: string
                 injectStyles:
@@ -20976,6 +21134,13 @@ components:
                 injectScripts:
                     type: array
                     description: JavaScript sources evaluated in every new document before any page script.
+                    items:
+                        type: string
+                injectScriptIds:
+                    type: array
+                    description: Ids of scripts pre-registered on the server (security.scripts.dir) evaluated in every new document, in addition to injectScripts; allowed even when client JavaScript is disabled.
+                    example:
+                        - cookie-banner
                     items:
                         type: string
                 injectStyles:
@@ -21404,6 +21569,13 @@ components:
                 injectScripts:
                     type: array
                     description: JavaScript sources evaluated in every new document before any page script.
+                    items:
+                        type: string
+                injectScriptIds:
+                    type: array
+                    description: Ids of scripts pre-registered on the server (security.scripts.dir) evaluated in every new document, in addition to injectScripts; allowed even when client JavaScript is disabled.
+                    example:
+                        - cookie-banner
                     items:
                         type: string
                 injectStyles:
@@ -21931,6 +22103,13 @@ components:
                 injectScripts:
                     type: array
                     description: JavaScript sources evaluated in every new document before any page script.
+                    items:
+                        type: string
+                injectScriptIds:
+                    type: array
+                    description: Ids of scripts pre-registered on the server (security.scripts.dir) evaluated in every new document, in addition to injectScripts; allowed even when client JavaScript is disabled.
+                    example:
+                        - cookie-banner
                     items:
                         type: string
                 injectStyles:
@@ -22591,6 +22770,13 @@ components:
                     description: JavaScript sources evaluated in every new document before any page script.
                     items:
                         type: string
+                injectScriptIds:
+                    type: array
+                    description: Ids of scripts pre-registered on the server (security.scripts.dir) evaluated in every new document, in addition to injectScripts; allowed even when client JavaScript is disabled.
+                    example:
+                        - cookie-banner
+                    items:
+                        type: string
                 injectStyles:
                     type: array
                     description: CSS sources injected into every new document.
@@ -22962,6 +23148,13 @@ components:
                 injectScripts:
                     type: array
                     description: JavaScript sources evaluated in every new document before any page script.
+                    items:
+                        type: string
+                injectScriptIds:
+                    type: array
+                    description: Ids of scripts pre-registered on the server (security.scripts.dir) evaluated in every new document, in addition to injectScripts; allowed even when client JavaScript is disabled.
+                    example:
+                        - cookie-banner
                     items:
                         type: string
                 injectStyles:
@@ -23626,6 +23819,13 @@ components:
                     description: JavaScript sources evaluated in every new document before any page script.
                     items:
                         type: string
+                injectScriptIds:
+                    type: array
+                    description: Ids of scripts pre-registered on the server (security.scripts.dir) evaluated in every new document, in addition to injectScripts; allowed even when client JavaScript is disabled.
+                    example:
+                        - cookie-banner
+                    items:
+                        type: string
                 injectStyles:
                     type: array
                     description: CSS sources injected into every new document.
@@ -24040,6 +24240,13 @@ components:
                 injectScripts:
                     type: array
                     description: JavaScript sources evaluated in every new document before any page script.
+                    items:
+                        type: string
+                injectScriptIds:
+                    type: array
+                    description: Ids of scripts pre-registered on the server (security.scripts.dir) evaluated in every new document, in addition to injectScripts; allowed even when client JavaScript is disabled.
+                    example:
+                        - cookie-banner
                     items:
                         type: string
                 injectStyles:
@@ -24730,6 +24937,10 @@ components:
                     type: string
                     description: JavaScript expression or function polled until truthy.
                     example: document.readyState === 'complete'
+                scriptId:
+                    type: string
+                    description: Poll a script pre-registered on the server (security.scripts.dir) instead of function; allowed even when client JavaScript is disabled.
+                    example: app-ready
                 pollingMs:
                     type: integer
                     description: Polling interval for function waits (default raf).
@@ -26270,8 +26481,12 @@ components:
             properties:
                 expression:
                     type: string
-                    description: JavaScript expression, function or statements to evaluate. Promises are awaited.
+                    description: JavaScript expression, function or statements to evaluate. Promises are awaited. Required unless scriptId is set.
                     example: document.title
+                scriptId:
+                    type: string
+                    description: Run a script pre-registered on the server (security.scripts.dir) instead of expression; args apply when the script is a function. Allowed even when client JavaScript is disabled.
+                    example: cookie-banner
                 args:
                     type: array
                     description: Arguments passed to the function when expression is a function.
@@ -26296,8 +26511,6 @@ components:
                 includeCommandLineApi:
                     type: boolean
                     description: Expose the DevTools console API ($, $$, copy, ...).
-            required:
-                - expression
         EvaluateResult:
             type: object
             properties:
@@ -26331,13 +26544,14 @@ components:
             properties:
                 source:
                     type: string
-                    description: JavaScript evaluated before any page script in every new document.
+                    description: JavaScript evaluated before any page script in every new document. Required unless scriptId is set.
                     example: 'Object.defineProperty(navigator, ''webdriver'', {get: () => false})'
+                scriptId:
+                    type: string
+                    description: Register a script pre-registered on the server (security.scripts.dir) instead of source; allowed even when client JavaScript is disabled.
                 id:
                     type: string
                     description: Client chosen id.
-            required:
-                - source
         InitScriptResponse:
             type: object
             properties:
@@ -27622,7 +27836,11 @@ components:
                     description: Do not register the raw Chrome DevTools Protocol passthrough endpoints.
                 disableEvaluate:
                     type: boolean
-                    description: Reject requests that execute client supplied JavaScript.
+                    description: Reject requests that execute client supplied JavaScript. Scripts registered under security.scripts.dir stay available by id.
+                scripts:
+                    description: JavaScript pre-registered on the server, runnable by id even when client JavaScript is disabled.
+                    allOf:
+                        - $ref: '#/components/schemas/ScriptsConfig'
                 secureHeaders:
                     type: boolean
                     description: Add defensive HTTP response headers.
@@ -27684,6 +27902,7 @@ components:
                 - disableAdminApi
                 - disableRawCdp
                 - disableEvaluate
+                - scripts
                 - secureHeaders
                 - maxConcurrentRequests
                 - maxConcurrentPerClient
@@ -27695,6 +27914,14 @@ components:
                 - keysFile
                 - keyRotationGrace
                 - tokens
+        ScriptsConfig:
+            type: object
+            properties:
+                dir:
+                    type: string
+                    description: Directory of *.js files. The file name without .js is the script id (letters, digits, dot, underscore, hyphen); the first comment line is its description. Scripts are read at start and again on SIGHUP or POST /api/v1/admin/reload. A file may hold an expression, statements or a function (functions take the request's args).
+            required:
+                - dir
         URLPolicyConfig:
             type: object
             properties:
@@ -29192,8 +29419,9 @@ components:
                 source:
                     type: string
                     description: JavaScript source evaluated in every new document.
-            required:
-                - source
+                scriptId:
+                    type: string
+                    description: A script pre-registered on the server (security.scripts.dir) instead of source.
         StepInjectStyleParams:
             type: object
             properties:
@@ -29917,7 +30145,10 @@ x-surfmonkey-error-codes:
       description: The feature is disabled or unsupported by the browser.
     - code: evaluate_disabled
       status: 501
-      description: security.disableEvaluate is set.
+      description: security.disableEvaluate is set and the request carried client supplied JavaScript; scripts registered under security.scripts.dir still run by scriptId.
+    - code: script_not_found
+      status: 404
+      description: No script with that id is registered under security.scripts.dir; GET /api/v1/scripts lists them.
     - code: cdp_disabled
       status: 501
       description: security.disableRawCdp is set.

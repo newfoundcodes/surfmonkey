@@ -61,10 +61,28 @@ security:
 | --- | --- | --- |
 | `disableAdminApi` | All `/api/v1/admin` routes (404) | Operators use other tooling; defence in depth |
 | `disableRawCdp` | `POST …/cdp` on pages and sessions (501 `cdp_disabled`) and the `cdp` step | Callers are untrusted tenants |
-| `disableEvaluate` | `evaluate`, `assert`, `waitForFunction`, `function` waits, `injectScripts`, init scripts (501 `evaluate_disabled`) | Callers must not run code in pages |
+| `disableEvaluate` | `evaluate`, `assert`, `waitForFunction`, `function` waits, `injectScripts`, init scripts (501 `evaluate_disabled`); scripts under `security.scripts.dir` stay runnable by id | Callers must not run code of their own in pages |
 | `secureHeaders: false` | `nosniff`, frame denial, referrer policy, `no-store`, CSP on responses | Only if a proxy sets its own |
 
 `GET /api/v1/capabilities` tells clients which switches are on.
+
+### Registered scripts
+
+`disableEvaluate` is all or nothing for *client* code. For the JavaScript a deployment does need — dismissing a cookie banner, freezing `Date.now`, reading an app's ready flag — register it on the server once and let clients call it by id:
+
+```yaml
+security:
+  disableEvaluate: true
+  scripts:
+    dir: /etc/surfmonkey/scripts
+```
+
+```js title="/etc/surfmonkey/scripts/cookie-banner.js"
+// Dismisses the consent dialog of our sites
+(() => { document.querySelector('#consent .accept')?.click(); return true })()
+```
+
+Every `*.js` file in the directory is a script; the file name without `.js` is its id (letters, digits, `.`, `_`, `-`), the first comment line its description. A file may hold an expression, statements or a function; a function receives the request's `args`. Clients use `scriptId` where they would send code — `POST /api/v1/evaluate` and `…/pages/{id}/evaluate` (`{"scriptId": "sum", "args": [40, 2]}`), waits (`{"scriptId": "app-ready"}`), init scripts (`POST …/scripts` with `scriptId`), the `evaluate`, `wait`, `initScript` and `emulate` steps — and `injectScriptIds` in emulation options, all of which work whether or not `disableEvaluate` is set. `GET /api/v1/scripts` lists ids, descriptions and hashes (never sources), `GET /api/v1/capabilities` reports the count under `scripts`, an unknown id answers `404 script_not_found`. Files are read at start and again on `SIGHUP` or `POST /api/v1/admin/reload`; a directory with an invalid file name, an empty file or a file above `limits.maxScriptLength` fails the reload and keeps the previous set, so a typo never drops a script clients rely on. Registered scripts run with the same privileges as client code would (the page's main world); they are vetted code, not a sandbox.
 
 ## Browser slots
 
@@ -162,6 +180,7 @@ Tenants share browser processes; isolation is at the browser-context, policy and
 | `security.apiKeyHeader` | `X-API-Key` |
 | `security.allowQueryKey` | `false` |
 | `security.disableAdminApi` / `disableRawCdp` / `disableEvaluate` | `false` |
+| `security.scripts.dir` | — |
 | `security.secureHeaders` | `true` |
 | `security.maxConcurrentRequests` | `8` |
 | `security.maxConcurrentPerClient` | `0` |

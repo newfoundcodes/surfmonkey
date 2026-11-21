@@ -103,10 +103,8 @@ func (s *Server) handleCreateSession(c *Ctx) error {
 	if err := c.Bind(&opts, true); err != nil {
 		return err
 	}
-	if opts.Emulation != nil {
-		if err := s.checkClientJS(len(opts.Emulation.InjectScripts) > 0); err != nil {
-			return err
-		}
+	if err := s.prepareEmulation(opts.Emulation); err != nil {
+		return err
 	}
 	if err := s.tenantSessionOptions(c, &opts); err != nil {
 		return err
@@ -441,8 +439,10 @@ func (s *Server) handleCreatePage(c *Ctx) error {
 	if err := c.Bind(&opts, true); err != nil {
 		return err
 	}
-	hasJS := (opts.Emulation != nil && len(opts.Emulation.InjectScripts) > 0) || (opts.Navigate != nil && opts.Navigate.WaitForFunction != "")
-	if err := s.checkClientJS(hasJS); err != nil {
+	if err := s.prepareEmulation(opts.Emulation); err != nil {
+		return err
+	}
+	if err := s.checkClientJS(opts.Navigate != nil && opts.Navigate.WaitForFunction != ""); err != nil {
 		return err
 	}
 	timeout, err := c.Timeout(0)
