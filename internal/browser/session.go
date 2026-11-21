@@ -38,10 +38,10 @@ type SessionOptions struct {
 
 	// Owner, AllowedHosts and MaxPages are set by the API layer from the
 	// tenant of the request; clients cannot set them.
-	Owner        string   `json:"-"`
-	AllowedHosts []string `json:"-"`
-	MaxPages     int      `json:"-"`
-	URL          string   `json:"url,omitempty" doc:"Navigate the first page to this URL (implies openPage)."`
+	Owner        string     `json:"-"`
+	AllowedHosts [][]string `json:"-"` // every non-empty list must allow a host (tenant list, key list)
+	MaxPages     int        `json:"-"`
+	URL          string     `json:"url,omitempty" doc:"Navigate the first page to this URL (implies openPage)."`
 }
 
 // SessionInfo is the JSON view of a session.
@@ -360,12 +360,25 @@ func (s *Session) CheckURL(ctx context.Context, raw string) error {
 	if err := s.engine.policy.Check(ctx, raw); err != nil {
 		return err
 	}
-	if len(s.Options.AllowedHosts) > 0 {
-		if err := urlpolicy.CheckHosts(raw, s.Options.AllowedHosts); err != nil {
+	for _, list := range s.Options.AllowedHosts {
+		if len(list) == 0 {
+			continue
+		}
+		if err := urlpolicy.CheckHosts(raw, list); err != nil {
 			return WrapError(CodeURLDenied, err, "url denied")
 		}
 	}
 	return nil
+}
+
+// RestrictsHosts reports whether the session carries a host allow-list.
+func (s *Session) RestrictsHosts() bool {
+	for _, list := range s.Options.AllowedHosts {
+		if len(list) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // safePathSegment reduces a name to characters safe in a directory name.

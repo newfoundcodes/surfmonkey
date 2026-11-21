@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/newfoundcodes/surfmonkey/internal/browser"
+	"github.com/newfoundcodes/surfmonkey/internal/keys"
 )
 
 // Step is one instruction of an automation script. Besides the common fields
@@ -276,6 +277,7 @@ func (s *Server) stepDefs() map[string]*stepDef {
 			if err := s.checkClientJS(o.WaitForFunction != ""); err != nil {
 				return nil, err
 			}
+			targetFrom(ctx, o.URL)
 			if o.Timeout == 0 {
 				o.Timeout = browser.Millis(timeout.Milliseconds())
 			}
@@ -790,6 +792,9 @@ func (s *Server) stepDefs() map[string]*stepDef {
 		{Name: "cdp", Description: "Send a raw DevTools protocol command.", Params: browser.RawCommand{}, Returns: "RawResult", run: func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
 			if s.cfg.Security.DisableRawCDP {
 				return nil, Errorf(501, "cdp_disabled", "raw protocol access is disabled on this server")
+			}
+			if id := identityFrom(ctx); id != nil && !id.Has(keys.ScopeCDP) {
+				return nil, Errorf(403, "insufficient_scope", "this key may not send raw DevTools commands").WithDetails(map[string]any{"required": keys.ScopeCDP, "granted": id.Scopes})
 			}
 			o, err := decodeStep[rawParams](raw)
 			if err != nil {

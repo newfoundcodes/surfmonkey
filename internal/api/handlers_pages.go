@@ -507,6 +507,7 @@ func (s *Server) handleNavigate(c *Ctx) error {
 	if err := s.checkClientJS(o.WaitForFunction != ""); err != nil {
 		return err
 	}
+	c.target(o.URL)
 	return s.pageOp(c, o.Timeout, func(ctx context.Context, pg *browser.Page) (any, error) {
 		d, _ := c.Timeout(o.Timeout)
 		o.Timeout = browser.Millis(d.Milliseconds())

@@ -202,10 +202,7 @@ func (s *Server) idempotent(c *Ctx, next func(*Ctx) error) error {
 	c.R.Body = io.NopCloser(bytes.NewReader(body))
 	sum := sha256.Sum256(append([]byte(c.R.Method+" "+c.R.URL.RequestURI()+"\n"), body...))
 	fingerprint := hex.EncodeToString(sum[:])
-	scope := c.Key
-	if scope == "" {
-		scope = "ip:" + s.clientIP(c.R)
-	}
+	scope := c.callerID()
 	if replay, apiErr := s.idem.begin(scope, key, fingerprint); apiErr != nil {
 		return apiErr
 	} else if replay != nil {

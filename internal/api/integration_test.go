@@ -199,7 +199,7 @@ func TestAPIOneShot(t *testing.T) {
 	}
 	out = h.json("POST", "/api/v1/render", map[string]any{"url": h.site, "include": []string{"screenshot", "html", "seo", "info"}}, 200)
 	if out["screenshot"] == nil || out["html"] == nil || out["seo"] == nil || out["info"] == nil {
-		t.Fatalf("render bundle keys %v", keys(out))
+		t.Fatalf("render bundle keys %v", mapKeys(out))
 	}
 	out = h.json("POST", "/api/v1/seo", map[string]any{"url": h.site}, 200)
 	if _, ok := out["data"].(map[string]any)["score"]; !ok {
@@ -227,7 +227,7 @@ func TestAPIOneShot(t *testing.T) {
 	}
 	out = h.json("POST", "/api/v1/compare", map[string]any{"before": map[string]any{"url": h.site}, "after": map[string]any{"url": h.site + "/other"}, "includeDiffImage": true}, 200)
 	if out["match"] == true || out["diffPixels"].(float64) == 0 || out["diffImage"] == "" {
-		t.Fatalf("compare %v", keys(out))
+		t.Fatalf("compare %v", mapKeys(out))
 	}
 	out = h.json("POST", "/api/v1/batch", map[string]any{"concurrency": 2, "operations": []map[string]any{
 		{"id": "a", "type": "metadata", "request": map[string]any{"url": h.site}},
@@ -481,7 +481,7 @@ func TestAPIJobsAndAdmin(t *testing.T) {
 	}
 }
 
-func keys(m map[string]any) []string {
+func mapKeys(m map[string]any) []string {
 	out := make([]string, 0, len(m))
 	for k := range m {
 		out = append(out, k)

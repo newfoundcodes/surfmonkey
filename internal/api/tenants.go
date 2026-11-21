@@ -75,7 +75,7 @@ func (s *Server) tenantSessionOptions(c *Ctx, opts *browser.SessionOptions) erro
 		return nil
 	}
 	opts.Owner = t.Name
-	opts.AllowedHosts = append([]string(nil), t.AllowedHosts...)
+	opts.AllowedHosts = c.hostLists()
 	opts.MaxPages = t.Limits.MaxPagesPerSession
 	if t.Limits.MaxSessions > 0 && s.engine.Sessions.CountOwned(t.Name) >= t.Limits.MaxSessions {
 		return Errorf(http.StatusTooManyRequests, browser.CodeLimitExceeded, "tenant %s already has %d open sessions (limit %d)", t.Name, s.engine.Sessions.CountOwned(t.Name), t.Limits.MaxSessions)
@@ -147,12 +147,17 @@ func (c *Ctx) visibleJob(job *jobs.Job) bool {
 
 // scopedSession resolves the request's session and hides other tenants'.
 func (c *Ctx) scopedSession() (*browser.Session, error) {
-	sess, err := c.Server.engine.Sessions.Get(c.Param("sessionId"))
+	return c.scopedSessionByID(c.Param("sessionId"))
+}
+
+// scopedSessionByID is scopedSession for an id that is not in the path.
+func (c *Ctx) scopedSessionByID(id string) (*browser.Session, error) {
+	sess, err := c.Server.engine.Sessions.Get(id)
 	if err != nil {
 		return nil, err
 	}
 	if !c.visibleSession(sess) {
-		return nil, browser.NewError(browser.CodeNotFound, "session %q not found", c.Param("sessionId"))
+		return nil, browser.NewError(browser.CodeNotFound, "session %q not found", id)
 	}
 	return sess, nil
 }
@@ -200,6 +205,9 @@ func (s *Server) registerTenantRoutes(r *Router) {
 func (c *Ctx) tenantLabel() string {
 	if c.Tenant != nil {
 		return c.Tenant.Name
+	}
+	if c.Ident != nil && c.Ident.Kind == "key" {
+		return "key:" + c.Ident.Name
 	}
 	if c.Key != "" {
 		return "key"

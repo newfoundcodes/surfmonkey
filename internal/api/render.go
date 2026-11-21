@@ -62,6 +62,7 @@ func (s *Server) withPage(c *Ctx, req *RenderRequest, fn func(rc *renderContext)
 	}
 	s.applyTenantDefaults(c, req)
 	needsNavigation := req.URL != "" || req.HTML != ""
+	c.target(req.URL)
 	if needsNavigation {
 		if err := browser.ValidateNavigateOptions(s.cfg.Limits, &req.NavigateOptions); err != nil {
 			return err
@@ -104,10 +105,7 @@ func (s *Server) withPage(c *Ctx, req *RenderRequest, fn func(rc *renderContext)
 			rc.kept = true
 		}
 	} else {
-		sopts := browser.SessionOptions{Proxy: req.Proxy, DialogPolicy: req.DialogPolicy, Owner: c.owner()}
-		if c.Tenant != nil {
-			sopts.AllowedHosts = append([]string(nil), c.Tenant.AllowedHosts...)
-		}
+		sopts := browser.SessionOptions{Proxy: req.Proxy, DialogPolicy: req.DialogPolicy, Owner: c.owner(), AllowedHosts: c.hostLists()}
 		sess, err := s.engine.Sessions.Create(ctx, sopts, true)
 		if err != nil {
 			return err

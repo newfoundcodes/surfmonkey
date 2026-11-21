@@ -1180,6 +1180,63 @@
         ]
       }
     },
+    "/api/v1/auth/tokens": {
+      "post": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Mint a short-lived token",
+        "description": "Returns a signed token that acts as the calling key for a limited time, optionally bound to one session or a path prefix and to a subset of the key's scopes. Use it as ?token=… for EventSource, WebSocket and download URLs so the long-lived key never appears in a URL. Tokens never carry the admin scope and die with their key.",
+        "operationId": "createToken",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Token.",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Unique id of the request."
+              },
+              "X-Surfmonkey-Duration": {
+                "description": "Server side processing time in milliseconds.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          }
+        }
+      }
+    },
     "/api/v1/screenshot": {
       "get": {
         "tags": [
@@ -20956,6 +21013,503 @@
         ]
       }
     },
+    "/api/v1/admin/keys": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "List API keys",
+        "description": "Every named key from security.keys and from the keys file with its scopes, expiry, last use and rotation state. Secrets are never returned; flat apiKeys and adminKeys entries are not listed.",
+        "operationId": "adminKeys",
+        "responses": {
+          "200": {
+            "description": "Keys.",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Unique id of the request."
+              },
+              "X-Surfmonkey-Duration": {
+                "description": "Server side processing time in milliseconds.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          }
+        },
+        "security": [
+          {
+            "adminKey": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Create an API key",
+        "description": "Mints a key, stores its sha256 in the keys file and returns the secret once.",
+        "operationId": "adminCreateKey",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeyCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The new key and its secret.",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Unique id of the request."
+              },
+              "X-Surfmonkey-Duration": {
+                "description": "Server side processing time in milliseconds.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyCreatedResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Name in use.",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Unique id of the request."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          }
+        },
+        "security": [
+          {
+            "adminKey": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/keys/{name}": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Inspect an API key",
+        "operationId": "adminKey",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "description": "Resource name.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Key.",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Unique id of the request."
+              },
+              "X-Surfmonkey-Duration": {
+                "description": "Server side processing time in milliseconds.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeysInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          }
+        },
+        "security": [
+          {
+            "adminKey": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Revoke an API key",
+        "description": "Deletes a key created through the API; tokens minted with it stop working too.",
+        "operationId": "adminRevokeKey",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "description": "Resource name.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Revoked.",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Unique id of the request."
+              },
+              "X-Surfmonkey-Duration": {
+                "description": "Server side processing time in milliseconds.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OKResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          }
+        },
+        "security": [
+          {
+            "adminKey": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Change an API key",
+        "description": "Scopes, expiry, allowed hosts, metadata, or disable and re-enable a key created through the API. Keys from security.keys are changed in the file and reloaded.",
+        "operationId": "adminUpdateKey",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "description": "Resource name.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeyUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated key.",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Unique id of the request."
+              },
+              "X-Surfmonkey-Duration": {
+                "description": "Server side processing time in milliseconds.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeysInfo"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Defined in the configuration.",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Unique id of the request."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          }
+        },
+        "security": [
+          {
+            "adminKey": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/keys/{name}/rotate": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Rotate an API key",
+        "description": "Issues a new secret for the key; the old one keeps working for the grace period so clients can switch without downtime.",
+        "operationId": "adminRotateKey",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "description": "Resource name.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeyRotateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The key and its new secret.",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Unique id of the request."
+              },
+              "X-Surfmonkey-Duration": {
+                "description": "Server side processing time in milliseconds.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyCreatedResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          }
+        },
+        "security": [
+          {
+            "adminKey": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/reload": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Reload keys and scripts",
+        "description": "Re-reads security.keys from the configuration file, the keys file and the registered scripts directory without a restart; SIGHUP does the same.",
+        "operationId": "adminReload",
+        "responses": {
+          "200": {
+            "description": "What was reloaded.",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Unique id of the request."
+              },
+              "X-Surfmonkey-Duration": {
+                "description": "Server side processing time in milliseconds.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReloadResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          }
+        },
+        "security": [
+          {
+            "adminKey": []
+          }
+        ]
+      }
+    },
     "/api/v1/admin/sessions/snapshot": {
       "get": {
         "tags": [
@@ -21910,6 +22464,14 @@
             "type": "string",
             "description": "Instance name (server.nodeName), also sent as the Surfmonkey-Node header on every response."
           },
+          "auth": {
+            "description": "How callers authenticate: scopes, tokens and whether keys are accepted in URLs.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuthCapability"
+              }
+            ]
+          },
           "affinityCookie": {
             "type": "string",
             "description": "Name of the session affinity cookie when server.affinity.cookie is set."
@@ -22098,6 +22660,44 @@
         },
         "required": [
           "store"
+        ]
+      },
+      "AuthCapability": {
+        "type": "object",
+        "properties": {
+          "required": {
+            "type": "boolean",
+            "description": "Requests need an API key."
+          },
+          "scopes": {
+            "type": "array",
+            "description": "Scopes a key may hold.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tokens": {
+            "type": "boolean",
+            "description": "POST /api/v1/auth/tokens mints short-lived tokens for URLs."
+          },
+          "tokenMaxTtl": {
+            "type": "string",
+            "description": "Longest token lifetime."
+          },
+          "queryKeys": {
+            "type": "boolean",
+            "description": "Long-lived keys are accepted as ?api_key= (deprecated); tokens are always accepted as ?token=."
+          },
+          "header": {
+            "type": "string",
+            "description": "Header carrying the key."
+          }
+        },
+        "required": [
+          "required",
+          "tokens",
+          "queryKeys",
+          "header"
         ]
       },
       "StatsResponse": {
@@ -22944,6 +23544,62 @@
         "required": [
           "enabled",
           "count"
+        ]
+      },
+      "TokenRequest": {
+        "type": "object",
+        "properties": {
+          "ttl": {
+            "type": "string",
+            "description": "Lifetime as a Go duration, up to security.tokens.maxTtl (default security.tokens.defaultTtl).",
+            "example": "10m"
+          },
+          "scopes": {
+            "type": "array",
+            "description": "Subset of the caller's scopes to grant; default: the caller's non-admin scopes.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sessionId": {
+            "type": "string",
+            "description": "Bind the token to one session: only its endpoints accept it."
+          },
+          "path": {
+            "type": "string",
+            "description": "Bind the token to a path prefix such as /api/v1/sessions/ses_x/events.",
+            "example": "/api/v1/jobs/job_x/result"
+          }
+        }
+      },
+      "TokenResponse": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "Send as ?token=… in URLs, or like an API key."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it stops working."
+          },
+          "scopes": {
+            "type": "array",
+            "description": "Scopes granted.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "subject": {
+            "type": "string",
+            "description": "Identity the token acts as."
+          }
+        },
+        "required": [
+          "token",
+          "expiresAt",
+          "subject"
         ]
       },
       "ScreenshotRequest": {
@@ -39720,7 +40376,7 @@
           },
           "allowQueryKey": {
             "type": "boolean",
-            "description": "Also accept the API key as the api_key query parameter (useful for EventSource clients)."
+            "description": "Deprecated: also accept long-lived API keys as the api_key query parameter. Mint short-lived tokens (POST /api/v1/auth/tokens) and pass them as ?token= instead; they are always accepted in URLs."
           },
           "disableAdminApi": {
             "type": "boolean",
@@ -39781,6 +40437,30 @@
             "items": {
               "$ref": "#/components/schemas/TenantConfig"
             }
+          },
+          "keys": {
+            "type": "array",
+            "description": "Named API keys with scopes, expiry, allowed hosts and optional tenant membership (YAML only). Store the sha256 of a key instead of the key itself with hash; surfmonkey keys hash prints it. Keys created through the admin API live in keysFile instead.",
+            "items": {
+              "$ref": "#/components/schemas/KeyConfig"
+            }
+          },
+          "keysFile": {
+            "type": "string",
+            "description": "JSON file holding the keys created, rotated and revoked through /api/v1/admin/keys, plus last-used times (default \u003cdataDir\u003e/keys.json, mode 0600)."
+          },
+          "keyRotationGrace": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Default time a rotated-out secret stays valid after POST /api/v1/admin/keys/{name}/rotate."
+          },
+          "tokens": {
+            "description": "Short-lived signed tokens minted by POST /api/v1/auth/tokens for URLs (EventSource, WebSocket, downloads).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TokenConfig"
+              }
+            ]
           }
         },
         "required": [
@@ -39795,7 +40475,10 @@
           "queueTimeout",
           "urlPolicy",
           "rateLimit",
-          "quotas"
+          "quotas",
+          "keysFile",
+          "keyRotationGrace",
+          "tokens"
         ]
       },
       "URLPolicyConfig": {
@@ -39892,6 +40575,13 @@
           "admin": {
             "type": "boolean",
             "description": "The tenant's keys may call admin endpoints."
+          },
+          "scopes": {
+            "type": "array",
+            "description": "Scopes of the tenant's own keys (capture, sessions, cdp); empty = capture, sessions and cdp. Named keys that belong to the tenant carry their own scopes.",
+            "items": {
+              "type": "string"
+            }
           },
           "defaults": {
             "description": "Values applied to requests that do not set them.",
@@ -40021,6 +40711,98 @@
           "maxPagesPerSession",
           "daily",
           "monthly"
+        ]
+      },
+      "KeyConfig": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Unique name (letters, digits, dot, dash, underscore, @); appears in the audit log, metrics and listings."
+          },
+          "key": {
+            "type": "string",
+            "description": "The secret in the clear (at least 16 characters). Prefer hash in committed files."
+          },
+          "hash": {
+            "type": "string",
+            "description": "sha256:\u003chex\u003e of the secret, as printed by surfmonkey keys hash; the secret itself never has to be on disk.",
+            "example": "sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+          },
+          "scopes": {
+            "type": "array",
+            "description": "capture, sessions, cdp, admin; empty = capture and sessions.",
+            "example": [
+              "capture",
+              "sessions"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The key stops working at this time (RFC 3339)."
+          },
+          "allowedHosts": {
+            "type": "array",
+            "description": "Glob patterns of hosts this key may navigate to, on top of the URL policy and the tenant's list.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tenant": {
+            "type": "string",
+            "description": "Name of the tenant the key belongs to; its defaults, limits, quota and scoping apply."
+          },
+          "disabled": {
+            "type": "boolean",
+            "description": "Keep the entry but refuse the key."
+          },
+          "metadata": {
+            "type": "object",
+            "description": "Free form labels returned by the admin listing.",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "key",
+          "hash",
+          "tenant",
+          "disabled"
+        ]
+      },
+      "TokenConfig": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Accept and mint tokens."
+          },
+          "secret": {
+            "type": "string",
+            "description": "HMAC secret the tokens are signed with (32+ random characters); share it between the nodes of a cluster. Generated at start when empty, so tokens then stop working at a restart or on another node."
+          },
+          "maxTtl": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Longest lifetime a client may ask for."
+          },
+          "defaultTtl": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Lifetime when the request names none."
+          }
+        },
+        "required": [
+          "enabled",
+          "secret",
+          "maxTtl",
+          "defaultTtl"
         ]
       },
       "JobsConfig": {
@@ -40323,6 +41105,14 @@
           "file": {
             "type": "string",
             "description": "Append logs to this file instead of standard error. Rotation is left to the platform (logrotate, newsyslog). Used by the Windows service."
+          },
+          "audit": {
+            "description": "Append-only log of authenticated actions, separate from the request log.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuditConfig"
+              }
+            ]
           }
         },
         "required": [
@@ -40331,7 +41121,45 @@
           "requestLogging",
           "browserLogging",
           "addSource",
-          "file"
+          "file",
+          "audit"
+        ]
+      },
+      "AuditConfig": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Write the audit log."
+          },
+          "path": {
+            "type": "string",
+            "description": "File to append to (default \u003cdataDir\u003e/audit.log, mode 0600, rotated by size)."
+          },
+          "stdout": {
+            "type": "boolean",
+            "description": "Also write events to standard output (for container log shippers); with an empty path, only there."
+          },
+          "maxSizeMb": {
+            "type": "integer",
+            "description": "Rotate the file when it grows past this size."
+          },
+          "maxFiles": {
+            "type": "integer",
+            "description": "Rotated files to keep."
+          },
+          "includeReads": {
+            "type": "boolean",
+            "description": "Also log read-only operations (listings, status polls); by default only operations that make the browser work or change state are logged."
+          }
+        },
+        "required": [
+          "enabled",
+          "path",
+          "stdout",
+          "maxSizeMb",
+          "maxFiles",
+          "includeReads"
         ]
       },
       "MetricsConfig": {
@@ -40987,6 +41815,251 @@
             "example": "10m"
           }
         }
+      },
+      "KeyListResponse": {
+        "type": "object",
+        "properties": {
+          "keys": {
+            "type": "array",
+            "description": "Every named key, configuration and file, without secrets.",
+            "items": {
+              "$ref": "#/components/schemas/KeysInfo"
+            }
+          },
+          "count": {
+            "type": "integer"
+          },
+          "file": {
+            "type": "string",
+            "description": "Where keys created through this API are stored."
+          }
+        },
+        "required": [
+          "count"
+        ]
+      },
+      "KeysInfo": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "allowedHosts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tenant": {
+            "type": "string"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "source": {
+            "type": "string",
+            "description": "config (security.keys) or file (created through the API)."
+          },
+          "hint": {
+            "type": "string",
+            "description": "First characters of the secret, to recognise it."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rotatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "previousUntil": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The rotated-out secret is still accepted until this time."
+          },
+          "lastUsedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastUsedFrom": {
+            "type": "string"
+          },
+          "lastUsedOp": {
+            "type": "string"
+          },
+          "expired": {
+            "type": "boolean",
+            "description": "expiresAt lies in the past."
+          },
+          "effectiveScopes": {
+            "type": "array",
+            "description": "Scopes after defaults.",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "source",
+          "createdAt",
+          "expired"
+        ]
+      },
+      "KeyCreateRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Unique name (letters, digits, dot, dash, underscore, @).",
+            "example": "ci-renderer"
+          },
+          "scopes": {
+            "type": "array",
+            "description": "capture, sessions, cdp, admin; default capture and sessions.",
+            "example": [
+              "capture"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "expiresIn": {
+            "type": "string",
+            "description": "Lifetime as a Go duration (720h = 30 days); alternative to expiresAt.",
+            "example": "720h"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Absolute expiry (RFC 3339)."
+          },
+          "allowedHosts": {
+            "type": "array",
+            "description": "Host globs this key may navigate to.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tenant": {
+            "type": "string",
+            "description": "Tenant the key belongs to (must exist in security.tenants)."
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "KeyCreatedResponse": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/KeysInfo"
+          },
+          "secret": {
+            "type": "string",
+            "description": "The API key. It is shown once; only its hash is stored."
+          }
+        },
+        "required": [
+          "key",
+          "secret"
+        ]
+      },
+      "KeyUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "New expiry."
+          },
+          "clearExpiry": {
+            "type": "boolean",
+            "description": "Remove the expiry."
+          },
+          "allowedHosts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "disabled": {
+            "type": "boolean",
+            "description": "Refuse the key without deleting it (and re-enable it)."
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "KeyRotateRequest": {
+        "type": "object",
+        "properties": {
+          "grace": {
+            "type": "string",
+            "description": "How long the old secret stays valid, as a Go duration (default security.keyRotationGrace; 0 revokes it at once).",
+            "example": "30m"
+          }
+        }
+      },
+      "ReloadResponse": {
+        "type": "object",
+        "properties": {
+          "keys": {
+            "type": "integer",
+            "description": "Named keys after the reload."
+          },
+          "scripts": {
+            "type": "integer",
+            "description": "Registered scripts after the reload."
+          },
+          "config": {
+            "type": "string",
+            "description": "Configuration file re-read."
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "keys",
+          "scripts"
+        ]
       },
       "SnapshotStatus": {
         "type": "object",
@@ -42497,6 +43570,16 @@
       "code": "queue_unavailable",
       "status": 503,
       "description": "The shared job queue (jobs.queue.backend redis) is unreachable; retry shortly."
+    },
+    {
+      "code": "insufficient_scope",
+      "status": 403,
+      "description": "The API key or token does not hold the scope the operation needs (capture, sessions, cdp or admin); details name the required and granted scopes."
+    },
+    {
+      "code": "tokens_disabled",
+      "status": 501,
+      "description": "Short-lived tokens are disabled (security.tokens.enabled)."
     },
     {
       "code": "internal_error",

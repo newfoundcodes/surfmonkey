@@ -102,7 +102,7 @@ func quotaScenario(t *testing.T, mutate func(*config.Config)) {
 	if resp, data := h.doAs(plainKey, "POST", "/api/v1/batch", batch); resp.StatusCode != 429 {
 		t.Fatalf("batch of 4 against a daily limit of 3: %d %s", resp.StatusCode, data)
 	}
-	if u := plain("GET", "/api/v1/quota", nil, 200); u["subject"] != "key:"+plainKey || u["windows"].([]any)[0].(map[string]any)["used"].(float64) != 0 {
+	if u := plain("GET", "/api/v1/quota", nil, 200); !strings.HasPrefix(u["subject"].(string), "key:") || strings.Contains(u["subject"].(string), plainKey) || u["windows"].([]any)[0].(map[string]any)["used"].(float64) != 0 {
 		t.Fatalf("refused batch must not count: %v", u)
 	}
 	batch["operations"] = batch["operations"].([]any)[:3]

@@ -1194,7 +1194,7 @@ func (s *Server) handleBatch(c *Ctx) error {
 		opStart := time.Now()
 		res := BatchResult{ID: op.ID, Type: op.Type}
 		rec := newRecorder()
-		sub := &Ctx{W: rec, R: c.R.Clone(c.R.Context()), Server: s, Start: opStart, RequestID: c.RequestID, Key: c.Key, Admin: c.Admin, op: "batch." + op.Type}
+		sub := &Ctx{W: rec, R: c.R.Clone(c.R.Context()), Server: s, Start: opStart, RequestID: c.RequestID, Key: c.Key, Admin: c.Admin, Tenant: c.Tenant, Ident: c.Ident, op: "batch." + op.Type}
 		sub.R.Method = http.MethodPost
 		sub.R.Body = newBodyReader(op.Request)
 		sub.R.ContentLength = int64(len(op.Request))

@@ -50,14 +50,10 @@ func (s *Server) newQuotaCounter(cfg *config.Config) (quota.Counter, error) {
 
 // quotaSubject identifies whose quota a request consumes.
 func (s *Server) quotaSubject(c *Ctx) string {
-	switch {
-	case c.Tenant != nil:
+	if c.Tenant != nil {
 		return c.Tenant.Name
-	case c.Key != "":
-		return "key:" + c.Key
-	default:
-		return "ip:" + s.clientIP(c.R)
 	}
+	return c.callerID()
 }
 
 // quotaLimitsFor resolves the limits of a request: tenant overrides (-1 =

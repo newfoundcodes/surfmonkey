@@ -3,7 +3,6 @@ package api
 import (
 	"bufio"
 	"crypto/rand"
-	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -197,6 +196,20 @@ func (s *Server) cors(w http.ResponseWriter, r *http.Request) bool {
 func (s *Server) routeHandler(h HandlerFunc, op openapi.Op) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		c := &Ctx{W: w, R: r, Server: s, Start: time.Now(), RequestID: w.Header().Get("X-Request-ID"), op: op.ID}
+		if s.auditLog != nil && !op.NoAuth {
+			c.aud = &auditInfo{}
+			c.R = c.R.WithContext(withAuditInfo(c.R.Context(), c.aud))
+			defer func() {
+				status, bytes := http.StatusOK, int64(0)
+				if sw, ok := w.(*statusWriter); ok {
+					if sw.status != 0 {
+						status = sw.status
+					}
+					bytes = sw.bytes
+				}
+				s.auditLog.request(c, op, status, bytes, time.Since(c.Start), c.problem)
+			}()
+		}
 		s.setAffinityCookie(c, op)
 		if op.Deprecated {
 			// RFC 9745 Deprecation and RFC 8594 Sunset headers, plus a link
@@ -217,15 +230,16 @@ func (s *Server) routeHandler(h HandlerFunc, op openapi.Op) http.Handler {
 			h.Add("Link", link)
 		}
 		if !op.NoAuth {
-			if err := s.authenticate(c, op.Admin); err != nil {
+			if err := s.authenticate(c, op); err != nil {
 				s.mAuthFail.Inc()
 				s.writeError(c, err)
 				return
 			}
+			c.R = c.R.WithContext(withIdentity(c.R.Context(), c.Ident))
 			if s.limiter != nil {
 				key := s.clientIP(r)
-				if s.cfg.Security.RateLimit.PerAPIKey && c.Key != "" {
-					key = "key:" + c.Key
+				if s.cfg.Security.RateLimit.PerAPIKey && c.Ident != nil && c.Ident.ID != "" && !strings.HasPrefix(c.Ident.ID, "ip:") {
+					key = c.Ident.ID
 				}
 				if ok, wait := s.limiter.Allow(key); !ok {
 					s.mRateLimited.Inc()
@@ -276,69 +290,6 @@ func (s *Server) routeHandler(h HandlerFunc, op openapi.Op) http.Handler {
 }
 
 // authenticate validates the API key when authentication is configured.
-func (s *Server) authenticate(c *Ctx, admin bool) error {
-	key := s.extractKey(c.R)
-	c.Key = key
-	c.Tenant = s.cfg.Tenant(key)
-	if admin {
-		adminKeys := s.cfg.EffectiveAdminKeys()
-		if len(adminKeys) == 0 {
-			// No keys configured anywhere: admin endpoints are open only on loopback.
-			if !isLoopback(s.clientIP(c.R)) {
-				return Errorf(http.StatusForbidden, "forbidden", "admin endpoints require security.adminKeys when accessed remotely")
-			}
-			c.Admin = true
-			return nil
-		}
-		if key == "" {
-			return Errorf(http.StatusUnauthorized, "unauthorized", "admin API key required")
-		}
-		if !matchesKey(key, adminKeys) {
-			return Errorf(http.StatusForbidden, "forbidden", "the API key is not an admin key")
-		}
-		c.Admin = true
-		return nil
-	}
-	if !s.cfg.AuthRequired() {
-		return nil
-	}
-	if key == "" {
-		c.W.Header().Set("WWW-Authenticate", `Bearer realm="surfmonkey"`)
-		return Errorf(http.StatusUnauthorized, "unauthorized", "API key required; send it in the %s header or as a Bearer token", s.cfg.Security.APIKeyHeader)
-	}
-	if c.Tenant == nil && !matchesKey(key, s.cfg.Security.APIKeys) && !matchesKey(key, s.cfg.Security.AdminKeys) {
-		return Errorf(http.StatusUnauthorized, "unauthorized", "invalid API key")
-	}
-	c.Admin = matchesKey(key, s.cfg.EffectiveAdminKeys())
-	return nil
-}
-
-func (s *Server) extractKey(r *http.Request) string {
-	if v := r.Header.Get(s.cfg.Security.APIKeyHeader); v != "" {
-		return strings.TrimSpace(v)
-	}
-	if auth := r.Header.Get("Authorization"); auth != "" {
-		if len(auth) > 7 && strings.EqualFold(auth[:7], "bearer ") {
-			return strings.TrimSpace(auth[7:])
-		}
-	}
-	if s.cfg.Security.AllowQueryKey {
-		if v := r.URL.Query().Get("api_key"); v != "" {
-			return v
-		}
-	}
-	return ""
-}
-
-func matchesKey(key string, keys []string) bool {
-	for _, k := range keys {
-		if len(k) == len(key) && subtle.ConstantTimeCompare([]byte(k), []byte(key)) == 1 {
-			return true
-		}
-	}
-	return false
-}
-
 // clientIP returns the client address, honouring X-Forwarded-For from trusted proxies.
 func (s *Server) clientIP(r *http.Request) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
@@ -393,6 +344,7 @@ func isLoopback(ip string) bool {
 // writeError renders an error as a problem document.
 func (s *Server) writeError(c *Ctx, err error) {
 	p := toProblem(err, c.R.URL.Path, c.RequestID)
+	c.problem = p.Code
 	if p.Code == browser.CodeHostCircuitOpen {
 		s.mBreakerRefused.Inc()
 		breakerRetryAfter(c.W.Header(), p)

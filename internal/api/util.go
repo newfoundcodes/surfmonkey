@@ -59,3 +59,16 @@ func (r *recorder) Write(b []byte) (int, error) {
 }
 
 func newBodyReader(b []byte) io.ReadCloser { return io.NopCloser(bytes.NewReader(b)) }
+
+// jsonStringField returns a top-level string field of a JSON object, or "".
+func jsonStringField(raw json.RawMessage, field string) string {
+	var m map[string]json.RawMessage
+	if json.Unmarshal(raw, &m) != nil {
+		return ""
+	}
+	var v string
+	if json.Unmarshal(m[field], &v) != nil {
+		return ""
+	}
+	return v
+}

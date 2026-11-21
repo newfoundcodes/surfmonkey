@@ -95,6 +95,10 @@ func (s *Server) handleCreateJob(c *Ctx) error {
 		return BadRequest("unknown job type %q; see GET /api/v1/jobs/types", req.Type)
 	}
 	opts := jobs.SubmitOptions{Type: req.Type, Request: req.Request, CallbackURL: req.CallbackURL, CallbackSecret: req.CallbackSecret, Metadata: req.Metadata, Priority: req.Priority, NotBefore: req.NotBefore, Deadline: req.Deadline}
+	if u := jsonStringField(req.Request, "url"); u != "" {
+		c.target(u)
+	}
+	c.target(req.CallbackURL)
 	if req.DelayMs < 0 || req.TimeoutMs < 0 {
 		return BadRequest("delayMs and timeoutMs must not be negative")
 	}

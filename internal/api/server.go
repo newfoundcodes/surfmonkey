@@ -15,11 +15,13 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/newfoundcodes/surfmonkey/internal/audit"
 	"github.com/newfoundcodes/surfmonkey/internal/browser"
 	"github.com/newfoundcodes/surfmonkey/internal/config"
 	"github.com/newfoundcodes/surfmonkey/internal/fairqueue"
 	"github.com/newfoundcodes/surfmonkey/internal/guards"
 	"github.com/newfoundcodes/surfmonkey/internal/jobs"
+	"github.com/newfoundcodes/surfmonkey/internal/keys"
 	"github.com/newfoundcodes/surfmonkey/internal/metrics"
 	"github.com/newfoundcodes/surfmonkey/internal/openapi"
 	"github.com/newfoundcodes/surfmonkey/internal/quota"
@@ -62,6 +64,10 @@ type Server struct {
 	quotas         quota.Counter
 	quotaErrors    atomic.Int64
 	snapshots      snapshotState
+	keys           *keys.Store
+	tokens         *tokenSigner
+	keysStop       chan struct{}
+	auditLog       *auditSink
 
 	metrics         *metrics.Registry
 	mRequests       *metrics.Counter
@@ -112,6 +118,31 @@ func New(opts Options) (*Server, error) {
 		node:        opts.Config.ResolvedNodeName(),
 	}
 	s.engine.Sessions.SetNode(s.node)
+	keyStore, err := keys.New(opts.Config.KeysFilePath(), configuredKeys(opts.Config))
+	if err != nil {
+		return nil, fmt.Errorf("api keys: %w", err)
+	}
+	s.keys = keyStore
+	if s.tokens, err = newTokenSigner(opts.Config.Security.Tokens.Secret); err != nil {
+		return nil, fmt.Errorf("token signer: %w", err)
+	}
+	if s.tokens.ephemeral && opts.Config.Security.Tokens.Enabled && opts.Config.AuthRequired() {
+		s.log.Warn("security.tokens.secret is not set: short-lived tokens are signed with a per-process secret and stop working at a restart or on another node")
+	}
+	if ac := opts.Config.Logging.Audit; ac.Enabled {
+		path := ""
+		if !ac.Stdout || strings.TrimSpace(ac.Path) != "" {
+			path = opts.Config.AuditLogPath()
+		}
+		al, err := audit.Open(audit.Options{Path: path, Stdout: ac.Stdout, MaxSize: int64(ac.MaxSizeMb) << 20, MaxFiles: ac.MaxFiles})
+		if err != nil {
+			return nil, err
+		}
+		s.auditLog = &auditSink{log: al, node: s.node}
+		s.auditLog.cfg.includeReads = ac.IncludeReads
+		s.closers = append(s.closers, al.Close)
+		s.log.Info("audit log enabled", "path", path, "stdout", ac.Stdout)
+	}
 	slots := opts.Config.Security.MaxConcurrentRequests
 	if slots <= 0 {
 		slots = 4
@@ -284,6 +315,10 @@ func (s *Server) startBackground() {
 	if s.guard != nil {
 		s.guard.Start()
 	}
+	if s.keysStop == nil {
+		s.keysStop = make(chan struct{})
+		go s.flushKeys(s.keysStop)
+	}
 	s.startSnapshots()
 	if s.jobs != nil {
 		s.jobs.Start()
@@ -309,6 +344,13 @@ func (s *Server) Shutdown(ctx context.Context) error {
 	}
 	if s.guard != nil {
 		s.guard.Stop()
+	}
+	if s.keysStop != nil {
+		close(s.keysStop)
+		s.keysStop = nil
+	}
+	if err := s.keys.Flush(); err != nil {
+		s.log.Warn("flushing key usage failed", "error", err)
 	}
 	if err := s.stopSnapshots(ctx); err != nil {
 		s.log.Error("session snapshot at shutdown failed", "error", err)
@@ -460,10 +502,7 @@ func (s *Server) slotClient(c *Ctx) string {
 	if c.Tenant != nil {
 		return tenantClient(c.Tenant.Name)
 	}
-	if c.Key != "" {
-		return "key:" + c.Key
-	}
-	return "ip:" + s.clientIP(c.R)
+	return c.callerID()
 }
 
 // newResultStore builds the configured job result backend; nil keeps the
@@ -482,5 +521,21 @@ func newResultStore(cfg config.ResultsConfig) (jobs.ResultStore, error) {
 		})
 	default:
 		return nil, fmt.Errorf("unknown backend %q", cfg.Backend)
+	}
+}
+
+// flushKeys persists last-used times of API keys now and then.
+func (s *Server) flushKeys(stop <-chan struct{}) {
+	t := time.NewTicker(30 * time.Second)
+	defer t.Stop()
+	for {
+		select {
+		case <-stop:
+			return
+		case <-t.C:
+			if err := s.keys.Flush(); err != nil {
+				s.log.Warn("flushing key usage failed", "error", err)
+			}
+		}
 	}
 }

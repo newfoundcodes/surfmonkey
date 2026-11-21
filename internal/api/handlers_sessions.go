@@ -132,6 +132,7 @@ func (s *Server) handleCreateSession(c *Ctx) error {
 		}
 	}
 	resp := SessionCreatedResponse{Session: sess.Info()}
+	c.target(opts.URL)
 	if opts.OpenPage || opts.URL != "" {
 		pg, err := sess.NewPage(ctx, browser.PageOptions{})
 		if err != nil {
@@ -455,6 +456,7 @@ func (s *Server) handleCreatePage(c *Ctx) error {
 		return err
 	}
 	resp := PageCreatedResponse{}
+	c.target(opts.URL)
 	if opts.URL != "" || opts.Navigate != nil {
 		nav := browser.NavigateOptions{URL: opts.URL}
 		if opts.Navigate != nil {

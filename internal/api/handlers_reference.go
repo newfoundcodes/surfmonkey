@@ -102,6 +102,8 @@ var errorCodes = []ErrorCodeInfo{
 	{"quota_exceeded", 429, "The caller's daily or monthly operation quota is exhausted; details name the window and resetAt, Retry-After the seconds until it resets."},
 	{"quota_unavailable", 503, "The quota counter (Redis) is unreachable and the server is configured to fail closed."},
 	{"queue_unavailable", 503, "The shared job queue (jobs.queue.backend redis) is unreachable; retry shortly."},
+	{"insufficient_scope", 403, "The API key or token does not hold the scope the operation needs (capture, sessions, cdp or admin); details name the required and granted scopes."},
+	{"tokens_disabled", 501, "Short-lived tokens are disabled (security.tokens.enabled)."},
 	{browser.CodeInternal, 500, "Unexpected failure."},
 	{browser.CodeUnsupported, 501, "The feature is disabled or unsupported by the browser."},
 	{"evaluate_disabled", 501, "security.disableEvaluate is set."},

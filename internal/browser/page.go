@@ -431,7 +431,7 @@ func (p *Page) init(ctx context.Context, opts PageOptions) error {
 	}
 	// Enforce the URL policy on documents (navigations, redirects, frames)
 	// and answer proxy authentication challenges for the session.
-	if _, ok := p.engine.policy.(allowAll); !ok || len(p.session.Options.AllowedHosts) > 0 {
+	if _, ok := p.engine.policy.(allowAll); !ok || p.session.RestrictsHosts() {
 		p.intercept.policy = true
 	}
 	if creds := p.session.proxyCreds; creds != nil {

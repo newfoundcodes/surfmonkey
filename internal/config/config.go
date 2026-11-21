@@ -79,6 +79,8 @@ func (d *Duration) UnmarshalJSON(b []byte) error {
 var tenantNameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 
 var (
+	keyNameRe    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._@-]{0,63}$`)
+	keyHashRe    = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 	nodeNameRe   = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$`)
 	cookieNameRe = regexp.MustCompile(`^[A-Za-z0-9!#$%&'*+.^_` + "`" + `|~-]+$`)
 )
@@ -254,7 +256,7 @@ type SecurityConfig struct {
 	APIKeys                []string        `yaml:"apiKeys" json:"apiKeys" env:"API_KEYS" flag:"api-keys" doc:"API keys accepted for regular endpoints. Anonymous access is allowed when empty."`
 	AdminKeys              []string        `yaml:"adminKeys" json:"adminKeys" env:"ADMIN_KEYS" flag:"admin-keys" doc:"API keys accepted for admin endpoints. Falls back to apiKeys when empty."`
 	APIKeyHeader           string          `yaml:"apiKeyHeader" json:"apiKeyHeader" env:"API_KEY_HEADER" flag:"api-key-header" doc:"Header carrying the API key. Authorization: Bearer is always accepted too."`
-	AllowQueryKey          bool            `yaml:"allowQueryKey" json:"allowQueryKey" env:"ALLOW_QUERY_KEY" flag:"allow-query-key" doc:"Also accept the API key as the api_key query parameter (useful for EventSource clients)."`
+	AllowQueryKey          bool            `yaml:"allowQueryKey" json:"allowQueryKey" env:"ALLOW_QUERY_KEY" flag:"allow-query-key" doc:"Deprecated: also accept long-lived API keys as the api_key query parameter. Mint short-lived tokens (POST /api/v1/auth/tokens) and pass them as ?token= instead; they are always accepted in URLs."`
 	DisableAdminAPI        bool            `yaml:"disableAdminApi" json:"disableAdminApi" env:"DISABLE_ADMIN_API" flag:"disable-admin-api" doc:"Do not register the /api/v1/admin endpoints."`
 	DisableRawCDP          bool            `yaml:"disableRawCdp" json:"disableRawCdp" env:"DISABLE_RAW_CDP" flag:"disable-raw-cdp" doc:"Do not register the raw Chrome DevTools Protocol passthrough endpoints."`
 	DisableEvaluate        bool            `yaml:"disableEvaluate" json:"disableEvaluate" env:"DISABLE_EVALUATE" flag:"disable-evaluate" doc:"Reject requests that execute client supplied JavaScript."`
@@ -266,6 +268,10 @@ type SecurityConfig struct {
 	RateLimit              RateLimitConfig `yaml:"rateLimit" json:"rateLimit" doc:"Token bucket rate limiting."`
 	Quotas                 QuotaConfig     `yaml:"quotas" json:"quotas" doc:"Daily and monthly operation quotas per tenant, API key or client address."`
 	Tenants                []TenantConfig  `yaml:"tenants" json:"tenants" doc:"Named API keys with their own defaults, allowed hosts and limits (YAML only). Tenant keys are accepted like apiKeys; sessions and jobs are scoped to the tenant that created them."`
+	Keys                   []KeyConfig     `yaml:"keys" json:"keys" doc:"Named API keys with scopes, expiry, allowed hosts and optional tenant membership (YAML only). Store the sha256 of a key instead of the key itself with hash; surfmonkey keys hash prints it. Keys created through the admin API live in keysFile instead."`
+	KeysFile               string          `yaml:"keysFile" json:"keysFile" env:"KEYS_FILE" flag:"keys-file" doc:"JSON file holding the keys created, rotated and revoked through /api/v1/admin/keys, plus last-used times (default <dataDir>/keys.json, mode 0600)."`
+	KeyRotationGrace       Duration        `yaml:"keyRotationGrace" json:"keyRotationGrace" env:"KEY_ROTATION_GRACE" flag:"key-rotation-grace" doc:"Default time a rotated-out secret stays valid after POST /api/v1/admin/keys/{name}/rotate."`
+	Tokens                 TokenConfig     `yaml:"tokens" json:"tokens" doc:"Short-lived signed tokens minted by POST /api/v1/auth/tokens for URLs (EventSource, WebSocket, downloads)."`
 }
 
 // QuotaConfig sets operation quotas that apply to every caller unless a
@@ -286,10 +292,37 @@ type TenantConfig struct {
 	Name         string            `yaml:"name" json:"name" doc:"Unique name (letters, digits, dot, dash, underscore); appears in logs, metrics, session and job documents."`
 	Keys         []string          `yaml:"keys" json:"keys" doc:"API keys of the tenant; several keys allow rotation."`
 	Admin        bool              `yaml:"admin" json:"admin" doc:"The tenant's keys may call admin endpoints."`
+	Scopes       []string          `yaml:"scopes" json:"scopes" doc:"Scopes of the tenant's own keys (capture, sessions, cdp); empty = capture, sessions and cdp. Named keys that belong to the tenant carry their own scopes."`
 	Defaults     TenantDefaults    `yaml:"defaults" json:"defaults" doc:"Values applied to requests that do not set them."`
 	AllowedHosts []string          `yaml:"allowedHosts" json:"allowedHosts" doc:"Glob patterns of hosts the tenant may navigate to, checked on top of security.urlPolicy. Empty allows every host the policy allows."`
 	Limits       TenantLimits      `yaml:"limits" json:"limits" doc:"Caps for this tenant; zero values inherit the global settings."`
 	Metadata     map[string]string `yaml:"metadata" json:"metadata" doc:"Free form labels returned by the admin tenant listing."`
+}
+
+// TokenConfig configures short-lived tokens. A token acts as the key that
+// minted it for a bounded time, optionally for one session or path only,
+// and never carries the admin scope.
+type TokenConfig struct {
+	Enabled    bool     `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Accept and mint tokens."`
+	Secret     string   `yaml:"secret" json:"secret" env:"SECRET" flag:"secret" doc:"HMAC secret the tokens are signed with (32+ random characters); share it between the nodes of a cluster. Generated at start when empty, so tokens then stop working at a restart or on another node."`
+	MaxTTL     Duration `yaml:"maxTtl" json:"maxTtl" env:"MAX_TTL" flag:"max-ttl" doc:"Longest lifetime a client may ask for."`
+	DefaultTTL Duration `yaml:"defaultTtl" json:"defaultTtl" env:"DEFAULT_TTL" flag:"default-ttl" doc:"Lifetime when the request names none."`
+}
+
+// KeyConfig is a named API key in the configuration file. Scopes limit what
+// the key may call: capture (one-shot renders, batches, automation, jobs),
+// sessions (sessions and pages), cdp (raw DevTools passthrough) and admin.
+// A key without scopes gets capture and sessions.
+type KeyConfig struct {
+	Name         string            `yaml:"name" json:"name" doc:"Unique name (letters, digits, dot, dash, underscore, @); appears in the audit log, metrics and listings."`
+	Key          string            `yaml:"key" json:"key" doc:"The secret in the clear (at least 16 characters). Prefer hash in committed files."`
+	Hash         string            `yaml:"hash" json:"hash" doc:"sha256:<hex> of the secret, as printed by surfmonkey keys hash; the secret itself never has to be on disk." example:"sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"`
+	Scopes       []string          `yaml:"scopes" json:"scopes" doc:"capture, sessions, cdp, admin; empty = capture and sessions." example:"[\"capture\",\"sessions\"]"`
+	ExpiresAt    *time.Time        `yaml:"expiresAt" json:"expiresAt" doc:"The key stops working at this time (RFC 3339)."`
+	AllowedHosts []string          `yaml:"allowedHosts" json:"allowedHosts" doc:"Glob patterns of hosts this key may navigate to, on top of the URL policy and the tenant's list."`
+	Tenant       string            `yaml:"tenant" json:"tenant" doc:"Name of the tenant the key belongs to; its defaults, limits, quota and scoping apply."`
+	Disabled     bool              `yaml:"disabled" json:"disabled" doc:"Keep the entry but refuse the key."`
+	Metadata     map[string]string `yaml:"metadata" json:"metadata" doc:"Free form labels returned by the admin listing."`
 }
 
 // TenantDefaults are request defaults for a tenant.
@@ -482,12 +515,27 @@ type ResultsS3Config struct {
 
 // LoggingConfig configures logging.
 type LoggingConfig struct {
-	Level          string `yaml:"level" json:"level" env:"LEVEL" flag:"level" doc:"Minimum level: debug, info, warn or error."`
-	Format         string `yaml:"format" json:"format" env:"FORMAT" flag:"format" doc:"Output format: text or json."`
-	RequestLogging bool   `yaml:"requestLogging" json:"requestLogging" env:"REQUEST_LOGGING" flag:"request-logging" doc:"Log one line per HTTP request."`
-	BrowserLogging bool   `yaml:"browserLogging" json:"browserLogging" env:"BROWSER_LOGGING" flag:"browser-logging" doc:"Forward Chromium process output to the log."`
-	AddSource      bool   `yaml:"addSource" json:"addSource" env:"ADD_SOURCE" flag:"add-source" doc:"Include source file and line in log records."`
-	File           string `yaml:"file" json:"file" env:"FILE" flag:"file" doc:"Append logs to this file instead of standard error. Rotation is left to the platform (logrotate, newsyslog). Used by the Windows service."`
+	Level          string      `yaml:"level" json:"level" env:"LEVEL" flag:"level" doc:"Minimum level: debug, info, warn or error."`
+	Format         string      `yaml:"format" json:"format" env:"FORMAT" flag:"format" doc:"Output format: text or json."`
+	RequestLogging bool        `yaml:"requestLogging" json:"requestLogging" env:"REQUEST_LOGGING" flag:"request-logging" doc:"Log one line per HTTP request."`
+	BrowserLogging bool        `yaml:"browserLogging" json:"browserLogging" env:"BROWSER_LOGGING" flag:"browser-logging" doc:"Forward Chromium process output to the log."`
+	AddSource      bool        `yaml:"addSource" json:"addSource" env:"ADD_SOURCE" flag:"add-source" doc:"Include source file and line in log records."`
+	File           string      `yaml:"file" json:"file" env:"FILE" flag:"file" doc:"Append logs to this file instead of standard error. Rotation is left to the platform (logrotate, newsyslog). Used by the Windows service."`
+	Audit          AuditConfig `yaml:"audit" json:"audit" doc:"Append-only log of authenticated actions, separate from the request log."`
+}
+
+// AuditConfig configures the audit log: one JSON line per authenticated
+// action with the key or tenant name, scopes, client address, operation,
+// target URLs, session and job ids, status, sizes and duration. It is the
+// record of who did what with the browser; keep it away from the request
+// log and ship it to your SIEM.
+type AuditConfig struct {
+	Enabled      bool   `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Write the audit log."`
+	Path         string `yaml:"path" json:"path" env:"PATH" flag:"path" doc:"File to append to (default <dataDir>/audit.log, mode 0600, rotated by size)."`
+	Stdout       bool   `yaml:"stdout" json:"stdout" env:"STDOUT" flag:"stdout" doc:"Also write events to standard output (for container log shippers); with an empty path, only there."`
+	MaxSizeMb    int    `yaml:"maxSizeMb" json:"maxSizeMb" env:"MAX_SIZE_MB" flag:"max-size-mb" doc:"Rotate the file when it grows past this size."`
+	MaxFiles     int    `yaml:"maxFiles" json:"maxFiles" env:"MAX_FILES" flag:"max-files" doc:"Rotated files to keep."`
+	IncludeReads bool   `yaml:"includeReads" json:"includeReads" env:"INCLUDE_READS" flag:"include-reads" doc:"Also log read-only operations (listings, status polls); by default only operations that make the browser work or change state are logged."`
 }
 
 // MetricsConfig configures Prometheus metrics.
@@ -571,6 +619,8 @@ func Default() *Config {
 		},
 		Security: SecurityConfig{
 			APIKeyHeader:          "X-API-Key",
+			KeyRotationGrace:      Duration(10 * time.Minute),
+			Tokens:                TokenConfig{Enabled: true, MaxTTL: Duration(time.Hour), DefaultTTL: Duration(10 * time.Minute)},
 			SecureHeaders:         true,
 			MaxConcurrentRequests: 8,
 			QueueTimeout:          Duration(30 * time.Second),
@@ -645,6 +695,7 @@ func Default() *Config {
 			Level:          "info",
 			Format:         "text",
 			RequestLogging: true,
+			Audit:          AuditConfig{MaxSizeMb: 64, MaxFiles: 5},
 		},
 		Metrics: MetricsConfig{
 			Enabled: true,
@@ -905,6 +956,74 @@ func (c *Config) Validate() error {
 			}
 		}
 	}
+	seenKeyNames := map[string]bool{}
+	for i, k := range c.Security.Keys {
+		switch {
+		case strings.TrimSpace(k.Name) == "":
+			add("security.keys[%d].name is required", i)
+		case !keyNameRe.MatchString(k.Name):
+			add("security.keys[%d].name %q may only contain letters, digits, dot, dash, underscore and @", i, k.Name)
+		case seenKeyNames[k.Name]:
+			add("security.keys[%d].name %q is used twice", i, k.Name)
+		}
+		seenKeyNames[k.Name] = true
+		switch {
+		case k.Key != "" && k.Hash != "":
+			add("security.keys[%d] (%s): set key or hash, not both", i, k.Name)
+		case k.Key == "" && k.Hash == "":
+			add("security.keys[%d] (%s): key or hash is required", i, k.Name)
+		case k.Key != "" && len(k.Key) < 16:
+			add("security.keys[%d] (%s): keys must be at least 16 characters long", i, k.Name)
+		case k.Hash != "" && !keyHashRe.MatchString(strings.ToLower(k.Hash)):
+			add("security.keys[%d] (%s): hash must be sha256:<64 hex digits>", i, k.Name)
+		}
+		if k.Key != "" {
+			if owner, dup := seenKeys[k.Key]; dup {
+				add("security.keys[%d] (%s): the key is already used by %s", i, k.Name, owner)
+			}
+			seenKeys[k.Key] = "key " + k.Name
+		}
+		for _, sc := range k.Scopes {
+			switch strings.ToLower(sc) {
+			case "capture", "sessions", "cdp", "admin":
+			default:
+				add("security.keys[%d] (%s): unknown scope %q (capture, sessions, cdp, admin)", i, k.Name, sc)
+			}
+		}
+		if k.Tenant != "" && !seenTenants[k.Tenant] {
+			add("security.keys[%d] (%s): tenant %q is not defined in security.tenants", i, k.Name, k.Tenant)
+		}
+	}
+	for i, t := range c.Security.Tenants {
+		for _, sc := range t.Scopes {
+			switch strings.ToLower(sc) {
+			case "capture", "sessions", "cdp":
+			case "admin":
+				add("security.tenants[%d] (%s): use admin: true instead of the admin scope", i, t.Name)
+			default:
+				add("security.tenants[%d] (%s): unknown scope %q (capture, sessions, cdp)", i, t.Name, sc)
+			}
+		}
+	}
+	if c.Security.KeyRotationGrace < 0 {
+		add("security.keyRotationGrace must not be negative")
+	}
+	if a := c.Logging.Audit; a.Enabled {
+		if a.MaxSizeMb <= 0 || a.MaxFiles <= 0 {
+			add("logging.audit.maxSizeMb and maxFiles must be positive")
+		}
+	}
+	if t := c.Security.Tokens; t.Enabled {
+		if t.MaxTTL <= 0 || t.DefaultTTL <= 0 {
+			add("security.tokens.maxTtl and defaultTtl must be positive")
+		}
+		if t.DefaultTTL > t.MaxTTL {
+			add("security.tokens.defaultTtl must not exceed maxTtl")
+		}
+		if t.Secret != "" && len(t.Secret) < 16 {
+			add("security.tokens.secret must be at least 16 characters")
+		}
+	}
 	if c.Security.Quotas.Daily < 0 || c.Security.Quotas.Monthly < 0 {
 		add("security.quotas.daily and monthly must not be negative")
 	}
@@ -1000,6 +1119,19 @@ func (c *Config) Redacted() *Config {
 	if out.Jobs.Queue.Redis.Password != "" {
 		out.Jobs.Queue.Redis.Password = "****"
 	}
+	if out.Security.Tokens.Secret != "" {
+		out.Security.Tokens.Secret = "****"
+	}
+	if len(out.Security.Keys) > 0 {
+		keysCopy := make([]KeyConfig, len(out.Security.Keys))
+		copy(keysCopy, out.Security.Keys)
+		for i := range keysCopy {
+			if keysCopy[i].Key != "" {
+				keysCopy[i].Key = "****"
+			}
+		}
+		out.Security.Keys = keysCopy
+	}
 	if out.Jobs.Queue.Redis.Address != "" {
 		out.Jobs.Queue.Redis.Address = redactURLUserInfo(out.Jobs.Queue.Redis.Address)
 	}
@@ -1032,7 +1164,23 @@ func redactURLUserInfo(raw string) string {
 
 // AuthRequired reports whether regular endpoints need an API key.
 func (c *Config) AuthRequired() bool {
-	return len(c.Security.APIKeys) > 0 || len(c.Security.Tenants) > 0
+	return len(c.Security.APIKeys) > 0 || len(c.Security.Tenants) > 0 || len(c.Security.Keys) > 0
+}
+
+// AuditLogPath returns the audit log file.
+func (c *Config) AuditLogPath() string {
+	if p := strings.TrimSpace(c.Logging.Audit.Path); p != "" {
+		return os.ExpandEnv(p)
+	}
+	return filepath.Join(c.ResolvedDataDir(), "audit.log")
+}
+
+// KeysFilePath returns the file for keys managed through the admin API.
+func (c *Config) KeysFilePath() string {
+	if p := strings.TrimSpace(c.Security.KeysFile); p != "" {
+		return os.ExpandEnv(p)
+	}
+	return filepath.Join(c.ResolvedDataDir(), "keys.json")
 }
 
 // Tenant returns the tenant owning key, or nil.

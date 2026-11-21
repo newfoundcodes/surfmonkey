@@ -11,6 +11,7 @@ import (
 	"github.com/newfoundcodes/surfmonkey/internal/browser"
 	"github.com/newfoundcodes/surfmonkey/internal/config"
 	"github.com/newfoundcodes/surfmonkey/internal/jobs"
+	"github.com/newfoundcodes/surfmonkey/internal/keys"
 	"github.com/newfoundcodes/surfmonkey/internal/openapi"
 	"github.com/newfoundcodes/surfmonkey/internal/version"
 )
@@ -82,6 +83,16 @@ type MemoryInfo struct {
 	HeapObjects uint64 `json:"heapObjects" doc:"Live heap objects."`
 }
 
+// AuthCapability describes the authentication model.
+type AuthCapability struct {
+	Required    bool     `json:"required" doc:"Requests need an API key."`
+	Scopes      []string `json:"scopes" doc:"Scopes a key may hold."`
+	Tokens      bool     `json:"tokens" doc:"POST /api/v1/auth/tokens mints short-lived tokens for URLs."`
+	TokenMaxTTL string   `json:"tokenMaxTtl,omitempty" doc:"Longest token lifetime."`
+	QueryKeys   bool     `json:"queryKeys" doc:"Long-lived keys are accepted as ?api_key= (deprecated); tokens are always accepted as ?token=."`
+	Header      string   `json:"header" doc:"Header carrying the key."`
+}
+
 // QuotaCapability advertises the operation quotas in force.
 type QuotaCapability struct {
 	Store   string `json:"store" doc:"Counter backend (memory, redis)."`
@@ -115,6 +126,7 @@ type Capabilities struct {
 	JobStore        string                `json:"jobStore,omitempty" doc:"Backend persisting job records between restarts (memory, sqlite)."`
 	Quotas          *QuotaCapability      `json:"quotas,omitempty" doc:"Operation quotas when security.quotas is enabled."`
 	Node            string                `json:"node" doc:"Instance name (server.nodeName), also sent as the Surfmonkey-Node header on every response."`
+	Auth            *AuthCapability       `json:"auth,omitempty" doc:"How callers authenticate: scopes, tokens and whether keys are accepted in URLs."`
 	AffinityCookie  string                `json:"affinityCookie,omitempty" doc:"Name of the session affinity cookie when server.affinity.cookie is set."`
 }
 
@@ -319,6 +331,10 @@ func (s *Server) capabilities() Capabilities {
 	}
 	caps.Node = s.node
 	caps.AffinityCookie = s.cfg.Server.Affinity.Cookie
+	caps.Auth = &AuthCapability{Required: s.authRequired(), Scopes: keys.AllScopes, Tokens: s.cfg.Security.Tokens.Enabled, QueryKeys: s.cfg.Security.AllowQueryKey, Header: s.cfg.Security.APIKeyHeader}
+	if s.cfg.Security.Tokens.Enabled {
+		caps.Auth.TokenMaxTTL = s.cfg.Security.Tokens.MaxTTL.Std().String()
+	}
 	if s.quotas != nil {
 		caps.Quotas = &QuotaCapability{Store: s.quotas.Name(), Daily: s.cfg.Security.Quotas.Daily, Monthly: s.cfg.Security.Quotas.Monthly}
 	}
@@ -344,7 +360,7 @@ func (s *Server) capabilities() Capabilities {
 		tr.Compression = []string{}
 	}
 	caps.Transport = tr
-	caps.Features = []string{"selector-engines", "frames", "popups", "websocket-capture", "storage-state", "proxy-auth", "screenshot-mask", "pdf-metadata", "pdf-merge", "html-templates", "font-upload", "coverage", "heap-snapshot", "clipboard", "ime", "service-workers", "cache-storage", "pool-elasticity", "host-rules", "screencast", "websocket-api", "idempotency-keys", "etags", "compression", "cursor-pagination", "signed-webhooks", "job-scheduling", "result-store", "job-persistence", "distributed-jobs", "session-snapshots", "quotas", "circuit-breaker", "cbor", "msgpack", "ndjson-batch", "fields-projection", "cookie-import", "actions-schema", "asyncapi"}
+	caps.Features = []string{"selector-engines", "frames", "popups", "websocket-capture", "storage-state", "proxy-auth", "screenshot-mask", "pdf-metadata", "pdf-merge", "html-templates", "font-upload", "coverage", "heap-snapshot", "clipboard", "ime", "service-workers", "cache-storage", "pool-elasticity", "host-rules", "screencast", "websocket-api", "idempotency-keys", "etags", "compression", "cursor-pagination", "signed-webhooks", "job-scheduling", "result-store", "job-persistence", "distributed-jobs", "session-snapshots", "scoped-keys", "short-lived-tokens", "audit-log", "quotas", "circuit-breaker", "cbor", "msgpack", "ndjson-batch", "fields-projection", "cookie-import", "actions-schema", "asyncapi"}
 	return caps
 }
 

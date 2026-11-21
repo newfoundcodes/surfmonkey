@@ -26,10 +26,22 @@ type Ctx struct {
 	Server    *Server
 	Start     time.Time
 	RequestID string
-	Key       string // API key used, when any
+	Key       string // credential presented, when any (never log it)
 	Admin     bool
 	Tenant    *config.TenantConfig // tenant owning the key, when configured
+	Ident     *Identity            // who is calling, after authentication
+	aud       *auditInfo           // facts collected for the audit log
+	problem   string               // error code of the response, when any
 	op        string
+}
+
+// callerID is the stable, non-secret id of the caller for limits and
+// idempotency: the identity id, else the client address.
+func (c *Ctx) callerID() string {
+	if c.Ident != nil && c.Ident.ID != "" {
+		return c.Ident.ID
+	}
+	return "ip:" + c.Server.clientIP(c.R)
 }
 
 // HandlerFunc is a route handler. Returned errors become problem responses.

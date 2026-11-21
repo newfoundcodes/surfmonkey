@@ -3031,6 +3031,16 @@
       "description": "The shared job queue (jobs.queue.backend redis) is unreachable; retry shortly."
     },
     {
+      "code": "insufficient_scope",
+      "status": 403,
+      "description": "The API key or token does not hold the scope the operation needs (capture, sessions, cdp or admin); details name the required and granted scopes."
+    },
+    {
+      "code": "tokens_disabled",
+      "status": 501,
+      "description": "Short-lived tokens are disabled (security.tokens.enabled)."
+    },
+    {
       "code": "internal_error",
       "status": 500,
       "description": "Unexpected failure."
@@ -3850,7 +3860,7 @@
       "path": "security.allowQueryKey",
       "env": "SURFMONKEY_SECURITY_ALLOW_QUERY_KEY",
       "flag": "security.allow-query-key",
-      "doc": "Also accept the API key as the api_key query parameter (useful for EventSource clients).",
+      "doc": "Deprecated: also accept long-lived API keys as the api_key query parameter. Mint short-lived tokens (POST /api/v1/auth/tokens) and pass them as ?token= instead; they are always accepted in URLs.",
       "type": "bool",
       "default": "false"
     },
@@ -4109,6 +4119,54 @@
       "doc": "Operations allowed per subject per calendar month (0 = unlimited).",
       "type": "int",
       "default": "0"
+    },
+    {
+      "path": "security.keysFile",
+      "env": "SURFMONKEY_SECURITY_KEYS_FILE",
+      "flag": "security.keys-file",
+      "doc": "JSON file holding the keys created, rotated and revoked through /api/v1/admin/keys, plus last-used times (default \u003cdataDir\u003e/keys.json, mode 0600).",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "security.keyRotationGrace",
+      "env": "SURFMONKEY_SECURITY_KEY_ROTATION_GRACE",
+      "flag": "security.key-rotation-grace",
+      "doc": "Default time a rotated-out secret stays valid after POST /api/v1/admin/keys/{name}/rotate.",
+      "type": "duration",
+      "default": "10m0s"
+    },
+    {
+      "path": "security.tokens.enabled",
+      "env": "SURFMONKEY_SECURITY_TOKENS_ENABLED",
+      "flag": "security.tokens.enabled",
+      "doc": "Accept and mint tokens.",
+      "type": "bool",
+      "default": "true"
+    },
+    {
+      "path": "security.tokens.secret",
+      "env": "SURFMONKEY_SECURITY_TOKENS_SECRET",
+      "flag": "security.tokens.secret",
+      "doc": "HMAC secret the tokens are signed with (32+ random characters); share it between the nodes of a cluster. Generated at start when empty, so tokens then stop working at a restart or on another node.",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "security.tokens.maxTtl",
+      "env": "SURFMONKEY_SECURITY_TOKENS_MAX_TTL",
+      "flag": "security.tokens.max-ttl",
+      "doc": "Longest lifetime a client may ask for.",
+      "type": "duration",
+      "default": "1h0m0s"
+    },
+    {
+      "path": "security.tokens.defaultTtl",
+      "env": "SURFMONKEY_SECURITY_TOKENS_DEFAULT_TTL",
+      "flag": "security.tokens.default-ttl",
+      "doc": "Lifetime when the request names none.",
+      "type": "duration",
+      "default": "10m0s"
     },
     {
       "path": "limits.breaker.enabled",
@@ -4741,6 +4799,54 @@
       "doc": "Append logs to this file instead of standard error. Rotation is left to the platform (logrotate, newsyslog). Used by the Windows service.",
       "type": "string",
       "default": ""
+    },
+    {
+      "path": "logging.audit.enabled",
+      "env": "SURFMONKEY_LOGGING_AUDIT_ENABLED",
+      "flag": "logging.audit.enabled",
+      "doc": "Write the audit log.",
+      "type": "bool",
+      "default": "false"
+    },
+    {
+      "path": "logging.audit.path",
+      "env": "SURFMONKEY_LOGGING_AUDIT_PATH",
+      "flag": "logging.audit.path",
+      "doc": "File to append to (default \u003cdataDir\u003e/audit.log, mode 0600, rotated by size).",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "logging.audit.stdout",
+      "env": "SURFMONKEY_LOGGING_AUDIT_STDOUT",
+      "flag": "logging.audit.stdout",
+      "doc": "Also write events to standard output (for container log shippers); with an empty path, only there.",
+      "type": "bool",
+      "default": "false"
+    },
+    {
+      "path": "logging.audit.maxSizeMb",
+      "env": "SURFMONKEY_LOGGING_AUDIT_MAX_SIZE_MB",
+      "flag": "logging.audit.max-size-mb",
+      "doc": "Rotate the file when it grows past this size.",
+      "type": "int",
+      "default": "64"
+    },
+    {
+      "path": "logging.audit.maxFiles",
+      "env": "SURFMONKEY_LOGGING_AUDIT_MAX_FILES",
+      "flag": "logging.audit.max-files",
+      "doc": "Rotated files to keep.",
+      "type": "int",
+      "default": "5"
+    },
+    {
+      "path": "logging.audit.includeReads",
+      "env": "SURFMONKEY_LOGGING_AUDIT_INCLUDE_READS",
+      "flag": "logging.audit.include-reads",
+      "doc": "Also log read-only operations (listings, status polls); by default only operations that make the browser work or change state are logged.",
+      "type": "bool",
+      "default": "false"
     },
     {
       "path": "metrics.enabled",
