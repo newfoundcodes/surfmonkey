@@ -4133,7 +4133,8 @@
       "flag": "security.url-policy.allowed-schemes",
       "doc": "URL schemes that may be navigated to.",
       "type": "list",
-      "default": "http,https"
+      "default": "http,https",
+      "live": true
     },
     {
       "path": "security.urlPolicy.allowedHosts",
@@ -4141,7 +4142,8 @@
       "flag": "security.url-policy.allowed-hosts",
       "doc": "Glob patterns of hosts that may be navigated to. Any host when empty.",
       "type": "list",
-      "default": ""
+      "default": "",
+      "live": true
     },
     {
       "path": "security.urlPolicy.deniedHosts",
@@ -4149,7 +4151,8 @@
       "flag": "security.url-policy.denied-hosts",
       "doc": "Glob patterns of hosts that must never be navigated to.",
       "type": "list",
-      "default": ""
+      "default": "",
+      "live": true
     },
     {
       "path": "security.urlPolicy.blockPrivateNetworks",
@@ -4157,7 +4160,8 @@
       "flag": "security.url-policy.block-private-networks",
       "doc": "Refuse hosts that resolve to loopback, link-local or private addresses.",
       "type": "bool",
-      "default": "true"
+      "default": "true",
+      "live": true
     },
     {
       "path": "security.urlPolicy.allowLocalhost",
@@ -4165,7 +4169,8 @@
       "flag": "security.url-policy.allow-localhost",
       "doc": "Allow localhost even when private networks are blocked.",
       "type": "bool",
-      "default": "false"
+      "default": "false",
+      "live": true
     },
     {
       "path": "security.urlPolicy.allowFileUrls",
@@ -4173,7 +4178,8 @@
       "flag": "security.url-policy.allow-file-urls",
       "doc": "Allow file:// URLs.",
       "type": "bool",
-      "default": "false"
+      "default": "false",
+      "live": true
     },
     {
       "path": "security.urlPolicy.allowDataUrls",
@@ -4181,7 +4187,8 @@
       "flag": "security.url-policy.allow-data-urls",
       "doc": "Allow data: URLs.",
       "type": "bool",
-      "default": "false"
+      "default": "false",
+      "live": true
     },
     {
       "path": "security.urlPolicy.maxUrlLength",
@@ -4189,7 +4196,8 @@
       "flag": "security.url-policy.max-url-length",
       "doc": "Maximum accepted URL length.",
       "type": "int",
-      "default": "8192"
+      "default": "8192",
+      "live": true
     },
     {
       "path": "security.rateLimit.enabled",
@@ -4469,7 +4477,8 @@
       "flag": "limits.max-viewport-width",
       "doc": "Largest accepted viewport width.",
       "type": "int",
-      "default": "10000"
+      "default": "10000",
+      "live": true
     },
     {
       "path": "limits.maxViewportHeight",
@@ -4477,7 +4486,8 @@
       "flag": "limits.max-viewport-height",
       "doc": "Largest accepted viewport height.",
       "type": "int",
-      "default": "20000"
+      "default": "20000",
+      "live": true
     },
     {
       "path": "limits.maxDeviceScaleFactor",
@@ -4485,7 +4495,8 @@
       "flag": "limits.max-device-scale-factor",
       "doc": "Largest accepted device scale factor.",
       "type": "float",
-      "default": "4"
+      "default": "4",
+      "live": true
     },
     {
       "path": "limits.maxOperationTimeout",
@@ -4493,7 +4504,8 @@
       "flag": "limits.max-operation-timeout",
       "doc": "Upper bound for client requested timeouts.",
       "type": "duration",
-      "default": "5m0s"
+      "default": "5m0s",
+      "live": true
     },
     {
       "path": "limits.maxWaitTimeout",
@@ -4501,7 +4513,8 @@
       "flag": "limits.max-wait-timeout",
       "doc": "Upper bound for wait steps (selectors, functions, delays).",
       "type": "duration",
-      "default": "2m0s"
+      "default": "2m0s",
+      "live": true
     },
     {
       "path": "limits.maxBatchSize",
@@ -4509,7 +4522,8 @@
       "flag": "limits.max-batch-size",
       "doc": "Maximum operations in one batch request.",
       "type": "int",
-      "default": "25"
+      "default": "25",
+      "live": true
     },
     {
       "path": "limits.maxActionsPerRequest",
@@ -4517,7 +4531,8 @@
       "flag": "limits.max-actions-per-request",
       "doc": "Maximum steps in one automation script.",
       "type": "int",
-      "default": "200"
+      "default": "200",
+      "live": true
     },
     {
       "path": "limits.maxScriptLength",
@@ -4525,7 +4540,8 @@
       "flag": "limits.max-script-length",
       "doc": "Maximum length of a client supplied JavaScript snippet.",
       "type": "int",
-      "default": "262144"
+      "default": "262144",
+      "live": true
     },
     {
       "path": "limits.maxHtmlLength",
@@ -4533,7 +4549,8 @@
       "flag": "limits.max-html-length",
       "doc": "Maximum length of client supplied HTML to render.",
       "type": "int",
-      "default": "8388608"
+      "default": "8388608",
+      "live": true
     },
     {
       "path": "limits.maxResponseBodyBytes",
@@ -4541,7 +4558,8 @@
       "flag": "limits.max-response-body-bytes",
       "doc": "Maximum size of captured resource bodies returned to clients.",
       "type": "int",
-      "default": "16777216"
+      "default": "16777216",
+      "live": true
     },
     {
       "path": "limits.maxDownloadBytes",
@@ -4549,7 +4567,8 @@
       "flag": "limits.max-download-bytes",
       "doc": "Maximum size of a page download kept on disk.",
       "type": "int",
-      "default": "268435456"
+      "default": "268435456",
+      "live": true
     },
     {
       "path": "limits.maxUploadBytes",
@@ -4557,7 +4576,8 @@
       "flag": "limits.max-upload-bytes",
       "doc": "Maximum size of files uploaded into file inputs.",
       "type": "int",
-      "default": "33554432"
+      "default": "33554432",
+      "live": true
     },
     {
       "path": "limits.maxUploadFiles",
@@ -4565,7 +4585,8 @@
       "flag": "limits.max-upload-files",
       "doc": "Maximum number of files in one upload request.",
       "type": "int",
-      "default": "50"
+      "default": "50",
+      "live": true
     },
     {
       "path": "limits.maxPdfPages",
@@ -4573,7 +4594,8 @@
       "flag": "limits.max-pdf-pages",
       "doc": "Informational cap communicated to clients for PDF generation.",
       "type": "int",
-      "default": "500"
+      "default": "500",
+      "live": true
     },
     {
       "path": "limits.maxInterceptRules",
@@ -4581,7 +4603,8 @@
       "flag": "limits.max-intercept-rules",
       "doc": "Maximum network interception rules per page.",
       "type": "int",
-      "default": "100"
+      "default": "100",
+      "live": true
     },
     {
       "path": "limits.maxCookies",
@@ -4589,7 +4612,8 @@
       "flag": "limits.max-cookies",
       "doc": "Maximum cookies accepted in one request.",
       "type": "int",
-      "default": "200"
+      "default": "200",
+      "live": true
     },
     {
       "path": "limits.maxHeaders",
@@ -4597,7 +4621,8 @@
       "flag": "limits.max-headers",
       "doc": "Maximum custom headers accepted in one request.",
       "type": "int",
-      "default": "100"
+      "default": "100",
+      "live": true
     },
     {
       "path": "limits.maxTracingDuration",
@@ -4605,7 +4630,8 @@
       "flag": "limits.max-tracing-duration",
       "doc": "Maximum duration of a performance trace.",
       "type": "duration",
-      "default": "1m0s"
+      "default": "1m0s",
+      "live": true
     },
     {
       "path": "limits.maxRecordingDuration",
@@ -4613,7 +4639,8 @@
       "flag": "limits.max-recording-duration",
       "doc": "Maximum duration of a screen recording.",
       "type": "duration",
-      "default": "1m0s"
+      "default": "1m0s",
+      "live": true
     },
     {
       "path": "limits.maxScrollSteps",
@@ -4621,7 +4648,8 @@
       "flag": "limits.max-scroll-steps",
       "doc": "Maximum steps when auto-scrolling to trigger lazy content.",
       "type": "int",
-      "default": "200"
+      "default": "200",
+      "live": true
     },
     {
       "path": "limits.maxImageDiffPixels",
@@ -4629,7 +4657,8 @@
       "flag": "limits.max-image-diff-pixels",
       "doc": "Maximum pixel count accepted by the visual comparison endpoint.",
       "type": "int",
-      "default": "50000000"
+      "default": "50000000",
+      "live": true
     },
     {
       "path": "limits.maxConcurrentBatchOps",
@@ -4637,7 +4666,8 @@
       "flag": "limits.max-concurrent-batch-ops",
       "doc": "Operations of one batch executed in parallel.",
       "type": "int",
-      "default": "4"
+      "default": "4",
+      "live": true
     },
     {
       "path": "limits.maxRedirects",
@@ -4645,7 +4675,8 @@
       "flag": "limits.max-redirects",
       "doc": "Redirects followed for one document request (navigations and frames) before it fails with too_many_redirects. 0 leaves Chromium's own limit of 20.",
       "type": "int",
-      "default": "0"
+      "default": "0",
+      "live": true
     },
     {
       "path": "limits.maxResourceBytes",
@@ -4653,7 +4684,8 @@
       "flag": "limits.max-resource-bytes",
       "doc": "Largest response body the browser may fetch for one resource. Responses declaring a larger Content-Length are refused before the body is read; a document streamed past the limit stops the page and fails the operation with resource_too_large. 0 = unlimited.",
       "type": "int",
-      "default": "0"
+      "default": "0",
+      "live": true
     },
     {
       "path": "limits.guards.enabled",
@@ -4677,7 +4709,8 @@
       "flag": "limits.guards.min-free-disk-bytes",
       "doc": "Minimum free bytes on the filesystems holding the download, data and browser directories (0 disables the byte threshold).",
       "type": "int",
-      "default": "268435456"
+      "default": "268435456",
+      "live": true
     },
     {
       "path": "limits.guards.minFreeDiskPercent",
@@ -4685,7 +4718,8 @@
       "flag": "limits.guards.min-free-disk-percent",
       "doc": "Minimum free space on those filesystems as a percentage (0 disables).",
       "type": "float",
-      "default": "0"
+      "default": "0",
+      "live": true
     },
     {
       "path": "limits.guards.minFreeShmBytes",
@@ -4693,7 +4727,8 @@
       "flag": "limits.guards.min-free-shm-bytes",
       "doc": "Minimum free bytes on /dev/shm (Linux). Chromium renderers share memory there; a full /dev/shm crashes tabs.",
       "type": "int",
-      "default": "16777216"
+      "default": "16777216",
+      "live": true
     },
     {
       "path": "limits.guards.maxBrowserRssMb",
@@ -4701,7 +4736,8 @@
       "flag": "limits.guards.max-browser-rss-mb",
       "doc": "Maximum resident memory of all browser process trees together, in MiB (Linux; 0 disables). Unlike browser.maxRssMb, which recycles one process, this refuses new work for the whole instance.",
       "type": "int",
-      "default": "0"
+      "default": "0",
+      "live": true
     },
     {
       "path": "limits.guards.paths",
@@ -4709,7 +4745,8 @@
       "flag": "limits.guards.paths",
       "doc": "Additional directories whose filesystems are watched with the same thresholds.",
       "type": "list",
-      "default": ""
+      "default": "",
+      "live": true
     },
     {
       "path": "jobs.enabled",
@@ -4997,7 +5034,8 @@
       "flag": "logging.level",
       "doc": "Minimum level: debug, info, warn or error.",
       "type": "string",
-      "default": "info"
+      "default": "info",
+      "live": true
     },
     {
       "path": "logging.format",
@@ -5093,7 +5131,8 @@
       "flag": "logging.sampling.enabled",
       "doc": "Keep the first maxBodyBytes of every request body and log it, redacted, when the request turns out slow or fails with a 5xx.",
       "type": "bool",
-      "default": "false"
+      "default": "false",
+      "live": true
     },
     {
       "path": "logging.sampling.slowThreshold",
@@ -5101,7 +5140,8 @@
       "flag": "logging.sampling.slow-threshold",
       "doc": "Requests that take longer than this are sampled.",
       "type": "duration",
-      "default": "10s"
+      "default": "10s",
+      "live": true
     },
     {
       "path": "logging.sampling.slowRate",
@@ -5109,7 +5149,8 @@
       "flag": "logging.sampling.slow-rate",
       "doc": "Fraction of slow requests logged, 0 to 1.",
       "type": "float",
-      "default": "1"
+      "default": "1",
+      "live": true
     },
     {
       "path": "logging.sampling.failureRate",
@@ -5117,7 +5158,8 @@
       "flag": "logging.sampling.failure-rate",
       "doc": "Fraction of requests failing with a 5xx logged, 0 to 1.",
       "type": "float",
-      "default": "1"
+      "default": "1",
+      "live": true
     },
     {
       "path": "logging.sampling.maxBodyBytes",
@@ -5125,7 +5167,8 @@
       "flag": "logging.sampling.max-body-bytes",
       "doc": "How much of each request body is kept for the sample; longer bodies are marked truncated.",
       "type": "int",
-      "default": "4096"
+      "default": "4096",
+      "live": true
     },
     {
       "path": "metrics.enabled",

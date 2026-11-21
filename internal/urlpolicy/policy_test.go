@@ -226,3 +226,42 @@ func TestPrivateReason(t *testing.T) {
 		}
 	}
 }
+
+// TestUpdate swaps the configuration while checks keep running.
+func TestUpdate(t *testing.T) {
+	p := newPolicy(t, nil)
+	ctx := context.Background()
+	if err := p.Check(ctx, "https://example.com/"); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.Check(ctx, "https://internal.corp/"); err == nil {
+		t.Fatal("a private host passed the default policy")
+	}
+	cfg := p.Config()
+	cfg.AllowedHosts = []string{"*.corp"}
+	cfg.BlockPrivateNetworks = false
+	p.Update(cfg)
+	if err := p.Check(ctx, "https://internal.corp/"); err != nil {
+		t.Fatalf("update did not apply: %v", err)
+	}
+	if err := p.Check(ctx, "https://example.com/"); err == nil {
+		t.Fatal("a host outside the new allow-list passed")
+	}
+	if got := p.Config().AllowedHosts; len(got) != 1 || got[0] != "*.corp" {
+		t.Fatalf("Config() = %v", got)
+	}
+	// Concurrent checks and updates are race free (run with -race).
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for i := 0; i < 200; i++ {
+			c := p.Config()
+			c.MaxURLLength = 100 + i
+			p.Update(c)
+		}
+	}()
+	for i := 0; i < 200; i++ {
+		_ = p.Check(ctx, "https://internal.corp/")
+	}
+	<-done
+}

@@ -83,3 +83,27 @@ func TestDefaultPathsAndHumanBytes(t *testing.T) {
 		}
 	}
 }
+
+// TestReconfigure applies new thresholds to a running guard.
+func TestReconfigure(t *testing.T) {
+	dir := t.TempDir()
+	g := New(Options{Interval: time.Hour, Paths: []Path{{Name: "data", Path: dir}}, MinFreeBytes: 1, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	if st := g.Sample(); !st.OK {
+		t.Fatalf("baseline: %+v", st)
+	}
+	g.Reconfigure(Options{Paths: []Path{{Name: "data", Path: dir}}, MinFreeBytes: 1 << 62})
+	if st := g.Sample(); st.OK || !st.Disks[0].Tripped {
+		t.Fatalf("new threshold not applied: %+v", st)
+	}
+	g.Reconfigure(Options{Paths: []Path{{Name: "data", Path: dir}}, MinFreeBytes: 1, MaxBrowserRSS: 10})
+	if st := g.Sample(); !st.OK || st.BrowserRSSLimit != 10 {
+		t.Fatalf("threshold not relaxed: %+v", st)
+	}
+	// Reconfiguring while the sampler runs is race free (run with -race).
+	g.Start()
+	for i := 0; i < 100; i++ {
+		g.Reconfigure(Options{Paths: []Path{{Name: "data", Path: dir}}, MinFreeBytes: int64(i)})
+		g.Sample()
+	}
+	g.Stop()
+}

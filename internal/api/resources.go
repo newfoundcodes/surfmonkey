@@ -14,12 +14,10 @@ import (
 	"github.com/newfoundcodes/surfmonkey/internal/openapi"
 )
 
-// newGuard builds the resource guard from the configuration.
-func (s *Server) newGuard(cfg *config.Config) *guards.Guard {
+// guardOptions derives the watched paths and thresholds of the resource
+// guard from the configuration; a reload applies them to the running guard.
+func (s *Server) guardOptions(cfg *config.Config) guards.Options {
 	g := cfg.Limits.Guards
-	if !g.Enabled {
-		return nil
-	}
 	// The engine creates its own temporary directory when none is
 	// configured; that one is ours to measure. The temporary directory of
 	// the system is only watched for free space.
@@ -51,22 +49,31 @@ func (s *Server) newGuard(cfg *config.Config) *guards.Guard {
 			paths = append(paths, guards.Path{Name: p, Path: os.ExpandEnv(p)})
 		}
 	}
-	return guards.New(guards.Options{
-		Interval:       g.Interval.Std(),
+	return guards.Options{
 		Paths:          paths,
 		MinFreeBytes:   g.MinFreeDiskBytes,
 		MinFreePercent: g.MinFreeDiskPercent,
 		MaxBrowserRSS:  g.MaxBrowserRssMb << 20,
-		BrowserRSS: func() int64 {
-			var total int64
-			for _, i := range s.engine.Instances() {
-				total += i.RSSBytes()
-			}
-			return total
-		},
-		OnSample: s.publishGuardSample,
-		Logger:   s.log,
-	})
+	}
+}
+
+// newGuard builds the resource guard from the configuration.
+func (s *Server) newGuard(cfg *config.Config) *guards.Guard {
+	if !cfg.Limits.Guards.Enabled {
+		return nil
+	}
+	o := s.guardOptions(cfg)
+	o.Interval = cfg.Limits.Guards.Interval.Std()
+	o.BrowserRSS = func() int64 {
+		var total int64
+		for _, i := range s.engine.Instances() {
+			total += i.RSSBytes()
+		}
+		return total
+	}
+	o.OnSample = s.publishGuardSample
+	o.Logger = s.log
+	return guards.New(o)
 }
 
 // publishGuardSample copies a sample into the disk gauges.

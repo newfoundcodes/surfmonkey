@@ -210,32 +210,13 @@ func (s *Store) File() string { return s.file }
 func (s *Store) Reload(configured []Config) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	fresh := map[string]*Key{}
-	for _, c := range configured {
-		k, err := fromConfig(c)
-		if err != nil {
-			return err
-		}
-		if _, dup := fresh[k.Name]; dup {
-			return fmt.Errorf("security.keys: duplicate key name %q", k.Name)
-		}
-		fresh[k.Name] = k
+	fresh, usage, err := s.build(configured)
+	if err != nil {
+		return err
 	}
-	if s.file != "" {
-		fileKeys, usage, err := readFile(s.file)
-		if err != nil {
-			return err
-		}
-		for name, u := range usage {
-			if cur, ok := s.usage[name]; !ok || u.At.After(cur.At) {
-				s.usage[name] = u
-			}
-		}
-		for _, k := range fileKeys {
-			if _, dup := fresh[k.Name]; dup {
-				return fmt.Errorf("key %q is defined both in security.keys and in %s", k.Name, s.file)
-			}
-			fresh[k.Name] = k
+	for name, u := range usage {
+		if cur, ok := s.usage[name]; !ok || u.At.After(cur.At) {
+			s.usage[name] = u
 		}
 	}
 	// Carry last-used over.
@@ -253,6 +234,47 @@ func (s *Store) Reload(configured []Config) error {
 		s.byHash[k.hash] = k
 	}
 	return nil
+}
+
+// Check builds the keys Reload would for the configured ones, without
+// changing anything. It returns how many keys a reload would leave, or what
+// would fail it.
+func (s *Store) Check(configured []Config) (int, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	fresh, _, err := s.build(configured)
+	return len(fresh), err
+}
+
+// build assembles the keys of a reload: the configured ones and the keys
+// file, with the usage the file recorded.
+func (s *Store) build(configured []Config) (map[string]*Key, map[string]Usage, error) {
+	fresh := map[string]*Key{}
+	for _, c := range configured {
+		k, err := fromConfig(c)
+		if err != nil {
+			return nil, nil, err
+		}
+		if _, dup := fresh[k.Name]; dup {
+			return nil, nil, fmt.Errorf("security.keys: duplicate key name %q", k.Name)
+		}
+		fresh[k.Name] = k
+	}
+	var usage map[string]Usage
+	if s.file != "" {
+		fileKeys, u, err := readFile(s.file)
+		if err != nil {
+			return nil, nil, err
+		}
+		usage = u
+		for _, k := range fileKeys {
+			if _, dup := fresh[k.Name]; dup {
+				return nil, nil, fmt.Errorf("key %q is defined both in security.keys and in %s", k.Name, s.file)
+			}
+			fresh[k.Name] = k
+		}
+	}
+	return fresh, usage, nil
 }
 
 func fromConfig(c Config) (*Key, error) {

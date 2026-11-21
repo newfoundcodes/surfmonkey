@@ -23,7 +23,7 @@ type WaitResult struct {
 // WaitFor blocks until the condition holds.
 func (p *Page) WaitFor(ctx context.Context, o WaitOptions) (*WaitResult, error) {
 	timeout := o.Timeout.Duration()
-	if max := p.engine.limits.MaxWaitTimeout.Std(); max > 0 && (timeout <= 0 || timeout > max) {
+	if max := p.engine.lim().MaxWaitTimeout.Std(); max > 0 && (timeout <= 0 || timeout > max) {
 		if timeout > max {
 			return nil, NewError(CodeInvalidArgument, "timeout exceeds the maximum of %s", max)
 		}
@@ -169,7 +169,7 @@ func (p *Page) waitForResult(ctx context.Context, o WaitOptions) (*WaitResult, e
 		if res.Condition == "none" {
 			res.Condition = "delay"
 		}
-		if max := p.engine.limits.MaxWaitTimeout.Std(); max > 0 && time.Duration(o.DelayMs)*time.Millisecond > max {
+		if max := p.engine.lim().MaxWaitTimeout.Std(); max > 0 && time.Duration(o.DelayMs)*time.Millisecond > max {
 			return nil, NewError(CodeInvalidArgument, "delayMs exceeds the maximum of %s", max)
 		}
 		select {
@@ -221,7 +221,7 @@ func (p *Page) waitSelector(ctx context.Context, selector, state string, frame F
 // the page (in the frame and world the request asked for) so a navigation
 // of another frame does not disturb it.
 func (p *Page) waitFunction(ctx context.Context, expr string, pollingMs int, frame FrameRef) (json.RawMessage, error) {
-	if l := p.engine.limits.MaxScriptLength; l > 0 && len(expr) > l {
+	if l := p.engine.lim().MaxScriptLength; l > 0 && len(expr) > l {
 		return nil, NewError(CodeInvalidArgument, "function exceeds %d bytes", l)
 	}
 	e := strings.TrimSpace(expr)

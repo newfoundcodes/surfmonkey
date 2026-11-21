@@ -40,8 +40,8 @@ type renderContext struct {
 // withPage prepares a page according to req and runs fn on it. For ephemeral
 // requests the session is disposed afterwards.
 func (s *Server) withPage(c *Ctx, req *RenderRequest, fn func(rc *renderContext) error) error {
-	if len(req.Actions) > s.cfg.Limits.MaxActionsPerRequest {
-		return BadRequest("at most %d actions are allowed", s.cfg.Limits.MaxActionsPerRequest)
+	if len(req.Actions) > s.limits().MaxActionsPerRequest {
+		return BadRequest("at most %d actions are allowed", s.limits().MaxActionsPerRequest)
 	}
 	timeout, err := c.Timeout(req.Timeout)
 	if err != nil {
@@ -67,7 +67,7 @@ func (s *Server) withPage(c *Ctx, req *RenderRequest, fn func(rc *renderContext)
 	needsNavigation := req.URL != "" || req.HTML != ""
 	c.target(req.URL)
 	if needsNavigation {
-		if err := browser.ValidateNavigateOptions(s.cfg.Limits, &req.NavigateOptions); err != nil {
+		if err := browser.ValidateNavigateOptions(s.limits(), &req.NavigateOptions); err != nil {
 			return err
 		}
 		if req.URL != "" {

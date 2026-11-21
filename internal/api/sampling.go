@@ -47,7 +47,7 @@ func (b *bodySampler) Read(p []byte) (int, error) {
 
 // sampleBody wraps the body when sampling is on and the method carries one.
 func (s *Server) sampleBody(r *http.Request) *bodySampler {
-	cfg := s.cfg.Logging.Sampling
+	cfg := *s.sampling.Load()
 	if !cfg.Enabled || r.Body == nil || r.Body == http.NoBody || r.Method == http.MethodGet || r.Method == http.MethodHead {
 		return nil
 	}
@@ -62,15 +62,15 @@ func (s *Server) sampleBody(r *http.Request) *bodySampler {
 
 // maybeSample logs the request when it qualifies and the dice say so.
 func (s *Server) maybeSample(r *http.Request, bs *bodySampler, status int, took time.Duration, reqID string) {
-	cfg := s.cfg.Logging.Sampling
+	cfg := *s.sampling.Load()
 	if !cfg.Enabled {
 		return
 	}
 	reason := ""
 	switch {
-	case status >= 500 && rand.Float64() < cfg.FailureRate: //nolint:gosec // sampling, not security
+	case status >= 500 && rand.Float64() < cfg.FailureRate:
 		reason = "failure"
-	case cfg.SlowThreshold > 0 && took > cfg.SlowThreshold.Std() && rand.Float64() < cfg.SlowRate: //nolint:gosec // sampling, not security
+	case cfg.SlowThreshold > 0 && took > cfg.SlowThreshold.Std() && rand.Float64() < cfg.SlowRate:
 		reason = "slow"
 	}
 	if reason == "" {

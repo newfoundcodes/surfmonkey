@@ -53,12 +53,12 @@ type egressState struct {
 
 // egressActive reports whether any egress control needs interception.
 func (p *Page) egressActive() bool {
-	l := p.engine.limits
+	l := p.engine.lim()
 	return l.MaxRedirects > 0 || l.MaxResourceBytes > 0 || !p.engine.egress.ThirdPartyCredentials || p.engine.propagateTrace.Load()
 }
 
 // responseStage reports whether Fetch must also pause at the response stage.
-func (p *Page) responseStage() bool { return p.engine.limits.MaxResourceBytes > 0 }
+func (p *Page) responseStage() bool { return p.engine.lim().MaxResourceBytes > 0 }
 
 // setFirstParty records the site a navigation is addressed to, and the trace
 // context to hand to it when telemetry.tracing.propagateToTargets is on.
@@ -184,7 +184,7 @@ func (p *Page) countRedirect(id network.RequestID) int {
 // handlePausedResponse enforces limits.maxResourceBytes on a response
 // paused at the response stage.
 func (p *Page) handlePausedResponse(ctx context.Context, e *fetch.EventRequestPaused) {
-	max := p.engine.limits.MaxResourceBytes
+	max := p.engine.lim().MaxResourceBytes
 	if max > 0 && e.ResponseErrorReason == "" {
 		var length int64 = -1
 		for _, h := range e.ResponseHeaders {
@@ -228,7 +228,7 @@ func (p *Page) handlePausedResponse(ctx context.Context, e *fetch.EventRequestPa
 // cannot be cut individually once they stream (CDP offers no handle on a
 // response body in flight); they are counted in oversize and reported.
 func (p *Page) onDataReceived(e *network.EventDataReceived) {
-	max := p.engine.limits.MaxResourceBytes
+	max := p.engine.lim().MaxResourceBytes
 	if max <= 0 {
 		return
 	}

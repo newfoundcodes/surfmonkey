@@ -63,12 +63,13 @@ func (s *Server) registerAdminRoutes(r *Router) {
 	s.registerTenantRoutes(r)
 	s.registerBreakerRoutes(r)
 	s.registerKeyRoutes(r)
+	s.registerReloadRoute(r)
 	s.registerSnapshotRoutes(r)
 	r.Handle("GET", "/api/v1/admin/metrics", s.handleMetrics, openapi.Op{ID: "adminMetrics", Summary: "Prometheus metrics (admin)", Description: "Same output as the metrics endpoint, always protected by the admin key.", Tags: tag, Admin: true, Responses: []openapi.Resp{{Status: 200, Description: "Metrics.", ContentType: "text/plain; version=0.0.4"}}})
 }
 
 func (s *Server) handleAdminConfig(c *Ctx) error {
-	return c.OK(AdminConfigResponse{Config: s.cfg.Redacted(), ConfigFile: s.configPath, Executable: s.engine.ExecPath()})
+	return c.OK(AdminConfigResponse{Config: s.effectiveConfig().Redacted(), ConfigFile: s.configPath, Executable: s.engine.ExecPath()})
 }
 
 func (s *Server) handleAdminSessions(c *Ctx) error {

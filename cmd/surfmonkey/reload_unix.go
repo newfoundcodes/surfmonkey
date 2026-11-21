@@ -11,8 +11,8 @@ import (
 	"github.com/newfoundcodes/surfmonkey/internal/api"
 )
 
-// watchReload reloads keys and scripts on SIGHUP until the returned function
-// is called.
+// watchReload reloads the configuration on SIGHUP until the returned
+// function is called.
 func watchReload(srv *api.Server, log *slog.Logger) func() {
 	ch := make(chan os.Signal, 1)
 	signal.Notify(ch, syscall.SIGHUP)
@@ -23,12 +23,7 @@ func watchReload(srv *api.Server, log *slog.Logger) func() {
 			case <-done:
 				return
 			case <-ch:
-				resp, err := srv.Reload()
-				if err != nil {
-					log.Error("reload failed", "error", err)
-					continue
-				}
-				log.Info("reloaded on SIGHUP", "keys", resp.Keys, "scripts", resp.Scripts, "config", resp.Config)
+				reloadAndLog(srv, log, "SIGHUP")
 			}
 		}
 	}()

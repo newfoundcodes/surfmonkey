@@ -78,6 +78,7 @@ type Status struct {
 // Guard samples the resources periodically.
 type Guard struct {
 	opts    Options
+	optMu   sync.RWMutex // guards the thresholds and paths of opts (Reconfigure)
 	log     *slog.Logger
 	mu      sync.RWMutex
 	status  Status
@@ -158,11 +159,31 @@ func (g *Guard) Reasons() []string {
 	return g.Status().Reasons
 }
 
+// Reconfigure replaces the watched paths and the thresholds; the sampling
+// interval, the memory reader and the sample hook stay as they were. The
+// next sample uses the new values, so call Sample to see their effect now.
+func (g *Guard) Reconfigure(o Options) {
+	g.optMu.Lock()
+	g.opts.Paths = o.Paths
+	g.opts.MinFreeBytes = o.MinFreeBytes
+	g.opts.MinFreePercent = o.MinFreePercent
+	g.opts.MaxBrowserRSS = o.MaxBrowserRSS
+	g.optMu.Unlock()
+}
+
+// options returns a snapshot of the options for one sample.
+func (g *Guard) options() Options {
+	g.optMu.RLock()
+	defer g.optMu.RUnlock()
+	return g.opts
+}
+
 // Sample inspects every resource now and returns the result.
 func (g *Guard) Sample() Status {
+	o := g.options()
 	st := Status{OK: true, SampledAt: time.Now()}
 	seen := map[string]bool{}
-	for _, p := range g.opts.Paths {
+	for _, p := range o.Paths {
 		if p.Path == "" {
 			continue
 		}
@@ -173,7 +194,7 @@ func (g *Guard) Sample() Status {
 		seen[clean] = true
 		// Per-path thresholds override the global ones; a negative value
 		// switches that threshold off for the path.
-		ds := DiskStatus{Name: p.Name, Path: clean, MinBytes: g.opts.MinFreeBytes, MinPercent: g.opts.MinFreePercent}
+		ds := DiskStatus{Name: p.Name, Path: clean, MinBytes: o.MinFreeBytes, MinPercent: o.MinFreePercent}
 		if p.MinFreeBytes != 0 {
 			ds.MinBytes = max(p.MinFreeBytes, 0)
 		}
@@ -208,13 +229,13 @@ func (g *Guard) Sample() Status {
 		}
 		st.Disks = append(st.Disks, ds)
 	}
-	if g.opts.BrowserRSS != nil {
-		st.BrowserRSSBytes = g.opts.BrowserRSS()
+	if o.BrowserRSS != nil {
+		st.BrowserRSSBytes = o.BrowserRSS()
 	}
-	st.BrowserRSSLimit = g.opts.MaxBrowserRSS
-	if g.opts.MaxBrowserRSS > 0 && st.BrowserRSSBytes > g.opts.MaxBrowserRSS {
+	st.BrowserRSSLimit = o.MaxBrowserRSS
+	if o.MaxBrowserRSS > 0 && st.BrowserRSSBytes > o.MaxBrowserRSS {
 		st.BrowserRSSTripped = true
-		st.Reasons = append(st.Reasons, fmt.Sprintf("browser memory: %s resident, limit %s", humanBytes(st.BrowserRSSBytes), humanBytes(g.opts.MaxBrowserRSS)))
+		st.Reasons = append(st.Reasons, fmt.Sprintf("browser memory: %s resident, limit %s", humanBytes(st.BrowserRSSBytes), humanBytes(o.MaxBrowserRSS)))
 	}
 	st.OK = len(st.Reasons) == 0
 	g.mu.Lock()
@@ -226,8 +247,8 @@ func (g *Guard) Sample() Status {
 	} else if !wasOK && st.OK {
 		g.log.Info("resource guard cleared; accepting new work again")
 	}
-	if g.opts.OnSample != nil {
-		g.opts.OnSample(st)
+	if o.OnSample != nil {
+		o.OnSample(st)
 	}
 	return st
 }
@@ -249,7 +270,7 @@ func dirUsage(dir string) (bytes, files int64) {
 		}
 		info, err := d.Info()
 		if err != nil {
-			return nil
+			return nil //nolint:nilerr // a file that vanished while walking is not counted
 		}
 		files++
 		bytes += info.Size()

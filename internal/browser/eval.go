@@ -67,7 +67,7 @@ func (p *Page) Evaluate(ctx context.Context, o EvaluateOptions) (*EvaluateResult
 	if strings.TrimSpace(o.Expression) == "" {
 		return nil, NewError(CodeInvalidArgument, "expression is required")
 	}
-	if l := p.engine.limits.MaxScriptLength; l > 0 && len(o.Expression) > l {
+	if l := p.engine.lim().MaxScriptLength; l > 0 && len(o.Expression) > l {
 		return nil, NewError(CodeInvalidArgument, "expression exceeds %d bytes", l)
 	}
 	var out *EvaluateResult

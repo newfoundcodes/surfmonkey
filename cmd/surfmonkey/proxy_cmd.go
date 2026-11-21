@@ -99,7 +99,8 @@ func cmdProxy(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "proxy: --tls-cert and --tls-key go together")
 		return 2
 	}
-	log := newLogger(config.LoggingConfig{Level: logLevel, Format: logFormat}, stderr).With("component", "proxy")
+	logger, _ := newLogger(config.LoggingConfig{Level: logLevel, Format: logFormat}, stderr)
+	log := logger.With("component", "proxy")
 	p, err := proxy.New(proxy.Options{Nodes: nodes, HealthInterval: healthInterval, Timeout: timeout, AffinityCookie: cookie, RetryBodyLimit: bodyLimit, Logger: log})
 	if err != nil {
 		fmt.Fprintf(stderr, "proxy: %v\n", err)

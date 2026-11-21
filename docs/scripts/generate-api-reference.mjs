@@ -614,6 +614,8 @@ function generateReferencePages() {
 			'',
 			'List values are comma separated in environment variables and flags. Durations accept Go syntax (`30s`, `2m`, `1h30m`). Booleans accept `true`/`false`, `1`/`0`, `yes`/`no`.',
 			'',
+			`A running server applies the settings marked **Reloads live** when it is sent \`SIGHUP\` or \`POST /api/v1/admin/reload\`, without dropping sessions; every other setting needs a restart. See [Reloading the configuration](/operations/reload/).`,
+			'',
 		];
 		for (const [section, fields] of groups) {
 			body.push(`## ${section}`);
@@ -621,7 +623,7 @@ function generateReferencePages() {
 			body.push('| Key | Environment variable | Flag | Type | Default | Description |');
 			body.push('| --- | --- | --- | --- | --- | --- |');
 			for (const f of fields) {
-				body.push(`| ${code(f.path)} | ${code(f.env)} | ${code('--' + f.flag)} | ${f.type} | ${f.default === '' ? '—' : code(f.default)} | ${cell(md(f.doc))} |`);
+				body.push(`| ${code(f.path)} | ${code(f.env)} | ${code('--' + f.flag)} | ${f.type} | ${f.default === '' ? '—' : code(f.default)} | ${cell(md(f.doc) + (f.live ? ' **Reloads live.**' : ''))} |`);
 			}
 			body.push('');
 		}

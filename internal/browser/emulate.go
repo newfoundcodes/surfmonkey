@@ -37,7 +37,7 @@ func (p *Page) Viewport() Viewport {
 
 // validateViewport checks a viewport against the configured limits.
 func (p *Page) validateViewport(v Viewport) error {
-	l := p.engine.limits
+	l := p.engine.lim()
 	if v.Width <= 0 || v.Height <= 0 {
 		return NewError(CodeInvalidArgument, "viewport width and height must be positive")
 	}
@@ -102,7 +102,7 @@ func (p *Page) ApplyEmulation(ctx context.Context, o EmulationOptions) error {
 
 // applyEmulation applies every option set in o. Callers hold the page lock.
 func (p *Page) applyEmulation(ctx context.Context, o EmulationOptions) error {
-	limits := p.engine.limits
+	limits := p.engine.lim()
 	if o.Device != "" {
 		d, ok := devices.Lookup(o.Device)
 		if !ok {
@@ -722,7 +722,7 @@ func (p *Page) setExtraHeaders(ctx context.Context, h map[string]string) error {
 
 // SetExtraHeaders replaces the extra headers.
 func (p *Page) SetExtraHeaders(ctx context.Context, h map[string]string) error {
-	if l := p.engine.limits.MaxHeaders; l > 0 && len(h) > l {
+	if l := p.engine.lim().MaxHeaders; l > 0 && len(h) > l {
 		return NewError(CodeInvalidArgument, "at most %d extra headers are allowed", l)
 	}
 	return p.Do(ctx, 0, func(ctx context.Context) error {

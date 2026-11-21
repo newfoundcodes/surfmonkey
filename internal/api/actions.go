@@ -465,7 +465,7 @@ func (s *Server) stepDefs() map[string]*stepDef {
 			if err != nil {
 				return nil, err
 			}
-			if max := s.cfg.Limits.MaxWaitTimeout.Std(); time.Duration(o.Ms)*time.Millisecond > max {
+			if max := s.limits().MaxWaitTimeout.Std(); time.Duration(o.Ms)*time.Millisecond > max {
 				return nil, BadRequest("sleep exceeds %d ms", max.Milliseconds())
 			}
 			select {
@@ -882,8 +882,8 @@ func schemaNameFor(step string) string {
 // runSteps executes steps sequentially. Execution stops at the first failing
 // non-optional step; the error is returned together with the results so far.
 func (s *Server) runSteps(ctx context.Context, p *browser.Page, steps []Step, timeout time.Duration) ([]StepResult, error) {
-	if len(steps) > s.cfg.Limits.MaxActionsPerRequest {
-		return nil, BadRequest("at most %d steps are allowed", s.cfg.Limits.MaxActionsPerRequest)
+	if len(steps) > s.limits().MaxActionsPerRequest {
+		return nil, BadRequest("at most %d steps are allowed", s.limits().MaxActionsPerRequest)
 	}
 	defs := s.stepDefs()
 	results := make([]StepResult, 0, len(steps))

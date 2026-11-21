@@ -354,7 +354,7 @@ func (c *Ctx) Timeout(requested browser.Millis) (time.Duration, error) {
 	if requested > 0 {
 		d = requested.Duration()
 	}
-	if max := cfg.Limits.MaxOperationTimeout.Std(); max > 0 && d > max {
+	if max := c.Server.limits().MaxOperationTimeout.Std(); max > 0 && d > max {
 		return 0, BadRequest("timeout exceeds the maximum of %d ms", max.Milliseconds())
 	}
 	return d, nil

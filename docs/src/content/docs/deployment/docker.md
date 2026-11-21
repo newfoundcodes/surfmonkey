@@ -66,6 +66,8 @@ docker run -d -p 9876:9876 --shm-size=1g \
   ghcr.io/newfoundcodes/surfmonkey:1.0.0
 ```
 
+A change to the mounted file reaches the running container with `docker kill --signal=HUP surfmonkey` (the image runs under `tini`, which hands the signal on) or `POST /api/v1/admin/reload`; it applies what can change without a restart and reports the rest ([Reloading the configuration](/operations/reload/)). Environment variables are fixed when the container starts, so changing one means recreating it.
+
 Downloads, the job database (`jobs.persistence`) and session snapshots (`sessions.persistence`) live in `/var/lib/surfmonkey`, the image's `dataDir` and declared volume. With a `tmpfs` there (the compose file below) the container is fully disposable and a restart starts with an empty queue; mount a named volume instead when queued jobs or sessions should survive a container replacement, or point the job queue at Redis (`jobs.queue.backend: redis`) and keep results in S3. Everything else is stateless, and the image runs with `--read-only` when `/tmp` and `/var/lib/surfmonkey` are writable mounts.
 
 ## Compose

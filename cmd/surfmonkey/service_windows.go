@@ -23,16 +23,19 @@ type service struct {
 	cfg        *config.Config
 	configPath string
 	log        *slog.Logger
+	env        serveEnv
 	exit       int
 }
 
 // Execute implements svc.Handler.
 func (s *service) Execute(args []string, requests <-chan svc.ChangeRequest, status chan<- svc.Status) (bool, uint32) {
-	const accepted = svc.AcceptStop | svc.AcceptShutdown
+	// A parameter change (sc control Surfmonkey paramchange) reloads the
+	// configuration, the Windows counterpart of SIGHUP.
+	const accepted = svc.AcceptStop | svc.AcceptShutdown | svc.AcceptParamChange
 	status <- svc.Status{State: svc.StartPending}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan int, 1)
-	go func() { done <- serve(ctx, s.cfg, s.configPath, s.log) }()
+	go func() { done <- serve(ctx, s.cfg, s.configPath, s.log, s.env) }()
 	status <- svc.Status{State: svc.Running, Accepts: accepted}
 	for {
 		select {
@@ -45,6 +48,8 @@ func (s *service) Execute(args []string, requests <-chan svc.ChangeRequest, stat
 			switch req.Cmd {
 			case svc.Interrogate:
 				status <- req.CurrentStatus
+			case svc.ParamChange:
+				requestReload()
 			case svc.Stop, svc.Shutdown:
 				status <- svc.Status{State: svc.StopPending}
 				cancel()
@@ -60,8 +65,8 @@ func (s *service) Execute(args []string, requests <-chan svc.ChangeRequest, stat
 }
 
 // runWindowsService runs the server under the service control manager.
-func runWindowsService(cfg *config.Config, configPath string, log *slog.Logger) int {
-	s := &service{cfg: cfg, configPath: configPath, log: log}
+func runWindowsService(cfg *config.Config, configPath string, log *slog.Logger, env serveEnv) int {
+	s := &service{cfg: cfg, configPath: configPath, log: log, env: env}
 	if err := svc.Run("Surfmonkey", s); err != nil {
 		log.Error("service failed", "error", err)
 		return 1

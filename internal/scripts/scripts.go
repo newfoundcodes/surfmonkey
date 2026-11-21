@@ -67,6 +67,21 @@ func New(dir string, maxSize int) (*Store, error) {
 // Dir returns the configured directory.
 func (s *Store) Dir() string { return s.dir }
 
+// MaxSize returns the current size limit.
+func (s *Store) MaxSize() int {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.maxSize
+}
+
+// SetMaxSize changes the size limit applied by the next Reload
+// (limits.maxScriptLength after a configuration reload).
+func (s *Store) SetMaxSize(n int) {
+	s.mu.Lock()
+	s.maxSize = n
+	s.mu.Unlock()
+}
+
 // Reload reads every *.js file of the directory. Files that do not parse as
 // a script id, exceed maxSize or cannot be read fail the whole reload, so a
 // typo never silently drops a script clients rely on.
@@ -74,9 +89,33 @@ func (s *Store) Reload() error {
 	if s.dir == "" {
 		return nil
 	}
+	next, err := s.read(s.MaxSize())
+	if err != nil {
+		return err
+	}
+	s.mu.Lock()
+	s.scripts = next
+	s.loaded = time.Now()
+	s.mu.Unlock()
+	return nil
+}
+
+// Check reads the directory the way Reload would with a size limit of
+// maxSize, without changing the store. It returns how many scripts a reload
+// would register, or what would fail it.
+func (s *Store) Check(maxSize int) (int, error) {
+	if s.dir == "" {
+		return s.Count(), nil
+	}
+	next, err := s.read(maxSize)
+	return len(next), err
+}
+
+// read loads every script of the directory.
+func (s *Store) read(maxSize int) (map[string]Script, error) {
 	entries, err := os.ReadDir(s.dir)
 	if err != nil {
-		return fmt.Errorf("security.scripts.dir: %w", err)
+		return nil, fmt.Errorf("security.scripts.dir: %w", err)
 	}
 	next := make(map[string]Script, len(entries))
 	for _, e := range entries {
@@ -86,19 +125,19 @@ func (s *Store) Reload() error {
 		}
 		id := strings.TrimSuffix(name, ".js")
 		if !ValidID(id) {
-			return fmt.Errorf("security.scripts.dir: %q is not a valid script id (letters, digits, dot, underscore, hyphen)", name)
+			return nil, fmt.Errorf("security.scripts.dir: %q is not a valid script id (letters, digits, dot, underscore, hyphen)", name)
 		}
 		path := filepath.Join(s.dir, name)
 		info, err := e.Info()
 		if err != nil {
-			return fmt.Errorf("security.scripts.dir: %s: %w", name, err)
+			return nil, fmt.Errorf("security.scripts.dir: %s: %w", name, err)
 		}
-		if s.maxSize > 0 && info.Size() > int64(s.maxSize) {
-			return fmt.Errorf("security.scripts.dir: %s is %d bytes, more than limits.maxScriptLength (%d)", name, info.Size(), s.maxSize)
+		if maxSize > 0 && info.Size() > int64(maxSize) {
+			return nil, fmt.Errorf("security.scripts.dir: %s is %d bytes, more than limits.maxScriptLength (%d)", name, info.Size(), maxSize)
 		}
 		data, err := os.ReadFile(path)
 		if err != nil {
-			return fmt.Errorf("security.scripts.dir: %s: %w", name, err)
+			return nil, fmt.Errorf("security.scripts.dir: %s: %w", name, err)
 		}
 		raw := strings.TrimSpace(string(data))
 		// The leading comment block documents the script; the code that
@@ -106,7 +145,7 @@ func (s *Store) Reload() error {
 		// an expression for the evaluator.
 		src := stripLeadingComments(raw)
 		if src == "" {
-			return fmt.Errorf("security.scripts.dir: %s holds no code", name)
+			return nil, fmt.Errorf("security.scripts.dir: %s holds no code", name)
 		}
 		sum := sha256.Sum256([]byte(src))
 		next[id] = Script{
@@ -119,11 +158,7 @@ func (s *Store) Reload() error {
 			source:      src,
 		}
 	}
-	s.mu.Lock()
-	s.scripts = next
-	s.loaded = time.Now()
-	s.mu.Unlock()
-	return nil
+	return next, nil
 }
 
 // description extracts the first comment line of a script.

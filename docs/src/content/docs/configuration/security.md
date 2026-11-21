@@ -68,7 +68,7 @@ security:
 
 Three ways to hand out access, usable together:
 
-- **Named keys** (`keys`): a name, scopes, an optional expiry, allowed hosts, a tenant and metadata, with the secret stored as a hash. Keys in the file reload on `SIGHUP`/`POST /api/v1/admin/reload`; keys created through `POST /api/v1/admin/keys` are kept in `keysFile` and can be rotated in place (`keyRotationGrace` keeps the old secret valid meanwhile), disabled and revoked. `surfmonkey keys generate` prints a secret with its configuration entry.
+- **Named keys** (`keys`): a name, scopes, an optional expiry, allowed hosts, a tenant and metadata, with the secret stored as a hash. Keys in the file reload on `SIGHUP`/`POST /api/v1/admin/reload` together with the URL policy and the other [live settings](/operations/reload/); keys created through `POST /api/v1/admin/keys` are kept in `keysFile` and can be rotated in place (`keyRotationGrace` keeps the old secret valid meanwhile), disabled and revoked. `surfmonkey keys generate` prints a secret with its configuration entry.
 - **Flat keys** (`apiKeys`, `adminKeys`): the original lists. `apiKeys` protect everything under `/api/v1` with the scopes `capture`, `sessions` and `cdp`; `adminKeys` protect `/api/v1/admin` (falling back to `apiKeys` when empty, and to loopback-only access when nothing is configured). Keys must be at least 8 characters; use 32+ random bytes.
 - **Tenants** (`tenants`): keys grouped under a name with their own defaults, limits, quotas and `scopes`.
 

@@ -172,3 +172,41 @@ func TestHashAndGenerate(t *testing.T) {
 		t.Fatalf("normalise: %v %v", scopes, err)
 	}
 }
+
+// TestCheck builds the keys of a reload without applying them.
+func TestCheck(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "keys.json")
+	st, err := New(file, []Config{{Spec: Spec{Name: "ci"}, Key: "config-secret-0123456789"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := st.Create(Spec{Name: "made"}); err != nil {
+		t.Fatal(err)
+	}
+	next := []Config{
+		{Spec: Spec{Name: "ci"}, Key: "config-secret-0123456789"},
+		{Spec: Spec{Name: "ops", Scopes: []string{"admin"}}, Key: "ops-secret-0123456789012"},
+	}
+	if n, err := st.Check(next); err != nil || n != 3 {
+		t.Fatalf("check: %d %v", n, err)
+	}
+	if _, err := st.Authenticate("ops-secret-0123456789012"); !errors.Is(err, ErrUnknown) {
+		t.Fatal("check applied the new key")
+	}
+	if _, err := st.Check(append(next, Config{Spec: Spec{Name: "made"}, Key: "another-secret-0123456789"})); err == nil || !strings.Contains(err.Error(), "defined both") {
+		t.Fatalf("clash with a key of the file: %v", err)
+	}
+	if _, err := st.Check(append(next, next[0])); err == nil || !strings.Contains(err.Error(), "duplicate") {
+		t.Fatalf("duplicate: %v", err)
+	}
+	if _, err := st.Check([]Config{{Spec: Spec{Name: "bad name"}, Key: "x-secret-0123456789012345"}}); err == nil {
+		t.Fatal("invalid name accepted")
+	}
+	if err := st.Reload(next); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.Authenticate("ops-secret-0123456789012"); err != nil {
+		t.Fatalf("reload after check: %v", err)
+	}
+}

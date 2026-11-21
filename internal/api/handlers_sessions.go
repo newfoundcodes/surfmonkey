@@ -110,7 +110,7 @@ func (s *Server) handleCreateSession(c *Ctx) error {
 		return err
 	}
 	if opts.Proxy != "" {
-		if err := s.policy.Check(c.R.Context(), opts.Proxy); err != nil && !s.cfg.Security.URLPolicy.AllowLocalhost {
+		if err := s.policy.Check(c.R.Context(), opts.Proxy); err != nil && !s.policy.Config().AllowLocalhost {
 			// Proxies commonly live on private networks; only reject malformed values.
 			if _, ok := err.(interface{ Unwrap() error }); !ok {
 				return err

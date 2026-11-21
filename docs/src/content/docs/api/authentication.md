@@ -42,7 +42,7 @@ security:
 
 A named key has a **name** (what the audit log, listings and rate-limit subjects show; the secret never appears anywhere after creation), **scopes**, an optional **expiry**, optional **allowed hosts** (on top of the URL policy and any tenant allow-list), an optional **tenant** it belongs to, and **metadata**. Secrets are stored as SHA-256 hashes: `surfmonkey keys generate` prints a fresh `sm_…` secret together with the YAML entry carrying its hash, `surfmonkey keys hash <key>` hashes one you already have.
 
-Keys in the configuration are read-only: they change on `SIGHUP` or `POST /api/v1/admin/reload`, which re-reads `security.keys` from the file (nothing else is reloaded). Keys made through the admin API live in `<dataDir>/keys.json` (mode 0600, written atomically) and survive restarts:
+Keys in the configuration are read-only: they change on `SIGHUP` or `POST /api/v1/admin/reload`, which re-reads `security.keys` together with the other [settings that reload live](/operations/reload/). A key removed from the file stops working at once. Keys made through the admin API live in `<dataDir>/keys.json` (mode 0600, written atomically) and survive restarts:
 
 ```sh
 # Create: the secret is returned exactly once.

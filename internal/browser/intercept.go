@@ -135,7 +135,7 @@ func (p *Page) SetCredentials(ctx context.Context, c *Credentials) error {
 
 // AddInterceptRules appends rules and returns them with ids assigned.
 func (p *Page) AddInterceptRules(ctx context.Context, rules []InterceptRule) ([]InterceptRule, error) {
-	max := p.engine.limits.MaxInterceptRules
+	max := p.engine.lim().MaxInterceptRules
 	p.intercept.mu.Lock()
 	if max > 0 && len(p.intercept.rules)+len(rules) > max {
 		p.intercept.mu.Unlock()
@@ -301,7 +301,7 @@ func (p *Page) handlePaused(e *fetch.EventRequestPaused) {
 	// Redirect limit on documents.
 	var stripped []*fetch.HeaderEntry
 	if egressOn {
-		if max := p.engine.limits.MaxRedirects; max > 0 && e.ResourceType == network.ResourceTypeDocument {
+		if max := p.engine.lim().MaxRedirects; max > 0 && e.ResourceType == network.ResourceTypeDocument {
 			if hops := p.countRedirect(e.NetworkID); hops > max {
 				p.engine.log.Warn("navigation stopped: too many redirects", "page", p.ID, "url", e.Request.URL, "redirects", hops, "limit", max)
 				p.engine.Stats.RedirectsCut.Add(1)

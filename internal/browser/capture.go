@@ -63,7 +63,7 @@ func (p *Page) normaliseScreenshotOptions(o *ScreenshotOptions) error {
 	if o.ScrollDelayMs < 0 || o.ScrollDelayMs > 5000 {
 		return NewError(CodeInvalidArgument, "scrollDelayMs must be between 0 and 5000")
 	}
-	if max := p.engine.limits.MaxWaitTimeout.Std(); o.DelayMs < 0 || time.Duration(o.DelayMs)*time.Millisecond > max {
+	if max := p.engine.lim().MaxWaitTimeout.Std(); o.DelayMs < 0 || time.Duration(o.DelayMs)*time.Millisecond > max {
 		return NewError(CodeInvalidArgument, "delayMs must be between 0 and %d", max.Milliseconds())
 	}
 	switch strings.ToLower(o.Encoding) {
@@ -176,10 +176,10 @@ func (p *Page) screenshot(ctx context.Context, o ScreenshotOptions) (*Capture, e
 			return nil, NewError(CodeInternal, "layout metrics unavailable")
 		}
 		w, h := math.Ceil(size.Width), math.Ceil(size.Height)
-		if lim := float64(p.engine.limits.MaxViewportHeight); h > lim {
+		if lim := float64(p.engine.lim().MaxViewportHeight); h > lim {
 			h = lim
 		}
-		if lim := float64(p.engine.limits.MaxViewportWidth); w > lim {
+		if lim := float64(p.engine.lim().MaxViewportWidth); w > lim {
 			w = lim
 		}
 		if w == 0 || h == 0 {
@@ -275,7 +275,7 @@ func (p *Page) scrollToBottom(ctx context.Context, delayMs int) error {
 	if delayMs <= 0 {
 		delayMs = 100
 	}
-	_, err := p.callJS(ctx, jsScrollToBottom, map[string]any{"delayMs": delayMs, "maxSteps": p.engine.limits.MaxScrollSteps})
+	_, err := p.callJS(ctx, jsScrollToBottom, map[string]any{"delayMs": delayMs, "maxSteps": p.engine.lim().MaxScrollSteps})
 	return err
 }
 

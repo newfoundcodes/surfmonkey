@@ -18,8 +18,9 @@ WorkingDirectory=/var/lib/surfmonkey
 CacheDirectory=surfmonkey
 CacheDirectoryMode=0750
 ExecStart=/usr/bin/surfmonkey serve
-# SIGHUP re-reads security.keys and security.scripts.dir without dropping
-# sessions; everything else needs a restart.
+# SIGHUP re-reads the configuration and applies the URL policy, limits, guard
+# thresholds, log level, request sampling, security.keys and the registered
+# scripts without dropping sessions; the log lists what still needs a restart.
 ExecReload=/bin/kill -HUP $MAINPID
 Restart=on-failure
 RestartSec=3s

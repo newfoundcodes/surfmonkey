@@ -54,6 +54,11 @@ type Server struct {
 	specYAML      []byte
 	http          *http.Server
 	started       time.Time
+	sampling      atomic.Pointer[config.SamplingConfig] // logging.sampling, replaced on reload
+	live          atomic.Pointer[config.Config]         // what the server runs with: the start configuration plus reloaded settings
+	reloadMu      sync.Mutex
+	logLevel      *slog.LevelVar
+	loader        func() (*config.Config, error)
 	node          string
 	configPath    string
 
@@ -109,6 +114,14 @@ type Options struct {
 	Logger     *slog.Logger
 	Policy     *urlpolicy.Policy
 	ConfigPath string
+	// LogLevel is the level variable of the logger's handler; a reload
+	// changes logging.level through it. Without it the log level needs a
+	// restart.
+	LogLevel *slog.LevelVar
+	// ReloadConfig builds the configuration for a reload the way the server
+	// built the one it started with (file, environment, flags). Without it
+	// a reload re-reads ConfigPath only.
+	ReloadConfig func() (*config.Config, error)
 	// Tracing names the configured span exporter (none when tracing is off),
 	// for capabilities and system info.
 	Tracing string
@@ -136,9 +149,14 @@ func New(opts Options) (*Server, error) {
 		started:     time.Now(),
 		configPath:  opts.ConfigPath,
 		tracing:     opts.Tracing,
+		logLevel:    opts.LogLevel,
+		loader:      opts.ReloadConfig,
 		shutdownReq: make(chan struct{}),
 		node:        opts.Config.ResolvedNodeName(),
 	}
+	s.live.Store(opts.Config)
+	sampling := opts.Config.Logging.Sampling
+	s.sampling.Store(&sampling)
 	s.engine.Sessions.SetNode(s.node)
 	keyStore, err := keys.New(opts.Config.KeysFilePath(), configuredKeys(opts.Config))
 	if err != nil {
@@ -578,6 +596,11 @@ func (s *Server) setupMetrics() {
 		return float64(s.jobs.Stats().Running)
 	})
 }
+
+// limits is the live limits snapshot: the engine holds it so that a
+// configuration reload changes what the API checks and what the browser
+// enforces in one step.
+func (s *Server) limits() config.LimitsConfig { return s.engine.Limits() }
 
 // acquireSlot waits for a browser slot. Waiting requests are served
 // round-robin between clients (API key, or IP without keys) so one busy

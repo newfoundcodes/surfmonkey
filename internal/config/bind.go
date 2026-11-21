@@ -23,6 +23,9 @@ type Field struct {
 	Type string `json:"type"`
 	// Default is the default value rendered as a string.
 	Default string `json:"default"`
+	// Live reports that a running server applies a change of this setting on
+	// reload (SIGHUP or POST /api/v1/admin/reload) without a restart.
+	Live bool `json:"live,omitempty"`
 
 	value reflect.Value
 }
@@ -73,6 +76,7 @@ func walk(v reflect.Value, path, envPath string, visit func(Field)) {
 			Doc:     sf.Tag.Get("doc"),
 			Type:    kindName(fv),
 			Default: renderValue(fv),
+			Live:    Live(p),
 			value:   fv,
 		})
 	}

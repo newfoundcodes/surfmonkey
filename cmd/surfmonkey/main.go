@@ -162,7 +162,9 @@ func scanConfigFlag(args []string) string {
 	return ""
 }
 
-func newLogger(cfg config.LoggingConfig, w io.Writer) *slog.Logger {
+// newLogger builds the logger and the level variable behind it, so a
+// configuration reload can change logging.level without a new handler.
+func newLogger(cfg config.LoggingConfig, w io.Writer) (*slog.Logger, *slog.LevelVar) {
 	if cfg.File != "" {
 		if err := os.MkdirAll(filepath.Dir(cfg.File), 0o755); err == nil {
 			if f, err := os.OpenFile(cfg.File, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644); err == nil {
@@ -172,22 +174,20 @@ func newLogger(cfg config.LoggingConfig, w io.Writer) *slog.Logger {
 			}
 		}
 	}
-	var level slog.Level
-	switch strings.ToLower(cfg.Level) {
-	case "debug":
-		level = slog.LevelDebug
-	case "warn", "warning":
-		level = slog.LevelWarn
-	case "error":
-		level = slog.LevelError
-	default:
-		level = slog.LevelInfo
-	}
+	level := new(slog.LevelVar)
+	level.Set(cfg.SlogLevel())
 	opts := &slog.HandlerOptions{Level: level, AddSource: cfg.AddSource}
 	if strings.ToLower(cfg.Format) == "json" {
-		return slog.New(slog.NewJSONHandler(w, opts))
+		return slog.New(slog.NewJSONHandler(w, opts)), level
 	}
-	return slog.New(slog.NewTextHandler(w, opts))
+	return slog.New(slog.NewTextHandler(w, opts)), level
+}
+
+// serveEnv is what the server needs besides its configuration: the log level
+// variable and a way to build the configuration again for a reload.
+type serveEnv struct {
+	Level  *slog.LevelVar
+	Reload func() (*config.Config, error)
 }
 
 func cmdServe(args []string, _, stderr io.Writer) int {
@@ -208,20 +208,28 @@ func cmdServe(args []string, _, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "invalid configuration:\n%v\n", err)
 		return 2
 	}
-	log := newLogger(cfg.Logging, stderr)
+	log, level := newLogger(cfg.Logging, stderr)
 	slog.SetDefault(log)
 	if path != "" {
 		log.Info("configuration loaded", "file", path)
 	}
+	// A reload builds the configuration the way it was built now: the same
+	// file, the environment and the same flags.
+	env := serveEnv{Level: level, Reload: func() (*config.Config, error) {
+		rfs := flag.NewFlagSet("reload", flag.ContinueOnError)
+		rfs.SetOutput(io.Discard)
+		fresh, _, err := loadConfig(rfs, args)
+		return fresh, err
+	}}
 	if isWindowsService() {
-		return runWindowsService(cfg, path, log)
+		return runWindowsService(cfg, path, log, env)
 	}
-	return serve(context.Background(), cfg, path, log)
+	return serve(context.Background(), cfg, path, log, env)
 }
 
 // serve starts the engine and the HTTP server and blocks until a signal or
 // ctx cancellation.
-func serve(ctx context.Context, cfg *config.Config, configPath string, log *slog.Logger) int {
+func serve(ctx context.Context, cfg *config.Config, configPath string, log *slog.Logger, env serveEnv) int {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -251,7 +259,7 @@ func serve(ctx context.Context, cfg *config.Config, configPath string, log *slog
 		}
 		return 1
 	}
-	srv, err := api.New(api.Options{Config: cfg, Engine: engine, Logger: log, Policy: policy, ConfigPath: configPath, Tracing: tracing.Exporter()})
+	srv, err := api.New(api.Options{Config: cfg, Engine: engine, Logger: log, Policy: policy, ConfigPath: configPath, Tracing: tracing.Exporter(), LogLevel: env.Level, ReloadConfig: env.Reload})
 	if err != nil {
 		log.Error("server setup failed", "error", err)
 		_ = engine.Stop(context.Background())
@@ -848,4 +856,15 @@ func setupTracing(ctx context.Context, cfg *config.Config, log *slog.Logger) (*t
 		log.Info("tracing enabled", "exporter", p.Exporter(), "endpoint", t.Endpoint, "sampleRatio", t.SampleRatio)
 	}
 	return p, nil
+}
+
+// reloadAndLog reloads the configuration for a signal and logs the outcome;
+// a configuration that does not load or validate changes nothing.
+func reloadAndLog(srv *api.Server, log *slog.Logger, source string) {
+	resp, err := srv.Reload()
+	if err != nil {
+		log.Error("reload refused", "source", source, "error", err)
+		return
+	}
+	log.Info("reload finished", "source", source, "applied", len(resp.Applied), "restartRequired", len(resp.RestartRequired))
 }

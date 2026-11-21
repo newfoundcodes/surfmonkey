@@ -13,6 +13,6 @@ import (
 func isWindowsService() bool { return false }
 
 // runWindowsService is a no-op on non-Windows platforms.
-func runWindowsService(cfg *config.Config, configPath string, log *slog.Logger) int {
-	return serve(context.Background(), cfg, configPath, log)
+func runWindowsService(cfg *config.Config, configPath string, log *slog.Logger, env serveEnv) int {
+	return serve(context.Background(), cfg, configPath, log, env)
 }

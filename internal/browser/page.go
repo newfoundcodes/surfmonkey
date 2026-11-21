@@ -358,7 +358,7 @@ func (p *Page) WaitForPopup(ctx context.Context, after int, timeout time.Duratio
 	if timeout <= 0 {
 		timeout = 30 * time.Second
 	}
-	if max := p.engine.limits.MaxWaitTimeout.Std(); max > 0 && timeout > max {
+	if max := p.engine.lim().MaxWaitTimeout.Std(); max > 0 && timeout > max {
 		return nil, NewError(CodeInvalidArgument, "timeout exceeds the maximum of %s", max)
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)

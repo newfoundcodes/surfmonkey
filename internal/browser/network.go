@@ -48,7 +48,7 @@ func (p *Page) Cookies(ctx context.Context, urls []string) ([]Cookie, error) {
 
 // setCookies stores cookies. Callers hold the page lock.
 func (p *Page) setCookies(ctx context.Context, cookies []Cookie) error {
-	if l := p.engine.limits.MaxCookies; l > 0 && len(cookies) > l {
+	if l := p.engine.lim().MaxCookies; l > 0 && len(cookies) > l {
 		return NewError(CodeInvalidArgument, "at most %d cookies per request", l)
 	}
 	params := make([]*network.CookieParam, 0, len(cookies))
@@ -173,7 +173,7 @@ func (p *Page) GetResponseBody(ctx context.Context, requestID string) (*Response
 		if entry, ok := p.NetworkEntry(requestID); ok {
 			out.URL, out.MimeType = entry.URL, entry.MimeType
 		}
-		if max := p.engine.limits.MaxResponseBodyBytes; max > 0 && int64(len(out.Body)) > max {
+		if max := p.engine.lim().MaxResponseBodyBytes; max > 0 && int64(len(out.Body)) > max {
 			out.Body = out.Body[:max]
 			out.Truncated = true
 		}

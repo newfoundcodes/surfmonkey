@@ -44,7 +44,7 @@ func normaliseWaitUntil(w string) (string, error) {
 
 // ValidateNavigateOptions checks user supplied navigation options.
 func (p *Page) ValidateNavigateOptions(o *NavigateOptions) error {
-	return ValidateNavigateOptions(p.engine.limits, o)
+	return ValidateNavigateOptions(*p.engine.lim(), o)
 }
 
 // ValidateNavigateOptions checks navigation options against limits without a page.

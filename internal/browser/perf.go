@@ -140,7 +140,7 @@ func (p *Page) Trace(ctx context.Context, o TraceOptions) ([]byte, error) {
 	if o.DurationMs <= 0 {
 		o.DurationMs = 3000
 	}
-	if max := p.engine.limits.MaxTracingDuration.Std(); max > 0 && time.Duration(o.DurationMs)*time.Millisecond > max {
+	if max := p.engine.lim().MaxTracingDuration.Std(); max > 0 && time.Duration(o.DurationMs)*time.Millisecond > max {
 		return nil, NewError(CodeInvalidArgument, "durationMs exceeds the maximum of %d", max.Milliseconds())
 	}
 	if err := p.StartTracing(ctx, o); err != nil {
@@ -327,7 +327,7 @@ func (p *Page) Record(ctx context.Context, o RecordingOptions) (*Capture, error)
 	if o.DurationMs <= 0 {
 		o.DurationMs = 3000
 	}
-	if max := p.engine.limits.MaxRecordingDuration.Std(); max > 0 && time.Duration(o.DurationMs)*time.Millisecond > max {
+	if max := p.engine.lim().MaxRecordingDuration.Std(); max > 0 && time.Duration(o.DurationMs)*time.Millisecond > max {
 		return nil, NewError(CodeInvalidArgument, "durationMs exceeds the maximum of %d", max.Milliseconds())
 	}
 	if err := p.StartRecording(ctx, o); err != nil {

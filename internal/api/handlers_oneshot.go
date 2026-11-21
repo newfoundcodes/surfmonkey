@@ -447,7 +447,7 @@ func (s *Server) handlePDFMerge(c *Ctx) error {
 	if len(req.Documents) == 0 {
 		return BadRequest("documents are required")
 	}
-	if max := s.cfg.Limits.MaxActionsPerRequest; max > 0 && len(req.Documents) > max {
+	if max := s.limits().MaxActionsPerRequest; max > 0 && len(req.Documents) > max {
 		return BadRequest("at most %d documents can be merged", max)
 	}
 	start := time.Now()
@@ -1044,14 +1044,14 @@ func (s *Server) handleCompare(c *Ctx) error {
 	if err != nil {
 		return BadRequest("after image cannot be decoded: %v", err)
 	}
-	opts := imagediff.Options{Threshold: req.Threshold, IgnoreAntialiasing: req.IgnoreAntialiasing, MaxPixels: s.cfg.Limits.MaxImageDiffPixels}
+	opts := imagediff.Options{Threshold: req.Threshold, IgnoreAntialiasing: req.IgnoreAntialiasing, MaxPixels: s.limits().MaxImageDiffPixels}
 	if req.DiffColor != nil {
 		opts.DiffColor = color.RGBA{R: clampByte(req.DiffColor.R), G: clampByte(req.DiffColor.G), B: clampByte(req.DiffColor.B), A: 255}
 	}
 	res, diff, err := imagediff.Compare(imgA, imgB, opts)
 	if err != nil {
 		if errIs(err, imagediff.ErrTooLarge) {
-			return Errorf(http.StatusRequestEntityTooLarge, "limit_exceeded", "images exceed %d pixels", s.cfg.Limits.MaxImageDiffPixels)
+			return Errorf(http.StatusRequestEntityTooLarge, "limit_exceeded", "images exceed %d pixels", s.limits().MaxImageDiffPixels)
 		}
 		return err
 	}
@@ -1075,8 +1075,8 @@ func (s *Server) handleAutomate(c *Ctx) error {
 	if len(req.Steps) == 0 {
 		return BadRequest("steps are required")
 	}
-	if len(req.Steps)+len(req.Actions) > s.cfg.Limits.MaxActionsPerRequest {
-		return BadRequest("at most %d steps are allowed", s.cfg.Limits.MaxActionsPerRequest)
+	if len(req.Steps)+len(req.Actions) > s.limits().MaxActionsPerRequest {
+		return BadRequest("at most %d steps are allowed", s.limits().MaxActionsPerRequest)
 	}
 	stop := req.StopOnError == nil || *req.StopOnError
 	if !stop {
@@ -1134,8 +1134,8 @@ func (s *Server) handleBatch(c *Ctx) error {
 	if len(req.Operations) == 0 {
 		return BadRequest("operations are required")
 	}
-	if len(req.Operations) > s.cfg.Limits.MaxBatchSize {
-		return BadRequest("at most %d operations per batch", s.cfg.Limits.MaxBatchSize)
+	if len(req.Operations) > s.limits().MaxBatchSize {
+		return BadRequest("at most %d operations per batch", s.limits().MaxBatchSize)
 	}
 	// A batch consumes one quota unit per operation, all or nothing.
 	if err := s.takeQuota(c, int64(len(req.Operations))); err != nil {
@@ -1154,7 +1154,7 @@ func (s *Server) handleBatch(c *Ctx) error {
 	if concurrency <= 0 {
 		concurrency = 1
 	}
-	if max := s.cfg.Limits.MaxConcurrentBatchOps; max > 0 && concurrency > max {
+	if max := s.limits().MaxConcurrentBatchOps; max > 0 && concurrency > max {
 		concurrency = max
 	}
 	start := time.Now()

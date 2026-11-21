@@ -321,10 +321,11 @@ func (s *Server) handleLive(c *Ctx) error { return c.OK(OKResult{OK: true}) }
 func (s *Server) handleVersion(c *Ctx) error { return c.OK(version.Get()) }
 
 func (s *Server) capabilities() Capabilities {
+	pol := s.policy.Config()
 	caps := Capabilities{
 		Jobs: s.jobs != nil, Evaluate: !s.cfg.Security.DisableEvaluate, Scripts: s.scripts.Count(), RawCDP: !s.cfg.Security.DisableRawCDP, Admin: !s.cfg.Security.DisableAdminAPI,
 		Metrics: s.cfg.Metrics.Enabled, Tracing: s.tracingExporter(), Pprof: s.cfg.Telemetry.Pprof.Enabled && !s.cfg.Security.DisableAdminAPI, Docs: s.cfg.Docs.Enabled, SSE: true,
-		FileURLs: s.cfg.Security.URLPolicy.AllowFileURLs, DataURLs: s.cfg.Security.URLPolicy.AllowDataURLs, PrivateNetworks: !s.cfg.Security.URLPolicy.BlockPrivateNetworks,
+		FileURLs: pol.AllowFileURLs, DataURLs: pol.AllowDataURLs, PrivateNetworks: !pol.BlockPrivateNetworks,
 		Formats: []string{"png", "jpeg", "webp"}, WaitUntil: []string{"load", "domcontentloaded", "networkidle", "networkalmostidle", "commit", "none"},
 		Actions:         s.stepTypes(),
 		APIVersion:      1,
@@ -444,7 +445,7 @@ func (s *Server) handleStats(c *Ctx) error {
 
 func (s *Server) handleLimits(c *Ctx) error {
 	return c.OK(LimitsResponse{
-		Limits:                s.cfg.Limits,
+		Limits:                s.limits(),
 		RequestTimeoutMs:      s.cfg.Server.RequestTimeout.Std().Milliseconds(),
 		MaxBodyBytes:          s.cfg.Server.MaxBodyBytes,
 		MaxHeaderBytes:        s.cfg.Server.MaxHeaderBytes,

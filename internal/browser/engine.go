@@ -102,7 +102,7 @@ func (s *Stats) Snapshot() StatsSnapshot {
 // Engine owns the browser processes.
 type Engine struct {
 	cfg            config.BrowserConfig
-	limits         config.LimitsConfig
+	limits         atomic.Pointer[config.LimitsConfig]
 	sessions       config.SessionsConfig
 	log            *slog.Logger
 	policy         URLPolicy
@@ -157,13 +157,13 @@ func New(opts Options) (*Engine, error) {
 	}
 	e := &Engine{
 		cfg:      opts.Browser,
-		limits:   opts.Limits,
 		sessions: opts.Sessions,
 		log:      opts.Logger.With("component", "browser"),
 		policy:   opts.Policy,
 		egress:   opts.Egress,
 		breaker:  newBreaker(opts.Limits.Breaker),
 	}
+	e.SetLimits(opts.Limits)
 	e.propagateTrace.Store(opts.PropagateTrace)
 	e.Sessions = newSessionManager(e)
 	return e, nil
@@ -288,7 +288,15 @@ func (e *Engine) DownloadDir() string { return e.downloadDir }
 func (e *Engine) Config() config.BrowserConfig { return e.cfg }
 
 // Limits returns the configured limits.
-func (e *Engine) Limits() config.LimitsConfig { return e.limits }
+func (e *Engine) Limits() config.LimitsConfig { return *e.limits.Load() }
+
+// lim is the live limits snapshot; SetLimits swaps it without a lock.
+func (e *Engine) lim() *config.LimitsConfig { return e.limits.Load() }
+
+// SetLimits replaces the limits for every operation that starts after it
+// returns (configuration reload). Operations in flight keep the snapshot
+// they read. The circuit breaker and the resource guard are not rebuilt.
+func (e *Engine) SetLimits(l config.LimitsConfig) { e.limits.Store(&l) }
 
 // Logger returns the engine logger.
 func (e *Engine) Logger() *slog.Logger { return e.log }

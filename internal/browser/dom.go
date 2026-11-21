@@ -119,7 +119,7 @@ func (p *Page) HideElements(ctx context.Context, selectors []string, mode string
 
 // InjectStyle appends a style element to the current document.
 func (p *Page) InjectStyle(ctx context.Context, css, id string) error {
-	if l := p.engine.limits.MaxScriptLength; l > 0 && len(css) > l {
+	if l := p.engine.lim().MaxScriptLength; l > 0 && len(css) > l {
 		return NewError(CodeInvalidArgument, "css exceeds %d bytes", l)
 	}
 	return p.Do(ctx, 0, func(ctx context.Context) error {

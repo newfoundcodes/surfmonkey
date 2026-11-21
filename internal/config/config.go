@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"os"
 	"path/filepath"
@@ -1245,6 +1246,20 @@ func (c *Config) Clone() *Config {
 	var out Config
 	_ = json.Unmarshal(b, &out)
 	return &out
+}
+
+// SlogLevel parses logging.level (debug, info, warn, error); anything else
+// is info.
+func (l LoggingConfig) SlogLevel() slog.Level {
+	switch strings.ToLower(strings.TrimSpace(l.Level)) {
+	case "debug":
+		return slog.LevelDebug
+	case "warn", "warning":
+		return slog.LevelWarn
+	case "error":
+		return slog.LevelError
+	}
+	return slog.LevelInfo
 }
 
 // Redacted returns a copy with secrets masked, suitable for display.

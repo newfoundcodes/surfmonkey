@@ -44,7 +44,7 @@ type Resolver interface {
 
 // Policy implements browser.URLPolicy.
 type Policy struct {
-	cfg      config.URLPolicyConfig
+	cfg      atomic.Pointer[config.URLPolicyConfig]
 	resolver Resolver
 	mu       sync.Mutex
 	cache    map[string]cacheEntry
@@ -92,8 +92,15 @@ type cacheEntry struct {
 
 // New creates a policy from configuration.
 func New(cfg config.URLPolicyConfig) *Policy {
-	return &Policy{cfg: cfg, resolver: net.DefaultResolver, cache: map[string]cacheEntry{}, now: time.Now}
+	p := &Policy{resolver: net.DefaultResolver, cache: map[string]cacheEntry{}, now: time.Now}
+	p.cfg.Store(&cfg)
+	return p
 }
+
+// Update replaces the configuration for every check that starts after it
+// returns. Checks already running finish under the old one; nothing is
+// cached that depends on the settings (resolved addresses are kept).
+func (p *Policy) Update(cfg config.URLPolicyConfig) { p.cfg.Store(&cfg) }
 
 // WithResolver replaces the DNS resolver (used by tests).
 func (p *Policy) WithResolver(r Resolver) *Policy {
@@ -102,17 +109,19 @@ func (p *Policy) WithResolver(r Resolver) *Policy {
 }
 
 // Config returns the configuration.
-func (p *Policy) Config() config.URLPolicyConfig { return p.cfg }
+func (p *Policy) Config() config.URLPolicyConfig { return *p.cfg.Load() }
 
 // Permissive reports whether the policy allows everything.
 func (p *Policy) Permissive() bool {
-	return !p.cfg.BlockPrivateNetworks && len(p.cfg.AllowedHosts) == 0 && len(p.cfg.DeniedHosts) == 0 && p.cfg.AllowFileURLs && p.cfg.AllowDataURLs
+	c := p.cfg.Load()
+	return !c.BlockPrivateNetworks && len(c.AllowedHosts) == 0 && len(c.DeniedHosts) == 0 && c.AllowFileURLs && c.AllowDataURLs
 }
 
 // Check validates a URL.
 func (p *Policy) Check(ctx context.Context, raw string) error {
-	if p.cfg.MaxURLLength > 0 && len(raw) > p.cfg.MaxURLLength {
-		return p.deny(raw, "too_long", fmt.Sprintf("url longer than %d characters", p.cfg.MaxURLLength))
+	c := p.cfg.Load()
+	if c.MaxURLLength > 0 && len(raw) > c.MaxURLLength {
+		return p.deny(raw, "too_long", fmt.Sprintf("url longer than %d characters", c.MaxURLLength))
 	}
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil {
@@ -128,12 +137,12 @@ func (p *Policy) Check(ctx context.Context, raw string) error {
 		}
 		return p.deny(raw, "about_url", "about: urls other than about:blank are not allowed")
 	case "data":
-		if p.cfg.AllowDataURLs {
+		if c.AllowDataURLs {
 			return nil
 		}
 		return p.deny(raw, "data_url", "data: urls are disabled")
 	case "file":
-		if p.cfg.AllowFileURLs {
+		if c.AllowFileURLs {
 			return nil
 		}
 		return p.deny(raw, "file_url", "file: urls are disabled")
@@ -153,14 +162,14 @@ func (p *Policy) Check(ctx context.Context, raw string) error {
 	if u.User != nil && u.User.String() != "" {
 		return p.deny(raw, "credentials", "credentials in the url are not allowed; use the credentials option")
 	}
-	for _, pat := range p.cfg.DeniedHosts {
+	for _, pat := range c.DeniedHosts {
 		if hostMatch(pat, host) {
 			return p.deny(raw, "denied_host", "host matches denied pattern "+pat)
 		}
 	}
-	if len(p.cfg.AllowedHosts) > 0 {
+	if len(c.AllowedHosts) > 0 {
 		allowed := false
-		for _, pat := range p.cfg.AllowedHosts {
+		for _, pat := range c.AllowedHosts {
 			if hostMatch(pat, host) {
 				allowed = true
 				break
@@ -170,9 +179,9 @@ func (p *Policy) Check(ctx context.Context, raw string) error {
 			return p.deny(raw, "not_allowed", "host is not in the allowed list")
 		}
 	}
-	if p.cfg.BlockPrivateNetworks {
+	if c.BlockPrivateNetworks {
 		if isLocalhostName(host) {
-			if p.cfg.AllowLocalhost {
+			if c.AllowLocalhost {
 				return nil
 			}
 			return p.deny(raw, "localhost", "localhost is not allowed")
@@ -183,7 +192,7 @@ func (p *Policy) Check(ctx context.Context, raw string) error {
 		}
 		for _, ip := range ips {
 			if reason := privateReason(ip); reason != "" {
-				if p.cfg.AllowLocalhost && ip.IsLoopback() {
+				if c.AllowLocalhost && ip.IsLoopback() {
 					continue
 				}
 				return p.deny(raw, "private_network", fmt.Sprintf("host resolves to %s address %s", reason, ip))
@@ -194,7 +203,7 @@ func (p *Policy) Check(ctx context.Context, raw string) error {
 }
 
 func (p *Policy) schemeAllowed(scheme string) bool {
-	for _, s := range p.cfg.AllowedSchemes {
+	for _, s := range p.cfg.Load().AllowedSchemes {
 		if strings.EqualFold(s, scheme) {
 			return true
 		}

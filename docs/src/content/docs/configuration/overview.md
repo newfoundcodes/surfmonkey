@@ -140,7 +140,9 @@ API keys, admin keys and proxy credentials are redacted in both.
 
 ## Reloading
 
-Configuration is read at start-up. Changing it requires a restart (`systemctl restart surfmonkey`, `sc stop/start`, `launchctl kickstart -k`, or a rolling restart of containers). In-flight requests get `server.shutdownTimeout` to finish; see [Resilience](/concepts/resilience/#graceful-shutdown).
+Configuration is read at start-up. A running server applies the URL policy, the limits, the resource guard thresholds, the log level, request sampling, named keys and registered scripts when it receives `SIGHUP` (or a service parameter change on Windows) or `POST /api/v1/admin/reload`, without dropping sessions; `dryRun=true` shows what a reload would change first, and the answer lists the settings that differ but need a restart. The [configuration reference](/reference/configuration/) marks every setting that **reloads live**, and [Reloading the configuration](/operations/reload/) has the details.
+
+Everything else requires a restart (`systemctl restart surfmonkey`, `sc stop/start`, `launchctl kickstart -k`, or a rolling restart of containers). In-flight requests get `server.shutdownTimeout` to finish; see [Resilience](/concepts/resilience/#graceful-shutdown).
 
 ## Sections
 

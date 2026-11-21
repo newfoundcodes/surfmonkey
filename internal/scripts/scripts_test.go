@@ -84,3 +84,39 @@ func TestLooksLikeFunction(t *testing.T) {
 		}
 	}
 }
+
+// TestCheck reports what a reload would do without doing it.
+func TestCheck(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, src string) {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(src), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("a.js", "1")
+	st, err := New(dir, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write("b.js", "2")
+	if n, err := st.Check(100); err != nil || n != 2 || st.Count() != 1 {
+		t.Fatalf("check: %d %v, registered %d", n, err, st.Count())
+	}
+	write("c.js", strings.Repeat("x", 200))
+	if _, err := st.Check(100); err == nil || !strings.Contains(err.Error(), "maxScriptLength") {
+		t.Fatalf("size limit: %v", err)
+	}
+	if n, err := st.Check(0); err != nil || n != 3 {
+		t.Fatalf("no size limit: %d %v", n, err)
+	}
+	if st.Count() != 1 {
+		t.Fatal("check changed the store")
+	}
+	none, _ := New("", 0)
+	if n, err := none.Check(10); err != nil || n != 0 {
+		t.Fatalf("no directory: %d %v", n, err)
+	}
+	if st.MaxSize() != 100 {
+		t.Fatalf("MaxSize %d", st.MaxSize())
+	}
+}

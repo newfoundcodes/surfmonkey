@@ -97,7 +97,9 @@ func TestRequestSampling(t *testing.T) {
 		t.Fatalf("slow sample: %s", out)
 	}
 	// With sampling off nothing is kept.
-	srv.cfg.Logging.Sampling.Enabled = false
+	off := srv.cfg.Logging.Sampling
+	off.Enabled = false
+	srv.sampling.Store(&off)
 	logs.Reset()
 	do(t, h, "POST", "/api/v1/content", body, nil)
 	if strings.Contains(logs.String(), "request sample") {

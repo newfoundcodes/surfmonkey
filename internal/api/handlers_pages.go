@@ -699,7 +699,7 @@ func (s *Server) handleSetContent(c *Ctx) error {
 	if err := c.Bind(&o, false); err != nil {
 		return err
 	}
-	if l := s.cfg.Limits.MaxHTMLLength; l > 0 && len(o.HTML) > l {
+	if l := s.limits().MaxHTMLLength; l > 0 && len(o.HTML) > l {
 		return BadRequest("html exceeds %d bytes", l)
 	}
 	if len(o.TemplateData) > 0 && !bytes.Equal(bytes.TrimSpace(o.TemplateData), []byte("null")) {
@@ -1763,7 +1763,7 @@ func (s *Server) handleDownloadFile(c *Ctx) error {
 	if err != nil {
 		return NotFound("downloaded file is not available")
 	}
-	if max := s.cfg.Limits.MaxDownloadBytes; max > 0 && st.Size() > max {
+	if max := s.limits().MaxDownloadBytes; max > 0 && st.Size() > max {
 		return Errorf(http.StatusRequestEntityTooLarge, "limit_exceeded", "download exceeds %d bytes", max)
 	}
 	f, err := os.Open(path)
@@ -1836,7 +1836,7 @@ func (s *Server) handleAddScript(c *Ctx) error {
 	if o.Source == "" {
 		return BadRequest("source or scriptId is required")
 	}
-	if l := s.cfg.Limits.MaxScriptLength; l > 0 && len(o.Source) > l {
+	if l := s.limits().MaxScriptLength; l > 0 && len(o.Source) > l {
 		return BadRequest("source exceeds %d bytes", l)
 	}
 	pg, err := c.page()

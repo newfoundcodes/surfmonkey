@@ -58,14 +58,6 @@ type KeyRotateRequest struct {
 	Grace string `json:"grace,omitempty" doc:"How long the old secret stays valid, as a Go duration (default security.keyRotationGrace; 0 revokes it at once)." example:"30m"`
 }
 
-// ReloadResponse reports a reload.
-type ReloadResponse struct {
-	Keys     int      `json:"keys" doc:"Named keys after the reload."`
-	Scripts  int      `json:"scripts" doc:"Registered scripts after the reload."`
-	Config   string   `json:"config,omitempty" doc:"Configuration file re-read."`
-	Warnings []string `json:"warnings,omitempty"`
-}
-
 func keyError(err error) error {
 	switch {
 	case err == nil:
@@ -170,45 +162,4 @@ func (s *Server) registerKeyRoutes(r *Router) {
 		s.audit(c, "key.revoke", map[string]any{"key": name})
 		return c.OK(OKResult{OK: true})
 	}, openapi.Op{ID: "adminRevokeKey", Summary: "Revoke an API key", Description: "Deletes a key created through the API; tokens minted with it stop working too.", Tags: tag, Admin: true, Responses: []openapi.Resp{{Status: 200, Description: "Revoked.", Body: OKResult{}}}})
-	r.Handle("POST", "/api/v1/admin/reload", func(c *Ctx) error {
-		resp, err := s.Reload()
-		if err != nil {
-			return Errorf(http.StatusInternalServerError, "internal_error", "reload failed: %v", err)
-		}
-		s.audit(c, "reload", map[string]any{"keys": resp.Keys})
-		return c.OK(resp)
-	}, openapi.Op{ID: "adminReload", Summary: "Reload keys and scripts", Description: "Re-reads security.keys from the configuration file, the keys file and the registered scripts directory without a restart; SIGHUP does the same.", Tags: tag, Admin: true, Responses: []openapi.Resp{{Status: 200, Description: "What was reloaded.", Body: ReloadResponse{}}}})
-}
-
-// Reload re-reads the reloadable parts of the configuration: named keys
-// (from the configuration file and the keys file) and registered scripts.
-func (s *Server) Reload() (ReloadResponse, error) {
-	resp := ReloadResponse{}
-	cfg := s.cfg
-	if s.configPath != "" {
-		fresh, _, err := config.Load(s.configPath, false)
-		if err != nil {
-			return resp, err
-		}
-		if err := fresh.Validate(); err != nil {
-			return resp, err
-		}
-		cfg = fresh
-		resp.Config = s.configPath
-		// Only the key list is taken from the fresh file; everything else
-		// needs a restart.
-		s.cfg.Security.Keys = fresh.Security.Keys
-	}
-	if err := s.keys.Reload(configuredKeys(cfg)); err != nil {
-		return resp, err
-	}
-	resp.Keys = s.keys.Count()
-	if s.scripts != nil {
-		if err := s.scripts.Reload(); err != nil {
-			return resp, err
-		}
-		resp.Scripts = s.scripts.Count()
-	}
-	s.log.Info("reloaded", "keys", resp.Keys, "scripts", resp.Scripts, "config", resp.Config)
-	return resp, nil
 }

@@ -13872,12 +13872,18 @@ paths:
         post:
             tags:
                 - Admin
-            summary: Reload keys and scripts
-            description: Re-reads security.keys from the configuration file, the keys file and the registered scripts directory without a restart; SIGHUP does the same.
+            summary: Reload the configuration
+            description: 'Re-reads the configuration the way the server read it at start (file, environment variables, command line flags) and applies what can change without a restart and without dropping sessions: named keys and the keys file, registered scripts, the URL policy (security.urlPolicy), the limits (limits.*, except limits.breaker, limits.guards.enabled and limits.guards.interval), the log level and request sampling (logging.level, logging.sampling). A configuration that does not load or validate changes nothing and answers 400. Settings that differ but need a restart are listed in restartRequired and keep their running values. SIGHUP does the same; dryRun=true validates the configuration and shows the changes without applying them.'
             operationId: adminReload
+            parameters:
+                - name: dryRun
+                  in: query
+                  description: Validate and report the changes without applying them.
+                  schema:
+                    type: boolean
             responses:
                 "200":
-                    description: What was reloaded.
+                    description: What was applied and what needs a restart.
                     headers:
                         X-Request-ID:
                             description: Unique id of the request.
@@ -13890,7 +13896,14 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/ReloadResponse'
                 "400":
-                    $ref: '#/components/responses/400'
+                    description: The configuration cannot be loaded or is invalid; nothing was changed.
+                    headers:
+                        X-Request-ID:
+                            description: Unique id of the request.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Problem'
                 "401":
                     $ref: '#/components/responses/401'
                 "403":
@@ -29246,6 +29259,19 @@ components:
                 config:
                     type: string
                     description: Configuration file re-read.
+                dryRun:
+                    type: boolean
+                    description: 'Nothing was applied: the response shows what a reload would do.'
+                applied:
+                    type: array
+                    description: 'Settings that changed and take effect now, without dropping sessions: the URL policy, the limits, the resource guard thresholds, the log level and request sampling.'
+                    items:
+                        $ref: '#/components/schemas/Change'
+                restartRequired:
+                    type: array
+                    description: Settings in the configuration that differ from what the server runs with and need a restart. The server keeps using the running values.
+                    items:
+                        $ref: '#/components/schemas/Change'
                 warnings:
                     type: array
                     items:
@@ -29253,6 +29279,22 @@ components:
             required:
                 - keys
                 - scripts
+        Change:
+            type: object
+            properties:
+                path:
+                    type: string
+                    description: Dotted path of the setting, as written in the configuration file.
+                    example: security.urlPolicy.allowedHosts
+                old:
+                    description: Value the running server uses. Left out for secrets and for lists of objects.
+                new:
+                    description: Value in the configuration that was read. Left out for secrets and for lists of objects.
+                secret:
+                    type: boolean
+                    description: The setting holds a secret, so neither value is shown.
+            required:
+                - path
         SnapshotStatus:
             type: object
             properties:
