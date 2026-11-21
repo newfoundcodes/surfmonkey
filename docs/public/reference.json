@@ -4965,6 +4965,46 @@
       "default": "false"
     },
     {
+      "path": "logging.sampling.enabled",
+      "env": "SURFMONKEY_LOGGING_SAMPLING_ENABLED",
+      "flag": "logging.sampling.enabled",
+      "doc": "Keep the first maxBodyBytes of every request body and log it, redacted, when the request turns out slow or fails with a 5xx.",
+      "type": "bool",
+      "default": "false"
+    },
+    {
+      "path": "logging.sampling.slowThreshold",
+      "env": "SURFMONKEY_LOGGING_SAMPLING_SLOW_THRESHOLD",
+      "flag": "logging.sampling.slow-threshold",
+      "doc": "Requests that take longer than this are sampled.",
+      "type": "duration",
+      "default": "10s"
+    },
+    {
+      "path": "logging.sampling.slowRate",
+      "env": "SURFMONKEY_LOGGING_SAMPLING_SLOW_RATE",
+      "flag": "logging.sampling.slow-rate",
+      "doc": "Fraction of slow requests logged, 0 to 1.",
+      "type": "float",
+      "default": "1"
+    },
+    {
+      "path": "logging.sampling.failureRate",
+      "env": "SURFMONKEY_LOGGING_SAMPLING_FAILURE_RATE",
+      "flag": "logging.sampling.failure-rate",
+      "doc": "Fraction of requests failing with a 5xx logged, 0 to 1.",
+      "type": "float",
+      "default": "1"
+    },
+    {
+      "path": "logging.sampling.maxBodyBytes",
+      "env": "SURFMONKEY_LOGGING_SAMPLING_MAX_BODY_BYTES",
+      "flag": "logging.sampling.max-body-bytes",
+      "doc": "How much of each request body is kept for the sample; longer bodies are marked truncated.",
+      "type": "int",
+      "default": "4096"
+    },
+    {
       "path": "metrics.enabled",
       "env": "SURFMONKEY_METRICS_ENABLED",
       "flag": "metrics.enabled",
@@ -5321,6 +5361,14 @@
       "name": "surfmonkey_breaker_refused_total",
       "type": "counter",
       "help": "Requests answered 503 host_circuit_open because the target host is short-circuited."
+    },
+    {
+      "name": "surfmonkey_request_samples_total",
+      "type": "counter",
+      "help": "Slow and failing requests whose body was logged (logging.sampling), by reason.",
+      "labels": [
+        "reason"
+      ]
     },
     {
       "name": "surfmonkey_http_request_bytes_total",

@@ -41629,6 +41629,14 @@
                 "$ref": "#/components/schemas/AuditConfig"
               }
             ]
+          },
+          "sampling": {
+            "description": "Log the (redacted) request body of slow and failing requests, at a sampled rate.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SamplingConfig"
+              }
+            ]
           }
         },
         "required": [
@@ -41638,7 +41646,8 @@
           "browserLogging",
           "addSource",
           "file",
-          "audit"
+          "audit",
+          "sampling"
         ]
       },
       "AuditConfig": {
@@ -41676,6 +41685,39 @@
           "maxSizeMb",
           "maxFiles",
           "includeReads"
+        ]
+      },
+      "SamplingConfig": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Keep the first maxBodyBytes of every request body and log it, redacted, when the request turns out slow or fails with a 5xx."
+          },
+          "slowThreshold": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Requests that take longer than this are sampled."
+          },
+          "slowRate": {
+            "type": "number",
+            "description": "Fraction of slow requests logged, 0 to 1."
+          },
+          "failureRate": {
+            "type": "number",
+            "description": "Fraction of requests failing with a 5xx logged, 0 to 1."
+          },
+          "maxBodyBytes": {
+            "type": "integer",
+            "description": "How much of each request body is kept for the sample; longer bodies are marked truncated."
+          }
+        },
+        "required": [
+          "enabled",
+          "slowThreshold",
+          "slowRate",
+          "failureRate",
+          "maxBodyBytes"
         ]
       },
       "MetricsConfig": {

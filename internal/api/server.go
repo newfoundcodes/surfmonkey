@@ -96,6 +96,7 @@ type Server struct {
 	mInstanceCPU    *metrics.Gauge
 	mDirUsed        *metrics.Gauge
 	mDirFiles       *metrics.Gauge
+	mSamples        *metrics.Counter
 	mTenantRequests *metrics.Counter
 	mQuotaExceeded  *metrics.Counter
 	mBreakerRefused *metrics.Counter
@@ -452,6 +453,7 @@ func (s *Server) setupMetrics() {
 	s.mTenantRequests = r.Counter("surfmonkey_tenant_requests_total", "Authenticated requests by tenant (security.tenants).", "tenant")
 	s.mQuotaExceeded = r.Counter("surfmonkey_quota_exceeded_total", "Operations refused because a daily or monthly quota was exhausted.", "tenant")
 	s.mBreakerRefused = r.Counter("surfmonkey_breaker_refused_total", "Requests answered 503 host_circuit_open because the target host is short-circuited.")
+	s.mSamples = r.Counter("surfmonkey_request_samples_total", "Slow and failing requests whose body was logged (logging.sampling), by reason.", "reason")
 	s.mReqBytes = r.Counter("surfmonkey_http_request_bytes_total", "Request body bytes received, by operation.", "operation")
 	s.mRespBytes = r.Counter("surfmonkey_http_response_bytes_total", "Response body bytes sent, by operation.", "operation")
 	s.mNavDuration = r.Histogram("surfmonkey_navigation_duration_seconds", "Time from the navigation request to the requested lifecycle event, by waitUntil.", metrics.DefaultDurationBuckets, "wait_until")

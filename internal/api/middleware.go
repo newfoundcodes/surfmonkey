@@ -93,6 +93,7 @@ func (s *Server) wrap(next http.Handler) http.Handler {
 		defer s.mInflight.Dec()
 		var endSpan func(status int, bytes int64)
 		r, endSpan = s.traceRequest(sw, r, reqID)
+		sampler := s.sampleBody(r)
 
 		defer func() {
 			if rec := recover(); rec != nil {
@@ -106,6 +107,7 @@ func (s *Server) wrap(next http.Handler) http.Handler {
 			if status == 0 {
 				status = http.StatusOK
 			}
+			s.maybeSample(r, sampler, status, time.Since(start), reqID)
 			endSpan(status, sw.bytes)
 		}()
 

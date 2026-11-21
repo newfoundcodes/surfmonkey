@@ -551,13 +551,23 @@ type ResultsS3Config struct {
 
 // LoggingConfig configures logging.
 type LoggingConfig struct {
-	Level          string      `yaml:"level" json:"level" env:"LEVEL" flag:"level" doc:"Minimum level: debug, info, warn or error."`
-	Format         string      `yaml:"format" json:"format" env:"FORMAT" flag:"format" doc:"Output format: text or json."`
-	RequestLogging bool        `yaml:"requestLogging" json:"requestLogging" env:"REQUEST_LOGGING" flag:"request-logging" doc:"Log one line per HTTP request."`
-	BrowserLogging bool        `yaml:"browserLogging" json:"browserLogging" env:"BROWSER_LOGGING" flag:"browser-logging" doc:"Forward Chromium process output to the log."`
-	AddSource      bool        `yaml:"addSource" json:"addSource" env:"ADD_SOURCE" flag:"add-source" doc:"Include source file and line in log records."`
-	File           string      `yaml:"file" json:"file" env:"FILE" flag:"file" doc:"Append logs to this file instead of standard error. Rotation is left to the platform (logrotate, newsyslog). Used by the Windows service."`
-	Audit          AuditConfig `yaml:"audit" json:"audit" doc:"Append-only log of authenticated actions, separate from the request log."`
+	Level          string         `yaml:"level" json:"level" env:"LEVEL" flag:"level" doc:"Minimum level: debug, info, warn or error."`
+	Format         string         `yaml:"format" json:"format" env:"FORMAT" flag:"format" doc:"Output format: text or json."`
+	RequestLogging bool           `yaml:"requestLogging" json:"requestLogging" env:"REQUEST_LOGGING" flag:"request-logging" doc:"Log one line per HTTP request."`
+	BrowserLogging bool           `yaml:"browserLogging" json:"browserLogging" env:"BROWSER_LOGGING" flag:"browser-logging" doc:"Forward Chromium process output to the log."`
+	AddSource      bool           `yaml:"addSource" json:"addSource" env:"ADD_SOURCE" flag:"add-source" doc:"Include source file and line in log records."`
+	File           string         `yaml:"file" json:"file" env:"FILE" flag:"file" doc:"Append logs to this file instead of standard error. Rotation is left to the platform (logrotate, newsyslog). Used by the Windows service."`
+	Audit          AuditConfig    `yaml:"audit" json:"audit" doc:"Append-only log of authenticated actions, separate from the request log."`
+	Sampling       SamplingConfig `yaml:"sampling" json:"sampling" doc:"Log the (redacted) request body of slow and failing requests, at a sampled rate."`
+}
+
+// SamplingConfig logs what slow and failing requests asked for.
+type SamplingConfig struct {
+	Enabled       bool     `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Keep the first maxBodyBytes of every request body and log it, redacted, when the request turns out slow or fails with a 5xx."`
+	SlowThreshold Duration `yaml:"slowThreshold" json:"slowThreshold" env:"SLOW_THRESHOLD" flag:"slow-threshold" doc:"Requests that take longer than this are sampled."`
+	SlowRate      float64  `yaml:"slowRate" json:"slowRate" env:"SLOW_RATE" flag:"slow-rate" doc:"Fraction of slow requests logged, 0 to 1."`
+	FailureRate   float64  `yaml:"failureRate" json:"failureRate" env:"FAILURE_RATE" flag:"failure-rate" doc:"Fraction of requests failing with a 5xx logged, 0 to 1."`
+	MaxBodyBytes  int      `yaml:"maxBodyBytes" json:"maxBodyBytes" env:"MAX_BODY_BYTES" flag:"max-body-bytes" doc:"How much of each request body is kept for the sample; longer bodies are marked truncated."`
 }
 
 // AuditConfig configures the audit log: one JSON line per authenticated
@@ -766,6 +776,7 @@ func Default() *Config {
 			Format:         "text",
 			RequestLogging: true,
 			Audit:          AuditConfig{MaxSizeMb: 64, MaxFiles: 5},
+			Sampling:       SamplingConfig{SlowThreshold: Duration(10 * time.Second), SlowRate: 1, FailureRate: 1, MaxBodyBytes: 4096},
 		},
 		Telemetry: TelemetryConfig{
 			Tracing: TracingConfig{Exporter: "otlp", SampleRatio: 1, ServiceName: "surfmonkey", Timeout: Duration(10 * time.Second)},
@@ -1202,6 +1213,14 @@ func (c *Config) Validate() error {
 	case "text", "json":
 	default:
 		add("logging.format must be text or json; got %q", c.Logging.Format)
+	}
+	if sm := c.Logging.Sampling; sm.Enabled {
+		if sm.SlowRate < 0 || sm.SlowRate > 1 || sm.FailureRate < 0 || sm.FailureRate > 1 {
+			add("logging.sampling rates must be between 0 and 1")
+		}
+		if sm.MaxBodyBytes < 0 || sm.MaxBodyBytes > 1<<20 {
+			add("logging.sampling.maxBodyBytes must be between 0 and 1048576")
+		}
 	}
 	switch strings.ToLower(c.Telemetry.Tracing.Exporter) {
 	case "", "none", "otlp", "otlp-http", "otlphttp", "http", "otlp-grpc", "otlpgrpc", "grpc", "stdout":
