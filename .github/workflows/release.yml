@@ -103,6 +103,16 @@ jobs:
             echo "Release v$V. See CHANGELOG.md for details." > notes.md
           fi
           BROWSER="$(python3 -c 'import json; l=json.load(open("internal/bundled/browsers.lock.json")); print(l["name"], l["version"])')"
+          # The changelog records the browser each release embeds: the site's
+          # release feed, which "surfmonkey upgrade --check" reads, takes it
+          # from there. It has to name the browser this build embeds.
+          if ! grep -qxF "Embedded browser: ${BROWSER}" notes.md; then
+            echo "::error file=CHANGELOG.md::The [${V}] section needs the line 'Embedded browser: ${BROWSER}', the build that browsers.lock.json pins"
+            exit 1
+          fi
+          # The notes say it below, in their own section.
+          grep -vxF "Embedded browser: ${BROWSER}" notes.md > notes.body || true
+          mv notes.body notes.md
           {
             echo ""
             echo "### Embedded browser"

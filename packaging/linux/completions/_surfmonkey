@@ -297,6 +297,7 @@ _surfmonkey() {
             'devices:List device presets'
             'doctor:Check the configuration, host, browser and a test render'
             'browser:Inspect or unpack the Chromium build embedded in the binary'
+            'upgrade:Check whether a newer release exists'
             'health:Probe a running server (exit status 0 when healthy)'
             'proxy:Front several nodes and route sessions to their node'
             'keys:Manage API keys, offline or against a running server'
@@ -501,6 +502,15 @@ _surfmonkey() {
                 esac
                 ;;
             esac
+            ;;
+        upgrade)
+            _arguments \
+                '--check[Compare the installed version with the latest release]' \
+                '--feed=[Release feed: an http(s) address or a file, so a mirror or an offline copy works]:url: ' \
+                '--timeout=[Give up on the feed after this long]:duration: ' \
+                '--pre[Count pre-releases (release candidates) as releases]' \
+                '--json[Print the result as JSON]' \
+                '*:argument: ' && ret=0
             ;;
         health|healthcheck)
             _arguments \
@@ -1058,11 +1068,11 @@ _surfmonkey() {
         man)
             _arguments \
                 '--dir=[Write every page into DIR instead of printing one]:dir:_files -/' \
-                '1:command:(serve version openapi reference config devices doctor browser health proxy keys sessions jobs reload profile shot pdf completion man help)' && ret=0
+                '1:command:(serve version openapi reference config devices doctor browser upgrade health proxy keys sessions jobs reload profile shot pdf completion man help)' && ret=0
             ;;
         help)
             _arguments \
-                '1:command:(serve version openapi reference config devices doctor browser health proxy keys sessions jobs reload profile shot pdf completion man help)' && ret=0
+                '1:command:(serve version openapi reference config devices doctor browser upgrade health proxy keys sessions jobs reload profile shot pdf completion man help)' && ret=0
             ;;
         esac
         ;;

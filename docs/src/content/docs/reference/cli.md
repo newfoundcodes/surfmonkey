@@ -1,14 +1,15 @@
 ---
 title: CLI
-description: Every command and flag of the surfmonkey binary — serve, version, openapi, reference, config, devices, doctor, browser, keys, health, profile, proxy, shot and pdf.
+description: Every command and flag of the surfmonkey binary — serve, version, upgrade, openapi, reference, config, devices, doctor, browser, keys, health, profile, proxy, shot and pdf.
 sidebar:
   order: 2
-keywords: [cli, command line, serve, doctor, browser, keys, health, profile, pprof, proxy, shot, pdf, config]
+keywords: [cli, command line, serve, upgrade, update, doctor, browser, keys, health, profile, pprof, proxy, shot, pdf, config]
 ---
 
 ```text
 surfmonkey [serve] [flags]              Start the HTTP server (default command)
 surfmonkey version                      Print build information
+surfmonkey upgrade --check              Check whether a newer release exists (reads the release feed)
 surfmonkey openapi [-o file] [--yaml]   Print the OpenAPI document
 surfmonkey reference [--json] [-o file] Print every catalogue (devices, actions, error codes, config, …)
 surfmonkey config init [-o file]        Write a commented default configuration file
@@ -47,6 +48,37 @@ embedded browser: chrome-headless-shell 158.0.8127.36 (linux64)
 ```
 
 The second line reads `embedded browser: none (uses a system installation)` for slim builds.
+
+## upgrade
+
+```sh
+surfmonkey upgrade --check                       # is there a newer release?
+surfmonkey upgrade --check --json | jq .status   # for scripts
+surfmonkey upgrade --check --feed ./feed.xml     # an offline copy of the feed
+surfmonkey upgrade --check --pre                 # count release candidates
+```
+
+```text
+installed  surfmonkey 1.0.0, embedded browser chrome-headless-shell 158.0.8127.36
+latest     surfmonkey 1.1.0 (2026-12-01), embedded browser chrome-headless-shell 159.0.8200.4
+           https://newfoundcodes.github.io/surfmonkey/project/changelog/#110-2026-12-01
+
+A newer release is available.
+To update: sudo apt install --only-upgrade surfmonkey (Debian, Ubuntu) or sudo dnf upgrade surfmonkey (Fedora, RHEL), after fetching the new package from https://github.com/newfoundcodes/surfmonkey/releases
+```
+
+Compares the installed version and its embedded browser with the latest release in the project's [release feed](/project/release-process/#the-release-feed). It makes one request for `feed.xml` (through `HTTPS_PROXY` when that is set, with a `User-Agent` of `Surfmonkey/<version>`); it downloads nothing, replaces nothing and is never run by the server, so a host that must not call out simply never runs it. Updating stays with whatever installed the binary, and the output says how for the way this copy appears to have been installed: a Debian or RPM package, Homebrew, a macOS package, the Windows installer, `go install` or a container image.
+
+Versions compare by the rules of [semver.org](https://semver.org). Release candidates are left out unless `--pre` is given or the installed version is one itself. A build from source (`0.0.0-dev` or a Go pseudo-version) has no release to compare with: the report shows the latest release and the command exits `0`. `--feed` takes an `http(s)` address or a file, so a mirror inside a closed network works, and `--timeout` (default `10s`) bounds the request.
+
+| Exit status | Meaning |
+| --- | --- |
+| `0` | This copy is the latest release, is newer than every release in the feed, is a build from source, or no release exists yet |
+| `3` | A newer release exists |
+| `1` | The feed could not be read: unreachable, a non-200 answer, too large (over 4 MiB), not an Atom feed, or the timeout passed |
+| `2` | Usage error, including `upgrade` without `--check` |
+
+`--json` prints `installed` (`version`, `commit`, `browser`), `status` (`current`, `available`, `ahead`, `development` or `none`), `latest` (`version`, `title`, `date`, `url`, `browser`, `prerelease`), `behind` (the releases newer than this copy, oldest first), `howTo` (only when a newer release exists) and `feed`.
 
 ## openapi
 

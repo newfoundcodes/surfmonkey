@@ -1,6 +1,10 @@
 package main
 
-import "io"
+import (
+	"io"
+
+	"github.com/newfoundcodes/surfmonkey/internal/upgrade"
+)
 
 // The command table. Everything the binary says about its own commands
 // (help, usage errors, completions, man pages) is generated from it, and the
@@ -148,6 +152,28 @@ Every subcommand reads the configuration; browser.bundle-dir (--browser.bundle-d
 				{"surfmonkey browser install --warm --browser.bundle-dir /var/cache/surfmonkey/browser", "Unpack and warm up ahead of the first request"},
 			},
 			Run: cmdBrowser,
+		},
+		{
+			Name:    "upgrade",
+			Summary: "Check whether a newer release exists",
+			Args:    "--check [flags]",
+			Long: `Compare the installed version with the latest release in the project's release feed and print both, with the embedded browser of each and how to install the newer one for the way this copy was installed. Nothing is downloaded or installed, and nothing is sent but one request for the feed; Surfmonkey never looks for updates by itself.
+
+Run it with --check. Replacing the binary is left to the package manager, installer or container image that put it there.`,
+			Flags: []flagDef{
+				sw("check", "Compare the installed version with the latest release"),
+				opt("feed", "URL", "Release feed: an http(s) address or a file, so a mirror or an offline copy works").def(upgrade.DefaultFeed),
+				opt("timeout", "DURATION", "Give up on the feed after this long").def("10s"),
+				sw("pre", "Count pre-releases (release candidates) as releases"),
+				sw("json", "Print the result as JSON"),
+			},
+			Examples: []example{
+				{"surfmonkey upgrade --check", "Is there a newer release?"},
+				{"surfmonkey upgrade --check --json | jq .status", "Read the answer in a script"},
+				{"surfmonkey upgrade --check --feed ./feed.xml", "Use a copy of the feed on a host without internet access"},
+			},
+			Exit: "0 when this copy is the latest release (or newer, or a build from source, or no release exists yet), 3 when a newer release exists, 1 when the feed cannot be read, 2 on a usage error.",
+			Run:  cmdUpgrade,
 		},
 		{
 			Name:    "health",

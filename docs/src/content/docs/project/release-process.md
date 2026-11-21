@@ -29,7 +29,7 @@ Dependabot keeps Go modules, npm packages (docs), GitHub Actions and the Docker 
 
 ## Cutting a release
 
-1. Update `CHANGELOG.md`: move entries from *Unreleased* under a new `## [X.Y.Z] - YYYY-MM-DD` heading.
+1. Update `CHANGELOG.md`: move entries from *Unreleased* under a new `## [X.Y.Z] - YYYY-MM-DD` heading and put the line `Embedded browser: chrome-headless-shell 158.0.8127.36` (the name and version in `internal/bundled/browsers.lock.json`, which `surfmonkey browser info` prints) right under it. The release workflow stops when the line is missing or names another build, because the [release feed](#the-release-feed) is built from it.
 2. Run `make openapi` and commit if anything changed (`docs: update openapi document`). Check that `internal/bundled/browsers.lock.json` pins the Chromium you want to ship (merge the latest *Embedded browser update* pull request, or run `make bundle-lock`).
 3. Tag and push:
 
@@ -42,6 +42,10 @@ Dependabot keeps Go modules, npm packages (docs), GitHub Actions and the Docker 
 5. Verify the release page: six archives, four Linux packages, two MSIs, three PKGs, the SBOMs, `SHA256SUMS` and `SHA256SUMS.sigstore.json`; `cosign verify-blob` and `gh attestation verify` pass as described in [Verifying releases](/deployment/verifying-releases/); `docker pull ghcr.io/newfoundcodes/surfmonkey:X.Y.Z` works and `cosign verify` accepts it; the docs site shows the new version.
 
 Pre-releases use a hyphenated version (`v1.1.0-rc.1`) and are marked as such automatically.
+
+## The release feed
+
+The docs site publishes `feed.xml`, an Atom feed with one entry per released section of `CHANGELOG.md`; it is what [`surfmonkey upgrade --check`](/reference/cli/#upgrade) reads. The `Embedded browser:` line of a section becomes a category with the scheme `<site>/embedded-browser` on its entry, so the command can print the browser of the latest release next to the one that is installed. Sections without the line still appear, without a browser. Pre-releases (`1.1.0-rc.1`) are listed and are skipped by the command unless `--pre` is given.
 
 ## Version information
 

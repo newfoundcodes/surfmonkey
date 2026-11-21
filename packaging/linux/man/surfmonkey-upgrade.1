@@ -1,0 +1,60 @@
+.TH SURFMONKEY\-UPGRADE 1 "2026-11-22" "surfmonkey" "User Commands"
+.SH NAME
+surfmonkey\-upgrade \- Check whether a newer release exists
+.SH SYNOPSIS
+.B surfmonkey
+\fBupgrade\fR \fB\-\-check\fR [\fIflags\fR]
+.SH DESCRIPTION
+Compare the installed version with the latest release in the project's
+release feed and print both, with the embedded browser of each and how
+to install the newer one for the way this copy was installed. Nothing is
+downloaded or installed, and nothing is sent but one request for the
+feed; Surfmonkey never looks for updates by itself.
+.PP
+Run it with \-\-check. Replacing the binary is left to the package
+manager, installer or container image that put it there.
+.SH OPTIONS
+.TP
+\fB\-\-check\fR
+Compare the installed version with the latest release.
+.TP
+\fB\-\-feed\fR \fIURL\fR
+Release feed: an http(s) address or a file, so a mirror or an offline
+copy works (default
+https://newfoundcodes.github.io/surfmonkey/feed.xml).
+.TP
+\fB\-\-timeout\fR \fIDURATION\fR
+Give up on the feed after this long (default 10s).
+.TP
+\fB\-\-pre\fR
+Count pre-releases (release candidates) as releases.
+.TP
+\fB\-\-json\fR
+Print the result as JSON.
+.SH EXAMPLES
+Is there a newer release?:
+.RS
+.nf
+surfmonkey upgrade \-\-check
+.fi
+.RE
+.PP
+Read the answer in a script:
+.RS
+.nf
+surfmonkey upgrade \-\-check \-\-json | jq .status
+.fi
+.RE
+.PP
+Use a copy of the feed on a host without internet access:
+.RS
+.nf
+surfmonkey upgrade \-\-check \-\-feed ./feed.xml
+.fi
+.RE
+.SH EXIT STATUS
+0 when this copy is the latest release (or newer, or a build from
+source, or no release exists yet), 3 when a newer release exists, 1 when
+the feed cannot be read, 2 on a usage error.
+.SH SEE ALSO
+.BR surfmonkey (1)
