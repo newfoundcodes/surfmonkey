@@ -17,6 +17,7 @@ import (
 	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/chromedp"
+	"github.com/newfoundcodes/surfmonkey/internal/telemetry"
 )
 
 // Default URL used when rendering HTML without a base URL.
@@ -89,7 +90,7 @@ func ValidateNavigateOptions(limits config.LimitsConfig, o *NavigateOptions) err
 }
 
 // Navigate loads a URL (or HTML) and waits according to the options.
-func (p *Page) Navigate(ctx context.Context, o NavigateOptions) (*NavigateResult, error) {
+func (p *Page) navigateLocked(ctx context.Context, o NavigateOptions) (*NavigateResult, error) {
 	if err := p.ValidateNavigateOptions(&o); err != nil {
 		return nil, err
 	}
@@ -131,6 +132,11 @@ func (p *Page) navigate(ctx context.Context, o NavigateOptions) (*NavigateResult
 		p.setFirstParty(o.BaseURL)
 	} else {
 		p.setFirstParty(target)
+	}
+	if p.engine.propagateTrace.Load() {
+		p.intercept.mu.Lock()
+		p.intercept.egress.traceparent = telemetry.Traceparent(ctx)
+		p.intercept.mu.Unlock()
 	}
 	navStart := time.Now()
 

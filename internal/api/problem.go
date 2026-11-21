@@ -23,6 +23,7 @@ type Problem struct {
 	Instance  string `json:"instance,omitempty" doc:"Request path that produced the error."`
 	Code      string `json:"code" doc:"Machine readable error code." example:"invalid_argument"`
 	RequestID string `json:"requestId,omitempty" doc:"Request id for correlation with logs."`
+	TraceID   string `json:"traceId,omitempty" doc:"Trace id of the request when tracing is on or a traceparent was received; quote it with the request id."`
 	Details   any    `json:"details,omitempty" doc:"Structured details such as the navigation result or a JavaScript stack."`
 }
 

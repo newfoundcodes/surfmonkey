@@ -9,6 +9,7 @@ import (
 
 	"github.com/newfoundcodes/surfmonkey/internal/jobs"
 	"github.com/newfoundcodes/surfmonkey/internal/openapi"
+	"github.com/newfoundcodes/surfmonkey/internal/telemetry"
 )
 
 // JobRequest submits a job.
@@ -124,6 +125,7 @@ func (s *Server) handleCreateJob(c *Ctx) error {
 		return BadRequest("callbackSecret requires callbackUrl")
 	}
 	opts.Owner = c.owner()
+	opts.Traceparent = telemetry.Traceparent(c.R.Context())
 	job, err := s.jobs.Submit(c.R.Context(), opts)
 	if err != nil {
 		if strings.Contains(err.Error(), "callback url rejected") {

@@ -91,6 +91,8 @@ func (s *Server) wrap(next http.Handler) http.Handler {
 		}
 		s.mInflight.Inc()
 		defer s.mInflight.Dec()
+		var endSpan func(status int, bytes int64)
+		r, endSpan = s.traceRequest(sw, r, reqID)
 
 		defer func() {
 			if rec := recover(); rec != nil {
@@ -100,6 +102,11 @@ func (s *Server) wrap(next http.Handler) http.Handler {
 				}
 			}
 			s.logRequest(r, sw, start, reqID)
+			status := sw.status
+			if status == 0 {
+				status = http.StatusOK
+			}
+			endSpan(status, sw.bytes)
 		}()
 
 		if s.cfg.Server.CORS.Enabled && !s.cors(sw, r) {
@@ -165,7 +172,11 @@ func (s *Server) logRequest(r *http.Request, sw *statusWriter, start time.Time, 
 	} else if status >= 400 {
 		level = s.log.Warn
 	}
-	level("request", "method", r.Method, "path", r.URL.Path, "status", status, "bytes", sw.bytes, "durationMs", time.Since(start).Milliseconds(), "ip", s.clientIP(r), "requestId", reqID, "ua", r.UserAgent())
+	attrs := []any{"method", r.Method, "path", r.URL.Path, "status", status, "bytes", sw.bytes, "durationMs", time.Since(start).Milliseconds(), "ip", s.clientIP(r), "requestId", reqID, "ua", r.UserAgent()}
+	if tid := traceIDOf(r); tid != "" {
+		attrs = append(attrs, "traceId", tid)
+	}
+	level("request", attrs...)
 }
 
 // cors handles CORS headers and preflight; returns false when the request was
@@ -227,7 +238,9 @@ func (s *Server) cors(w http.ResponseWriter, r *http.Request) bool {
 // and error rendering.
 func (s *Server) routeHandler(h HandlerFunc, op openapi.Op) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		c := &Ctx{W: w, R: r, Server: s, Start: time.Now(), RequestID: w.Header().Get("X-Request-ID"), op: op.ID}
+		c := &Ctx{W: w, R: r, Server: s, Start: time.Now(), RequestID: w.Header().Get("X-Request-ID"), op: op.ID, timings: &timings{}}
+		c.R = c.R.WithContext(withTimings(c.R.Context(), c.timings))
+		c.annotateSpan(op)
 		if s.auditLog != nil && !op.NoAuth {
 			c.aud = &auditInfo{}
 			c.R = c.R.WithContext(withAuditInfo(c.R.Context(), c.aud))
@@ -268,6 +281,7 @@ func (s *Server) routeHandler(h HandlerFunc, op openapi.Op) http.Handler {
 				return
 			}
 			c.R = c.R.WithContext(withIdentity(c.R.Context(), c.Ident))
+			c.annotateSpan(op)
 			if s.limiter != nil {
 				key := s.clientIP(r)
 				if s.cfg.Security.RateLimit.PerAPIKey && c.Ident != nil && c.Ident.ID != "" && !strings.HasPrefix(c.Ident.ID, "ip:") {
@@ -376,6 +390,7 @@ func isLoopback(ip string) bool {
 // writeError renders an error as a problem document.
 func (s *Server) writeError(c *Ctx, err error) {
 	p := toProblem(err, c.R.URL.Path, c.RequestID)
+	p.TraceID = traceIDOf(c.R)
 	c.problem = p.Code
 	if p.Code == browser.CodeHostCircuitOpen {
 		s.mBreakerRefused.Inc()

@@ -80,7 +80,7 @@ func (p *Page) normaliseScreenshotOptions(o *ScreenshotOptions) error {
 }
 
 // Screenshot captures an image of the page.
-func (p *Page) Screenshot(ctx context.Context, o ScreenshotOptions) (*Capture, error) {
+func (p *Page) screenshotTraced(ctx context.Context, o ScreenshotOptions) (*Capture, error) {
 	if err := p.normaliseScreenshotOptions(&o); err != nil {
 		return nil, err
 	}
@@ -382,7 +382,7 @@ func parseLength(s string) (float64, error) {
 }
 
 // PDF prints the page.
-func (p *Page) PDF(ctx context.Context, o PDFOptions) (*Capture, error) {
+func (p *Page) pdfTraced(ctx context.Context, o PDFOptions) (*Capture, error) {
 	params, err := pdfParams(o)
 	if err != nil {
 		return nil, err

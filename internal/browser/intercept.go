@@ -313,6 +313,19 @@ func (p *Page) handlePaused(e *fetch.EventRequestPaused) {
 				return
 			}
 		}
+		// The first party's document requests may carry the render's trace.
+		if p.engine.propagateTrace.Load() && e.ResourceType == network.ResourceTypeDocument && !p.thirdParty(e.Request.URL) {
+			p.intercept.mu.Lock()
+			tp := p.intercept.egress.traceparent
+			p.intercept.mu.Unlock()
+			if tp != "" {
+				if e.Request.Headers == nil {
+					e.Request.Headers = network.Headers{}
+				}
+				e.Request.Headers["traceparent"] = tp
+				stripped = mergeHeaders(e.Request.Headers, nil, nil)
+			}
+		}
 		// Credentials stay with the first party.
 		if !p.engine.egress.ThirdPartyCredentials && p.thirdParty(e.Request.URL) {
 			if stripped = stripCredentials(e.Request.Headers); stripped != nil {

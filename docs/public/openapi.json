@@ -21766,6 +21766,10 @@
             "type": "string",
             "description": "Request id for correlation with logs."
           },
+          "traceId": {
+            "type": "string",
+            "description": "Trace id of the request when tracing is on or a traceparent was received; quote it with the request id."
+          },
           "details": {
             "description": "Structured details such as the navigation result or a JavaScript stack."
           }
@@ -22409,6 +22413,14 @@
             "type": "boolean",
             "description": "Prometheus metrics."
           },
+          "tracing": {
+            "type": "string",
+            "description": "Span exporter in use (otlp, otlp-grpc, stdout) or none; incoming traceparent headers are honoured either way and the trace id is returned in X-Trace-ID."
+          },
+          "pprof": {
+            "type": "boolean",
+            "description": "/debug/pprof is served to admins."
+          },
           "docs": {
             "type": "boolean",
             "description": "Interactive documentation."
@@ -22538,6 +22550,8 @@
           "rawCdp",
           "admin",
           "metrics",
+          "tracing",
+          "pprof",
           "docs",
           "events",
           "fileUrls",
@@ -39471,6 +39485,10 @@
           "node": {
             "type": "string",
             "description": "Instance that accepted the job (server.nodeName); the Surfmonkey-Node header carries the same value."
+          },
+          "traceparent": {
+            "type": "string",
+            "description": "W3C trace context of the submitting request; the job's run and its webhook delivery continue this trace."
           }
         },
         "required": [
@@ -40081,6 +40099,14 @@
               }
             ]
           },
+          "telemetry": {
+            "description": "Tracing and profiling.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TelemetryConfig"
+              }
+            ]
+          },
           "docs": {
             "description": "Embedded API documentation settings.",
             "allOf": [
@@ -40100,6 +40126,7 @@
           "jobs",
           "logging",
           "metrics",
+          "telemetry",
           "docs"
         ]
       },
@@ -41667,6 +41694,105 @@
           "enabled",
           "path",
           "requireAuth"
+        ]
+      },
+      "TelemetryConfig": {
+        "type": "object",
+        "properties": {
+          "tracing": {
+            "description": "OpenTelemetry tracing.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TracingConfig"
+              }
+            ]
+          },
+          "pprof": {
+            "description": "Go profiling endpoints.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PprofConfig"
+              }
+            ]
+          }
+        },
+        "required": [
+          "tracing",
+          "pprof"
+        ]
+      },
+      "TracingConfig": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Record spans for requests, slot waits, navigations, captures, steps and jobs and export them. Incoming traceparent headers are honoured and echoed even when disabled."
+          },
+          "exporter": {
+            "type": "string",
+            "description": "otlp (OTLP over HTTP/protobuf, port 4318), otlp-grpc (port 4317), stdout (spans as JSON on stderr, for development) or none."
+          },
+          "endpoint": {
+            "type": "string",
+            "description": "Collector address as host:port or a URL (https://otel.example.com:4318/v1/traces). Empty uses the exporter's default and the OTEL_EXPORTER_OTLP_* environment variables."
+          },
+          "insecure": {
+            "type": "boolean",
+            "description": "Export without TLS (plain HTTP or gRPC)."
+          },
+          "headers": {
+            "type": "object",
+            "description": "Headers sent with every export, such as an authorization token (YAML only).",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "sampleRatio": {
+            "type": "number",
+            "description": "Fraction of new traces recorded, 0 to 1; traces that arrive with a sampled traceparent are always recorded."
+          },
+          "serviceName": {
+            "type": "string",
+            "description": "service.name of the exported resource."
+          },
+          "attributes": {
+            "type": "object",
+            "description": "Extra resource attributes, such as deployment.environment (YAML only).",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "timeout": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Deadline for one export batch."
+          },
+          "propagateToTargets": {
+            "type": "boolean",
+            "description": "Send the traceparent header with the browser's document requests to target sites, so your own services can join a render's trace. Off by default because it reveals trace ids to third parties."
+          }
+        },
+        "required": [
+          "enabled",
+          "exporter",
+          "endpoint",
+          "insecure",
+          "sampleRatio",
+          "serviceName",
+          "timeout",
+          "propagateToTargets"
+        ]
+      },
+      "PprofConfig": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Serve Go's profiling endpoints under /debug/pprof for callers with the admin scope (surfmonkey profile uses them)."
+          }
+        },
+        "required": [
+          "enabled"
         ]
       },
       "DocsConfig": {

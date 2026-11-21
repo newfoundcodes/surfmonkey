@@ -4989,6 +4989,94 @@
       "default": "false"
     },
     {
+      "path": "telemetry.tracing.enabled",
+      "env": "SURFMONKEY_TELEMETRY_TRACING_ENABLED",
+      "flag": "telemetry.tracing.enabled",
+      "doc": "Record spans for requests, slot waits, navigations, captures, steps and jobs and export them. Incoming traceparent headers are honoured and echoed even when disabled.",
+      "type": "bool",
+      "default": "false"
+    },
+    {
+      "path": "telemetry.tracing.exporter",
+      "env": "SURFMONKEY_TELEMETRY_TRACING_EXPORTER",
+      "flag": "telemetry.tracing.exporter",
+      "doc": "otlp (OTLP over HTTP/protobuf, port 4318), otlp-grpc (port 4317), stdout (spans as JSON on stderr, for development) or none.",
+      "type": "string",
+      "default": "otlp"
+    },
+    {
+      "path": "telemetry.tracing.endpoint",
+      "env": "SURFMONKEY_TELEMETRY_TRACING_ENDPOINT",
+      "flag": "telemetry.tracing.endpoint",
+      "doc": "Collector address as host:port or a URL (https://otel.example.com:4318/v1/traces). Empty uses the exporter's default and the OTEL_EXPORTER_OTLP_* environment variables.",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "telemetry.tracing.insecure",
+      "env": "SURFMONKEY_TELEMETRY_TRACING_INSECURE",
+      "flag": "telemetry.tracing.insecure",
+      "doc": "Export without TLS (plain HTTP or gRPC).",
+      "type": "bool",
+      "default": "false"
+    },
+    {
+      "path": "telemetry.tracing.headers",
+      "env": "SURFMONKEY_TELEMETRY_TRACING_HEADERS",
+      "flag": "telemetry.tracing.headers",
+      "doc": "Headers sent with every export, such as an authorization token (YAML only).",
+      "type": "string",
+      "default": "map[]"
+    },
+    {
+      "path": "telemetry.tracing.sampleRatio",
+      "env": "SURFMONKEY_TELEMETRY_TRACING_SAMPLE_RATIO",
+      "flag": "telemetry.tracing.sample-ratio",
+      "doc": "Fraction of new traces recorded, 0 to 1; traces that arrive with a sampled traceparent are always recorded.",
+      "type": "float",
+      "default": "1"
+    },
+    {
+      "path": "telemetry.tracing.serviceName",
+      "env": "SURFMONKEY_TELEMETRY_TRACING_SERVICE_NAME",
+      "flag": "telemetry.tracing.service-name",
+      "doc": "service.name of the exported resource.",
+      "type": "string",
+      "default": "surfmonkey"
+    },
+    {
+      "path": "telemetry.tracing.attributes",
+      "env": "SURFMONKEY_TELEMETRY_TRACING_ATTRIBUTES",
+      "flag": "telemetry.tracing.attributes",
+      "doc": "Extra resource attributes, such as deployment.environment (YAML only).",
+      "type": "string",
+      "default": "map[]"
+    },
+    {
+      "path": "telemetry.tracing.timeout",
+      "env": "SURFMONKEY_TELEMETRY_TRACING_TIMEOUT",
+      "flag": "telemetry.tracing.timeout",
+      "doc": "Deadline for one export batch.",
+      "type": "duration",
+      "default": "10s"
+    },
+    {
+      "path": "telemetry.tracing.propagateToTargets",
+      "env": "SURFMONKEY_TELEMETRY_TRACING_PROPAGATE_TO_TARGETS",
+      "flag": "telemetry.tracing.propagate-to-targets",
+      "doc": "Send the traceparent header with the browser's document requests to target sites, so your own services can join a render's trace. Off by default because it reveals trace ids to third parties.",
+      "type": "bool",
+      "default": "false"
+    },
+    {
+      "path": "telemetry.pprof.enabled",
+      "env": "SURFMONKEY_TELEMETRY_PPROF_ENABLED",
+      "flag": "telemetry.pprof.enabled",
+      "doc": "Serve Go's profiling endpoints under /debug/pprof for callers with the admin scope (surfmonkey profile uses them).",
+      "type": "bool",
+      "default": "true"
+    },
+    {
       "path": "docs.enabled",
       "env": "SURFMONKEY_DOCS_ENABLED",
       "flag": "docs.enabled",
@@ -5379,6 +5467,18 @@
     {
       "name": "X-Surfmonkey-Duration",
       "description": "Server side processing time in milliseconds."
+    },
+    {
+      "name": "Server-Timing",
+      "description": "Where the time went, in milliseconds: slot (waiting for a browser slot), setup (session and page), nav (navigation), steps (automation), capture (the screenshot, PDF or extraction itself) and total; browsers show it in the network panel."
+    },
+    {
+      "name": "X-Trace-ID",
+      "description": "Trace id of the request: the caller's when it sent traceparent, a new one otherwise. Quote it with X-Request-ID; the same value is in problem documents (traceId) and in request logs."
+    },
+    {
+      "name": "traceparent",
+      "description": "W3C trace context of the server span handling the request, so a caller can link its own span to it; sent on every response."
     },
     {
       "name": "X-Surfmonkey-Final-URL",

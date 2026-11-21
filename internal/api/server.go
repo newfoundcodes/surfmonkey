@@ -68,6 +68,7 @@ type Server struct {
 	keys           *keys.Store
 	tokens         *tokenSigner
 	scripts        *scripts.Store
+	tracing        string // span exporter name, "" or "none" when off
 	keysStop       chan struct{}
 	auditLog       *auditSink
 
@@ -93,6 +94,9 @@ type Options struct {
 	Logger     *slog.Logger
 	Policy     *urlpolicy.Policy
 	ConfigPath string
+	// Tracing names the configured span exporter (none when tracing is off),
+	// for capabilities and system info.
+	Tracing string
 }
 
 // New creates a server and registers every route.
@@ -116,6 +120,7 @@ func New(opts Options) (*Server, error) {
 		policy:      opts.Policy,
 		started:     time.Now(),
 		configPath:  opts.ConfigPath,
+		tracing:     opts.Tracing,
 		shutdownReq: make(chan struct{}),
 		node:        opts.Config.ResolvedNodeName(),
 	}
@@ -385,6 +390,14 @@ func (s *Server) Shutdown(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
+// tracingExporter names the span exporter for capabilities and system info.
+func (s *Server) tracingExporter() string {
+	if s.tracing == "" {
+		return "none"
+	}
+	return s.tracing
+}
+
 // redactAddress hides credentials embedded in a redis:// style URL.
 func redactAddress(addr string) string {
 	if i := strings.Index(addr, "://"); i >= 0 {
@@ -504,7 +517,12 @@ func (s *Server) acquireSlot(ctx context.Context, client string) (func(), error)
 	if wait <= 0 {
 		wait = 30 * time.Second
 	}
+	_, endSpan := traceSlotWait(ctx, client)
 	release, err := s.slots.Acquire(ctx, client, wait)
+	endSpan(err, time.Since(start))
+	if t := timingsFrom(ctx); t != nil {
+		t.add("slot", time.Since(start))
+	}
 	switch {
 	case err == nil:
 		s.mSlotWait.Observe(time.Since(start).Seconds())

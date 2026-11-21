@@ -100,13 +100,14 @@ func (s *Stats) Snapshot() StatsSnapshot {
 
 // Engine owns the browser processes.
 type Engine struct {
-	cfg      config.BrowserConfig
-	limits   config.LimitsConfig
-	sessions config.SessionsConfig
-	log      *slog.Logger
-	policy   URLPolicy
-	egress   config.EgressConfig
-	breaker  *breaker.Breaker // limits.breaker; nil when disabled
+	cfg            config.BrowserConfig
+	limits         config.LimitsConfig
+	sessions       config.SessionsConfig
+	log            *slog.Logger
+	policy         URLPolicy
+	egress         config.EgressConfig
+	propagateTrace atomic.Bool
+	breaker        *breaker.Breaker // limits.breaker; nil when disabled
 
 	execPath    string
 	source      string // "bundled" or "system"
@@ -139,6 +140,8 @@ type Options struct {
 	Policy   URLPolicy
 	// Egress holds security.egress: what the browser sends to third parties.
 	Egress config.EgressConfig
+	// PropagateTrace sends traceparent with document requests to target sites.
+	PropagateTrace bool
 }
 
 // New creates an engine. Call Start to launch the browsers.
@@ -158,6 +161,7 @@ func New(opts Options) (*Engine, error) {
 		egress:   opts.Egress,
 		breaker:  newBreaker(opts.Limits.Breaker),
 	}
+	e.propagateTrace.Store(opts.PropagateTrace)
 	e.Sessions = newSessionManager(e)
 	return e, nil
 }
@@ -1076,3 +1080,7 @@ func newBreaker(cfg config.BreakerConfig) *breaker.Breaker {
 
 // Breaker returns the per-host circuit breaker, or nil when disabled.
 func (e *Engine) Breaker() *breaker.Breaker { return e.breaker }
+
+// SetPropagateTrace turns traceparent propagation to target sites on or off
+// at run time (telemetry.tracing.propagateToTargets).
+func (e *Engine) SetPropagateTrace(on bool) { e.propagateTrace.Store(on) }

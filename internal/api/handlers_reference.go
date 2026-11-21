@@ -212,6 +212,9 @@ var permissionValues = []string{"accessibility-events", "audio-capture", "backgr
 var responseHeaders = []HeaderInfo{
 	{"X-Request-ID", "Unique id of the request; echoed when supplied by the client. Appears in logs and problem documents."},
 	{"X-Surfmonkey-Duration", "Server side processing time in milliseconds."},
+	{"Server-Timing", "Where the time went, in milliseconds: slot (waiting for a browser slot), setup (session and page), nav (navigation), steps (automation), capture (the screenshot, PDF or extraction itself) and total; browsers show it in the network panel."},
+	{"X-Trace-ID", "Trace id of the request: the caller's when it sent traceparent, a new one otherwise. Quote it with X-Request-ID; the same value is in problem documents (traceId) and in request logs."},
+	{"traceparent", "W3C trace context of the server span handling the request, so a caller can link its own span to it; sent on every response."},
 	{"X-Surfmonkey-Final-URL", "URL of the document after redirects (capture endpoints)."},
 	{"X-Surfmonkey-Status", "HTTP status of the document response (capture endpoints)."},
 	{"X-Surfmonkey-Width", "Width in pixels of the returned image."},

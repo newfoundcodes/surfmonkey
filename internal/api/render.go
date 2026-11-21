@@ -85,6 +85,7 @@ func (s *Server) withPage(c *Ctx, req *RenderRequest, fn func(rc *renderContext)
 	}
 	ctx, cancel := context.WithTimeout(c.R.Context(), timeout+5*time.Second)
 	defer cancel()
+	setupStart := time.Now()
 
 	rc := &renderContext{ctx: ctx}
 	if req.PageID != "" || req.SessionID != "" {
@@ -134,17 +135,22 @@ func (s *Server) withPage(c *Ctx, req *RenderRequest, fn func(rc *renderContext)
 			return err
 		}
 	}
+	phase(ctx, "setup", setupStart)
 	if req.URL != "" || req.HTML != "" {
 		nav := req.NavigateOptions
 		nav.Timeout = browser.Millis(timeout.Milliseconds())
+		navStart := time.Now()
 		res, err := rc.page.Navigate(ctx, nav)
+		phase(ctx, "nav", navStart)
 		if err != nil {
 			return err
 		}
 		rc.navigation = res
 	}
 	if len(req.Actions) > 0 {
+		stepsStart := time.Now()
 		results, err := s.runSteps(ctx, rc.page, req.Actions, timeout)
+		phase(ctx, "steps", stepsStart)
 		rc.actions = results
 		if err != nil {
 			return err

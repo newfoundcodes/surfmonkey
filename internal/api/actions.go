@@ -8,8 +8,11 @@ import (
 	"strings"
 	"time"
 
+	"go.opentelemetry.io/otel/attribute"
+
 	"github.com/newfoundcodes/surfmonkey/internal/browser"
 	"github.com/newfoundcodes/surfmonkey/internal/keys"
+	"github.com/newfoundcodes/surfmonkey/internal/telemetry"
 )
 
 // Step is one instruction of an automation script. Besides the common fields
@@ -905,7 +908,9 @@ func (s *Server) runSteps(ctx context.Context, p *browser.Page, steps []Step, ti
 			stepTimeout = st.Timeout.Duration()
 		}
 		sctx, cancel := context.WithTimeout(ctx, stepTimeout)
+		sctx, span := telemetry.Start(sctx, telemetry.ScopeAPI, "step."+st.Type, attribute.Int("surfmonkey.step.index", i), attribute.String("surfmonkey.step.name", st.Name))
 		value, err := def.run(sctx, s, p, st.Params, stepTimeout)
+		telemetry.End(span, err)
 		cancel()
 		res.DurationMs = time.Since(start).Milliseconds()
 		if err != nil {

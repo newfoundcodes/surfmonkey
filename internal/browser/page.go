@@ -25,6 +25,7 @@ import (
 	"github.com/chromedp/cdproto/target"
 	"github.com/chromedp/cdproto/tracing"
 	"github.com/chromedp/chromedp"
+	"go.opentelemetry.io/otel/trace"
 )
 
 // PageOptions configure a new page.
@@ -610,6 +611,10 @@ func (p *Page) opContext(parent context.Context, timeout time.Duration) (context
 		opCtx, cancel = context.WithCancel(p.ctx)
 	}
 	if parent != nil {
+		// The operation context descends from the page's context (so the
+		// tab outlives the request), but the caller's trace span travels
+		// with the operation so browser spans nest under the request.
+		opCtx = trace.ContextWithSpan(opCtx, trace.SpanFromContext(parent))
 		stop := context.AfterFunc(parent, cancel)
 		return opCtx, func() { stop(); cancel() }
 	}

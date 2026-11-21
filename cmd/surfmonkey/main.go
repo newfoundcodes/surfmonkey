@@ -30,6 +30,7 @@ import (
 	"github.com/newfoundcodes/surfmonkey/internal/devices"
 	"github.com/newfoundcodes/surfmonkey/internal/jobs"
 	"github.com/newfoundcodes/surfmonkey/internal/redisx"
+	"github.com/newfoundcodes/surfmonkey/internal/telemetry"
 	"github.com/newfoundcodes/surfmonkey/internal/urlpolicy"
 	"github.com/newfoundcodes/surfmonkey/internal/version"
 )
@@ -221,8 +222,18 @@ func serve(ctx context.Context, cfg *config.Config, configPath string, log *slog
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	tracing, err := setupTracing(ctx, cfg, log)
+	if err != nil {
+		log.Error("tracing setup failed", "error", err)
+		return 1
+	}
+	defer func() {
+		flushCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = tracing.Shutdown(flushCtx)
+	}()
 	policy := urlpolicy.New(cfg.Security.URLPolicy)
-	engine, err := browser.New(browser.Options{Browser: cfg.Browser, Limits: cfg.Limits, Sessions: cfg.Sessions, Logger: log, Policy: policy, Egress: cfg.Security.Egress})
+	engine, err := browser.New(browser.Options{Browser: cfg.Browser, Limits: cfg.Limits, Sessions: cfg.Sessions, Logger: log, Policy: policy, Egress: cfg.Security.Egress, PropagateTrace: cfg.Telemetry.Tracing.Enabled && cfg.Telemetry.Tracing.PropagateToTargets})
 	if err != nil {
 		log.Error("engine setup failed", "error", err)
 		return 1
@@ -237,7 +248,7 @@ func serve(ctx context.Context, cfg *config.Config, configPath string, log *slog
 		}
 		return 1
 	}
-	srv, err := api.New(api.Options{Config: cfg, Engine: engine, Logger: log, Policy: policy, ConfigPath: configPath})
+	srv, err := api.New(api.Options{Config: cfg, Engine: engine, Logger: log, Policy: policy, ConfigPath: configPath, Tracing: tracing.Exporter()})
 	if err != nil {
 		log.Error("server setup failed", "error", err)
 		_ = engine.Stop(context.Background())
@@ -805,4 +816,33 @@ func reportUser(stdout io.Writer) {
 		u = cur.Username
 	}
 	fmt.Fprintf(stdout, "[ OK ] user           %s (unprivileged)\n", u)
+}
+
+// setupTracing installs the OpenTelemetry provider when telemetry.tracing is
+// on; otherwise only W3C trace context propagation is installed, so trace
+// ids from upstream still show up in logs and responses.
+func setupTracing(ctx context.Context, cfg *config.Config, log *slog.Logger) (*telemetry.Provider, error) {
+	t := cfg.Telemetry.Tracing
+	opts := telemetry.Options{
+		ServiceName:    t.ServiceName,
+		ServiceVersion: version.Version,
+		InstanceID:     cfg.Server.NodeName,
+		Attributes:     t.Attributes,
+	}
+	if t.Enabled {
+		opts.Exporter = t.Exporter
+		opts.Endpoint = t.Endpoint
+		opts.Insecure = t.Insecure
+		opts.Headers = t.Headers
+		opts.SampleRatio = t.SampleRatio
+		opts.Timeout = t.Timeout.Std()
+	}
+	p, err := telemetry.Setup(ctx, opts, log)
+	if err != nil {
+		return nil, err
+	}
+	if p.Enabled() {
+		log.Info("tracing enabled", "exporter", p.Exporter(), "endpoint", t.Endpoint, "sampleRatio", t.SampleRatio)
+	}
+	return p, nil
 }

@@ -33,6 +33,7 @@ type Ctx struct {
 	aud       *auditInfo           // facts collected for the audit log
 	problem   string               // error code of the response, when any
 	op        string
+	timings   *timings // Server-Timing phases
 }
 
 // callerID is the stable, non-secret id of the caller for limits and
@@ -154,7 +155,7 @@ func (c *Ctx) BindAny(dst any, optional bool) error {
 // JSON writes a JSON response.
 func (c *Ctx) JSON(status int, v any) error {
 	h := c.W.Header()
-	h.Set("X-Surfmonkey-Duration", strconv.FormatInt(time.Since(c.Start).Milliseconds(), 10))
+	c.durationHeaders(h)
 	if v != nil {
 		if fields := c.Query("fields"); fields != "" {
 			projected, err := projectFields(v, fields)
@@ -222,7 +223,7 @@ func (c *Ctx) Created(v any) error { return c.JSON(http.StatusCreated, v) }
 
 // NoContent writes a 204 response.
 func (c *Ctx) NoContent() error {
-	c.W.Header().Set("X-Surfmonkey-Duration", strconv.FormatInt(time.Since(c.Start).Milliseconds(), 10))
+	c.durationHeaders(c.W.Header())
 	c.W.WriteHeader(http.StatusNoContent)
 	return nil
 }
@@ -284,7 +285,7 @@ func (c *Ctx) Capture(cap *browser.Capture, encoding string, nav *browser.Naviga
 		}
 	}
 	h := c.W.Header()
-	h.Set("X-Surfmonkey-Duration", strconv.FormatInt(time.Since(c.Start).Milliseconds(), 10))
+	c.durationHeaders(h)
 	if cap.URL != "" {
 		h.Set("X-Surfmonkey-Final-URL", sanitizeHeader(cap.URL))
 	}

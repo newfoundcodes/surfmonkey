@@ -45,19 +45,23 @@ type egressState struct {
 	stopped bool
 	// started is when the current navigation began.
 	started time.Time
-	last    *egressViolation
+	// traceparent is handed to the first party's document requests when
+	// telemetry.tracing.propagateToTargets is on.
+	traceparent string
+	last        *egressViolation
 }
 
 // egressActive reports whether any egress control needs interception.
 func (p *Page) egressActive() bool {
 	l := p.engine.limits
-	return l.MaxRedirects > 0 || l.MaxResourceBytes > 0 || !p.engine.egress.ThirdPartyCredentials
+	return l.MaxRedirects > 0 || l.MaxResourceBytes > 0 || !p.engine.egress.ThirdPartyCredentials || p.engine.propagateTrace.Load()
 }
 
 // responseStage reports whether Fetch must also pause at the response stage.
 func (p *Page) responseStage() bool { return p.engine.limits.MaxResourceBytes > 0 }
 
-// setFirstParty records the site a navigation is addressed to.
+// setFirstParty records the site a navigation is addressed to, and the trace
+// context to hand to it when telemetry.tracing.propagateToTargets is on.
 func (p *Page) setFirstParty(rawURL string) {
 	site := siteOf(rawURL)
 	p.intercept.mu.Lock()

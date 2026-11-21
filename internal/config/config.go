@@ -89,16 +89,17 @@ var hostRuleRe = regexp.MustCompile(`(?i)^(MAP\s+\S+\s+\S+|EXCLUDE\s+\S+)$`)
 
 // Config is the root configuration document.
 type Config struct {
-	DataDir  string         `yaml:"dataDir" json:"dataDir" env:"DATA_DIR" flag:"data-dir" doc:"Directory for state that outlives a process: the job database and session snapshots. Defaults to the per-user state directory (~/.local/state/surfmonkey on Linux, ~/Library/Application Support/surfmonkey on macOS, %LocalAppData%\\surfmonkey\\state on Windows)."`
-	Server   ServerConfig   `yaml:"server" json:"server" doc:"HTTP server settings."`
-	Browser  BrowserConfig  `yaml:"browser" json:"browser" doc:"Chromium process and pool settings."`
-	Sessions SessionsConfig `yaml:"sessions" json:"sessions" doc:"Stateful browser session settings."`
-	Security SecurityConfig `yaml:"security" json:"security" doc:"Authentication, URL policy and rate limiting."`
-	Limits   LimitsConfig   `yaml:"limits" json:"limits" doc:"Hard limits that protect the server."`
-	Jobs     JobsConfig     `yaml:"jobs" json:"jobs" doc:"Asynchronous job queue settings."`
-	Logging  LoggingConfig  `yaml:"logging" json:"logging" doc:"Logging settings."`
-	Metrics  MetricsConfig  `yaml:"metrics" json:"metrics" doc:"Prometheus metrics settings."`
-	Docs     DocsConfig     `yaml:"docs" json:"docs" doc:"Embedded API documentation settings."`
+	DataDir   string          `yaml:"dataDir" json:"dataDir" env:"DATA_DIR" flag:"data-dir" doc:"Directory for state that outlives a process: the job database and session snapshots. Defaults to the per-user state directory (~/.local/state/surfmonkey on Linux, ~/Library/Application Support/surfmonkey on macOS, %LocalAppData%\\surfmonkey\\state on Windows)."`
+	Server    ServerConfig    `yaml:"server" json:"server" doc:"HTTP server settings."`
+	Browser   BrowserConfig   `yaml:"browser" json:"browser" doc:"Chromium process and pool settings."`
+	Sessions  SessionsConfig  `yaml:"sessions" json:"sessions" doc:"Stateful browser session settings."`
+	Security  SecurityConfig  `yaml:"security" json:"security" doc:"Authentication, URL policy and rate limiting."`
+	Limits    LimitsConfig    `yaml:"limits" json:"limits" doc:"Hard limits that protect the server."`
+	Jobs      JobsConfig      `yaml:"jobs" json:"jobs" doc:"Asynchronous job queue settings."`
+	Logging   LoggingConfig   `yaml:"logging" json:"logging" doc:"Logging settings."`
+	Metrics   MetricsConfig   `yaml:"metrics" json:"metrics" doc:"Prometheus metrics settings."`
+	Telemetry TelemetryConfig `yaml:"telemetry" json:"telemetry" doc:"Tracing and profiling."`
+	Docs      DocsConfig      `yaml:"docs" json:"docs" doc:"Embedded API documentation settings."`
 }
 
 // ServerConfig configures the HTTP listener.
@@ -580,6 +581,31 @@ type MetricsConfig struct {
 	RequireAuth bool   `yaml:"requireAuth" json:"requireAuth" env:"REQUIRE_AUTH" flag:"require-auth" doc:"Protect the metrics endpoint with the API keys."`
 }
 
+// TelemetryConfig configures tracing and profiling.
+type TelemetryConfig struct {
+	Tracing TracingConfig `yaml:"tracing" json:"tracing" doc:"OpenTelemetry tracing."`
+	Pprof   PprofConfig   `yaml:"pprof" json:"pprof" doc:"Go profiling endpoints."`
+}
+
+// TracingConfig configures the OpenTelemetry exporter.
+type TracingConfig struct {
+	Enabled            bool              `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Record spans for requests, slot waits, navigations, captures, steps and jobs and export them. Incoming traceparent headers are honoured and echoed even when disabled."`
+	Exporter           string            `yaml:"exporter" json:"exporter" env:"EXPORTER" flag:"exporter" doc:"otlp (OTLP over HTTP/protobuf, port 4318), otlp-grpc (port 4317), stdout (spans as JSON on stderr, for development) or none."`
+	Endpoint           string            `yaml:"endpoint" json:"endpoint" env:"ENDPOINT" flag:"endpoint" doc:"Collector address as host:port or a URL (https://otel.example.com:4318/v1/traces). Empty uses the exporter's default and the OTEL_EXPORTER_OTLP_* environment variables."`
+	Insecure           bool              `yaml:"insecure" json:"insecure" env:"INSECURE" flag:"insecure" doc:"Export without TLS (plain HTTP or gRPC)."`
+	Headers            map[string]string `yaml:"headers" json:"headers" doc:"Headers sent with every export, such as an authorization token (YAML only)."`
+	SampleRatio        float64           `yaml:"sampleRatio" json:"sampleRatio" env:"SAMPLE_RATIO" flag:"sample-ratio" doc:"Fraction of new traces recorded, 0 to 1; traces that arrive with a sampled traceparent are always recorded."`
+	ServiceName        string            `yaml:"serviceName" json:"serviceName" env:"SERVICE_NAME" flag:"service-name" doc:"service.name of the exported resource."`
+	Attributes         map[string]string `yaml:"attributes" json:"attributes" doc:"Extra resource attributes, such as deployment.environment (YAML only)."`
+	Timeout            Duration          `yaml:"timeout" json:"timeout" env:"TIMEOUT" flag:"timeout" doc:"Deadline for one export batch."`
+	PropagateToTargets bool              `yaml:"propagateToTargets" json:"propagateToTargets" env:"PROPAGATE_TO_TARGETS" flag:"propagate-to-targets" doc:"Send the traceparent header with the browser's document requests to target sites, so your own services can join a render's trace. Off by default because it reveals trace ids to third parties."`
+}
+
+// PprofConfig configures /debug/pprof.
+type PprofConfig struct {
+	Enabled bool `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Serve Go's profiling endpoints under /debug/pprof for callers with the admin scope (surfmonkey profile uses them)."`
+}
+
 // DocsConfig configures the embedded documentation endpoints.
 type DocsConfig struct {
 	Enabled         bool   `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Serve the interactive API reference at /docs."`
@@ -740,6 +766,10 @@ func Default() *Config {
 			Format:         "text",
 			RequestLogging: true,
 			Audit:          AuditConfig{MaxSizeMb: 64, MaxFiles: 5},
+		},
+		Telemetry: TelemetryConfig{
+			Tracing: TracingConfig{Exporter: "otlp", SampleRatio: 1, ServiceName: "surfmonkey", Timeout: Duration(10 * time.Second)},
+			Pprof:   PprofConfig{Enabled: true},
 		},
 		Metrics: MetricsConfig{
 			Enabled: true,
@@ -1173,6 +1203,17 @@ func (c *Config) Validate() error {
 	default:
 		add("logging.format must be text or json; got %q", c.Logging.Format)
 	}
+	switch strings.ToLower(c.Telemetry.Tracing.Exporter) {
+	case "", "none", "otlp", "otlp-http", "otlphttp", "http", "otlp-grpc", "otlpgrpc", "grpc", "stdout":
+	default:
+		add("telemetry.tracing.exporter must be otlp, otlp-grpc, stdout or none")
+	}
+	if r := c.Telemetry.Tracing.SampleRatio; r < 0 || r > 1 {
+		add("telemetry.tracing.sampleRatio must be between 0 and 1")
+	}
+	if c.Telemetry.Tracing.Timeout < 0 {
+		add("telemetry.tracing.timeout must not be negative")
+	}
 	if c.Metrics.Enabled && !strings.HasPrefix(c.Metrics.Path, "/") {
 		add("metrics.path must start with /")
 	}
@@ -1217,6 +1258,13 @@ func (c *Config) Redacted() *Config {
 	}
 	if out.Security.Tokens.Secret != "" {
 		out.Security.Tokens.Secret = "****"
+	}
+	if len(out.Telemetry.Tracing.Headers) > 0 {
+		masked := make(map[string]string, len(out.Telemetry.Tracing.Headers))
+		for k := range out.Telemetry.Tracing.Headers {
+			masked[k] = "****"
+		}
+		out.Telemetry.Tracing.Headers = masked
 	}
 	if len(out.Security.Keys) > 0 {
 		keysCopy := make([]KeyConfig, len(out.Security.Keys))

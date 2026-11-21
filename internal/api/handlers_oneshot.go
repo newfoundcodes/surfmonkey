@@ -1309,7 +1309,8 @@ func (s *Server) registerJobRunners() {
 			}
 			req.Header.Set("Content-Type", "application/json")
 			req.URL.RawQuery = "encoding=binary"
-			c := &Ctx{W: rec, R: req, Server: s, Start: time.Now(), RequestID: job.ID, op: "job." + typ}
+			c := &Ctx{W: rec, R: req, Server: s, Start: time.Now(), RequestID: job.ID, op: "job." + typ, timings: &timings{}}
+			c.R = c.R.WithContext(withTimings(c.R.Context(), c.timings))
 			// Jobs queue as one client so they cannot crowd out interactive
 			// requests, and interactive requests cannot starve the workers.
 			release, err := s.acquireSlot(ctx, "jobs")

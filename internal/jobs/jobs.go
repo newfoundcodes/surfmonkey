@@ -22,6 +22,12 @@ import (
 	"time"
 
 	"github.com/newfoundcodes/surfmonkey/internal/config"
+
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/propagation"
+	"go.opentelemetry.io/otel/trace"
+
+	"github.com/newfoundcodes/surfmonkey/internal/telemetry"
 )
 
 // Status of a job.
@@ -88,6 +94,9 @@ type Job struct {
 	// Node names the instance that accepted the job (server.nodeName); with
 	// the memory result store the result can only be downloaded there.
 	Node string `json:"node,omitempty" doc:"Instance that accepted the job (server.nodeName); the Surfmonkey-Node header carries the same value."`
+	// Traceparent is the W3C trace context of the request that submitted
+	// the job; the run and the webhook join that trace.
+	Traceparent string `json:"traceparent,omitempty" doc:"W3C trace context of the submitting request; the job's run and its webhook delivery continue this trace."`
 
 	cancel         context.CancelFunc
 	interrupt      context.CancelFunc // stops the run and puts the job back on the queue
@@ -308,6 +317,7 @@ type SubmitOptions struct {
 	NotBefore      *time.Time
 	Deadline       *time.Time
 	Owner          string
+	Traceparent    string
 }
 
 // Submit enqueues a job.
@@ -372,7 +382,7 @@ func (q *Queue) prepare(ctx context.Context, o SubmitOptions) (*Job, error) {
 			return nil, errors.New("deadline must be after notBefore")
 		}
 	}
-	return &Job{ID: "job_" + randomID(12), Type: o.Type, Status: StatusQueued, Request: o.Request, CallbackURL: o.CallbackURL, Metadata: o.Metadata, Priority: o.Priority, NotBefore: o.NotBefore, Deadline: o.Deadline, CreatedAt: now, Owner: o.Owner, Node: q.node, callbackSecret: o.CallbackSecret}, nil
+	return &Job{ID: "job_" + randomID(12), Type: o.Type, Status: StatusQueued, Request: o.Request, CallbackURL: o.CallbackURL, Metadata: o.Metadata, Priority: o.Priority, NotBefore: o.NotBefore, Deadline: o.Deadline, CreatedAt: now, Owner: o.Owner, Node: q.node, Traceparent: o.Traceparent, callbackSecret: o.CallbackSecret}, nil
 }
 
 // ErrQueueFull is returned when the queue is at capacity.
@@ -666,7 +676,11 @@ func (q *Queue) next() *Job {
 }
 
 func (q *Queue) run(job *Job) {
-	base, cancelCause := context.WithCancelCause(context.Background())
+	// The run is a consumer span of the trace that submitted the job.
+	traceCtx := telemetry.ContextWithTraceparent(context.Background(), job.Traceparent)
+	traceCtx, span := telemetry.StartKind(traceCtx, telemetry.ScopeJobs, "job.run", trace.SpanKindConsumer,
+		attribute.String("surfmonkey.job", job.ID), attribute.String("surfmonkey.job.type", job.Type), attribute.Int("surfmonkey.job.attempt", job.Attempt+1))
+	base, cancelCause := context.WithCancelCause(traceCtx)
 	ctx := base
 	if job.Deadline != nil {
 		var dcancel context.CancelFunc
@@ -690,6 +704,10 @@ func (q *Queue) run(job *Job) {
 		}()
 		res, err = runner(ctx, job)
 	}()
+	if res != nil {
+		span.SetAttributes(attribute.Int("surfmonkey.result_bytes", len(res.Data)))
+	}
+	telemetry.End(span, err)
 
 	// Persist binary results before publishing the final state so a client
 	// that sees "succeeded" can fetch them.
@@ -870,6 +888,11 @@ func (q *Queue) deliverFrom(job *Job, snapshot *Job, replayed bool) {
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("User-Agent", q.userAgent)
 		req.Header.Set("X-Surfmonkey-Job", job.ID)
+		if job.Traceparent != "" {
+			// The receiver can join the trace of the request that submitted
+			// the job.
+			telemetry.Inject(telemetry.ContextWithTraceparent(context.Background(), job.Traceparent), propagation.HeaderCarrier(req.Header))
+		}
 		req.Header.Set("X-Surfmonkey-Event", "job."+string(snapshot.Status))
 		req.Header.Set("Surfmonkey-Webhook-Id", fmt.Sprintf("%s-%d", job.ID, i+1))
 		if secret := firstNonEmpty(job.callbackSecret, q.cfg.WebhookSecret); secret != "" {

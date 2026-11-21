@@ -109,6 +109,8 @@ type Capabilities struct {
 	RawCDP          bool                  `json:"rawCdp" doc:"Raw DevTools protocol passthrough."`
 	Admin           bool                  `json:"admin" doc:"Admin endpoints."`
 	Metrics         bool                  `json:"metrics" doc:"Prometheus metrics."`
+	Tracing         string                `json:"tracing" doc:"Span exporter in use (otlp, otlp-grpc, stdout) or none; incoming traceparent headers are honoured either way and the trace id is returned in X-Trace-ID."`
+	Pprof           bool                  `json:"pprof" doc:"/debug/pprof is served to admins."`
 	Docs            bool                  `json:"docs" doc:"Interactive documentation."`
 	SSE             bool                  `json:"events" doc:"Server-Sent Events."`
 	FileURLs        bool                  `json:"fileUrls" doc:"file:// navigation."`
@@ -321,7 +323,7 @@ func (s *Server) handleVersion(c *Ctx) error { return c.OK(version.Get()) }
 func (s *Server) capabilities() Capabilities {
 	caps := Capabilities{
 		Jobs: s.jobs != nil, Evaluate: !s.cfg.Security.DisableEvaluate, Scripts: s.scripts.Count(), RawCDP: !s.cfg.Security.DisableRawCDP, Admin: !s.cfg.Security.DisableAdminAPI,
-		Metrics: s.cfg.Metrics.Enabled, Docs: s.cfg.Docs.Enabled, SSE: true,
+		Metrics: s.cfg.Metrics.Enabled, Tracing: s.tracingExporter(), Pprof: s.cfg.Telemetry.Pprof.Enabled && !s.cfg.Security.DisableAdminAPI, Docs: s.cfg.Docs.Enabled, SSE: true,
 		FileURLs: s.cfg.Security.URLPolicy.AllowFileURLs, DataURLs: s.cfg.Security.URLPolicy.AllowDataURLs, PrivateNetworks: !s.cfg.Security.URLPolicy.BlockPrivateNetworks,
 		Formats: []string{"png", "jpeg", "webp"}, WaitUntil: []string{"load", "domcontentloaded", "networkidle", "networkalmostidle", "commit", "none"},
 		Actions:         s.stepTypes(),
@@ -371,7 +373,7 @@ func (s *Server) capabilities() Capabilities {
 		tr.Compression = []string{}
 	}
 	caps.Transport = tr
-	caps.Features = []string{"selector-engines", "frames", "popups", "websocket-capture", "storage-state", "proxy-auth", "screenshot-mask", "pdf-metadata", "pdf-merge", "html-templates", "font-upload", "coverage", "heap-snapshot", "clipboard", "ime", "service-workers", "cache-storage", "pool-elasticity", "host-rules", "screencast", "websocket-api", "idempotency-keys", "etags", "compression", "cursor-pagination", "signed-webhooks", "job-scheduling", "result-store", "job-persistence", "distributed-jobs", "session-snapshots", "scoped-keys", "short-lived-tokens", "mutual-tls", "secret-providers", "audit-log", "registered-scripts", "egress-controls", "quotas", "circuit-breaker", "cbor", "msgpack", "ndjson-batch", "fields-projection", "cookie-import", "actions-schema", "asyncapi"}
+	caps.Features = []string{"selector-engines", "frames", "popups", "websocket-capture", "storage-state", "proxy-auth", "screenshot-mask", "pdf-metadata", "pdf-merge", "html-templates", "font-upload", "coverage", "heap-snapshot", "clipboard", "ime", "service-workers", "cache-storage", "pool-elasticity", "host-rules", "screencast", "websocket-api", "idempotency-keys", "etags", "compression", "cursor-pagination", "signed-webhooks", "job-scheduling", "result-store", "job-persistence", "distributed-jobs", "session-snapshots", "scoped-keys", "short-lived-tokens", "mutual-tls", "secret-providers", "audit-log", "registered-scripts", "egress-controls", "tracing", "server-timing", "quotas", "circuit-breaker", "cbor", "msgpack", "ndjson-batch", "fields-projection", "cookie-import", "actions-schema", "asyncapi"}
 	return caps
 }
 
