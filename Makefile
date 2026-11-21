@@ -115,6 +115,18 @@ openapi: schema
 schema:
 	go run ./cmd/$(BINARY) config schema -o docs/public/config.schema.json
 
+## cli-docs: Regenerate the man pages and shell completions from the command table (packaging/linux).
+cli-docs:
+	rm -f packaging/linux/man/*.1
+	go run ./cmd/$(BINARY) man --dir packaging/linux/man
+	go run ./cmd/$(BINARY) completion bash -o packaging/linux/completions/surfmonkey.bash
+	go run ./cmd/$(BINARY) completion zsh -o packaging/linux/completions/_surfmonkey
+	go run ./cmd/$(BINARY) completion fish -o packaging/linux/completions/surfmonkey.fish
+
+## cli-docs-check: Fail when the committed man pages or completions are stale.
+cli-docs-check:
+	@go test ./cmd/$(BINARY) -run TestCommittedCLIDocsAreFresh -count=1
+
 ## schema-check: Fail when the committed configuration schema is stale.
 schema-check:
 	@go run ./cmd/$(BINARY) config schema > /tmp/config.schema.json
@@ -175,4 +187,4 @@ docs-dev:
 clean:
 	rm -rf bin dist coverage.txt coverage.html docs/dist docs/.astro
 
-.PHONY: help schema schema-check bundle bundle-all bundle-lock build build-slim install run cross test test-bundled test-short soak chaos cover fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docs docs-dev clean
+.PHONY: help cli-docs cli-docs-check schema schema-check bundle bundle-all bundle-lock build build-slim install run cross test test-bundled test-short soak chaos cover fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docs docs-dev clean

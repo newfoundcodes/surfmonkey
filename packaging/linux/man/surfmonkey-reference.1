@@ -1,0 +1,34 @@
+.TH SURFMONKEY\-REFERENCE 1 "2026-11-22" "surfmonkey" "User Commands"
+.SH NAME
+surfmonkey\-reference \- Print every catalogue (devices, steps, error codes, ...)
+.SH SYNOPSIS
+.B surfmonkey
+\fBreference\fR [\fB\-\-json\fR] [\fB\-o\fR \fIFILE\fR] [\fIflags\fR]
+.SH DESCRIPTION
+Print the catalogues the server publishes under /api/v1/reference:
+devices, network presets, resource types, error codes, automation steps,
+permissions, configuration fields, metrics, response headers and more.
+Without flags it prints a summary with the number of entries of each.
+.PP
+Also known as ref.
+.SH OPTIONS
+.TP
+\fB\-o\fR \fIFILE\fR
+Write the catalogue to FILE instead of standard output.
+.TP
+\fB\-\-json\fR
+Print JSON instead of a summary.
+.SH CONFIGURATION OPTIONS
+Settings come from the configuration file, the environment and flags, in
+that order; see surfmonkey(1).
+.TP
+\fB\-\-config\fR \fIFILE\fR
+Configuration file (YAML or JSON).
+.TP
+\fB\-\-\fR\fIsection\fR\fB.\fR\fIkey\fR \fIvalue\fR
+Override any configuration value, e.g. \-\-server.port 8080 (surfmonkey
+config env lists them all).
+.SH EXIT STATUS
+0 on success, 1 on a runtime error, 2 on a usage or configuration error.
+.SH SEE ALSO
+.BR surfmonkey (1)

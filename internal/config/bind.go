@@ -26,6 +26,12 @@ type Field struct {
 	// Live reports that a running server applies a change of this setting on
 	// reload (SIGHUP or POST /api/v1/admin/reload) without a restart.
 	Live bool `json:"live,omitempty"`
+	// Choices lists the accepted values of an enumerated setting (the enum and
+	// itemEnum tags); shell completion offers them.
+	Choices []string `json:"-"`
+	// FSPath is "file" or "dir" when the setting names a file system path
+	// (the fspath tag); shell completion offers matching paths.
+	FSPath string `json:"-"`
 
 	value reflect.Value
 }
@@ -77,9 +83,24 @@ func walk(v reflect.Value, path, envPath string, visit func(Field)) {
 			Type:    kindName(fv),
 			Default: renderValue(fv),
 			Live:    Live(p),
+			Choices: choicesOf(sf),
+			FSPath:  sf.Tag.Get("fspath"),
 			value:   fv,
 		})
 	}
+}
+
+// choicesOf reads the accepted values of an enumerated field, or of the items
+// of a list field, from its tags.
+func choicesOf(sf reflect.StructField) []string {
+	list := sf.Tag.Get("enum")
+	if list == "" {
+		list = sf.Tag.Get("itemEnum")
+	}
+	if list == "" {
+		return nil
+	}
+	return strings.Split(list, ",")
 }
 
 func isLeafType(t reflect.Type) bool {

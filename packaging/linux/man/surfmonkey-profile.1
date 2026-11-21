@@ -1,0 +1,119 @@
+.TH SURFMONKEY\-PROFILE 1 "2026-11-22" "surfmonkey" "User Commands"
+.SH NAME
+surfmonkey\-profile \- Capture a CPU, heap or other Go profile from a running server
+.SH SYNOPSIS
+.B surfmonkey
+\fBprofile\fR \fBcpu\fR [\fIflags\fR]
+.br
+.B surfmonkey
+\fBprofile\fR \fBheap\fR [\fIflags\fR]
+.br
+.B surfmonkey
+\fBprofile\fR \fBallocs\fR [\fIflags\fR]
+.br
+.B surfmonkey
+\fBprofile\fR \fBgoroutine\fR [\fIflags\fR]
+.br
+.B surfmonkey
+\fBprofile\fR \fBblock\fR [\fIflags\fR]
+.br
+.B surfmonkey
+\fBprofile\fR \fBmutex\fR [\fIflags\fR]
+.br
+.B surfmonkey
+\fBprofile\fR \fBthreadcreate\fR [\fIflags\fR]
+.br
+.B surfmonkey
+\fBprofile\fR \fBtrace\fR [\fIflags\fR]
+.SH DESCRIPTION
+Capture a Go profile from a running server through /debug/pprof (an
+admin key is required and telemetry.pprof.enabled must be on).
+.PP
+Analyse the result with "go tool pprof FILE" or, for a trace, "go tool
+trace FILE".
+.PP
+Also known as pprof.
+.SH KINDS
+.TP
+\fBcpu\fR
+CPU profile over \-\-seconds (default 30).
+Also: profile.
+.TP
+\fBheap\fR
+Live heap allocations.
+.TP
+\fBallocs\fR
+All allocations since start.
+.TP
+\fBgoroutine\fR
+Goroutine stacks.
+.TP
+\fBblock\fR
+Blocking profile (needs runtime.SetBlockProfileRate).
+.TP
+\fBmutex\fR
+Mutex contention.
+.TP
+\fBthreadcreate\fR
+Thread creation.
+.TP
+\fBtrace\fR
+Execution trace over \-\-seconds (default 5).
+.SH OPTIONS
+.TP
+\fB\-o\fR \fIFILE\fR
+Output file (default surfmonkey-<kind>-<time>.pprof or .trace; - for
+standard output).
+.TP
+\fB\-\-seconds\fR \fIN\fR
+Duration of cpu and trace captures.
+.TP
+\fB\-\-text\fR
+Print the profile as text instead of saving it (all kinds except cpu and
+trace).
+.SH CONNECTION OPTIONS
+On the host that runs the server no flag is needed: the address and the
+admin key come from the configuration file.
+.TP
+\fB\-\-url\fR \fIURL\fR
+Server base URL (default SURFMONKEY_URL, then the configured listen
+address).
+.TP
+\fB\-\-key\fR \fIKEY\fR
+Admin API key (default SURFMONKEY_ADMIN_KEY, SURFMONKEY_API_KEY, then
+the configuration).
+.TP
+\fB\-\-timeout\fR \fIDURATION\fR
+Request timeout (default 30s).
+.TP
+\fB\-\-insecure\fR
+Skip TLS certificate verification.
+.SH CONFIGURATION OPTIONS
+Settings come from the configuration file, the environment and flags, in
+that order; see surfmonkey(1).
+.TP
+\fB\-\-config\fR \fIFILE\fR
+Configuration file (YAML or JSON).
+.TP
+\fB\-\-\fR\fIsection\fR\fB.\fR\fIkey\fR \fIvalue\fR
+Override any configuration value, e.g. \-\-server.port 8080 (surfmonkey
+config env lists them all).
+.SH EXAMPLES
+Thirty seconds of CPU:
+.RS
+.nf
+surfmonkey profile cpu \-\-seconds 30 \-o cpu.pprof
+.fi
+.RE
+.PP
+Live allocations as text:
+.RS
+.nf
+surfmonkey profile heap \-\-text
+.fi
+.RE
+.SH EXIT STATUS
+0 on success, 1 when the server refuses the request or cannot be
+reached, 2 on a usage error.
+.SH SEE ALSO
+.BR surfmonkey (1)

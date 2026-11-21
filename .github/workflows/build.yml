@@ -81,7 +81,11 @@ jobs:
             cp ../LICENSE ../README.md "$d"/
             case "$d" in
               *windows*) (cd "$d" && zip -q "../surfmonkey-${V}-${d#surfmonkey-}.zip" surfmonkey.exe LICENSE README.md) ;;
-              *) tar -C "$d" -czf "surfmonkey-${V}-${d#surfmonkey-}.tar.gz" surfmonkey LICENSE README.md ;;
+              *)
+                # The man pages and shell completions are generated from the command table (make cli-docs).
+                cp -r ../packaging/linux/man ../packaging/linux/completions "$d"/
+                tar -C "$d" -czf "surfmonkey-${V}-${d#surfmonkey-}.tar.gz" surfmonkey LICENSE README.md man completions
+                ;;
             esac
           done
           ls -la

@@ -1,0 +1,33 @@
+.TH SURFMONKEY\-HEALTH 1 "2026-11-22" "surfmonkey" "User Commands"
+.SH NAME
+surfmonkey\-health \- Probe a running server (exit status 0 when healthy)
+.SH SYNOPSIS
+.B surfmonkey
+\fBhealth\fR [\fB\-\-url\fR \fIURL\fR] [\fIflags\fR]
+.SH DESCRIPTION
+Request the health endpoint of a running server and exit with status 0
+when it answers 200. The container image uses it as its HEALTHCHECK.
+.PP
+Also known as healthcheck.
+.SH OPTIONS
+.TP
+\fB\-\-url\fR \fIURL\fR
+Health endpoint URL (default: the configured server address).
+.TP
+\fB\-\-timeout\fR \fIDURATION\fR
+Request timeout (default 5s).
+.SH CONFIGURATION OPTIONS
+Settings come from the configuration file, the environment and flags, in
+that order; see surfmonkey(1).
+.TP
+\fB\-\-config\fR \fIFILE\fR
+Configuration file (YAML or JSON).
+.TP
+\fB\-\-\fR\fIsection\fR\fB.\fR\fIkey\fR \fIvalue\fR
+Override any configuration value, e.g. \-\-server.port 8080 (surfmonkey
+config env lists them all).
+.SH EXIT STATUS
+0 when healthy, 1 when the server is unhealthy or cannot be reached, 2
+on a usage or configuration error.
+.SH SEE ALSO
+.BR surfmonkey (1)

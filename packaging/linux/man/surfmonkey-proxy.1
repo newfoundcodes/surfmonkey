@@ -1,0 +1,60 @@
+.TH SURFMONKEY\-PROXY 1 "2026-11-22" "surfmonkey" "User Commands"
+.SH NAME
+surfmonkey\-proxy \- Front several nodes and route sessions to their node
+.SH SYNOPSIS
+.B surfmonkey
+\fBproxy\fR \fB\-\-node\fR \fIURL\fR [\fB\-\-node\fR \fIURL\fR ...] [\fIflags\fR]
+.SH DESCRIPTION
+Front a few Surfmonkey nodes with one address. Sessions and jobs are
+routed to the node that holds them (learned from creation responses, or
+found by asking the nodes), everything else is spread over the ready
+nodes, and a node that is draining or out of resources is skipped.
+.PP
+The proxy serves /_proxy/status (JSON), /_proxy/healthz (200 while any
+node is reachable) and /_proxy/readyz (200 while any node is ready).
+Send Surfmonkey-Proxy-Node: NAME to pin a request to one node.
+.SH OPTIONS
+.TP
+\fB\-\-listen\fR \fIADDR\fR
+Address to listen on (default 127.0.0.1:8080).
+.TP
+\fB\-\-node\fR \fIURL\fR
+A node base URL, repeatable; "name=URL" fixes the name (also
+SURFMONKEY_PROXY_NODES, comma separated).
+.TP
+\fB\-\-health\-interval\fR \fIDURATION\fR
+How often /readyz of every node is checked (default 5s).
+.TP
+\fB\-\-timeout\fR \fIDURATION\fR
+Health check, probe and connect timeout (default 3s).
+.TP
+\fB\-\-affinity\-cookie\fR \fINAME\fR
+Route requests carrying this cookie (the nodes' server.affinity.cookie)
+to the node it names.
+.TP
+\fB\-\-retry\-body\-limit\fR \fIBYTES\fR
+Largest request body kept for a replay on another node (default
+4194304).
+.TP
+\fB\-\-tls\-cert\fR \fIFILE\fR
+Serve TLS with this certificate (together with \-\-tls\-key).
+.TP
+\fB\-\-tls\-key\fR \fIFILE\fR
+Private key of \-\-tls\-cert.
+.TP
+\fB\-\-log\-level\fR \fILEVEL\fR
+Log level (default info).
+.TP
+\fB\-\-log\-format\fR \fIFORMAT\fR
+Log format (default text).
+.SH EXAMPLES
+Two nodes behind one address:
+.RS
+.nf
+surfmonkey proxy \-\-listen 0.0.0.0:8080 \-\-node render\-1=http://10.0.0.11:9876 \-\-node render\-2=http://10.0.0.12:9876
+.fi
+.RE
+.SH EXIT STATUS
+0 on success, 1 on a runtime error, 2 on a usage or configuration error.
+.SH SEE ALSO
+.BR surfmonkey (1)

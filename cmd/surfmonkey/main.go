@@ -5,7 +5,6 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -30,101 +29,29 @@ import (
 	"github.com/newfoundcodes/surfmonkey/internal/version"
 )
 
-const usage = `Surfmonkey - headless Chromium as an HTTP API
-
-Usage:
-  surfmonkey [serve] [flags]        Start the HTTP server (default command)
-  surfmonkey version                Print build information
-  surfmonkey openapi [-o file] [--yaml]
-                                    Print the OpenAPI document
-  surfmonkey config init [-o file]  Write a commented default configuration file
-  surfmonkey config show            Print the effective configuration
-  surfmonkey config validate        Validate the configuration and exit
-  surfmonkey config env             List environment variables and flags
-  surfmonkey config schema [-o file]
-                                    Print the JSON Schema of the configuration file
-  surfmonkey devices [query]        List device presets
-  surfmonkey reference [--json] [-o file]
-                                    Print every catalogue (devices, actions, error codes, config, ...)
-  surfmonkey doctor                 Check the environment (browser, config)
-  surfmonkey browser <info|install|path|verify|clean|lock>
-                                    Inspect or unpack the Chromium build embedded in this binary
-  surfmonkey health [--url URL]     Probe a running server (exit code 0 when healthy)
-  surfmonkey proxy --node URL ...   Front several nodes, routing sessions to the node that holds them
-  surfmonkey keys generate|hash     Mint an API key or hash an existing one for security.keys
-  surfmonkey profile <kind>         Capture a CPU, heap or other Go profile from a running server
-  surfmonkey shot <url> [-o file]   Take a screenshot without starting the server
-  surfmonkey pdf <url> [-o file]    Print a page to PDF without starting the server
-  surfmonkey help                   Show this help
-
-Global flags (also accepted by serve):
-  --config <path>                   Configuration file (YAML or JSON)
-  --<section>.<key> <value>         Override any configuration value, e.g. --server.port 8080
-
-Environment:
-  SURFMONKEY_CONFIG                 Configuration file path
-  SURFMONKEY_<SECTION>_<KEY>        Override any configuration value, e.g. SURFMONKEY_SERVER_PORT=8080
-
-Run "surfmonkey config env" to list every setting.
-`
-
 func main() {
 	bundled.SetInstalledBy("surfmonkey " + version.Version)
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
 
-func run(args []string, stdout, stderr io.Writer) int {
-	cmd := "serve"
-	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
-		cmd = args[0]
-		args = args[1:]
+// cmdVersion prints the build and the embedded browser.
+func cmdVersion(_ []string, stdout, _ io.Writer) int {
+	fmt.Fprintln(stdout, version.String())
+	if m, err := bundled.Get(); err == nil {
+		fmt.Fprintf(stdout, "embedded browser: %s %s (%s)\n", m.Name, m.Version, m.Platform)
+	} else {
+		fmt.Fprintln(stdout, "embedded browser: none (uses a system installation)")
 	}
-	switch cmd {
-	case "serve", "server", "run", "start":
-		return cmdServe(args, stdout, stderr)
-	case "version", "--version", "-v":
-		fmt.Fprintln(stdout, version.String())
-		if m, err := bundled.Get(); err == nil {
-			fmt.Fprintf(stdout, "embedded browser: %s %s (%s)\n", m.Name, m.Version, m.Platform)
-		} else {
-			fmt.Fprintln(stdout, "embedded browser: none (uses a system installation)")
-		}
-		return 0
-	case "browser", "chromium", "chrome":
-		return cmdBrowser(args, stdout, stderr)
-	case "openapi", "spec":
-		return cmdOpenAPI(args, stdout, stderr)
-	case "config":
-		return cmdConfig(args, stdout, stderr)
-	case "devices":
-		return cmdDevices(args, stdout)
-	case "reference", "ref":
-		return cmdReference(args, stdout, stderr)
-	case "doctor", "check":
-		return cmdDoctor(args, stdout, stderr)
-	case "health", "healthcheck":
-		return cmdHealth(args, stdout, stderr)
-	case "proxy":
-		return cmdProxy(args, stdout, stderr)
-	case "keys":
-		return cmdKeys(args, stdout, stderr)
-	case "sessions", "session":
-		return cmdSessions(args, stdout, stderr)
-	case "jobs", "job":
-		return cmdJobs(args, stdout, stderr)
-	case "reload":
-		return cmdReload(args, stdout, stderr)
-	case "profile", "pprof":
-		return cmdProfile(args, stdout, stderr)
-	case "shot", "screenshot":
-		return cmdCapture(args, stdout, stderr, false)
-	case "pdf":
-		return cmdCapture(args, stdout, stderr, true)
-	case "help", "--help", "-h":
-		fmt.Fprint(stdout, usage)
+	return 0
+}
+
+// configFailure reports why the configuration could not be loaded and returns
+// the exit status; asking for help is not a failure.
+func configFailure(err error, stderr io.Writer) int {
+	if isHelp(err) {
 		return 0
 	}
-	fmt.Fprintf(stderr, "unknown command %q\n\n%s", cmd, usage)
+	fmt.Fprintf(stderr, "configuration error: %v\n", err)
 	return 2
 }
 
@@ -150,7 +77,7 @@ func loadConfigArgs(fs *flag.FlagSet, args []string, interspersed bool) (*config
 		return nil, usedPath, nil, err
 	}
 	var ignore string
-	fs.StringVar(&ignore, "config", "", "configuration file (YAML or JSON)")
+	fs.StringVar(&ignore, "config", "", configFlagDefs[0].Doc)
 	config.RegisterFlags(cfg, fs)
 	var operands []string
 	if interspersed {
@@ -234,18 +161,10 @@ type serveEnv struct {
 }
 
 func cmdServe(args []string, _, stderr io.Writer) int {
-	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	fs.Usage = func() {
-		fmt.Fprint(stderr, usage)
-	}
+	fs, _ := newFlagSet("serve", stderr)
 	cfg, path, err := loadConfig(fs, args)
 	if err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return 0
-		}
-		fmt.Fprintf(stderr, "configuration error: %v\n", err)
-		return 2
+		return configFailure(err, stderr)
 	}
 	if err := cfg.Validate(); err != nil {
 		fmt.Fprintf(stderr, "invalid configuration:\n%v\n", err)
@@ -259,8 +178,7 @@ func cmdServe(args []string, _, stderr io.Writer) int {
 	// A reload builds the configuration the way it was built now: the same
 	// file, the environment and the same flags.
 	env := serveEnv{Level: level, Reload: func() (*config.Config, error) {
-		rfs := flag.NewFlagSet("reload", flag.ContinueOnError)
-		rfs.SetOutput(io.Discard)
+		rfs, _ := newFlagSet("serve", io.Discard)
 		fresh, _, err := loadConfig(rfs, args)
 		return fresh, err
 	}}
@@ -368,19 +286,14 @@ func offlineServer(cfg *config.Config) (*api.Server, error) {
 }
 
 func cmdOpenAPI(args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("openapi", flag.ContinueOnError)
-	fs.SetOutput(stderr)
+	fs, bind := newFlagSet("openapi", stderr)
 	var out string
 	var asYAML bool
-	fs.StringVar(&out, "o", "", "write the document to this file instead of stdout")
-	fs.BoolVar(&asYAML, "yaml", false, "render YAML instead of JSON")
+	bind.String(&out, "o")
+	bind.Bool(&asYAML, "yaml")
 	cfg, _, err := loadConfig(fs, args)
 	if err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return 0
-		}
-		fmt.Fprintf(stderr, "configuration error: %v\n", err)
-		return 2
+		return configFailure(err, stderr)
 	}
 	if out != "" && (strings.HasSuffix(out, ".yaml") || strings.HasSuffix(out, ".yml")) {
 		asYAML = true
@@ -424,13 +337,22 @@ func cmdConfig(args []string, stdout, stderr io.Writer) int {
 		sub = args[0]
 		args = args[1:]
 	}
-	fs := flag.NewFlagSet("config "+sub, flag.ContinueOnError)
-	fs.SetOutput(stderr)
+	if sub == "help" {
+		fmt.Fprint(stdout, helpText(lookupCommand("config"), nil))
+		return 0
+	}
+	fs, bind := newFlagSet("config "+sub, stderr)
 	var out string
-	fs.StringVar(&out, "o", "", "output file")
+	switch sub {
+	case "init", "schema":
+		bind.String(&out, "o")
+	}
 	switch sub {
 	case "init":
 		if err := fs.Parse(args); err != nil {
+			if isHelp(err) {
+				return 0
+			}
 			return 2
 		}
 		doc, err := config.Default().MarshalYAMLDocument()
@@ -458,8 +380,7 @@ func cmdConfig(args []string, stdout, stderr io.Writer) int {
 	case "show", "validate":
 		cfg, path, err := loadConfig(fs, args)
 		if err != nil {
-			fmt.Fprintf(stderr, "configuration error: %v\n", err)
-			return 2
+			return configFailure(err, stderr)
 		}
 		if err := cfg.Validate(); err != nil {
 			fmt.Fprintf(stderr, "invalid configuration:\n%v\n", err)
@@ -485,6 +406,9 @@ func cmdConfig(args []string, stdout, stderr io.Writer) int {
 		return 0
 	case "schema":
 		if err := fs.Parse(args); err != nil {
+			if isHelp(err) {
+				return 0
+			}
 			return 2
 		}
 		data, err := config.Schema()
@@ -511,11 +435,10 @@ func cmdConfig(args []string, stdout, stderr io.Writer) int {
 		_ = tw.Flush()
 		return 0
 	}
-	fmt.Fprintf(stderr, "unknown config subcommand %q (init, show, validate, env, schema)\n", sub)
-	return 2
+	return unknownSub(stderr, lookupCommand("config"), sub)
 }
 
-func cmdDevices(args []string, stdout io.Writer) int {
+func cmdDevices(args []string, stdout, _ io.Writer) int {
 	q := strings.Join(args, " ")
 	tw := tabwriter.NewWriter(stdout, 0, 4, 2, ' ', 0)
 	fmt.Fprintln(tw, "NAME\tCATEGORY\tVIEWPORT\tSCALE\tTOUCH")
@@ -527,19 +450,14 @@ func cmdDevices(args []string, stdout io.Writer) int {
 }
 
 func cmdReference(args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("reference", flag.ContinueOnError)
-	fs.SetOutput(stderr)
+	fs, bind := newFlagSet("reference", stderr)
 	var out string
 	var asJSON bool
-	fs.StringVar(&out, "o", "", "write the catalogue to this file instead of stdout")
-	fs.BoolVar(&asJSON, "json", false, "print JSON instead of a summary")
+	bind.String(&out, "o")
+	bind.Bool(&asJSON, "json")
 	cfg, _, err := loadConfig(fs, args)
 	if err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return 0
-		}
-		fmt.Fprintf(stderr, "configuration error: %v\n", err)
-		return 2
+		return configFailure(err, stderr)
 	}
 	srv, err := offlineServer(cfg)
 	if err != nil {
@@ -592,16 +510,14 @@ func cmdReference(args []string, stdout, stderr io.Writer) int {
 
 // cmdHealth probes the health endpoint of a running server.
 func cmdHealth(args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("health", flag.ContinueOnError)
-	fs.SetOutput(stderr)
+	fs, bind := newFlagSet("health", stderr)
 	var rawURL string
 	var timeout time.Duration
-	fs.StringVar(&rawURL, "url", "", "health endpoint URL (defaults to the configured server address)")
-	fs.DurationVar(&timeout, "timeout", 5*time.Second, "request timeout")
+	bind.String(&rawURL, "url")
+	bind.Duration(&timeout, "timeout")
 	cfg, _, err := loadConfig(fs, args)
 	if err != nil {
-		fmt.Fprintf(stderr, "configuration error: %v\n", err)
-		return 2
+		return configFailure(err, stderr)
 	}
 	if rawURL == "" {
 		host := cfg.Server.Host
@@ -635,30 +551,34 @@ func cmdCapture(args []string, stdout, stderr io.Writer, pdf bool) int {
 	if pdf {
 		name = "pdf"
 	}
-	fs := flag.NewFlagSet(name, flag.ContinueOnError)
-	fs.SetOutput(stderr)
+	fs, bind := newFlagSet(name, stderr)
 	var out, device, waitUntil, format, selector string
 	var fullPage bool
 	var width, height int
 	var quality int
-	fs.StringVar(&out, "o", "", "output file (default screenshot.png / page.pdf)")
-	fs.StringVar(&device, "device", "", "device preset")
-	fs.StringVar(&waitUntil, "wait", "load", "wait strategy (load, domcontentloaded, networkidle)")
-	fs.StringVar(&format, "format", "", "image format (png, jpeg, webp) or paper format (A4, Letter)")
-	fs.StringVar(&selector, "selector", "", "capture only this element")
-	fs.BoolVar(&fullPage, "full", false, "capture the full page")
-	fs.IntVar(&width, "width", 0, "viewport width")
-	fs.IntVar(&height, "height", 0, "viewport height")
-	fs.IntVar(&quality, "quality", 0, "jpeg/webp quality")
+	bind.String(&out, "o")
+	bind.String(&device, "device")
+	bind.String(&waitUntil, "wait")
+	bind.String(&format, "format")
+	bind.Int(&width, "width")
+	bind.Int(&height, "height")
+	if !pdf {
+		bind.String(&selector, "selector")
+		bind.Bool(&fullPage, "full")
+		bind.Int(&quality, "quality")
+	}
 	if len(args) == 0 || strings.HasPrefix(args[0], "-") {
+		if len(args) > 0 && (args[0] == "-h" || args[0] == "--help" || args[0] == "-help") {
+			fs.Usage()
+			return 0
+		}
 		fmt.Fprintf(stderr, "usage: surfmonkey %s <url> [flags]\n", name)
 		return 2
 	}
 	target := args[0]
 	cfg, _, err := loadConfig(fs, args[1:])
 	if err != nil {
-		fmt.Fprintf(stderr, "configuration error: %v\n", err)
-		return 2
+		return configFailure(err, stderr)
 	}
 	cfg.Security.URLPolicy.BlockPrivateNetworks = false
 	cfg.Security.URLPolicy.AllowFileURLs = true

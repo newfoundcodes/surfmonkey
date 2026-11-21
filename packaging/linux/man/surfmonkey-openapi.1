@@ -1,0 +1,48 @@
+.TH SURFMONKEY\-OPENAPI 1 "2026-11-22" "surfmonkey" "User Commands"
+.SH NAME
+surfmonkey\-openapi \- Print the OpenAPI document
+.SH SYNOPSIS
+.B surfmonkey
+\fBopenapi\fR [\fB\-o\fR \fIFILE\fR] [\fB\-\-yaml\fR] [\fIflags\fR]
+.SH DESCRIPTION
+Build the OpenAPI document without starting a browser and print it. The
+configuration decides the info and servers sections and which optional
+routes (admin, jobs, raw CDP, documentation) are present.
+.PP
+Also known as spec.
+.SH OPTIONS
+.TP
+\fB\-o\fR \fIFILE\fR
+Write the document to FILE instead of standard output (a .yaml or .yml
+extension selects YAML).
+.TP
+\fB\-\-yaml\fR
+Render YAML instead of JSON.
+.SH CONFIGURATION OPTIONS
+Settings come from the configuration file, the environment and flags, in
+that order; see surfmonkey(1).
+.TP
+\fB\-\-config\fR \fIFILE\fR
+Configuration file (YAML or JSON).
+.TP
+\fB\-\-\fR\fIsection\fR\fB.\fR\fIkey\fR \fIvalue\fR
+Override any configuration value, e.g. \-\-server.port 8080 (surfmonkey
+config env lists them all).
+.SH EXAMPLES
+Write the JSON document:
+.RS
+.nf
+surfmonkey openapi \-o openapi.json
+.fi
+.RE
+.PP
+Print YAML with another server URL:
+.RS
+.nf
+surfmonkey openapi \-\-yaml \-\-server.public\-url https://render.example.com
+.fi
+.RE
+.SH EXIT STATUS
+0 on success, 1 on a runtime error, 2 on a usage or configuration error.
+.SH SEE ALSO
+.BR surfmonkey (1)

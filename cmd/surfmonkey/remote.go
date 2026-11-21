@@ -6,7 +6,6 @@ import (
 	"crypto/tls"
 	"encoding/json"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"net"
@@ -41,12 +40,16 @@ type remoteFlags struct {
 	json     bool
 }
 
-func (f *remoteFlags) register(fs *flag.FlagSet) {
-	fs.StringVar(&f.url, "url", "", "server base URL (default SURFMONKEY_URL, then the configured listen address)")
-	fs.StringVar(&f.key, "key", "", "admin API key (default SURFMONKEY_ADMIN_KEY, SURFMONKEY_API_KEY, then the configuration)")
-	fs.DurationVar(&f.timeout, "timeout", 30*time.Second, "request timeout")
-	fs.BoolVar(&f.insecure, "insecure", false, "skip TLS certificate verification")
-	fs.BoolVar(&f.json, "json", false, "print the server's JSON instead of a table")
+// register binds the connection flags; withJSON adds --json for the commands
+// that print a table.
+func (f *remoteFlags) register(b *binder, withJSON bool) {
+	b.String(&f.url, "url")
+	b.String(&f.key, "key")
+	b.Duration(&f.timeout, "timeout")
+	b.Bool(&f.insecure, "insecure")
+	if withJSON {
+		b.Bool(&f.json, "json")
+	}
 }
 
 // connect resolves the flags into a client.

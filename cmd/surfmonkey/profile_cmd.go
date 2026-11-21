@@ -2,8 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"net/url"
@@ -13,58 +11,24 @@ import (
 	"time"
 )
 
-const profileUsage = `Usage: surfmonkey profile <kind> [flags]
-
-Capture a Go profile from a running server through /debug/pprof (admin key
-required; telemetry.pprof.enabled must be on).
-
-Kinds:
-  cpu           CPU profile over --seconds (default 30)
-  heap          live heap allocations
-  allocs        all allocations since start
-  goroutine     goroutine stacks
-  block         blocking profile (needs runtime.SetBlockProfileRate)
-  mutex         mutex contention
-  threadcreate  thread creation
-  trace         execution trace over --seconds (default 5)
-
-Flags:
-  -o FILE           Output file (default surfmonkey-<kind>-<time>.pprof or .trace; - for stdout)
-  --seconds N       Duration of cpu and trace captures
-  --text            Print the profile as text (heap, allocs, goroutine, block, mutex, threadcreate) instead of saving it
-  --url URL         Server base URL (default SURFMONKEY_URL, then the configured listen address)
-  --key KEY         Admin API key (default SURFMONKEY_ADMIN_KEY, SURFMONKEY_API_KEY, then the configuration)
-  --timeout D       Request timeout (default 30s, raised to cover --seconds)
-  --insecure        Skip TLS certificate verification
-  --config FILE     Configuration file (for the address and keys)
-
-Analyse with: go tool pprof FILE   or   go tool trace FILE
-`
-
 func cmdProfile(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || args[0] == "help" {
-		fmt.Fprint(stdout, profileUsage)
+		fmt.Fprint(stdout, helpText(lookupCommand("profile"), nil))
 		return 0
 	}
 	kind := strings.ToLower(args[0])
-	fs := flag.NewFlagSet("profile", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	fs.Usage = func() { fmt.Fprint(stderr, profileUsage) }
+	fs, bind := newFlagSet("profile", stderr)
 	var rf remoteFlags
-	rf.register(fs)
+	rf.register(bind, false)
 	var out string
 	var seconds int
 	var text bool
-	fs.StringVar(&out, "o", "", "output file")
-	fs.IntVar(&seconds, "seconds", 0, "capture duration for cpu and trace")
-	fs.BoolVar(&text, "text", false, "print as text")
+	bind.String(&out, "o")
+	bind.Int(&seconds, "seconds")
+	bind.Bool(&text, "text")
 	cfg, _, err := loadConfig(fs, args[1:])
 	if err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return 0
-		}
-		fmt.Fprintf(stderr, "configuration error: %v\n", err)
-		return 2
+		return configFailure(err, stderr)
 	}
 	var path string
 	ext := ".pprof"
@@ -90,8 +54,7 @@ func cmdProfile(args []string, stdout, stderr io.Writer) int {
 			path += "?" + q.Encode()
 		}
 	default:
-		fmt.Fprintf(stderr, "unknown profile kind %q\n\n%s", kind, profileUsage)
-		return 2
+		return unknownSub(stderr, lookupCommand("profile"), kind)
 	}
 	if seconds > 0 && rf.timeout < time.Duration(seconds+15)*time.Second {
 		rf.timeout = time.Duration(seconds+15) * time.Second

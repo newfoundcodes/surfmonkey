@@ -90,7 +90,7 @@ var hostRuleRe = regexp.MustCompile(`(?i)^(MAP\s+\S+\s+\S+|EXCLUDE\s+\S+)$`)
 
 // Config is the root configuration document.
 type Config struct {
-	DataDir   string          `yaml:"dataDir" json:"dataDir" env:"DATA_DIR" flag:"data-dir" doc:"Directory for state that outlives a process: the job database and session snapshots. Defaults to the per-user state directory (~/.local/state/surfmonkey on Linux, ~/Library/Application Support/surfmonkey on macOS, %LocalAppData%\\surfmonkey\\state on Windows)."`
+	DataDir   string          `yaml:"dataDir" json:"dataDir" env:"DATA_DIR" flag:"data-dir" fspath:"dir" doc:"Directory for state that outlives a process: the job database and session snapshots. Defaults to the per-user state directory (~/.local/state/surfmonkey on Linux, ~/Library/Application Support/surfmonkey on macOS, %LocalAppData%\\surfmonkey\\state on Windows)."`
 	Server    ServerConfig    `yaml:"server" json:"server" doc:"HTTP server settings."`
 	Browser   BrowserConfig   `yaml:"browser" json:"browser" doc:"Chromium process and pool settings."`
 	Sessions  SessionsConfig  `yaml:"sessions" json:"sessions" doc:"Stateful browser session settings."`
@@ -164,16 +164,16 @@ func (s ServerConfig) Addr() string { return net.JoinHostPort(s.Host, fmt.Sprint
 // TLSConfig configures HTTPS.
 type TLSConfig struct {
 	Enabled    bool     `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Serve HTTPS instead of HTTP."`
-	CertFile   string   `yaml:"certFile" json:"certFile" env:"CERT_FILE" flag:"cert-file" doc:"Path to the PEM encoded certificate chain."`
-	KeyFile    string   `yaml:"keyFile" json:"keyFile" env:"KEY_FILE" flag:"key-file" doc:"Path to the PEM encoded private key."`
+	CertFile   string   `yaml:"certFile" json:"certFile" env:"CERT_FILE" flag:"cert-file" fspath:"file" doc:"Path to the PEM encoded certificate chain."`
+	KeyFile    string   `yaml:"keyFile" json:"keyFile" env:"KEY_FILE" flag:"key-file" fspath:"file" doc:"Path to the PEM encoded private key."`
 	MinVersion string   `yaml:"minVersion" json:"minVersion" env:"MIN_VERSION" flag:"min-version" enum:"1.2,1.3" doc:"Lowest TLS version accepted: 1.2 or 1.3."`
-	ClientCAs  []string `yaml:"clientCAs" json:"clientCAs" env:"CLIENT_CAS" flag:"client-cas" doc:"PEM files (bundles allowed) with the authorities client certificates must chain to. Setting any turns on mutual TLS: connections without a valid client certificate are refused unless clientAuth is optional."`
+	ClientCAs  []string `yaml:"clientCAs" json:"clientCAs" env:"CLIENT_CAS" flag:"client-cas" fspath:"file" doc:"PEM files (bundles allowed) with the authorities client certificates must chain to. Setting any turns on mutual TLS: connections without a valid client certificate are refused unless clientAuth is optional."`
 	ClientAuth string   `yaml:"clientAuth" json:"clientAuth" env:"CLIENT_AUTH" flag:"client-auth" enum:"require,optional" doc:"require (default with clientCAs): every connection must present a certificate signed by one of the clientCAs; optional: a certificate is verified when presented and the connection is accepted without one."`
 }
 
 // ScriptsConfig points at the directory of pre-registered scripts.
 type ScriptsConfig struct {
-	Dir string `yaml:"dir" json:"dir" env:"DIR" flag:"dir" doc:"Directory of *.js files. The file name without .js is the script id (letters, digits, dot, underscore, hyphen); the first comment line is its description. Scripts are read at start and again on SIGHUP or POST /api/v1/admin/reload. A file may hold an expression, statements or a function (functions take the request's args)."`
+	Dir string `yaml:"dir" json:"dir" env:"DIR" flag:"dir" fspath:"dir" doc:"Directory of *.js files. The file name without .js is the script id (letters, digits, dot, underscore, hyphen); the first comment line is its description. Scripts are read at start and again on SIGHUP or POST /api/v1/admin/reload. A file may hold an expression, statements or a function (functions take the request's args)."`
 }
 
 // EgressConfig controls what the browser sends to third parties.
@@ -207,8 +207,8 @@ type CORSConfig struct {
 // BrowserConfig configures the Chromium processes.
 type BrowserConfig struct {
 	Source                  string         `yaml:"source" json:"source" env:"SOURCE" flag:"source" enum:"auto,bundled,system" doc:"Which browser to run: auto uses the Chromium build embedded in the Surfmonkey binary when present and falls back to a system installation; bundled requires the embedded browser; system only uses browser.path or an installed browser."`
-	Path                    string         `yaml:"path" json:"path" env:"PATH" flag:"path" doc:"Path to a Chromium/Chrome executable. Selects a system browser instead of the embedded one when set; auto-detected when empty and no browser is embedded."`
-	BundleDir               string         `yaml:"bundleDir" json:"bundleDir" env:"BUNDLE_DIR" flag:"bundle-dir" doc:"Directory the embedded browser is unpacked into on first start. Defaults to the per user cache directory (for example ~/.cache/surfmonkey/browser)."`
+	Path                    string         `yaml:"path" json:"path" env:"PATH" flag:"path" fspath:"file" doc:"Path to a Chromium/Chrome executable. Selects a system browser instead of the embedded one when set; auto-detected when empty and no browser is embedded."`
+	BundleDir               string         `yaml:"bundleDir" json:"bundleDir" env:"BUNDLE_DIR" flag:"bundle-dir" fspath:"dir" doc:"Directory the embedded browser is unpacked into on first start. Defaults to the per user cache directory (for example ~/.cache/surfmonkey/browser)."`
 	CleanOnStart            bool           `yaml:"cleanOnStart" json:"cleanOnStart" env:"CLEAN_ON_START" flag:"clean-on-start" doc:"After a successful start, remove temporary unpack directories older than an hour left behind by interrupted starts (bundleDir/.tmp-*). Other browser versions are kept; surfmonkey browser clean removes those."`
 	Headless                bool           `yaml:"headless" json:"headless" env:"HEADLESS" flag:"headless" doc:"Run the browser without a visible window. The embedded chrome-headless-shell cannot show a window: with headless=false a system browser is used when one is installed, otherwise start-up fails with a hint."`
 	NoSandbox               bool           `yaml:"noSandbox" json:"noSandbox" env:"NO_SANDBOX" flag:"no-sandbox" doc:"Disable the Chromium sandbox (required when running as root, e.g. in containers)."`
@@ -218,8 +218,8 @@ type BrowserConfig struct {
 	Args                    []string       `yaml:"args" json:"args" env:"ARGS" flag:"args" doc:"Additional command line switches passed to Chromium (e.g. --lang=en-US). A --disable-features entry adds to the default list instead of replacing it."`
 	Hardened                bool           `yaml:"hardened" json:"hardened" env:"HARDENED" flag:"hardened" doc:"Run Chromium with the server hardening profile: no traffic the browser starts on its own (component, variations and optimisation-hint downloads, field trials, media routing, crash and domain-reliability reports, network-time and safe-browsing lookups), no local integrations (background mode, speech, printing, cloud import, keychains) and no prompts; device APIs (WebUSB, WebHID, WebBluetooth, Web Serial, WebNFC, WebAuthn, FedCM) and advertising APIs (Topics, FLEDGE, attribution reporting, shared storage) are turned off. Pages render exactly as before. surfmonkey browser flags prints the switches."`
 	Env                     []string       `yaml:"env" json:"env" env:"ENV" flag:"env" doc:"Additional environment variables for the Chromium process (KEY=VALUE)."`
-	UserDataDir             string         `yaml:"userDataDir" json:"userDataDir" env:"USER_DATA_DIR" flag:"user-data-dir" doc:"Profile directory. A temporary directory is used when empty."`
-	DownloadDir             string         `yaml:"downloadDir" json:"downloadDir" env:"DOWNLOAD_DIR" flag:"download-dir" doc:"Directory where page downloads are stored. A temporary directory is used when empty."`
+	UserDataDir             string         `yaml:"userDataDir" json:"userDataDir" env:"USER_DATA_DIR" flag:"user-data-dir" fspath:"dir" doc:"Profile directory. A temporary directory is used when empty."`
+	DownloadDir             string         `yaml:"downloadDir" json:"downloadDir" env:"DOWNLOAD_DIR" flag:"download-dir" fspath:"dir" doc:"Directory where page downloads are stored. A temporary directory is used when empty."`
 	Proxy                   string         `yaml:"proxy" json:"proxy" env:"PROXY" flag:"proxy" secret:"true" doc:"Default proxy server (e.g. http://proxy:3128 or socks5://proxy:1080). Accepts file: and exec: providers because the URL may carry credentials."`
 	ProxyBypass             string         `yaml:"proxyBypass" json:"proxyBypass" env:"PROXY_BYPASS" flag:"proxy-bypass" doc:"Comma separated hosts that bypass the proxy."`
 	Language                string         `yaml:"language" json:"language" env:"LANGUAGE" flag:"language" doc:"Default Accept-Language value."`
@@ -275,7 +275,7 @@ type SessionsConfig struct {
 // file is created with mode 0600.
 type SessionPersistenceConfig struct {
 	Enabled               bool     `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Write a snapshot of every session at shutdown and restore it at start."`
-	Path                  string   `yaml:"path" json:"path" env:"PATH" flag:"path" doc:"Snapshot file (default <dataDir>/sessions.json)."`
+	Path                  string   `yaml:"path" json:"path" env:"PATH" flag:"path" fspath:"file" doc:"Snapshot file (default <dataDir>/sessions.json)."`
 	Interval              Duration `yaml:"interval" json:"interval" env:"INTERVAL" flag:"interval" doc:"Also snapshot periodically so a crash loses at most this much (0 = only at shutdown)."`
 	RestorePages          bool     `yaml:"restorePages" json:"restorePages" env:"RESTORE_PAGES" flag:"restore-pages" doc:"Reopen pages at their last URL; otherwise they come back blank with their ids."`
 	NavigateTimeout       Duration `yaml:"navigateTimeout" json:"navigateTimeout" env:"NAVIGATE_TIMEOUT" flag:"navigate-timeout" doc:"Time budget per page reopened at start and per session's storage export at shutdown."`
@@ -303,7 +303,7 @@ type SecurityConfig struct {
 	ClientCertificates     []ClientCertConfig `yaml:"clientCertificates" json:"clientCertificates" doc:"Identities for verified client certificates when server.tls.clientCAs is set (YAML only)."`
 	Egress                 EgressConfig       `yaml:"egress" json:"egress" doc:"What leaves the browser towards sites other than the one a request was addressed to."`
 	Keys                   []KeyConfig        `yaml:"keys" json:"keys" doc:"Named API keys with scopes, expiry, allowed hosts and optional tenant membership (YAML only). Store the sha256 of a key instead of the key itself with hash; surfmonkey keys hash prints it. Keys created through the admin API live in keysFile instead."`
-	KeysFile               string             `yaml:"keysFile" json:"keysFile" env:"KEYS_FILE" flag:"keys-file" doc:"JSON file holding the keys created, rotated and revoked through /api/v1/admin/keys, plus last-used times (default <dataDir>/keys.json, mode 0600)."`
+	KeysFile               string             `yaml:"keysFile" json:"keysFile" env:"KEYS_FILE" flag:"keys-file" fspath:"file" doc:"JSON file holding the keys created, rotated and revoked through /api/v1/admin/keys, plus last-used times (default <dataDir>/keys.json, mode 0600)."`
 	KeyRotationGrace       Duration           `yaml:"keyRotationGrace" json:"keyRotationGrace" env:"KEY_ROTATION_GRACE" flag:"key-rotation-grace" doc:"Default time a rotated-out secret stays valid after POST /api/v1/admin/keys/{name}/rotate."`
 	Tokens                 TokenConfig        `yaml:"tokens" json:"tokens" doc:"Short-lived signed tokens minted by POST /api/v1/auth/tokens for URLs (EventSource, WebSocket, downloads)."`
 }
@@ -476,7 +476,7 @@ type GuardsConfig struct {
 	MinFreeDiskPercent float64  `yaml:"minFreeDiskPercent" json:"minFreeDiskPercent" env:"MIN_FREE_DISK_PERCENT" flag:"min-free-disk-percent" min:"0" max:"100" doc:"Minimum free space on those filesystems as a percentage (0 disables)."`
 	MinFreeShmBytes    int64    `yaml:"minFreeShmBytes" json:"minFreeShmBytes" env:"MIN_FREE_SHM_BYTES" flag:"min-free-shm-bytes" doc:"Minimum free bytes on /dev/shm (Linux). Chromium renderers share memory there; a full /dev/shm crashes tabs."`
 	MaxBrowserRssMb    int64    `yaml:"maxBrowserRssMb" json:"maxBrowserRssMb" env:"MAX_BROWSER_RSS_MB" flag:"max-browser-rss-mb" doc:"Maximum resident memory of all browser process trees together, in MiB (Linux; 0 disables). Unlike browser.maxRssMb, which recycles one process, this refuses new work for the whole instance."`
-	Paths              []string `yaml:"paths" json:"paths" env:"PATHS" flag:"paths" doc:"Additional directories whose filesystems are watched with the same thresholds."`
+	Paths              []string `yaml:"paths" json:"paths" env:"PATHS" flag:"paths" fspath:"dir" doc:"Additional directories whose filesystems are watched with the same thresholds."`
 }
 
 // JobsConfig configures the asynchronous job queue.
@@ -525,14 +525,14 @@ type RedisConnection struct {
 // PersistenceConfig selects the job record store.
 type PersistenceConfig struct {
 	Backend            string `yaml:"backend" json:"backend" env:"BACKEND" flag:"backend" enum:"memory,sqlite" doc:"sqlite keeps job records, queue state and webhook attempts in an embedded database so they survive restarts; memory forgets everything when the process stops."`
-	Path               string `yaml:"path" json:"path" env:"PATH" flag:"path" doc:"Database file for the sqlite backend. Defaults to <dataDir>/jobs.db."`
+	Path               string `yaml:"path" json:"path" env:"PATH" flag:"path" fspath:"file" doc:"Database file for the sqlite backend. Defaults to <dataDir>/jobs.db."`
 	RequeueInterrupted bool   `yaml:"requeueInterrupted" json:"requeueInterrupted" env:"REQUEUE_INTERRUPTED" flag:"requeue-interrupted" doc:"Put jobs that were running when the server stopped back on the queue (up to two times) instead of failing them with interrupted."`
 }
 
 // ResultsConfig selects the job result store.
 type ResultsConfig struct {
 	Backend    string          `yaml:"backend" json:"backend" env:"BACKEND" flag:"backend" enum:"memory,dir,s3" doc:"memory keeps results in RAM (bounded by maxResultBytes and retention); dir writes them to a directory; s3 uploads them to an S3-compatible bucket and hands out pre-signed download links."`
-	Dir        string          `yaml:"dir" json:"dir" env:"DIR" flag:"dir" doc:"Directory for the dir backend."`
+	Dir        string          `yaml:"dir" json:"dir" env:"DIR" flag:"dir" fspath:"dir" doc:"Directory for the dir backend."`
 	PresignTTL Duration        `yaml:"presignTtl" json:"presignTtl" env:"PRESIGN_TTL" flag:"presign-ttl" doc:"Lifetime of pre-signed result links (s3)."`
 	S3         ResultsS3Config `yaml:"s3" json:"s3" doc:"S3-compatible object storage settings."`
 }
@@ -557,7 +557,7 @@ type LoggingConfig struct {
 	RequestLogging bool           `yaml:"requestLogging" json:"requestLogging" env:"REQUEST_LOGGING" flag:"request-logging" doc:"Log one line per HTTP request."`
 	BrowserLogging bool           `yaml:"browserLogging" json:"browserLogging" env:"BROWSER_LOGGING" flag:"browser-logging" doc:"Forward Chromium process output to the log."`
 	AddSource      bool           `yaml:"addSource" json:"addSource" env:"ADD_SOURCE" flag:"add-source" doc:"Include source file and line in log records."`
-	File           string         `yaml:"file" json:"file" env:"FILE" flag:"file" doc:"Append logs to this file instead of standard error. Rotation is left to the platform (logrotate, newsyslog). Used by the Windows service."`
+	File           string         `yaml:"file" json:"file" env:"FILE" flag:"file" fspath:"file" doc:"Append logs to this file instead of standard error. Rotation is left to the platform (logrotate, newsyslog). Used by the Windows service."`
 	Audit          AuditConfig    `yaml:"audit" json:"audit" doc:"Append-only log of authenticated actions, separate from the request log."`
 	Sampling       SamplingConfig `yaml:"sampling" json:"sampling" doc:"Log the (redacted) request body of slow and failing requests, at a sampled rate."`
 }
@@ -578,7 +578,7 @@ type SamplingConfig struct {
 // log and ship it to your SIEM.
 type AuditConfig struct {
 	Enabled      bool   `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Write the audit log."`
-	Path         string `yaml:"path" json:"path" env:"PATH" flag:"path" doc:"File to append to (default <dataDir>/audit.log, mode 0600, rotated by size)."`
+	Path         string `yaml:"path" json:"path" env:"PATH" flag:"path" fspath:"file" doc:"File to append to (default <dataDir>/audit.log, mode 0600, rotated by size)."`
 	Stdout       bool   `yaml:"stdout" json:"stdout" env:"STDOUT" flag:"stdout" doc:"Also write events to standard output (for container log shippers); with an empty path, only there."`
 	MaxSizeMb    int    `yaml:"maxSizeMb" json:"maxSizeMb" env:"MAX_SIZE_MB" flag:"max-size-mb" doc:"Rotate the file when it grows past this size."`
 	MaxFiles     int    `yaml:"maxFiles" json:"maxFiles" env:"MAX_FILES" flag:"max-files" doc:"Rotated files to keep."`

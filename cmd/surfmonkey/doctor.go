@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"log/slog"
@@ -23,23 +22,6 @@ import (
 	"github.com/newfoundcodes/surfmonkey/internal/redisx"
 	"github.com/newfoundcodes/surfmonkey/internal/version"
 )
-
-const doctorUsage = `Usage: surfmonkey doctor [flags]
-
-Check the environment Surfmonkey runs in: the configuration, the job store,
-the embedded browser, the host (shared memory, user namespaces, AppArmor,
-fonts, clock, open-file limit) and finally a real render. Every warning and
-failure comes with the exact command or setting that fixes it.
-
-Flags:
-  --json            Print the checks as JSON, for scripts and CI
-  --strict          Exit with status 1 on warnings too
-  --skip-browser    Check the host and the configuration only; do not unpack or start the browser
-  --config FILE     Configuration file to check
-
-Exit status: 0 when nothing failed, 1 when a check failed (or warned, with
---strict), 2 on a usage or configuration error.
-`
 
 // doctorHost returns the machine the host checks look at; the tests replace it.
 var doctorHost = hostcheck.System
@@ -106,20 +88,14 @@ type doctorDocument struct {
 }
 
 func cmdDoctor(args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("doctor", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	fs.Usage = func() { fmt.Fprint(stderr, doctorUsage) }
+	fs, bind := newFlagSet("doctor", stderr)
 	var asJSON, strict, skipBrowser bool
-	fs.BoolVar(&asJSON, "json", false, "print the checks as JSON")
-	fs.BoolVar(&strict, "strict", false, "exit with status 1 on warnings too")
-	fs.BoolVar(&skipBrowser, "skip-browser", false, "check the host and the configuration only")
+	bind.Bool(&asJSON, "json")
+	bind.Bool(&strict, "strict")
+	bind.Bool(&skipBrowser, "skip-browser")
 	cfg, path, err := loadConfig(fs, args)
 	if err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return 0
-		}
-		fmt.Fprintf(stderr, "configuration error: %v\n", err)
-		return 2
+		return configFailure(err, stderr)
 	}
 	d := &doctorReport{w: stdout, asJSON: asJSON}
 	if !asJSON {

@@ -17,33 +17,6 @@ import (
 	"github.com/newfoundcodes/surfmonkey/internal/proxy"
 )
 
-const proxyUsage = `Usage: surfmonkey proxy --node URL [--node URL ...] [flags]
-
-Front a few Surfmonkey nodes with one address. Sessions and jobs are routed to
-the node that holds them (learned from creation responses, or found by asking
-the nodes), everything else is spread over the ready nodes, and a node that is
-draining or out of resources is skipped.
-
-Flags:
-  --listen ADDR              Address to listen on (default 127.0.0.1:8080)
-  --node URL                 A node base URL, repeatable; "name=URL" fixes the
-                             name. Also SURFMONKEY_PROXY_NODES (comma separated).
-  --health-interval DUR      How often /readyz of every node is checked (5s)
-  --timeout DUR              Health check, probe and connect timeout (3s)
-  --affinity-cookie NAME     Route requests carrying this cookie (the nodes'
-                             server.affinity.cookie) to the node it names
-  --retry-body-limit BYTES   Largest request body kept for a replay on another
-                             node (4194304)
-  --tls-cert FILE            Serve TLS with this certificate (with --tls-key)
-  --tls-key FILE
-  --log-level LEVEL          debug, info, warn or error (info)
-  --log-format FORMAT        text or json (text)
-
-Endpoints of the proxy itself: /_proxy/status (JSON), /_proxy/healthz
-(200 while any node is reachable) and /_proxy/readyz (200 while any node is
-ready). Send Surfmonkey-Proxy-Node: NAME to pin a request to one node.
-`
-
 type stringList []string
 
 func (l *stringList) String() string { return strings.Join(*l, ",") }
@@ -57,9 +30,7 @@ func (l *stringList) Set(v string) error {
 }
 
 func cmdProxy(args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("proxy", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	fs.Usage = func() { fmt.Fprint(stderr, proxyUsage) }
+	fs, bind := newFlagSet("proxy", stderr)
 	var (
 		listen         string
 		nodes          stringList
@@ -72,16 +43,16 @@ func cmdProxy(args []string, stdout, stderr io.Writer) int {
 		logLevel       string
 		logFormat      string
 	)
-	fs.StringVar(&listen, "listen", "127.0.0.1:8080", "listen address")
-	fs.Var(&nodes, "node", "node base URL (repeatable)")
-	fs.DurationVar(&healthInterval, "health-interval", 5*time.Second, "health check interval")
-	fs.DurationVar(&timeout, "timeout", 3*time.Second, "health, probe and connect timeout")
-	fs.StringVar(&cookie, "affinity-cookie", "", "affinity cookie name")
-	fs.Int64Var(&bodyLimit, "retry-body-limit", 4<<20, "largest replayable request body")
-	fs.StringVar(&tlsCert, "tls-cert", "", "TLS certificate file")
-	fs.StringVar(&tlsKey, "tls-key", "", "TLS key file")
-	fs.StringVar(&logLevel, "log-level", "info", "log level")
-	fs.StringVar(&logFormat, "log-format", "text", "log format")
+	bind.String(&listen, "listen")
+	bind.Var(&nodes, "node")
+	bind.Duration(&healthInterval, "health-interval")
+	bind.Duration(&timeout, "timeout")
+	bind.String(&cookie, "affinity-cookie")
+	bind.Int64(&bodyLimit, "retry-body-limit")
+	bind.String(&tlsCert, "tls-cert")
+	bind.String(&tlsKey, "tls-key")
+	bind.String(&logLevel, "log-level")
+	bind.String(&logFormat, "log-format")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
@@ -92,7 +63,7 @@ func cmdProxy(args []string, stdout, stderr io.Writer) int {
 		_ = nodes.Set(os.Getenv("SURFMONKEY_PROXY_NODES"))
 	}
 	if len(nodes) == 0 {
-		fmt.Fprint(stderr, "proxy: at least one --node is required\n\n"+proxyUsage)
+		fmt.Fprint(stderr, "proxy: at least one --node is required\n\n"+helpText(lookupCommand("proxy"), nil))
 		return 2
 	}
 	if (tlsCert == "") != (tlsKey == "") {

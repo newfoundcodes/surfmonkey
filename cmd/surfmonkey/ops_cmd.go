@@ -22,56 +22,6 @@ import (
 // clock is replaced in tests so that ages are stable.
 var clock = time.Now
 
-// connectionHelp closes the usage text of every operator command.
-const connectionHelp = `
-Connection flags (every command that talks to a server):
-  --url URL        Server base URL (default SURFMONKEY_URL, then the configured listen address)
-  --key KEY        Admin API key (default SURFMONKEY_ADMIN_KEY, SURFMONKEY_API_KEY, then the configuration)
-  --config FILE    Configuration file to take the address and keys from
-  --timeout D      Request timeout (default 30s)
-  --insecure       Skip TLS certificate verification
-  --json           Print the server's JSON instead of a table
-
-On the host that runs the server no flag is needed: the address and the
-admin key come from the configuration file. Exit status: 0 on success, 1 when
-the server refuses or cannot be reached, 2 on a usage error.
-`
-
-const sessionsUsage = `Usage: surfmonkey sessions <command> [flags]
-
-Inspect and close the browser sessions of a running server (admin API).
-
-Commands:
-  list [--all]              List open sessions with their age, idle time and pages;
-                            --all includes the short-lived sessions of one-shot requests
-  kill ID...                Close sessions by id
-  kill --all --yes          Close every session
-` + connectionHelp
-
-const jobsUsage = `Usage: surfmonkey jobs <command> [flags]
-
-Inspect and cancel the asynchronous jobs of a running server.
-
-Commands:
-  list [--status S] [--type T] [-q TEXT] [--limit N]
-                            List jobs, newest first (default 50; --limit 0 lists all)
-  get ID                    Show one job
-  cancel ID...              Cancel queued or running jobs
-  delete ID...              Delete finished jobs and their results
-  stats                     Queue counters: queued, running, workers, outcomes
-` + connectionHelp
-
-const reloadUsage = `Usage: surfmonkey reload [--dry-run] [flags]
-
-Ask a running server to re-read its configuration and apply what can change
-without a restart: the URL policy, limits, resource guard thresholds, log
-level, request sampling, named keys and registered scripts. Sessions are not
-touched. The answer lists what was applied and what still needs a restart.
-
-  --dry-run                 Validate the configuration and show what a reload
-                            would change, without applying anything
-` + connectionHelp
-
 // opsCall is a parsed operator command: the client, the positional arguments
 // and the streams.
 type opsCall struct {
@@ -96,17 +46,15 @@ func (c *opsCall) isSet(name string) bool {
 }
 
 // opsSetup parses the arguments of an operator command: the shared
-// connection flags, the flags register adds and the positional arguments, in
+// connection flags, the flags register binds and the positional arguments, in
 // any order. When done is true the command is over with the returned status
 // (help, or a usage or configuration error).
-func opsSetup(name, usage string, args []string, stdout, stderr io.Writer, register func(*flag.FlagSet)) (call *opsCall, code int, done bool) {
-	fs := flag.NewFlagSet(name, flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	fs.Usage = func() { fmt.Fprint(stderr, usage) }
+func opsSetup(name string, args []string, stdout, stderr io.Writer, register func(*binder)) (call *opsCall, code int, done bool) {
+	fs, bind := newFlagSet(name, stderr)
 	var rf remoteFlags
-	rf.register(fs)
+	rf.register(bind, true)
 	if register != nil {
-		register(fs)
+		register(bind)
 	}
 	cfg, pos, err := loadConfigInterspersed(fs, args)
 	if err != nil {
@@ -222,26 +170,25 @@ func listOrDash(l []string) string {
 
 func cmdSessions(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprint(stderr, sessionsUsage)
+		fmt.Fprint(stderr, helpText(lookupCommand("sessions"), nil))
 		return 2
 	}
 	switch args[0] {
 	case "help", "-h", "--help":
-		fmt.Fprint(stdout, sessionsUsage)
+		fmt.Fprint(stdout, helpText(lookupCommand("sessions"), nil))
 		return 0
 	case "list", "ls":
 		return sessionsList(args[1:], stdout, stderr)
 	case "kill", "close", "rm", "delete":
 		return sessionsKill(args[1:], stdout, stderr)
 	}
-	fmt.Fprintf(stderr, "sessions: unknown command %q\n\n%s", args[0], sessionsUsage)
-	return 2
+	return unknownSub(stderr, lookupCommand("sessions"), args[0])
 }
 
 func sessionsList(args []string, stdout, stderr io.Writer) int {
 	var all bool
-	call, code, done := opsSetup("sessions list", sessionsUsage, args, stdout, stderr, func(fs *flag.FlagSet) {
-		fs.BoolVar(&all, "all", false, "include the short-lived sessions of one-shot requests")
+	call, code, done := opsSetup("sessions list", args, stdout, stderr, func(b *binder) {
+		b.Bool(&all, "all")
 	})
 	if done {
 		return code
@@ -285,9 +232,9 @@ func sessionsList(args []string, stdout, stderr io.Writer) int {
 
 func sessionsKill(args []string, stdout, stderr io.Writer) int {
 	var all, yes bool
-	call, code, done := opsSetup("sessions kill", sessionsUsage, args, stdout, stderr, func(fs *flag.FlagSet) {
-		fs.BoolVar(&all, "all", false, "close every session")
-		fs.BoolVar(&yes, "yes", false, "confirm --all")
+	call, code, done := opsSetup("sessions kill", args, stdout, stderr, func(b *binder) {
+		b.Bool(&all, "all")
+		b.Bool(&yes, "yes")
 	})
 	if done {
 		return code
@@ -337,12 +284,12 @@ func sessionsKill(args []string, stdout, stderr io.Writer) int {
 
 func cmdJobs(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprint(stderr, jobsUsage)
+		fmt.Fprint(stderr, helpText(lookupCommand("jobs"), nil))
 		return 2
 	}
 	switch args[0] {
 	case "help", "-h", "--help":
-		fmt.Fprint(stdout, jobsUsage)
+		fmt.Fprint(stdout, helpText(lookupCommand("jobs"), nil))
 		return 0
 	case "list", "ls":
 		return jobsList(args[1:], stdout, stderr)
@@ -355,18 +302,17 @@ func cmdJobs(args []string, stdout, stderr io.Writer) int {
 	case "stats":
 		return jobsStats(args[1:], stdout, stderr)
 	}
-	fmt.Fprintf(stderr, "jobs: unknown command %q\n\n%s", args[0], jobsUsage)
-	return 2
+	return unknownSub(stderr, lookupCommand("jobs"), args[0])
 }
 
 func jobsList(args []string, stdout, stderr io.Writer) int {
 	var status, kind, text string
 	limit := 50
-	call, code, done := opsSetup("jobs list", jobsUsage, args, stdout, stderr, func(fs *flag.FlagSet) {
-		fs.StringVar(&status, "status", "", "comma separated statuses: queued, running, succeeded, failed, canceled")
-		fs.StringVar(&kind, "type", "", "comma separated job types, e.g. screenshot,pdf")
-		fs.StringVar(&text, "q", "", "text matched against id, type, callback URL, metadata and error")
-		fs.IntVar(&limit, "limit", 50, "how many jobs to list (0 lists them all)")
+	call, code, done := opsSetup("jobs list", args, stdout, stderr, func(b *binder) {
+		b.String(&status, "status")
+		b.String(&kind, "type")
+		b.String(&text, "q")
+		b.Int(&limit, "limit")
 	})
 	if done {
 		return code
@@ -451,7 +397,7 @@ func jobsList(args []string, stdout, stderr io.Writer) int {
 }
 
 func jobsGet(args []string, stdout, stderr io.Writer) int {
-	call, code, done := opsSetup("jobs get", jobsUsage, args, stdout, stderr, nil)
+	call, code, done := opsSetup("jobs get", args, stdout, stderr, nil)
 	if done {
 		return code
 	}
@@ -536,7 +482,7 @@ func jobsCancel(args []string, stdout, stderr io.Writer, remove bool) int {
 	if remove {
 		name = "jobs delete"
 	}
-	call, code, done := opsSetup(name, jobsUsage, args, stdout, stderr, nil)
+	call, code, done := opsSetup(name, args, stdout, stderr, nil)
 	if done {
 		return code
 	}
@@ -579,7 +525,7 @@ func jobsCancel(args []string, stdout, stderr io.Writer, remove bool) int {
 }
 
 func jobsStats(args []string, stdout, stderr io.Writer) int {
-	call, code, done := opsSetup("jobs stats", jobsUsage, args, stdout, stderr, nil)
+	call, code, done := opsSetup("jobs stats", args, stdout, stderr, nil)
 	if done {
 		return code
 	}
@@ -609,8 +555,8 @@ func jobsStats(args []string, stdout, stderr io.Writer) int {
 
 func cmdReload(args []string, stdout, stderr io.Writer) int {
 	var dry bool
-	call, code, done := opsSetup("reload", reloadUsage, args, stdout, stderr, func(fs *flag.FlagSet) {
-		fs.BoolVar(&dry, "dry-run", false, "validate and show the changes without applying them")
+	call, code, done := opsSetup("reload", args, stdout, stderr, func(b *binder) {
+		b.Bool(&dry, "dry-run")
 	})
 	if done {
 		return code

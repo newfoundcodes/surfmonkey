@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"log/slog"
@@ -17,28 +16,6 @@ import (
 	"github.com/newfoundcodes/surfmonkey/internal/bundled"
 	"github.com/newfoundcodes/surfmonkey/internal/version"
 )
-
-const browserUsage = `usage: surfmonkey browser <command> [flags]
-
-Manage the Chromium build embedded in this binary.
-
-commands:
-  info      Describe the embedded browser, where it is unpacked and which browser would run
-  install   Unpack the embedded browser now (done automatically on first start)
-  path      Print the browser executable that serve would use (unpacking it if needed)
-  verify    Hash the embedded archive and check the unpacked installation
-  clean     Remove unpacked browsers of other versions and leftover temporary files
-  lock      Print the pinned browser versions (browsers.lock.json)
-  flags     Print the Chromium switches of the hardening profile (browser.hardened)
-
-flags accepted by every command:
-  --config <path>                 Configuration file
-  --browser.bundle-dir <dir>      Where the browser is unpacked (default: user cache directory)
-  --json                          Machine readable output (info, verify, path, lock, flags)
-  --force                         install: unpack again even when the installation is valid
-  --warm                          install: start the browser once afterwards so font and
-                                  shader caches are built now instead of on the first request
-`
 
 // browserInfo is the JSON shape of `surfmonkey browser info`.
 type browserInfo struct {
@@ -64,19 +41,20 @@ type browserInfo struct {
 
 func cmdBrowser(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "help" || args[0] == "-h" || args[0] == "--help" {
-		fmt.Fprint(stdout, browserUsage)
+		fmt.Fprint(stdout, helpText(lookupCommand("browser"), nil))
 		return 0
 	}
 	sub, rest := args[0], args[1:]
-	fs := flag.NewFlagSet("browser "+sub, flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	asJSON := fs.Bool("json", false, "machine readable output")
-	force := fs.Bool("force", false, "install: unpack again even when the installation is valid")
-	warm := fs.Bool("warm", false, "install: launch the browser once afterwards to build its caches")
+	fs, bind := newFlagSet("browser "+sub, stderr)
+	var asJSON, force, warm bool
+	bind.Bool(&asJSON, "json")
+	if s := lookupCommand("browser").lookupSub(sub); s != nil && s.Name == "install" {
+		bind.Bool(&force, "force")
+		bind.Bool(&warm, "warm")
+	}
 	cfg, _, err := loadConfig(fs, rest)
 	if err != nil {
-		fmt.Fprintf(stderr, "configuration error: %v\n", err)
-		return 2
+		return configFailure(err, stderr)
 	}
 	dir := bundled.Dir(cfg.Browser.BundleDir)
 	logger := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: slog.LevelInfo}))
@@ -86,7 +64,7 @@ func cmdBrowser(args []string, stdout, stderr io.Writer) int {
 	switch sub {
 	case "info", "status":
 		info := collectBrowserInfo(dir, cfg.Browser.Path)
-		if *asJSON {
+		if asJSON {
 			return printJSON(stdout, info)
 		}
 		printBrowserInfo(stdout, info)
@@ -98,7 +76,7 @@ func cmdBrowser(args []string, stdout, stderr io.Writer) int {
 			return 1
 		}
 		var inst *bundled.Installation
-		if *force {
+		if force {
 			inst, err = bundled.Reinstall(ctx, dir, logger)
 		} else {
 			inst, err = bundled.Install(ctx, dir, logger)
@@ -109,14 +87,14 @@ func cmdBrowser(args []string, stdout, stderr io.Writer) int {
 		}
 		var warmErr error
 		var warmTook time.Duration
-		if *warm {
+		if warm {
 			start := time.Now()
 			warmErr = browser.WarmUp(ctx, inst.Executable, cfg.Browser.NoSandbox)
 			warmTook = time.Since(start).Round(time.Millisecond)
 		}
-		if *asJSON {
+		if asJSON {
 			out := map[string]any{"installation": inst}
-			if *warm {
+			if warm {
 				out["warmedUp"] = warmErr == nil
 				out["warmUpMs"] = warmTook.Milliseconds()
 				if warmErr != nil {
@@ -130,7 +108,7 @@ func cmdBrowser(args []string, stdout, stderr io.Writer) int {
 			state = fmt.Sprintf("unpacked in %s", inst.Duration.Round(time.Millisecond))
 		}
 		fmt.Fprintf(stdout, "%s %s (%s): %s\n%s\n", inst.Manifest.Name, inst.Manifest.Version, inst.Manifest.Platform, state, inst.Executable)
-		if *warm {
+		if warm {
 			if warmErr != nil {
 				fmt.Fprintf(stderr, "warm up failed: %v\n", warmErr)
 				return 1
@@ -140,7 +118,7 @@ func cmdBrowser(args []string, stdout, stderr io.Writer) int {
 		return 0
 
 	case "flags", "hardened":
-		if *asJSON {
+		if asJSON {
 			enc := json.NewEncoder(stdout)
 			enc.SetIndent("", "  ")
 			_ = enc.Encode(map[string]any{"hardened": cfg.Browser.Hardened, "switches": browser.HardenedSwitches()})
@@ -163,7 +141,7 @@ func cmdBrowser(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stderr, err)
 			return 1
 		}
-		if *asJSON {
+		if asJSON {
 			return printJSON(stdout, map[string]string{"executable": p, "source": source})
 		}
 		fmt.Fprintln(stdout, p)
@@ -199,7 +177,7 @@ func cmdBrowser(args []string, stdout, stderr io.Writer) int {
 				}
 			}
 		}
-		if *asJSON {
+		if asJSON {
 			_ = printJSON(stdout, result)
 		} else {
 			for _, k := range []string{"embedded", "archive", "version", "installation", "executable"} {
@@ -216,7 +194,7 @@ func cmdBrowser(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stderr, "clean: %v\n", err)
 			return 1
 		}
-		if *asJSON {
+		if asJSON {
 			return printJSON(stdout, map[string]any{"removed": removed})
 		}
 		if len(removed) == 0 {
@@ -229,7 +207,7 @@ func cmdBrowser(args []string, stdout, stderr io.Writer) int {
 		return 0
 
 	case "lock", "versions":
-		if *asJSON {
+		if asJSON {
 			_, _ = stdout.Write(bundled.LockJSON())
 			return 0
 		}
@@ -249,8 +227,7 @@ func cmdBrowser(args []string, stdout, stderr io.Writer) int {
 		}
 		return 0
 	}
-	fmt.Fprintf(stderr, "unknown browser command %q\n\n%s", sub, browserUsage)
-	return 2
+	return unknownSub(stderr, lookupCommand("browser"), sub)
 }
 
 func collectBrowserInfo(dir, configuredPath string) browserInfo {

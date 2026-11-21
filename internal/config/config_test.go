@@ -1,6 +1,7 @@
 package config
 
 import (
+	"encoding/json"
 	"flag"
 	"strings"
 	"testing"
@@ -261,6 +262,59 @@ func TestToSnake(t *testing.T) {
 	for in, want := range cases {
 		if got := toSnake(in); got != want {
 			t.Errorf("toSnake(%q) = %q want %q", in, got, want)
+		}
+	}
+}
+
+// TestFieldCompletionMetadata checks what shell completion reads from the
+// struct tags: the accepted values of enumerated settings and which settings
+// name a file or a directory.
+func TestFieldCompletionMetadata(t *testing.T) {
+	byFlag := map[string]Field{}
+	for _, f := range Fields(Default()) {
+		byFlag[f.Flag] = f
+	}
+	for flag, want := range map[string][]string{
+		"logging.level":          {"debug", "info", "warn", "error"},
+		"browser.source":         {"auto", "bundled", "system"},
+		"server.tls.min-version": {"1.2", "1.3"},
+	} {
+		got := byFlag[flag].Choices
+		if strings.Join(got, ",") != strings.Join(want, ",") {
+			t.Errorf("%s choices = %v, want %v", flag, got, want)
+		}
+	}
+	for flag, want := range map[string]string{
+		"browser.bundle-dir":   "dir",
+		"browser.path":         "file",
+		"server.tls.cert-file": "file",
+		"limits.guards.paths":  "dir",
+		"data-dir":             "dir",
+		"server.port":          "",
+		"metrics.path":         "", // a URL path, not a file
+		"server.affinity.path": "", // a cookie path
+	} {
+		f, ok := byFlag[flag]
+		if !ok {
+			t.Errorf("no setting with flag %s", flag)
+			continue
+		}
+		if f.FSPath != want {
+			t.Errorf("%s fspath = %q, want %q", flag, f.FSPath, want)
+		}
+	}
+	// The completion metadata never reaches the reference catalogue.
+	data, err := json.Marshal(byFlag["logging.level"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var keys map[string]any
+	if err := json.Unmarshal(data, &keys); err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{"choices", "Choices", "fsPath", "FSPath"} {
+		if _, leaked := keys[k]; leaked {
+			t.Errorf("%s leaked into the JSON form of a field: %s", k, data)
 		}
 	}
 }

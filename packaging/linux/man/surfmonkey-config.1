@@ -1,0 +1,88 @@
+.TH SURFMONKEY\-CONFIG 1 "2026-11-22" "surfmonkey" "User Commands"
+.SH NAME
+surfmonkey\-config \- Write, show, validate and describe the configuration
+.SH SYNOPSIS
+.B surfmonkey
+\fBconfig\fR \fBinit\fR [\fB\-o\fR \fIFILE\fR] [\fIflags\fR]
+.br
+.B surfmonkey
+\fBconfig\fR \fBshow\fR [\fIflags\fR]
+.br
+.B surfmonkey
+\fBconfig\fR \fBvalidate\fR [\fIflags\fR]
+.br
+.B surfmonkey
+\fBconfig\fR \fBenv\fR [\fIflags\fR]
+.br
+.B surfmonkey
+\fBconfig\fR \fBschema\fR [\fB\-o\fR \fIFILE\fR] [\fIflags\fR]
+.SH DESCRIPTION
+Work with the configuration: write a commented default file, show the
+effective configuration after the file, the environment and the flags
+have been applied, validate it, list every setting with its flag and
+environment variable, or print the JSON Schema that editors use to
+validate and complete the file.
+.PP
+Without a subcommand, "show" is assumed.
+.SH COMMANDS
+.TP
+\fBinit\fR [\fB\-o\fR \fIFILE\fR]
+Write a commented default configuration file (refuses to overwrite).
+.TP
+\fBshow\fR
+Print the effective configuration (secrets masked).
+.TP
+\fBvalidate\fR
+Validate the configuration and exit.
+.TP
+\fBenv\fR
+List every setting with its flag, environment variable, type and
+default.
+Also: vars, flags.
+.TP
+\fBschema\fR [\fB\-o\fR \fIFILE\fR]
+Print the JSON Schema of the configuration file.
+.SH OPTIONS
+.SS Options of init
+.TP
+\fB\-o\fR \fIFILE\fR
+Write the file here instead of standard output.
+.SS Options of schema
+.TP
+\fB\-o\fR \fIFILE\fR
+Write the schema here instead of standard output.
+.SH CONFIGURATION OPTIONS
+Settings come from the configuration file, the environment and flags, in
+that order; see surfmonkey(1).
+.TP
+\fB\-\-config\fR \fIFILE\fR
+Configuration file (YAML or JSON).
+.TP
+\fB\-\-\fR\fIsection\fR\fB.\fR\fIkey\fR \fIvalue\fR
+Override any configuration value, e.g. \-\-server.port 8080 (surfmonkey
+config env lists them all).
+.SH EXAMPLES
+Start from the defaults:
+.RS
+.nf
+surfmonkey config init \-o surfmonkey.yaml
+.fi
+.RE
+.PP
+Check a file before deploying it:
+.RS
+.nf
+surfmonkey config validate \-\-config surfmonkey.yaml
+.fi
+.RE
+.PP
+Browse the settings:
+.RS
+.nf
+surfmonkey config env | column \-t \-s $'\et'
+.fi
+.RE
+.SH EXIT STATUS
+0 on success, 1 on a runtime error, 2 on a usage or configuration error.
+.SH SEE ALSO
+.BR surfmonkey (1)

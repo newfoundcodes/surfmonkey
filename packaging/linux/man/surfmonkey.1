@@ -1,0 +1,164 @@
+.TH SURFMONKEY 1 "2026-11-22" "surfmonkey" "User Commands"
+.SH NAME
+surfmonkey \- headless Chromium as an HTTP API
+.SH SYNOPSIS
+.B surfmonkey
+[\fBserve\fR] [\fIflags\fR]
+.br
+.B surfmonkey
+\fIcommand\fR [\fIflags\fR]
+.SH DESCRIPTION
+Surfmonkey runs a Chromium browser pool and exposes screenshots, PDF
+rendering, content extraction, device emulation, stateful sessions and
+automation as a REST API documented by an OpenAPI 3.1 document at
+/openapi.json.
+.PP
+The binary embeds its own Chromium build (Chrome for Testing
+chrome-headless-shell), which is unpacked into browser.bundleDir
+(/var/cache/surfmonkey/browser for the packaged service) on first start;
+no separate browser installation is required.
+.PP
+With no command, surfmonkey serve runs. Every command has its own manual
+page, surfmonkey-COMMAND(1), and prints its usage with \-h.
+.SH COMMANDS
+.TP
+.BR surfmonkey\-serve (1)
+Start the HTTP server (the default command).
+.TP
+.BR surfmonkey\-version (1)
+Print build information.
+.TP
+.BR surfmonkey\-openapi (1)
+Print the OpenAPI document.
+.TP
+.BR surfmonkey\-reference (1)
+Print every catalogue (devices, steps, error codes, ...).
+.TP
+.BR surfmonkey\-config (1)
+Write, show, validate and describe the configuration.
+.TP
+.BR surfmonkey\-devices (1)
+List device presets.
+.TP
+.BR surfmonkey\-doctor (1)
+Check the configuration, host, browser and a test render.
+.TP
+.BR surfmonkey\-browser (1)
+Inspect or unpack the Chromium build embedded in the binary.
+.TP
+.BR surfmonkey\-health (1)
+Probe a running server (exit status 0 when healthy).
+.TP
+.BR surfmonkey\-proxy (1)
+Front several nodes and route sessions to their node.
+.TP
+.BR surfmonkey\-keys (1)
+Manage API keys, offline or against a running server.
+.TP
+.BR surfmonkey\-sessions (1)
+List and close the browser sessions of a running server.
+.TP
+.BR surfmonkey\-jobs (1)
+List and cancel the asynchronous jobs of a running server.
+.TP
+.BR surfmonkey\-reload (1)
+Ask a running server to re-read its configuration.
+.TP
+.BR surfmonkey\-profile (1)
+Capture a CPU, heap or other Go profile from a running server.
+.TP
+.BR surfmonkey\-shot (1)
+Take a screenshot without starting the server.
+.TP
+.BR surfmonkey\-pdf (1)
+Print a page to PDF without starting the server.
+.TP
+.BR surfmonkey\-completion (1)
+Print the shell completion script.
+.TP
+.BR surfmonkey\-man (1)
+Print or write the manual pages.
+.TP
+.BR surfmonkey\-help (1)
+Show help for the binary or for one command.
+.SH CONFIGURATION
+Every command that reads the configuration takes the same settings from,
+in increasing order of precedence, the built-in defaults, the
+configuration file, SURFMONKEY_* environment variables and command line
+flags. Every setting is available as a flag and as an environment
+variable; surfmonkey config env lists them all, and surfmonkey config
+schema prints the JSON Schema editors use to validate the file.
+.TP
+\fB\-\-config\fR \fIFILE\fR
+Configuration file (YAML or JSON). Without it, the file named by
+SURFMONKEY_CONFIG, then config.yaml in the current directory and in the
+user and system configuration directories are tried.
+.TP
+\fB\-\-\fR\fIsection\fR\fB.\fR\fIkey\fR \fIvalue\fR
+Override one setting, for example \-\-server.port 8080 or
+\-\-browser.pool\-size 2. A boolean setting needs no value
+(\-\-browser.hardened).
+.SH FILES
+.TP
+.I /etc/surfmonkey/config.yaml
+Configuration file.
+.TP
+.I /etc/default/surfmonkey
+Environment overrides for the systemd service.
+.TP
+.I /var/cache/surfmonkey/browser
+Unpacked embedded browser (one directory per version).
+.TP
+.I /var/lib/surfmonkey
+Data directory: downloads, the job database (jobs.db) and session
+snapshots (sessions.json).
+.TP
+.I /etc/apparmor.d/surfmonkey-browser
+AppArmor profile allowing the embedded browser's sandbox to create user
+namespaces.
+.SH ENVIRONMENT
+.TP
+.B SURFMONKEY_CONFIG
+Configuration file.
+.TP
+.B SURFMONKEY_SECTION_KEY
+Any setting, for example SURFMONKEY_SERVER_PORT=8080.
+.TP
+.B SURFMONKEY_URL
+Address of the server the operator commands (sessions, jobs, keys,
+reload, profile) talk to.
+.TP
+.B SURFMONKEY_ADMIN_KEY
+Admin API key those commands send.
+.TP
+.B SURFMONKEY_API_KEY
+API key those commands send when no admin key is set.
+.TP
+.B SURFMONKEY_PROXY_NODES
+Comma separated node URLs of surfmonkey proxy.
+.SH EXIT STATUS
+0 on success, 1 on a runtime error, 2 on a usage or configuration error.
+Commands that differ say so on their own page.
+.SH SEE ALSO
+.BR surfmonkey\-serve (1),
+.BR surfmonkey\-version (1),
+.BR surfmonkey\-openapi (1),
+.BR surfmonkey\-reference (1),
+.BR surfmonkey\-config (1),
+.BR surfmonkey\-devices (1),
+.BR surfmonkey\-doctor (1),
+.BR surfmonkey\-browser (1),
+.BR surfmonkey\-health (1),
+.BR surfmonkey\-proxy (1),
+.BR surfmonkey\-keys (1),
+.BR surfmonkey\-sessions (1),
+.BR surfmonkey\-jobs (1),
+.BR surfmonkey\-reload (1),
+.BR surfmonkey\-profile (1),
+.BR surfmonkey\-shot (1),
+.BR surfmonkey\-pdf (1),
+.BR surfmonkey\-completion (1),
+.BR surfmonkey\-man (1),
+.BR surfmonkey\-help (1),
+.br
+https://newfoundcodes.github.io/surfmonkey

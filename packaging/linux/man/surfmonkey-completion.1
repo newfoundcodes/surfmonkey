@@ -1,0 +1,60 @@
+.TH SURFMONKEY\-COMPLETION 1 "2026-11-22" "surfmonkey" "User Commands"
+.SH NAME
+surfmonkey\-completion \- Print the shell completion script
+.SH SYNOPSIS
+.B surfmonkey
+\fBcompletion\fR \fBbash\fR [\fIflags\fR]
+.br
+.B surfmonkey
+\fBcompletion\fR \fBzsh\fR [\fIflags\fR]
+.br
+.B surfmonkey
+\fBcompletion\fR \fBfish\fR [\fIflags\fR]
+.SH DESCRIPTION
+Print a completion script for bash, zsh or fish. It completes commands,
+subcommands, flags, the accepted values of enumerated flags and the
+paths of file and directory flags, including every \-\-<section>.<key>
+setting.
+.PP
+Packages install the scripts where the shells look for them. Otherwise
+load one for the current shell, or write it where your shell reads
+completions.
+.SH SHELLS
+.TP
+\fBbash\fR
+Print the bash completion script.
+.TP
+\fBzsh\fR
+Print the zsh completion script.
+.TP
+\fBfish\fR
+Print the fish completion script.
+.SH OPTIONS
+.TP
+\fB\-o\fR \fIFILE\fR
+Write the script to FILE instead of standard output.
+.SH EXAMPLES
+Load it into the current bash:
+.RS
+.nf
+source <(surfmonkey completion bash)
+.fi
+.RE
+.PP
+Install it for zsh:
+.RS
+.nf
+surfmonkey completion zsh > "${fpath[1]}/_surfmonkey"
+.fi
+.RE
+.PP
+Install it for fish:
+.RS
+.nf
+surfmonkey completion fish > ~/.config/fish/completions/surfmonkey.fish
+.fi
+.RE
+.SH EXIT STATUS
+0 on success, 1 on a runtime error, 2 on a usage or configuration error.
+.SH SEE ALSO
+.BR surfmonkey (1)

@@ -1,0 +1,50 @@
+.TH SURFMONKEY\-PDF 1 "2026-11-22" "surfmonkey" "User Commands"
+.SH NAME
+surfmonkey\-pdf \- Print a page to PDF without starting the server
+.SH SYNOPSIS
+.B surfmonkey
+\fBpdf\fR \fBurl\fR [\fIflags\fR]
+.SH DESCRIPTION
+Start a private browser, print the page to PDF and exit; no server is
+needed. Private network and file URLs are allowed, as the command runs
+on your own machine.
+.SH OPTIONS
+.TP
+\fB\-o\fR \fIFILE\fR
+Output file (default page.pdf).
+.TP
+\fB\-\-device\fR \fINAME\fR
+Device preset (surfmonkey devices lists them).
+.TP
+\fB\-\-wait\fR \fISTRATEGY\fR
+Wait strategy (default load).
+.TP
+\fB\-\-format\fR \fIFORMAT\fR
+Paper format.
+.TP
+\fB\-\-width\fR \fIPIXELS\fR
+Viewport width (with \-\-height).
+.TP
+\fB\-\-height\fR \fIPIXELS\fR
+Viewport height (with \-\-width).
+.SH CONFIGURATION OPTIONS
+Settings come from the configuration file, the environment and flags, in
+that order; see surfmonkey(1).
+.TP
+\fB\-\-config\fR \fIFILE\fR
+Configuration file (YAML or JSON).
+.TP
+\fB\-\-\fR\fIsection\fR\fB.\fR\fIkey\fR \fIvalue\fR
+Override any configuration value, e.g. \-\-server.port 8080 (surfmonkey
+config env lists them all).
+.SH EXAMPLES
+An A4 PDF:
+.RS
+.nf
+surfmonkey pdf https://example.com \-o page.pdf \-\-format A4
+.fi
+.RE
+.SH EXIT STATUS
+0 on success, 1 on a runtime error, 2 on a usage or configuration error.
+.SH SEE ALSO
+.BR surfmonkey (1)

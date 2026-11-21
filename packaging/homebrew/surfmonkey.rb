@@ -27,6 +27,11 @@ class Surfmonkey < Formula
 
   def install
     bin.install "surfmonkey"
+    # Generated from the command table; the archive carries them.
+    man1.install Dir["man/*.1"]
+    bash_completion.install "completions/surfmonkey.bash" => "surfmonkey"
+    zsh_completion.install "completions/_surfmonkey"
+    fish_completion.install "completions/surfmonkey.fish"
     (etc/"surfmonkey").mkpath
     (var/"surfmonkey/downloads").mkpath
     (var/"surfmonkey/browser").mkpath

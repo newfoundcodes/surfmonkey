@@ -1,0 +1,21 @@
+.TH SURFMONKEY\-DEVICES 1 "2026-11-22" "surfmonkey" "User Commands"
+.SH NAME
+surfmonkey\-devices \- List device presets
+.SH SYNOPSIS
+.B surfmonkey
+\fBdevices\fR [\fBquery\fR]
+.SH DESCRIPTION
+List the device presets the capture endpoints accept in "device", with
+their category, viewport, scale factor and whether they emulate touch. A
+query filters them by name.
+.SH EXAMPLES
+Presets whose name contains pixel:
+.RS
+.nf
+surfmonkey devices pixel
+.fi
+.RE
+.SH EXIT STATUS
+0 on success, 1 on a runtime error, 2 on a usage or configuration error.
+.SH SEE ALSO
+.BR surfmonkey (1)

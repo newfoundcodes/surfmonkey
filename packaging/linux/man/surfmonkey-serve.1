@@ -1,0 +1,45 @@
+.TH SURFMONKEY\-SERVE 1 "2026-11-22" "surfmonkey" "User Commands"
+.SH NAME
+surfmonkey\-serve \- Start the HTTP server (the default command)
+.SH SYNOPSIS
+.B surfmonkey
+[\fBserve\fR] [\fIflags\fR]
+.SH DESCRIPTION
+Start the browser pool and the HTTP server, log the address it listens
+on, and run until SIGINT or SIGTERM, when it stops accepting requests,
+finishes the ones in flight and closes the sessions.
+.PP
+Where signals exist, SIGHUP re-reads the configuration and applies what
+can change without a restart; "surfmonkey reload" does the same from
+another terminal. On Windows the server runs as a service when the
+Service Control Manager starts it.
+.PP
+Also known as server, run, start.
+.SH CONFIGURATION OPTIONS
+Settings come from the configuration file, the environment and flags, in
+that order; see surfmonkey(1).
+.TP
+\fB\-\-config\fR \fIFILE\fR
+Configuration file (YAML or JSON).
+.TP
+\fB\-\-\fR\fIsection\fR\fB.\fR\fIkey\fR \fIvalue\fR
+Override any configuration value, e.g. \-\-server.port 8080 (surfmonkey
+config env lists them all).
+.SH EXAMPLES
+Run with a configuration file:
+.RS
+.nf
+surfmonkey serve \-\-config /etc/surfmonkey/config.yaml
+.fi
+.RE
+.PP
+Override settings with flags:
+.RS
+.nf
+surfmonkey serve \-\-server.host 0.0.0.0 \-\-server.port 8080 \-\-security.api\-keys key1,key2
+.fi
+.RE
+.SH EXIT STATUS
+0 on success, 1 on a runtime error, 2 on a usage or configuration error.
+.SH SEE ALSO
+.BR surfmonkey (1)

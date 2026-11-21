@@ -1,0 +1,107 @@
+.TH SURFMONKEY\-BROWSER 1 "2026-11-22" "surfmonkey" "User Commands"
+.SH NAME
+surfmonkey\-browser \- Inspect or unpack the Chromium build embedded in the binary
+.SH SYNOPSIS
+.B surfmonkey
+\fBbrowser\fR \fBinfo\fR [\fIflags\fR]
+.br
+.B surfmonkey
+\fBbrowser\fR \fBinstall\fR [\fIflags\fR]
+.br
+.B surfmonkey
+\fBbrowser\fR \fBpath\fR [\fIflags\fR]
+.br
+.B surfmonkey
+\fBbrowser\fR \fBverify\fR [\fIflags\fR]
+.br
+.B surfmonkey
+\fBbrowser\fR \fBclean\fR [\fIflags\fR]
+.br
+.B surfmonkey
+\fBbrowser\fR \fBlock\fR [\fIflags\fR]
+.br
+.B surfmonkey
+\fBbrowser\fR \fBflags\fR [\fIflags\fR]
+.SH DESCRIPTION
+Manage the Chromium build embedded in this binary: see where it is
+unpacked and which browser would run, unpack it ahead of the first
+start, verify it, remove other versions, and print the pinned versions
+and the hardening profile.
+.PP
+Every subcommand reads the configuration; browser.bundle-dir
+(\-\-browser.bundle\-dir DIR) is the directory the browser is unpacked
+into and defaults to the user cache directory.
+.PP
+Also known as chromium, chrome.
+.SH COMMANDS
+.TP
+\fBinfo\fR
+Describe the embedded browser, where it is unpacked and which browser
+would run.
+Also: status.
+.TP
+\fBinstall\fR
+Unpack the embedded browser now (done automatically on first start).
+Also: unpack, extract.
+.TP
+\fBpath\fR
+Print the browser executable that serve would use (unpacking it if
+needed).
+Also: which.
+.TP
+\fBverify\fR
+Hash the embedded archive and check the unpacked installation.
+Also: check.
+.TP
+\fBclean\fR
+Remove unpacked browsers of other versions and leftover temporary files.
+Also: prune.
+.TP
+\fBlock\fR
+Print the pinned browser versions (browsers.lock.json).
+Also: versions.
+.TP
+\fBflags\fR
+Print the Chromium switches of the hardening profile (browser.hardened).
+Also: hardened.
+.SH OPTIONS
+.TP
+\fB\-\-json\fR
+Machine readable output (info, verify, path, lock, flags).
+.SS Options of install
+.TP
+\fB\-\-force\fR
+Unpack again even when the installation is valid.
+.TP
+\fB\-\-warm\fR
+Start the browser once afterwards so font and shader caches are built
+now instead of on the first request.
+.SH CONFIGURATION OPTIONS
+Settings come from the configuration file, the environment and flags, in
+that order; see surfmonkey(1).
+.TP
+\fB\-\-config\fR \fIFILE\fR
+Configuration file (YAML or JSON).
+.TP
+\fB\-\-\fR\fIsection\fR\fB.\fR\fIkey\fR \fIvalue\fR
+Override any configuration value, e.g. \-\-server.port 8080 (surfmonkey
+config env lists them all).
+.SH EXAMPLES
+Which browser is embedded and which one would run:
+.RS
+.nf
+surfmonkey browser info
+.fi
+.RE
+.PP
+Unpack and warm up ahead of the first request:
+.RS
+.nf
+surfmonkey browser install \-\-warm \-\-browser.bundle\-dir /var/cache/surfmonkey/browser
+.fi
+.RE
+.SH EXIT STATUS
+0 on success, 1 when the binary embeds no browser (install) or
+verification failed (verify), 2 on a usage error.
+.SH SEE ALSO
+.BR surfmonkey (1)

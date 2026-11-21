@@ -1,0 +1,68 @@
+.TH SURFMONKEY\-SHOT 1 "2026-11-22" "surfmonkey" "User Commands"
+.SH NAME
+surfmonkey\-shot \- Take a screenshot without starting the server
+.SH SYNOPSIS
+.B surfmonkey
+\fBshot\fR \fBurl\fR [\fIflags\fR]
+.SH DESCRIPTION
+Start a private browser, capture the page and exit; no server is needed.
+Private network and file URLs are allowed, as the command runs on your
+own machine.
+.PP
+Also known as screenshot.
+.SH OPTIONS
+.TP
+\fB\-o\fR \fIFILE\fR
+Output file (default screenshot.png).
+.TP
+\fB\-\-device\fR \fINAME\fR
+Device preset (surfmonkey devices lists them).
+.TP
+\fB\-\-wait\fR \fISTRATEGY\fR
+Wait strategy (default load).
+.TP
+\fB\-\-format\fR \fIFORMAT\fR
+Image format (default: from the extension of the output file, else png).
+.TP
+\fB\-\-selector\fR \fISELECTOR\fR
+Capture only this element.
+.TP
+\fB\-\-full\fR
+Capture the full page.
+.TP
+\fB\-\-width\fR \fIPIXELS\fR
+Viewport width (with \-\-height).
+.TP
+\fB\-\-height\fR \fIPIXELS\fR
+Viewport height (with \-\-width).
+.TP
+\fB\-\-quality\fR \fIN\fR
+Image quality for jpeg and webp.
+.SH CONFIGURATION OPTIONS
+Settings come from the configuration file, the environment and flags, in
+that order; see surfmonkey(1).
+.TP
+\fB\-\-config\fR \fIFILE\fR
+Configuration file (YAML or JSON).
+.TP
+\fB\-\-\fR\fIsection\fR\fB.\fR\fIkey\fR \fIvalue\fR
+Override any configuration value, e.g. \-\-server.port 8080 (surfmonkey
+config env lists them all).
+.SH EXAMPLES
+A full page screenshot:
+.RS
+.nf
+surfmonkey shot https://example.com \-o example.png \-\-full
+.fi
+.RE
+.PP
+As a phone:
+.RS
+.nf
+surfmonkey shot https://example.com \-\-device "iPhone 15"
+.fi
+.RE
+.SH EXIT STATUS
+0 on success, 1 on a runtime error, 2 on a usage or configuration error.
+.SH SEE ALSO
+.BR surfmonkey (1)

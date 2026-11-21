@@ -1,7 +1,6 @@
 package main
 
 import (
-	"flag"
 	"fmt"
 	"io"
 	"net/http"
@@ -25,12 +24,12 @@ type keyFlags struct {
 	meta      map[string]string
 }
 
-func (k *keyFlags) register(fs *flag.FlagSet, update bool) {
-	fs.StringVar(&k.scopes, "scopes", "", "comma separated scopes: capture, sessions, cdp, admin (empty restores the defaults on update)")
-	fs.StringVar(&k.hosts, "hosts", "", "comma separated host globs the key may navigate to (empty removes the restriction on update)")
-	fs.StringVar(&k.expiresIn, "expires-in", "", "lifetime as a Go duration, e.g. 720h")
-	fs.StringVar(&k.expiresAt, "expires-at", "", "absolute expiry (RFC 3339)")
-	fs.Func("meta", "metadata as KEY=VALUE; repeat for several (an empty value clears them on update)", func(v string) error {
+func (k *keyFlags) register(b *binder, update bool) {
+	b.String(&k.scopes, "scopes")
+	b.String(&k.hosts, "hosts")
+	b.String(&k.expiresIn, "expires-in")
+	b.String(&k.expiresAt, "expires-at")
+	b.Func("meta", func(v string) error {
 		if k.meta == nil {
 			k.meta = map[string]string{}
 		}
@@ -45,11 +44,11 @@ func (k *keyFlags) register(fs *flag.FlagSet, update bool) {
 		return nil
 	})
 	if update {
-		fs.BoolVar(&k.noExpiry, "no-expiry", false, "remove the expiry")
+		b.Bool(&k.noExpiry, "no-expiry")
 		return
 	}
-	fs.StringVar(&k.tenant, "tenant", "", "tenant the key belongs to (must exist in security.tenants)")
-	fs.BoolVar(&k.quiet, "quiet", false, "print only the secret")
+	b.String(&k.tenant, "tenant")
+	b.Bool(&k.quiet, "quiet")
 }
 
 // splitList splits a comma separated flag value. The result is never nil, so
@@ -127,7 +126,7 @@ func cmdKeysRemote(verb string, args []string, stdout, stderr io.Writer) (int, b
 }
 
 func keysList(args []string, stdout, stderr io.Writer) int {
-	call, code, done := opsSetup("keys list", keysUsage, args, stdout, stderr, nil)
+	call, code, done := opsSetup("keys list", args, stdout, stderr, nil)
 	if done {
 		return code
 	}
@@ -161,7 +160,7 @@ func keysList(args []string, stdout, stderr io.Writer) int {
 }
 
 func keysGet(args []string, stdout, stderr io.Writer) int {
-	call, code, done := opsSetup("keys get", keysUsage, args, stdout, stderr, nil)
+	call, code, done := opsSetup("keys get", args, stdout, stderr, nil)
 	if done {
 		return code
 	}
@@ -233,7 +232,7 @@ const secretNotice = "This is the only time the secret is shown; the server keep
 
 func keysCreate(args []string, stdout, stderr io.Writer) int {
 	var f keyFlags
-	call, code, done := opsSetup("keys create", keysUsage, args, stdout, stderr, func(fs *flag.FlagSet) { f.register(fs, false) })
+	call, code, done := opsSetup("keys create", args, stdout, stderr, func(b *binder) { f.register(b, false) })
 	if done {
 		return code
 	}
@@ -283,7 +282,7 @@ func printIssued(call *opsCall, data []byte, resp api.KeyCreatedResponse, verb s
 
 func keysUpdate(args []string, stdout, stderr io.Writer) int {
 	var f keyFlags
-	call, code, done := opsSetup("keys update", keysUsage, args, stdout, stderr, func(fs *flag.FlagSet) { f.register(fs, true) })
+	call, code, done := opsSetup("keys update", args, stdout, stderr, func(b *binder) { f.register(b, true) })
 	if done {
 		return code
 	}
@@ -344,7 +343,7 @@ func keysToggle(args []string, stdout, stderr io.Writer, disable bool) int {
 	if disable {
 		name, verb = "keys disable", "disabled"
 	}
-	call, code, done := opsSetup(name, keysUsage, args, stdout, stderr, nil)
+	call, code, done := opsSetup(name, args, stdout, stderr, nil)
 	if done {
 		return code
 	}
@@ -379,9 +378,9 @@ func keyChange(call *opsCall, name string, req api.KeyUpdateRequest, verb string
 func keysRotate(args []string, stdout, stderr io.Writer) int {
 	var grace string
 	var quiet bool
-	call, code, done := opsSetup("keys rotate", keysUsage, args, stdout, stderr, func(fs *flag.FlagSet) {
-		fs.StringVar(&grace, "grace", "", "how long the old secret stays valid, as a Go duration (default security.keyRotationGrace; 0 ends it now)")
-		fs.BoolVar(&quiet, "quiet", false, "print only the secret")
+	call, code, done := opsSetup("keys rotate", args, stdout, stderr, func(b *binder) {
+		b.String(&grace, "grace")
+		b.Bool(&quiet, "quiet")
 	})
 	if done {
 		return code
@@ -411,7 +410,7 @@ func keysRotate(args []string, stdout, stderr io.Writer) int {
 }
 
 func keysRevoke(args []string, stdout, stderr io.Writer) int {
-	call, code, done := opsSetup("keys revoke", keysUsage, args, stdout, stderr, nil)
+	call, code, done := opsSetup("keys revoke", args, stdout, stderr, nil)
 	if done {
 		return code
 	}

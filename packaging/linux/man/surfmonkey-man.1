@@ -1,0 +1,33 @@
+.TH SURFMONKEY\-MAN 1 "2026-11-22" "surfmonkey" "User Commands"
+.SH NAME
+surfmonkey\-man \- Print or write the manual pages
+.SH SYNOPSIS
+.B surfmonkey
+\fBman\fR [\fBcommand\fR] [\fB\-\-dir\fR \fIDIR\fR]
+.SH DESCRIPTION
+Print the manual page of surfmonkey, or of one command, in roff format,
+or write all of them (surfmonkey.1 and surfmonkey-<command>.1) into a
+directory. Packages install them already; use this for a tarball or a
+source build.
+.SH OPTIONS
+.TP
+\fB\-\-dir\fR \fIDIR\fR
+Write every page into DIR instead of printing one.
+.SH EXAMPLES
+Read the page of one command:
+.RS
+.nf
+surfmonkey man sessions | man \-l \-
+.fi
+.RE
+.PP
+Install every page:
+.RS
+.nf
+surfmonkey man \-\-dir /usr/local/share/man/man1
+.fi
+.RE
+.SH EXIT STATUS
+0 on success, 1 on a runtime error, 2 on a usage or configuration error.
+.SH SEE ALSO
+.BR surfmonkey (1)

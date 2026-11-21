@@ -1,0 +1,56 @@
+.TH SURFMONKEY\-DOCTOR 1 "2026-11-22" "surfmonkey" "User Commands"
+.SH NAME
+surfmonkey\-doctor \- Check the configuration, host, browser and a test render
+.SH SYNOPSIS
+.B surfmonkey
+\fBdoctor\fR [\fIflags\fR]
+.SH DESCRIPTION
+Check the environment Surfmonkey runs in: the configuration, the job
+store, the embedded browser, the host (shared memory, user namespaces,
+AppArmor, fonts, clock, open-file limit) and finally a real render.
+Every warning and failure comes with the exact command or setting that
+fixes it.
+.PP
+Run it as the service user to reproduce the service's environment.
+.PP
+Also known as check.
+.SH OPTIONS
+.TP
+\fB\-\-json\fR
+Print the checks as JSON, for scripts and CI.
+.TP
+\fB\-\-strict\fR
+Exit with status 1 on warnings too.
+.TP
+\fB\-\-skip\-browser\fR
+Check the host and the configuration only; do not unpack or start the
+browser.
+.SH CONFIGURATION OPTIONS
+Settings come from the configuration file, the environment and flags, in
+that order; see surfmonkey(1).
+.TP
+\fB\-\-config\fR \fIFILE\fR
+Configuration file (YAML or JSON).
+.TP
+\fB\-\-\fR\fIsection\fR\fB.\fR\fIkey\fR \fIvalue\fR
+Override any configuration value, e.g. \-\-server.port 8080 (surfmonkey
+config env lists them all).
+.SH EXAMPLES
+Check this machine:
+.RS
+.nf
+surfmonkey doctor
+.fi
+.RE
+.PP
+In CI: fail on warnings, print machine readable results:
+.RS
+.nf
+surfmonkey doctor \-\-json \-\-strict
+.fi
+.RE
+.SH EXIT STATUS
+0 when nothing failed, 1 when a check failed (or warned, with
+\-\-strict), 2 on a usage or configuration error.
+.SH SEE ALSO
+.BR surfmonkey (1)
