@@ -37,6 +37,24 @@ func installTestTracer(t *testing.T) *tracetest.InMemoryExporter {
 	return exp
 }
 
+// waitSpan returns the first finished span called name, waiting for it to
+// end.
+func waitSpan(t *testing.T, exp *tracetest.InMemoryExporter, name string) tracetest.SpanStub {
+	t.Helper()
+	deadline := time.Now().Add(15 * time.Second)
+	for {
+		for _, sp := range exp.GetSpans() {
+			if sp.Name == name {
+				return sp
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("span %s did not finish", name)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
 // TestAPITracing renders a page with an incoming traceparent and checks the
 // span tree: the server span continues the caller's trace and carries the
 // slot wait, the navigation and the capture as children; the response and
@@ -98,6 +116,9 @@ func TestAPITracing(t *testing.T) {
 		t.Fatalf("target did not receive the traceparent: %q", pageTP)
 	}
 
+	// The server span ends after the response is written, so the client can
+	// be ahead of it.
+	waitSpan(t, exp, "screenshot")
 	spans := exp.GetSpans()
 	byName := map[string][]tracetest.SpanStub{}
 	for _, sp := range spans {
@@ -105,7 +126,7 @@ func TestAPITracing(t *testing.T) {
 	}
 	server := byName["screenshot"]
 	if len(server) != 1 {
-		names := []string{}
+		names := make([]string, 0, len(spans))
 		for _, sp := range spans {
 			names = append(names, sp.Name)
 		}
@@ -127,7 +148,7 @@ func TestAPITracing(t *testing.T) {
 	nav := byName["browser.navigate"][0]
 	attrs := map[string]string{}
 	for _, a := range nav.Attributes {
-		attrs[string(a.Key)] = a.Value.Emit()
+		attrs[string(a.Key)] = a.Value.String()
 	}
 	if attrs["http.response.status_code"] != "200" || !strings.HasSuffix(attrs["url.full"], "/page") {
 		t.Fatalf("navigate attributes: %v", attrs)
@@ -177,13 +198,9 @@ func TestAPITracing(t *testing.T) {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	var jobRun *tracetest.SpanStub
-	for _, sp := range exp.GetSpans() {
-		if sp.Name == "job.run" {
-			jobRun = &sp
-		}
-	}
-	if jobRun == nil || jobRun.SpanContext.TraceID().String() != "4bf92f3577b34da6a3ce929d0e0e4736" || jobRun.SpanKind != trace.SpanKindConsumer {
+	jobSpan := waitSpan(t, exp, "job.run")
+	jobRun := &jobSpan
+	if jobRun.SpanContext.TraceID().String() != "4bf92f3577b34da6a3ce929d0e0e4736" || jobRun.SpanKind != trace.SpanKindConsumer {
 		t.Fatalf("job.run span: %+v", jobRun)
 	}
 }

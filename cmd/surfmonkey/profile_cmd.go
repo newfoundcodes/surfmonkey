@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -59,7 +60,7 @@ func cmdProfile(args []string, stdout, stderr io.Writer) int {
 	fs.BoolVar(&text, "text", false, "print as text")
 	cfg, _, err := loadConfig(fs, args[1:])
 	if err != nil {
-		if err == flag.ErrHelp {
+		if errors.Is(err, flag.ErrHelp) {
 			return 0
 		}
 		fmt.Fprintf(stderr, "configuration error: %v\n", err)

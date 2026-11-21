@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"net/http"
-	"strconv"
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -72,11 +71,6 @@ func (c *Ctx) annotateSpan(op openapi.Op) {
 	}
 }
 
-// spanEvent adds an event with attributes to the current span.
-func spanEvent(ctx context.Context, name string, attrs ...attribute.KeyValue) {
-	trace.SpanFromContext(ctx).AddEvent(name, trace.WithAttributes(attrs...))
-}
-
 // traceSlotWait wraps a slot acquisition in a span and records the wait.
 func traceSlotWait(ctx context.Context, client string) (context.Context, func(err error, waited time.Duration)) {
 	ctx, span := telemetry.Start(ctx, telemetry.ScopeAPI, "slot.wait", attribute.String("surfmonkey.client", client))
@@ -92,9 +86,4 @@ func traceIDOf(r *http.Request) string {
 		return ""
 	}
 	return telemetry.TraceID(r.Context())
-}
-
-// durationAttr renders a duration in milliseconds for span attributes.
-func durationAttr(key string, d time.Duration) attribute.KeyValue {
-	return attribute.String(key, strconv.FormatInt(d.Milliseconds(), 10)+"ms")
 }

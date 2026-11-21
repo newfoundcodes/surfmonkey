@@ -9,12 +9,6 @@ import (
 	"strings"
 )
 
-// processTreeRSS sums the resident set size of pid and all its descendants.
-func processTreeRSS(pid int) int64 {
-	rss, _ := processTreeStats(pid)
-	return rss
-}
-
 // clockTicks is the kernel's USER_HZ; Linux fixes it at 100 for userspace.
 const clockTicks = 100
 

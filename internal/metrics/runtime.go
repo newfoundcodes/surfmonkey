@@ -30,7 +30,7 @@ func RegisterRuntime(r *Registry, started time.Time) {
 	r.GaugeFunc("go_info", "Information about the Go environment (value is always 1).", func() float64 { return 1 })
 
 	r.GaugeFunc("process_start_time_seconds", "Start time of the process since unix epoch in seconds.", func() float64 { return float64(started.Unix()) })
-	r.CounterFunc("process_cpu_seconds_total", "Total user and system CPU time spent in seconds.", func() float64 { return processCPUSeconds() })
+	r.CounterFunc("process_cpu_seconds_total", "Total user and system CPU time spent in seconds.", processCPUSeconds)
 	r.GaugeFunc("process_resident_memory_bytes", "Resident memory size in bytes.", func() float64 { return float64(processRSS()) })
 	r.GaugeFunc("process_virtual_memory_bytes", "Virtual memory size in bytes.", func() float64 { return float64(processVSZ()) })
 	r.GaugeFunc("process_open_fds", "Number of open file descriptors.", func() float64 { return float64(processOpenFDs()) })
