@@ -5003,6 +5003,22 @@
       "default": "https://opensource.org/licenses/MIT"
     },
     {
+      "path": "docs.scriptUrl",
+      "env": "SURFMONKEY_DOCS_SCRIPT_URL",
+      "flag": "docs.script-url",
+      "doc": "Self-hosted copy of Scalar's standalone bundle for /docs instead of the pinned CDN file (air-gapped deployments). The page's Content Security Policy allows exactly this URL.",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "docs.scriptIntegrity",
+      "env": "SURFMONKEY_DOCS_SCRIPT_INTEGRITY",
+      "flag": "docs.script-integrity",
+      "doc": "Subresource Integrity value (sha384-...) of the self-hosted bundle; the browser refuses a file that does not match. Empty disables the check for docs.scriptUrl only; the CDN file is always checked.",
+      "type": "string",
+      "default": ""
+    },
+    {
       "path": "docs.externalUrl",
       "env": "SURFMONKEY_DOCS_EXTERNAL_URL",
       "flag": "docs.external-url",
@@ -5373,6 +5389,18 @@
     {
       "name": "Cache-Control",
       "description": "public, max-age=3600 on reference and OpenAPI endpoints, private, no-cache on other tagged GET responses, no-store when security.secureHeaders is on."
+    },
+    {
+      "name": "Content-Security-Policy",
+      "description": "default-src 'none'; frame-ancestors 'none'; sandbox on API responses when security.secureHeaders is on; /docs carries its own policy allowing exactly the pinned, integrity-checked reference bundle and connections to this server."
+    },
+    {
+      "name": "Permissions-Policy",
+      "description": "Denies every powerful browser feature (camera, geolocation, USB, payment, ...) and advertising signals to documents served by the API, when security.secureHeaders is on."
+    },
+    {
+      "name": "Cross-Origin-Opener-Policy",
+      "description": "same-origin when security.secureHeaders is on, and always on /docs."
     },
     {
       "name": "Content-Encoding",

@@ -572,15 +572,17 @@ type MetricsConfig struct {
 
 // DocsConfig configures the embedded documentation endpoints.
 type DocsConfig struct {
-	Enabled     bool   `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Serve the interactive API reference at /docs."`
-	OpenAPI     bool   `yaml:"openapi" json:"openapi" env:"OPENAPI" flag:"openapi" doc:"Serve /openapi.json and /openapi.yaml."`
-	Title       string `yaml:"title" json:"title" env:"TITLE" flag:"title" doc:"Title shown in the OpenAPI document."`
-	Description string `yaml:"description" json:"description" env:"DESCRIPTION" flag:"description" doc:"Description shown in the OpenAPI document."`
-	ContactName string `yaml:"contactName" json:"contactName" env:"CONTACT_NAME" flag:"contact-name" doc:"Contact name in the OpenAPI document."`
-	ContactURL  string `yaml:"contactUrl" json:"contactUrl" env:"CONTACT_URL" flag:"contact-url" doc:"Contact URL in the OpenAPI document."`
-	LicenseName string `yaml:"licenseName" json:"licenseName" env:"LICENSE_NAME" flag:"license-name" doc:"License name in the OpenAPI document."`
-	LicenseURL  string `yaml:"licenseUrl" json:"licenseUrl" env:"LICENSE_URL" flag:"license-url" doc:"License URL in the OpenAPI document."`
-	ExternalURL string `yaml:"externalUrl" json:"externalUrl" env:"EXTERNAL_URL" flag:"external-url" doc:"URL of the full documentation site."`
+	Enabled         bool   `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Serve the interactive API reference at /docs."`
+	OpenAPI         bool   `yaml:"openapi" json:"openapi" env:"OPENAPI" flag:"openapi" doc:"Serve /openapi.json and /openapi.yaml."`
+	Title           string `yaml:"title" json:"title" env:"TITLE" flag:"title" doc:"Title shown in the OpenAPI document."`
+	Description     string `yaml:"description" json:"description" env:"DESCRIPTION" flag:"description" doc:"Description shown in the OpenAPI document."`
+	ContactName     string `yaml:"contactName" json:"contactName" env:"CONTACT_NAME" flag:"contact-name" doc:"Contact name in the OpenAPI document."`
+	ContactURL      string `yaml:"contactUrl" json:"contactUrl" env:"CONTACT_URL" flag:"contact-url" doc:"Contact URL in the OpenAPI document."`
+	LicenseName     string `yaml:"licenseName" json:"licenseName" env:"LICENSE_NAME" flag:"license-name" doc:"License name in the OpenAPI document."`
+	LicenseURL      string `yaml:"licenseUrl" json:"licenseUrl" env:"LICENSE_URL" flag:"license-url" doc:"License URL in the OpenAPI document."`
+	ScriptURL       string `yaml:"scriptUrl" json:"scriptUrl" env:"SCRIPT_URL" flag:"script-url" doc:"Self-hosted copy of Scalar's standalone bundle for /docs instead of the pinned CDN file (air-gapped deployments). The page's Content Security Policy allows exactly this URL."`
+	ScriptIntegrity string `yaml:"scriptIntegrity" json:"scriptIntegrity" env:"SCRIPT_INTEGRITY" flag:"script-integrity" doc:"Subresource Integrity value (sha384-...) of the self-hosted bundle; the browser refuses a file that does not match. Empty disables the check for docs.scriptUrl only; the CDN file is always checked."`
+	ExternalURL     string `yaml:"externalUrl" json:"externalUrl" env:"EXTERNAL_URL" flag:"external-url" doc:"URL of the full documentation site."`
 }
 
 // Default returns the built-in defaults.

@@ -5,6 +5,8 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"runtime"
 	"strings"
@@ -125,4 +127,37 @@ func TestHardenedProfileCommandLine(t *testing.T) {
 		t.Fatalf("rendered %q", text)
 	}
 	t.Logf("navigator.usb: %s", text)
+}
+
+// TestWaitFunctionUnderStrictCSP polls an expression on a page whose Content
+// Security Policy forbids eval: the poller must compile the expression once,
+// under the inspector's exemption, instead of evaluating it on every tick.
+func TestWaitFunctionUnderStrictCSP(t *testing.T) {
+	eng := testEngine(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'nonce-sm1'")
+		fmt.Fprint(w, `<!doctype html><title>csp</title><p id="p">waiting</p><script nonce="sm1">setTimeout(() => { window.__ready = 42; document.getElementById('p').textContent = 'ready'; }, 400);</script>`)
+	}))
+	defer srv.Close()
+	_, pg := newTestPage(t, eng)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	if _, err := pg.Navigate(ctx, NavigateOptions{URL: srv.URL + "/"}); err != nil {
+		t.Fatal(err)
+	}
+	w, err := pg.WaitFor(ctx, WaitOptions{Function: "window.__ready === 42 && window.__ready", Timeout: 10000})
+	if err != nil {
+		t.Fatalf("expression under csp: %v", err)
+	}
+	if string(w.Value) != "42" {
+		t.Fatalf("value %s", w.Value)
+	}
+	if _, err := pg.WaitFor(ctx, WaitOptions{Function: "() => document.getElementById('p').textContent === 'ready'", Timeout: 10000}); err != nil {
+		t.Fatalf("function under csp: %v", err)
+	}
+	// A multi-statement source still works where the page allows eval.
+	if _, err := pg.WaitFor(ctx, WaitOptions{Function: "const n = window.__ready; n === 42", Timeout: 2000}); err == nil {
+		t.Log("statements evaluated despite the policy")
+	}
 }

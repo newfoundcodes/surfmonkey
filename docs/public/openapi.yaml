@@ -28243,6 +28243,12 @@ components:
                 licenseUrl:
                     type: string
                     description: License URL in the OpenAPI document.
+                scriptUrl:
+                    type: string
+                    description: Self-hosted copy of Scalar's standalone bundle for /docs instead of the pinned CDN file (air-gapped deployments). The page's Content Security Policy allows exactly this URL.
+                scriptIntegrity:
+                    type: string
+                    description: Subresource Integrity value (sha384-...) of the self-hosted bundle; the browser refuses a file that does not match. Empty disables the check for docs.scriptUrl only; the CDN file is always checked.
                 externalUrl:
                     type: string
                     description: URL of the full documentation site.
@@ -28255,6 +28261,8 @@ components:
                 - contactUrl
                 - licenseName
                 - licenseUrl
+                - scriptUrl
+                - scriptIntegrity
                 - externalUrl
         AdminSessionsResponse:
             type: object

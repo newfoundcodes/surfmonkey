@@ -48,7 +48,19 @@ docs:
   externalUrl: https://newfoundcodes.github.io/surfmonkey
 ```
 
-The `info` block of the generated document comes from these values; `externalUrl` is linked as `externalDocs`. Disable `docs.enabled` on hardened deployments if you do not want the interactive UI exposed (it loads Scalar's assets from a CDN in the browser of whoever opens it); the API itself is unaffected.
+The `info` block of the generated document comes from these values; `externalUrl` is linked as `externalDocs`.
+
+### What the reference page loads
+
+`/docs` is one HTML page that loads [Scalar](https://github.com/scalar/scalar)'s standalone bundle in the browser of whoever opens it. The bundle is pinned to one version and one file on jsDelivr and carries a Subresource Integrity hash, so a changed or tampered file is refused by the browser rather than run; the page's `Content-Security-Policy` allows scripts from exactly that URL (no inline script, no `eval`), styles from the page itself, images and fonts from the page itself and `data:` URLs, and connections only to this server — Scalar is configured without its request proxy (`proxy.scalar.com`) and without Google Fonts, so nothing about your API or your visitors leaves your origin. `Cross-Origin-Opener-Policy: same-origin` and `Referrer-Policy: no-referrer` complete the page's headers.
+
+```yaml
+docs:
+  scriptUrl: https://assets.internal/scalar/standalone.js   # self-hosted copy for air-gapped deployments
+  scriptIntegrity: sha384-…                                  # its SRI hash; the policy and the tag follow the URL
+```
+
+Air-gapped deployments set `docs.scriptUrl` to a copy of `@scalar/api-reference/dist/browser/standalone.js` served from their own origin (and `docs.scriptIntegrity` to its hash, `openssl dgst -sha384 -binary standalone.js | base64`); the policy then allows that URL instead of the CDN. Disable `docs.enabled` on hardened deployments that do not want the UI exposed at all; the API and `/openapi.json` are unaffected.
 
 ## Reference
 
@@ -66,3 +78,4 @@ The `info` block of the generated document comes from these values; `externalUrl
 | `docs.enabled` | `true` |
 | `docs.openapi` | `true` |
 | `docs.title` … `docs.externalUrl` | see above |
+| `docs.scriptUrl`, `docs.scriptIntegrity` | — (pinned CDN bundle with its hash) |

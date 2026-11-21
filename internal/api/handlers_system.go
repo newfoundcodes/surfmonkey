@@ -475,29 +475,3 @@ func (s *Server) handleMetrics(c *Ctx) error {
 	_, err := s.metrics.WriteTo(c.W)
 	return err
 }
-
-const docsHTML = `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>%s – API reference</title>
-<meta name="description" content="Interactive API reference for Surfmonkey.">
-<link rel="icon" href="data:image/svg+xml,%%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%%3E%%3Crect width='32' height='32' rx='8' fill='%%235e6ad2'/%%3E%%3Ctext x='16' y='22' font-size='18' text-anchor='middle' fill='white' font-family='sans-serif'%%3ES%%3C/text%%3E%%3C/svg%%3E">
-<style>body{margin:0;background:#0b0c10}</style>
-</head>
-<body>
-<script id="api-reference" data-url="%s/openapi.json" data-configuration='{"theme":"deepSpace","layout":"modern","darkMode":true,"hideDownloadButton":false,"searchHotKey":"k","metaData":{"title":"%s"}}'></script>
-<script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference"></script>
-<noscript>JavaScript is required to render the API reference. The raw document is available at <a href="%s/openapi.json">/openapi.json</a>.</noscript>
-</body>
-</html>`
-
-func (s *Server) handleDocs(c *Ctx) error {
-	c.W.Header().Set("Content-Type", "text/html; charset=utf-8")
-	c.W.Header().Set("Content-Security-Policy", "default-src 'self' https://cdn.jsdelivr.net; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src https://fonts.gstatic.com https://cdn.jsdelivr.net data:; img-src 'self' data: https:; connect-src 'self' "+strings.TrimRight(s.PublicURL(), "/")+" https://cdn.jsdelivr.net; frame-ancestors 'none'")
-	c.W.WriteHeader(http.StatusOK)
-	base := s.PublicURL()
-	_, err := fmt.Fprintf(c.W, docsHTML, s.cfg.Docs.Title, base, s.cfg.Docs.Title, base)
-	return err
-}
