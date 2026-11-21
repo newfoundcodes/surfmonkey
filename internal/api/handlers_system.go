@@ -18,6 +18,7 @@ import (
 // HealthResponse is returned by the health endpoints.
 type HealthResponse struct {
 	Status        string            `json:"status" doc:"ok or degraded." example:"ok"`
+	Node          string            `json:"node,omitempty" doc:"Instance name (server.nodeName)."`
 	Version       string            `json:"version" doc:"Server version."`
 	UptimeSeconds float64           `json:"uptimeSeconds" doc:"Seconds since start."`
 	Browser       BrowserHealth     `json:"browser" doc:"Browser pool state."`
@@ -113,6 +114,8 @@ type Capabilities struct {
 	ResultStore     string                `json:"resultStore,omitempty" doc:"Backend holding job results (memory, dir, s3)."`
 	JobStore        string                `json:"jobStore,omitempty" doc:"Backend persisting job records between restarts (memory, sqlite)."`
 	Quotas          *QuotaCapability      `json:"quotas,omitempty" doc:"Operation quotas when security.quotas is enabled."`
+	Node            string                `json:"node" doc:"Instance name (server.nodeName), also sent as the Surfmonkey-Node header on every response."`
+	AffinityCookie  string                `json:"affinityCookie,omitempty" doc:"Name of the session affinity cookie when server.affinity.cookie is set."`
 }
 
 // BrowserCapabilities reports features detected from the browser build.
@@ -274,7 +277,7 @@ func (s *Server) health() HealthResponse {
 		checks["drain"] = msg
 		status = "draining"
 	}
-	return HealthResponse{Status: status, Version: version.Version, UptimeSeconds: time.Since(s.started).Seconds(), Browser: bh, Sessions: s.engine.Sessions.Count(), Slots: SlotHealth{Used: s.slots.InUse(), Total: s.slots.Capacity(), Waiting: s.slots.Waiting()}, Checks: checks, Time: time.Now().UTC()}
+	return HealthResponse{Status: status, Node: s.node, Version: version.Version, UptimeSeconds: time.Since(s.started).Seconds(), Browser: bh, Sessions: s.engine.Sessions.Count(), Slots: SlotHealth{Used: s.slots.InUse(), Total: s.slots.Capacity(), Waiting: s.slots.Waiting()}, Checks: checks, Time: time.Now().UTC()}
 }
 
 func (s *Server) handleHealth(c *Ctx) error {
@@ -314,6 +317,8 @@ func (s *Server) capabilities() Capabilities {
 		caps.ResultStore = s.jobs.ResultStoreName()
 		caps.JobStore = s.jobs.StoreName()
 	}
+	caps.Node = s.node
+	caps.AffinityCookie = s.cfg.Server.Affinity.Cookie
 	if s.quotas != nil {
 		caps.Quotas = &QuotaCapability{Store: s.quotas.Name(), Daily: s.cfg.Security.Quotas.Daily, Monthly: s.cfg.Security.Quotas.Monthly}
 	}

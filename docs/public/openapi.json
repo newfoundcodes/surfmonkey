@@ -20761,6 +20761,10 @@
             "description": "ok or degraded.",
             "example": "ok"
           },
+          "node": {
+            "type": "string",
+            "description": "Instance name (server.nodeName)."
+          },
           "version": {
             "type": "string",
             "description": "Server version."
@@ -21447,6 +21451,14 @@
                 "$ref": "#/components/schemas/QuotaCapability"
               }
             ]
+          },
+          "node": {
+            "type": "string",
+            "description": "Instance name (server.nodeName), also sent as the Surfmonkey-Node header on every response."
+          },
+          "affinityCookie": {
+            "type": "string",
+            "description": "Name of the session affinity cookie when server.affinity.cookie is set."
           }
         },
         "required": [
@@ -21462,7 +21474,8 @@
           "privateNetworks",
           "apiVersion",
           "browser",
-          "transport"
+          "transport",
+          "node"
         ]
       },
       "BrowserCapabilities": {
@@ -34441,6 +34454,10 @@
             "type": "string",
             "description": "Tenant that created the session (security.tenants); absent for plain API keys."
           },
+          "node": {
+            "type": "string",
+            "description": "Instance holding the session (server.nodeName); requests for the session must reach this node."
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -37824,6 +37841,10 @@
           "owner": {
             "type": "string",
             "description": "Tenant that submitted the job (security.tenants); absent for plain API keys."
+          },
+          "node": {
+            "type": "string",
+            "description": "Instance that accepted the job (server.nodeName); the Surfmonkey-Node header carries the same value."
           }
         },
         "required": [
@@ -38523,6 +38544,19 @@
               "type": "string"
             }
           },
+          "nodeName": {
+            "type": "string",
+            "description": "Name of this instance, sent as the Surfmonkey-Node header on every response and reported in session, job and health documents, so load balancers and surfmonkey proxy can route session requests to the node that holds the session. Defaults to the host name.",
+            "example": "render-2"
+          },
+          "affinity": {
+            "description": "Session affinity cookie for cookie-aware load balancers.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AffinityConfig"
+              }
+            ]
+          },
           "tls": {
             "description": "TLS termination settings.",
             "allOf": [
@@ -38569,10 +38603,46 @@
           "drainGracePeriod",
           "requestTimeout",
           "maxBodyBytes",
+          "nodeName",
+          "affinity",
           "tls",
           "cors",
           "compression",
           "idempotency"
+        ]
+      },
+      "AffinityConfig": {
+        "type": "object",
+        "properties": {
+          "cookie": {
+            "type": "string",
+            "description": "Cookie name; empty disables the cookie. The value is the node name. Set on session creation and on every session-scoped response.",
+            "example": "surfmonkey_node"
+          },
+          "path": {
+            "type": "string",
+            "description": "Cookie path."
+          },
+          "secure": {
+            "type": "boolean",
+            "description": "Set the Secure attribute (HTTPS only)."
+          },
+          "maxAge": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Cookie lifetime; zero makes it a browser-session cookie."
+          },
+          "sameSite": {
+            "type": "string",
+            "description": "SameSite attribute: lax, strict or none (none requires secure)."
+          }
+        },
+        "required": [
+          "cookie",
+          "path",
+          "secure",
+          "maxAge",
+          "sameSite"
         ]
       },
       "TLSConfig": {

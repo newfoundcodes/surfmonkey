@@ -49,6 +49,7 @@ type Server struct {
 	specYAML      []byte
 	http          *http.Server
 	started       time.Time
+	node          string
 	configPath    string
 
 	drain        drainState
@@ -105,7 +106,9 @@ func New(opts Options) (*Server, error) {
 		started:     time.Now(),
 		configPath:  opts.ConfigPath,
 		shutdownReq: make(chan struct{}),
+		node:        opts.Config.ResolvedNodeName(),
 	}
+	s.engine.Sessions.SetNode(s.node)
 	slots := opts.Config.Security.MaxConcurrentRequests
 	if slots <= 0 {
 		slots = 4
@@ -154,6 +157,7 @@ func New(opts Options) (*Server, error) {
 		s.jobs = jobs.New(opts.Config.Jobs, opts.Logger, func(ctx context.Context, u string) error {
 			return s.policy.CheckCallback(ctx, u, opts.Config.Jobs.AllowedCallbacks)
 		}, version.UserAgent())
+		s.jobs.SetNode(s.node)
 		store, err := newResultStore(opts.Config.Jobs.Results)
 		if err != nil {
 			return nil, fmt.Errorf("job result store: %w", err)

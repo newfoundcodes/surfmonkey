@@ -48,6 +48,7 @@ Usage:
   surfmonkey browser <info|install|path|verify|clean|lock>
                                     Inspect or unpack the Chromium build embedded in this binary
   surfmonkey health [--url URL]     Probe a running server (exit code 0 when healthy)
+  surfmonkey proxy --node URL ...   Front several nodes, routing sessions to the node that holds them
   surfmonkey shot <url> [-o file]   Take a screenshot without starting the server
   surfmonkey pdf <url> [-o file]    Print a page to PDF without starting the server
   surfmonkey help                   Show this help
@@ -99,6 +100,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return cmdDoctor(args, stdout, stderr)
 	case "health", "healthcheck":
 		return cmdHealth(args, stdout, stderr)
+	case "proxy":
+		return cmdProxy(args, stdout, stderr)
 	case "shot", "screenshot":
 		return cmdCapture(args, stdout, stderr, false)
 	case "pdf":

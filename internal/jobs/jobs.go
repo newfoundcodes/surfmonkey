@@ -85,6 +85,9 @@ type Job struct {
 	Interruptions int `json:"interruptions,omitempty" doc:"How many times a server restart interrupted the job while it was running."`
 	// Owner is the tenant that submitted the job; tenants only see their own.
 	Owner string `json:"owner,omitempty" doc:"Tenant that submitted the job (security.tenants); absent for plain API keys."`
+	// Node names the instance that accepted the job (server.nodeName); with
+	// the memory result store the result can only be downloaded there.
+	Node string `json:"node,omitempty" doc:"Instance that accepted the job (server.nodeName); the Surfmonkey-Node header carries the same value."`
 
 	cancel         context.CancelFunc
 	extension      string
@@ -111,6 +114,7 @@ type CallbackChecker func(ctx context.Context, url string) error
 // Queue schedules jobs.
 type Queue struct {
 	cfg       config.JobsConfig
+	node      string
 	log       *slog.Logger
 	runners   map[string]Runner
 	check     CallbackChecker
@@ -193,6 +197,13 @@ func (q *Queue) ResultStoreName() string {
 	q.mu.RLock()
 	defer q.mu.RUnlock()
 	return q.store.Name()
+}
+
+// SetNode records the instance name stamped on new jobs.
+func (q *Queue) SetNode(name string) {
+	q.mu.Lock()
+	q.node = name
+	q.mu.Unlock()
 }
 
 // SetGate installs a check consulted before a job is started. While it
@@ -326,7 +337,7 @@ func (q *Queue) Submit(ctx context.Context, o SubmitOptions) (*Job, error) {
 			return nil, errors.New("deadline must be after notBefore")
 		}
 	}
-	job := &Job{ID: "job_" + randomID(12), Type: o.Type, Status: StatusQueued, Request: o.Request, CallbackURL: o.CallbackURL, Metadata: o.Metadata, Priority: o.Priority, NotBefore: o.NotBefore, Deadline: o.Deadline, CreatedAt: now, Owner: o.Owner, callbackSecret: o.CallbackSecret}
+	job := &Job{ID: "job_" + randomID(12), Type: o.Type, Status: StatusQueued, Request: o.Request, CallbackURL: o.CallbackURL, Metadata: o.Metadata, Priority: o.Priority, NotBefore: o.NotBefore, Deadline: o.Deadline, CreatedAt: now, Owner: o.Owner, Node: q.node, callbackSecret: o.CallbackSecret}
 	q.mu.Lock()
 	q.jobs[job.ID] = job
 	q.pending = append(q.pending, job)

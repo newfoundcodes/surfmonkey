@@ -72,6 +72,7 @@ func (s *Server) wrap(next http.Handler) http.Handler {
 		}
 		sw.Header().Set("X-Request-ID", reqID)
 		sw.Header().Set("Surfmonkey-API-Version", apiVersion)
+		sw.Header().Set("Surfmonkey-Node", s.node)
 		if s.cfg.Security.SecureHeaders {
 			h := sw.Header()
 			h.Set("X-Content-Type-Options", "nosniff")
@@ -195,6 +196,7 @@ func (s *Server) cors(w http.ResponseWriter, r *http.Request) bool {
 func (s *Server) routeHandler(h HandlerFunc, op openapi.Op) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		c := &Ctx{W: w, R: r, Server: s, Start: time.Now(), RequestID: w.Header().Get("X-Request-ID"), op: op.ID}
+		s.setAffinityCookie(c, op)
 		if op.Deprecated {
 			// RFC 9745 Deprecation and RFC 8594 Sunset headers, plus a link
 			// to the versioning policy, so clients notice before removal.

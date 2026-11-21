@@ -49,6 +49,7 @@ type SessionInfo struct {
 	ID           string            `json:"id" doc:"Session id." example:"ses_3f9a2c1b7d4e"`
 	Name         string            `json:"name,omitempty" doc:"Session label."`
 	Owner        string            `json:"owner,omitempty" doc:"Tenant that created the session (security.tenants); absent for plain API keys."`
+	Node         string            `json:"node,omitempty" doc:"Instance holding the session (server.nodeName); requests for the session must reach this node."`
 	CreatedAt    time.Time         `json:"createdAt" doc:"Creation time."`
 	LastActivity time.Time         `json:"lastActivity" doc:"Last request that touched the session."`
 	ExpiresAt    time.Time         `json:"expiresAt" doc:"When the session will be reaped if idle."`
@@ -90,12 +91,17 @@ type Session struct {
 // SessionManager tracks sessions and reaps idle ones.
 type SessionManager struct {
 	engine   *Engine
+	node     string
 	mu       sync.RWMutex
 	sessions map[string]*Session
 	stopCh   chan struct{}
 	stopped  chan struct{}
 	started  bool
 }
+
+// SetNode records the instance name reported in session documents; call it
+// before serving requests.
+func (m *SessionManager) SetNode(name string) { m.node = name }
 
 func newSessionManager(e *Engine) *SessionManager {
 	return &SessionManager{engine: e, sessions: map[string]*Session{}, stopCh: make(chan struct{}), stopped: make(chan struct{})}
@@ -465,6 +471,7 @@ func (s *Session) Info() SessionInfo {
 		ID:           s.ID,
 		Name:         s.Name,
 		Owner:        s.Owner,
+		Node:         s.engine.Sessions.node,
 		CreatedAt:    s.CreatedAt,
 		LastActivity: s.lastActivity,
 		ExpiresAt:    s.lastActivity.Add(s.ttl),

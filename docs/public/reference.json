@@ -3213,6 +3213,54 @@
       "default": ""
     },
     {
+      "path": "server.nodeName",
+      "env": "SURFMONKEY_SERVER_NODE_NAME",
+      "flag": "server.node-name",
+      "doc": "Name of this instance, sent as the Surfmonkey-Node header on every response and reported in session, job and health documents, so load balancers and surfmonkey proxy can route session requests to the node that holds the session. Defaults to the host name.",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "server.affinity.cookie",
+      "env": "SURFMONKEY_SERVER_AFFINITY_COOKIE",
+      "flag": "server.affinity.cookie",
+      "doc": "Cookie name; empty disables the cookie. The value is the node name. Set on session creation and on every session-scoped response.",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "server.affinity.path",
+      "env": "SURFMONKEY_SERVER_AFFINITY_PATH",
+      "flag": "server.affinity.path",
+      "doc": "Cookie path.",
+      "type": "string",
+      "default": "/"
+    },
+    {
+      "path": "server.affinity.secure",
+      "env": "SURFMONKEY_SERVER_AFFINITY_SECURE",
+      "flag": "server.affinity.secure",
+      "doc": "Set the Secure attribute (HTTPS only).",
+      "type": "bool",
+      "default": "false"
+    },
+    {
+      "path": "server.affinity.maxAge",
+      "env": "SURFMONKEY_SERVER_AFFINITY_MAX_AGE",
+      "flag": "server.affinity.max-age",
+      "doc": "Cookie lifetime; zero makes it a browser-session cookie.",
+      "type": "duration",
+      "default": "0s"
+    },
+    {
+      "path": "server.affinity.sameSite",
+      "env": "SURFMONKEY_SERVER_AFFINITY_SAME_SITE",
+      "flag": "server.affinity.same-site",
+      "doc": "SameSite attribute: lax, strict or none (none requires secure).",
+      "type": "string",
+      "default": "lax"
+    },
+    {
       "path": "server.tls.enabled",
       "env": "SURFMONKEY_SERVER_TLS_ENABLED",
       "flag": "server.tls.enabled",
@@ -3274,7 +3322,7 @@
       "flag": "server.cors.exposed-headers",
       "doc": "Response headers exposed to browsers.",
       "type": "list",
-      "default": "X-Request-ID,X-Surfmonkey-Duration,X-Surfmonkey-Final-URL,X-Surfmonkey-Status"
+      "default": "X-Request-ID,X-Surfmonkey-Duration,X-Surfmonkey-Final-URL,X-Surfmonkey-Status,Surfmonkey-Node,RateLimit,RateLimit-Policy"
     },
     {
       "path": "server.cors.allowCredentials",

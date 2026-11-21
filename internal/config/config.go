@@ -78,6 +78,11 @@ func (d *Duration) UnmarshalJSON(b []byte) error {
 // hostRuleRe validates Chromium --host-resolver-rules entries.
 var tenantNameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 
+var (
+	nodeNameRe   = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$`)
+	cookieNameRe = regexp.MustCompile(`^[A-Za-z0-9!#$%&'*+.^_` + "`" + `|~-]+$`)
+)
+
 var hostRuleRe = regexp.MustCompile(`(?i)^(MAP\s+\S+\s+\S+|EXCLUDE\s+\S+)$`)
 
 // Config is the root configuration document.
@@ -109,10 +114,26 @@ type ServerConfig struct {
 	RequestTimeout   Duration          `yaml:"requestTimeout" json:"requestTimeout" env:"REQUEST_TIMEOUT" flag:"request-timeout" doc:"Default time budget for a browser operation when the request does not specify one."`
 	MaxBodyBytes     int64             `yaml:"maxBodyBytes" json:"maxBodyBytes" env:"MAX_BODY_BYTES" flag:"max-body-bytes" doc:"Maximum accepted request body size in bytes."`
 	TrustedProxies   []string          `yaml:"trustedProxies" json:"trustedProxies" env:"TRUSTED_PROXIES" flag:"trusted-proxies" doc:"CIDR ranges of reverse proxies whose X-Forwarded-For header is trusted."`
+	NodeName         string            `yaml:"nodeName" json:"nodeName" env:"NODE_NAME" flag:"node-name" doc:"Name of this instance, sent as the Surfmonkey-Node header on every response and reported in session, job and health documents, so load balancers and surfmonkey proxy can route session requests to the node that holds the session. Defaults to the host name." example:"render-2"`
+	Affinity         AffinityConfig    `yaml:"affinity" json:"affinity" doc:"Session affinity cookie for cookie-aware load balancers."`
 	TLS              TLSConfig         `yaml:"tls" json:"tls" doc:"TLS termination settings."`
 	CORS             CORSConfig        `yaml:"cors" json:"cors" doc:"Cross-Origin Resource Sharing settings."`
 	Compression      CompressionConfig `yaml:"compression" json:"compression" doc:"Response compression for text and JSON bodies."`
 	Idempotency      IdempotencyConfig `yaml:"idempotency" json:"idempotency" doc:"Replay protection for POST requests carrying an Idempotency-Key header."`
+}
+
+// AffinityConfig emits a cookie naming the node that holds a session, so
+// cookie-aware load balancers (nginx sticky route, HAProxy cookie, Traefik
+// sticky.cookie, Kubernetes ingress session-cookie annotations) send the
+// following requests of a browser client to the same instance. API clients
+// that do not keep cookies use the Surfmonkey-Node header or surfmonkey
+// proxy instead.
+type AffinityConfig struct {
+	Cookie   string   `yaml:"cookie" json:"cookie" env:"COOKIE" flag:"cookie" doc:"Cookie name; empty disables the cookie. The value is the node name. Set on session creation and on every session-scoped response." example:"surfmonkey_node"`
+	Path     string   `yaml:"path" json:"path" env:"PATH" flag:"path" doc:"Cookie path."`
+	Secure   bool     `yaml:"secure" json:"secure" env:"SECURE" flag:"secure" doc:"Set the Secure attribute (HTTPS only)."`
+	MaxAge   Duration `yaml:"maxAge" json:"maxAge" env:"MAX_AGE" flag:"max-age" doc:"Cookie lifetime; zero makes it a browser-session cookie."`
+	SameSite string   `yaml:"sameSite" json:"sameSite" env:"SAME_SITE" flag:"same-site" doc:"SameSite attribute: lax, strict or none (none requires secure)."`
 }
 
 // CompressionConfig controls gzip/brotli response encoding.
@@ -435,12 +456,13 @@ func Default() *Config {
 			DrainGracePeriod: Duration(30 * time.Second),
 			RequestTimeout:   Duration(60 * time.Second),
 			MaxBodyBytes:     32 << 20,
+			Affinity:         AffinityConfig{Path: "/", SameSite: "lax"},
 			CORS: CORSConfig{
 				Enabled:        false,
 				AllowedOrigins: []string{"*"},
 				AllowedMethods: []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
 				AllowedHeaders: []string{"Authorization", "Content-Type", "X-API-Key", "X-Request-ID"},
-				ExposedHeaders: []string{"X-Request-ID", "X-Surfmonkey-Duration", "X-Surfmonkey-Final-URL", "X-Surfmonkey-Status"},
+				ExposedHeaders: []string{"X-Request-ID", "X-Surfmonkey-Duration", "X-Surfmonkey-Final-URL", "X-Surfmonkey-Status", "Surfmonkey-Node", "RateLimit", "RateLimit-Policy"},
 				MaxAge:         Duration(10 * time.Minute),
 			},
 			Compression: CompressionConfig{Enabled: true, MinBytes: 1024, Level: 5},
@@ -569,6 +591,26 @@ func (c *Config) Validate() error {
 
 	if c.Server.Port < 0 || c.Server.Port > 65535 {
 		add("server.port must be between 0 and 65535, got %d", c.Server.Port)
+	}
+	if n := c.Server.NodeName; n != "" && !nodeNameRe.MatchString(n) {
+		add("server.nodeName %q must be 1-63 characters of letters, digits, dots, underscores or hyphens", n)
+	}
+	if a := c.Server.Affinity; a.Cookie != "" {
+		if !cookieNameRe.MatchString(a.Cookie) {
+			add("server.affinity.cookie %q is not a valid cookie name", a.Cookie)
+		}
+		switch strings.ToLower(a.SameSite) {
+		case "", "lax", "strict":
+		case "none":
+			if !a.Secure {
+				add("server.affinity.sameSite none requires server.affinity.secure")
+			}
+		default:
+			add("server.affinity.sameSite must be lax, strict or none, got %q", a.SameSite)
+		}
+		if a.MaxAge < 0 {
+			add("server.affinity.maxAge must not be negative")
+		}
 	}
 	if c.Server.Host == "" {
 		add("server.host must not be empty")
@@ -1021,6 +1063,21 @@ func DefaultDataDir() string {
 		}
 	}
 	return filepath.Join(os.TempDir(), fmt.Sprintf("surfmonkey-%d", os.Getuid()), "state")
+}
+
+// ResolvedNodeName returns server.nodeName or the host name.
+func (c *Config) ResolvedNodeName() string {
+	if n := strings.TrimSpace(c.Server.NodeName); n != "" {
+		return n
+	}
+	host, err := os.Hostname()
+	if err != nil || host == "" {
+		return "surfmonkey"
+	}
+	if len(host) > 63 {
+		host = host[:63]
+	}
+	return host
 }
 
 // ResolvedDataDir returns the configured data directory or the default.
