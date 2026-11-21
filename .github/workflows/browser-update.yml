@@ -46,6 +46,12 @@ jobs:
           ARGS=(--channel "${{ inputs.channel || 'Stable' }}")
           if [ -n "${{ inputs.version }}" ]; then ARGS+=(--version "${{ inputs.version }}"); fi
           go run ./tools/bundle lock "${ARGS[@]}"
+      # The archives are reproducible; pin the hash of the one built from
+      # each new download (every platform, both builds), so that fetch, CI and
+      # the release can hold every later build to it. Unchanged downloads keep
+      # the pins they had.
+      - name: Pin the archive hashes
+        run: go run ./tools/bundle reproduce --update --only-unpinned
       - name: New pin
         id: after
         run: echo "version=$(python3 -c 'import json; print(json.load(open("internal/bundled/browsers.lock.json"))["version"])')" >> "$GITHUB_OUTPUT"
@@ -71,7 +77,7 @@ jobs:
           body: |
             Pins Chrome for Testing `chrome-headless-shell` **${{ steps.after.outputs.version }}** (previously ${{ steps.before.outputs.version }}) as the browser embedded in every Surfmonkey binary.
 
-            The lock file carries the download URLs and SHA-256 checksums for all six release platforms. This PR was produced by the `Embedded browser update` workflow after building and testing Linux against the new browser; CI runs the remaining platforms.
+            The lock file carries the download URLs and SHA-256 checksums for all six release platforms, and the SHA-256 of the reproducible archive built from each download. This PR was produced by the `Embedded browser update` workflow after building and testing Linux against the new browser; CI runs the remaining platforms and the `Reproducible bundles` workflow rebuilds every archive on Linux, macOS and Windows and checks the pinned hashes.
       - name: Nothing to do
         if: steps.before.outputs.version == steps.after.outputs.version
         run: echo "browsers.lock.json already pins ${{ steps.after.outputs.version }}"

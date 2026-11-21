@@ -32,9 +32,14 @@ bundle:
 bundle-all:
 	go run ./tools/bundle fetch --all --flavor $(FLAVOR)
 
-## bundle-lock: Refresh browsers.lock.json with the current Chrome for Testing stable release.
+## bundle-lock: Refresh browsers.lock.json with the current Chrome for Testing stable release and pin the hashes of the archives built from it.
 bundle-lock:
 	go run ./tools/bundle lock
+	go run ./tools/bundle reproduce --update --only-unpinned
+
+## bundle-reproduce: Rebuild every browser archive from scratch and compare it with the hash pinned in browsers.lock.json.
+bundle-reproduce:
+	go run ./tools/bundle reproduce
 
 ## build: Build the binary with the embedded browser for the current platform into bin/ (SLIM=1 skips the browser).
 build: $(if $(SLIM),,bundle)
@@ -187,4 +192,4 @@ docs-dev:
 clean:
 	rm -rf bin dist coverage.txt coverage.html docs/dist docs/.astro
 
-.PHONY: help cli-docs cli-docs-check schema schema-check bundle bundle-all bundle-lock build build-slim install run cross test test-bundled test-short soak chaos cover fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docs docs-dev clean
+.PHONY: help cli-docs cli-docs-check schema schema-check bundle bundle-all bundle-lock bundle-reproduce build build-slim install run cross test test-bundled test-short soak chaos cover fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docs docs-dev clean

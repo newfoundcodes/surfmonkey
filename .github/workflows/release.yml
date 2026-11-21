@@ -27,9 +27,16 @@ jobs:
     with:
       version: ${{ needs.version.outputs.version }}
 
+  # Rebuilds every browser archive from scratch on Linux (amd64 and arm64),
+  # macOS and Windows; each has to be the archive pinned in the lock file, the
+  # one whose hashes the notes below publish.
+  reproducible:
+    name: Rebuild the browser archives
+    uses: ./.github/workflows/reproducible-bundles.yml
+
   release:
     name: Publish GitHub release
-    needs: [version, installers]
+    needs: [version, installers, reproducible]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -48,6 +55,31 @@ jobs:
         run: |
           mkdir -p release
           find artifacts -type f \( -name '*.tar.gz' -o -name '*.zip' -o -name '*.deb' -o -name '*.rpm' -o -name '*.msi' -o -name '*.pkg' \) -exec cp {} release/ \;
+      - name: Browser archive hashes
+        run: |
+          V="${{ needs.version.outputs.version }}"
+          # The lock file pins, for every platform and build, the SHA-256 of
+          # the Chrome for Testing download and of the archive embedded in the
+          # binary. It travels with the release (covered by the signed
+          # SHA256SUMS and by the build provenance), and the notes list the
+          # hashes of the default build.
+          cp internal/bundled/browsers.lock.json "release/surfmonkey-${V}.browsers.lock.json"
+          go run ./tools/bundle hashes --format markdown > browser-hashes.md
+          cat browser-hashes.md
+      - name: The shipped binary embeds the pinned archive
+        run: |
+          V="${{ needs.version.outputs.version }}"
+          # The other platforms are compared when their binaries are built
+          # (tools/bundle fetch refuses an archive that is not the pinned
+          # one); this one can also be run here.
+          d="$(mktemp -d)"
+          tar -xzf "release/surfmonkey-${V}-linux-amd64.tar.gz" -C "$d"
+          want="$(python3 -c 'import json; print(json.load(open("internal/bundled/browsers.lock.json"))["platforms"]["linux-amd64"]["archiveSha256"])')"
+          got="$("$d/surfmonkey" browser verify --json --browser.bundle-dir "$d/browser" | python3 -c 'import json,sys; print(json.load(sys.stdin)["archiveSha256"])')"
+          echo "pinned $want"
+          echo "binary $got"
+          test "$got" = "$want"
+          rm -rf "$d"
       - name: Install syft
         uses: anchore/sbom-action/download-syft@v0
       - name: Software bills of materials (CycloneDX)
@@ -90,6 +122,7 @@ jobs:
             release/*.msi
             release/*.pkg
             release/*.cdx.json
+            release/*.browsers.lock.json
             release/SHA256SUMS
       - name: Changelog excerpt
         id: notes
@@ -118,6 +151,10 @@ jobs:
             echo "### Embedded browser"
             echo ""
             echo "Every binary and installer below embeds Chrome for Testing \`${BROWSER}\`; no Chromium or Google Chrome installation is required."
+            echo ""
+            echo "The embedded archive is reproducible. Before this release was published it was rebuilt from scratch on Linux (amd64 and arm64), macOS and Windows, and each platform's archive has to hash to the value below, which is pinned in \`surfmonkey-${V}.browsers.lock.json\` (attached, and covered by the signed \`SHA256SUMS\`). \`surfmonkey browser verify\` prints \`archiveSha256\` and \`sourceSha256\` for the archive inside your binary; \`go run ./tools/bundle reproduce\` rebuilds them from source."
+            echo ""
+            cat browser-hashes.md
             echo ""
             echo "### Installation"
             echo ""

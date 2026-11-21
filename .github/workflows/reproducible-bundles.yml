@@ -1,0 +1,97 @@
+name: Reproducible bundles
+
+# The browser archives that get embedded into Surfmonkey binaries are
+# reproducible: the same Chrome for Testing download always becomes the same
+# bundle.tar.zst. internal/bundled/browsers.lock.json pins the SHA-256 of
+# every archive next to the SHA-256 of the download it is made from.
+#
+# This workflow downloads every pinned build again, repacks it from scratch
+# on four operating system and CPU architecture combinations, and fails when
+# a rebuilt archive is not the pinned one, or when two runners disagree. The
+# release workflow runs it before it publishes anything, and a weekly run
+# notices toolchain drift (a new Go patch release, say) without waiting for a
+# pull request. The ARM Linux runner is free for public repositories only.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/bundle/**"
+      - "internal/bundled/browsers.lock.json"
+      - "go.mod"
+      - "go.sum"
+      - ".github/workflows/reproducible-bundles.yml"
+  pull_request:
+    paths:
+      - "tools/bundle/**"
+      - "internal/bundled/browsers.lock.json"
+      - "go.mod"
+      - "go.sum"
+      - ".github/workflows/reproducible-bundles.yml"
+  schedule:
+    - cron: "41 5 * * 3"
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  GOTOOLCHAIN: auto
+
+jobs:
+  rebuild:
+    name: Rebuild on ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { id: linux-amd64, name: Linux amd64, runner: ubuntu-latest }
+          - { id: linux-arm64, name: Linux arm64, runner: ubuntu-24.04-arm }
+          - { id: macos-arm64, name: macOS arm64, runner: macos-latest }
+          - { id: windows-amd64, name: Windows amd64, runner: windows-latest }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Packer tests
+        run: go test -count=1 ./tools/bundle/
+      # No download cache on purpose: the point is to start from the files
+      # Google serves, whose SHA-256 the lock file pins.
+      - name: Rebuild every archive and compare it with the lock file
+        shell: bash
+        run: |
+          go version
+          go run ./tools/bundle reproduce --format json > rebuild.json
+          cat rebuild.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rebuild-${{ matrix.id }}
+          path: rebuild.json
+          if-no-files-found: error
+
+  agree:
+    name: Every runner built the same archives
+    needs: rebuild
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: rebuild-*
+          path: reports
+      - name: Compare the reports
+        run: |
+          set -euo pipefail
+          first=""
+          for f in reports/*/rebuild.json; do
+            echo "$f"
+            if [ -z "$first" ]; then first="$f"; continue; fi
+            cmp "$first" "$f"
+          done
+          test -n "$first"
+          n="$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))["results"]))' "$first")"
+          echo "$n archives, identical on every runner"
