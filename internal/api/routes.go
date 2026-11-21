@@ -9,6 +9,7 @@ import (
 func (s *Server) registerRoutes() {
 	r := s.router
 	s.registerSystemRoutes(r)
+	s.registerQuotaRoutes(r)
 	s.registerOneShotRoutes(r)
 	s.registerSessionRoutes(r)
 	s.registerPageRoutes(r)

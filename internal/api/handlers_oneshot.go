@@ -1137,6 +1137,10 @@ func (s *Server) handleBatch(c *Ctx) error {
 	if len(req.Operations) > s.cfg.Limits.MaxBatchSize {
 		return BadRequest("at most %d operations per batch", s.cfg.Limits.MaxBatchSize)
 	}
+	// A batch consumes one quota unit per operation, all or nothing.
+	if err := s.takeQuota(c, int64(len(req.Operations))); err != nil {
+		return err
+	}
 	handlers := s.batchHandlers()
 	for i, op := range req.Operations {
 		if _, ok := handlers[op.Type]; !ok {

@@ -604,6 +604,154 @@ paths:
                     $ref: '#/components/responses/500'
             security:
                 - {}
+    /api/v1/quota:
+        get:
+            tags:
+                - System
+            summary: Current quota usage
+            description: The caller's usage in the daily and monthly windows (empty when quotas are disabled or the caller is unlimited). The same numbers travel as RateLimit and RateLimit-Policy headers on every counted response.
+            operationId: quota
+            responses:
+                "200":
+                    description: Usage.
+                    headers:
+                        X-Request-ID:
+                            description: Unique id of the request.
+                        X-Surfmonkey-Duration:
+                            description: Server side processing time in milliseconds.
+                            schema:
+                                type: integer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/QuotaStatusResponse'
+                "400":
+                    $ref: '#/components/responses/400'
+                "401":
+                    $ref: '#/components/responses/401'
+                "429":
+                    $ref: '#/components/responses/429'
+                "500":
+                    $ref: '#/components/responses/500'
+    /api/v1/admin/quotas:
+        get:
+            tags:
+                - Admin
+            summary: List quota usage
+            description: Every subject (tenant, key:…, ip:…) with usage in the current month.
+            operationId: adminQuotas
+            responses:
+                "200":
+                    description: Usage per subject.
+                    headers:
+                        X-Request-ID:
+                            description: Unique id of the request.
+                        X-Surfmonkey-Duration:
+                            description: Server side processing time in milliseconds.
+                            schema:
+                                type: integer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/QuotaListResponse'
+                "400":
+                    $ref: '#/components/responses/400'
+                "401":
+                    $ref: '#/components/responses/401'
+                "403":
+                    $ref: '#/components/responses/403'
+                "429":
+                    $ref: '#/components/responses/429'
+                "500":
+                    $ref: '#/components/responses/500'
+            security:
+                - adminKey: []
+    /api/v1/admin/quotas/{subject}:
+        get:
+            tags:
+                - Admin
+            summary: Quota usage of a subject
+            operationId: adminQuota
+            parameters:
+                - name: subject
+                  in: path
+                  description: Path parameter.
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Usage.
+                    headers:
+                        X-Request-ID:
+                            description: Unique id of the request.
+                        X-Surfmonkey-Duration:
+                            description: Server side processing time in milliseconds.
+                            schema:
+                                type: integer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/QuotaStatusResponse'
+                "400":
+                    $ref: '#/components/responses/400'
+                "401":
+                    $ref: '#/components/responses/401'
+                "403":
+                    $ref: '#/components/responses/403'
+                "404":
+                    $ref: '#/components/responses/404'
+                "409":
+                    $ref: '#/components/responses/409'
+                "429":
+                    $ref: '#/components/responses/429'
+                "500":
+                    $ref: '#/components/responses/500'
+            security:
+                - adminKey: []
+        delete:
+            tags:
+                - Admin
+            summary: Reset a subject's quota
+            description: Clears the daily and monthly counters of a tenant, key or address, for example after a plan upgrade.
+            operationId: adminResetQuota
+            parameters:
+                - name: subject
+                  in: path
+                  description: Path parameter.
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Reset.
+                    headers:
+                        X-Request-ID:
+                            description: Unique id of the request.
+                        X-Surfmonkey-Duration:
+                            description: Server side processing time in milliseconds.
+                            schema:
+                                type: integer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/OKResult'
+                "400":
+                    $ref: '#/components/responses/400'
+                "401":
+                    $ref: '#/components/responses/401'
+                "403":
+                    $ref: '#/components/responses/403'
+                "404":
+                    $ref: '#/components/responses/404'
+                "409":
+                    $ref: '#/components/responses/409'
+                "429":
+                    $ref: '#/components/responses/429'
+                "500":
+                    $ref: '#/components/responses/500'
+            security:
+                - adminKey: []
     /api/v1/screenshot:
         get:
             tags:
@@ -13761,6 +13909,10 @@ components:
                 jobStore:
                     type: string
                     description: Backend persisting job records between restarts (memory, sqlite).
+                quotas:
+                    description: Operation quotas when security.quotas is enabled.
+                    allOf:
+                        - $ref: '#/components/schemas/QuotaCapability'
             required:
                 - jobs
                 - evaluate
@@ -13887,6 +14039,22 @@ components:
                 - pagination
                 - signedWebhooks
                 - fieldsProjection
+        QuotaCapability:
+            type: object
+            properties:
+                store:
+                    type: string
+                    description: Counter backend (memory, redis).
+                daily:
+                    type: integer
+                    format: int64
+                    description: Default operations per UTC day (0 = unlimited).
+                monthly:
+                    type: integer
+                    format: int64
+                    description: Default operations per calendar month (0 = unlimited).
+            required:
+                - store
         StatsResponse:
             type: object
             properties:
@@ -14338,6 +14506,78 @@ components:
                 - usesBrowserSlot
                 - public
                 - admin
+        QuotaStatusResponse:
+            type: object
+            properties:
+                enabled:
+                    type: boolean
+                    description: Quotas are configured.
+                store:
+                    type: string
+                    description: Counter backend (memory, redis).
+                subject:
+                    type: string
+                    description: Whose usage this is.
+                windows:
+                    type: array
+                    description: Usage per limited window.
+                    items:
+                        $ref: '#/components/schemas/Window'
+            required:
+                - enabled
+        Window:
+            type: object
+            properties:
+                name:
+                    type: string
+                    description: daily or monthly.
+                limit:
+                    type: integer
+                    format: int64
+                    description: Operations allowed in the window.
+                used:
+                    type: integer
+                    format: int64
+                    description: Operations counted so far.
+                remaining:
+                    type: integer
+                    format: int64
+                    description: Operations left.
+                resetAt:
+                    type: string
+                    format: date-time
+                    description: When the window ends and the counter starts over (UTC).
+                windowSeconds:
+                    type: integer
+                    format: int64
+                    description: Length of the window in seconds.
+            required:
+                - name
+                - limit
+                - used
+                - remaining
+                - resetAt
+                - windowSeconds
+        QuotaListResponse:
+            type: object
+            properties:
+                enabled:
+                    type: boolean
+                    description: Quotas are configured.
+                store:
+                    type: string
+                    description: Counter backend.
+                subjects:
+                    type: array
+                    description: Usage per subject in the current month.
+                    items:
+                        $ref: '#/components/schemas/QuotaStatusResponse'
+                count:
+                    type: integer
+                    description: Number of subjects.
+            required:
+                - enabled
+                - count
         ScreenshotRequest:
             type: object
             properties:
@@ -26422,7 +26662,7 @@ components:
                     allOf:
                         - $ref: '#/components/schemas/RateLimitConfig'
                 quotas:
-                    description: Daily and monthly request quotas per API key.
+                    description: Daily and monthly operation quotas per tenant, API key or client address.
                     allOf:
                         - $ref: '#/components/schemas/QuotaConfig'
                 tenants:
@@ -26487,15 +26727,15 @@ components:
             properties:
                 enabled:
                     type: boolean
-                    description: Count requests per API key per UTC day and calendar month and answer 429 quota_exceeded above the limits.
+                    description: Count browser operations per subject per UTC day and calendar month, report usage in RateLimit headers and answer 429 quota_exceeded above the limits.
                 daily:
                     type: integer
                     format: int64
-                    description: Requests allowed per key per UTC day (0 = unlimited).
+                    description: Operations allowed per subject per UTC day (0 = unlimited).
                 monthly:
                     type: integer
                     format: int64
-                    description: Requests allowed per key per calendar month (0 = unlimited).
+                    description: Operations allowed per subject per calendar month (0 = unlimited).
             required:
                 - enabled
                 - daily
@@ -26595,11 +26835,11 @@ components:
                 daily:
                     type: integer
                     format: int64
-                    description: Requests per UTC day (0 = security.quotas.daily, -1 = unlimited).
+                    description: Operations per UTC day (0 = security.quotas.daily, -1 = unlimited).
                 monthly:
                     type: integer
                     format: int64
-                    description: Requests per calendar month (0 = security.quotas.monthly, -1 = unlimited).
+                    description: Operations per calendar month (0 = security.quotas.monthly, -1 = unlimited).
             required:
                 - requestsPerSecond
                 - burst
@@ -27128,6 +27368,10 @@ components:
                 slotsHeld:
                     type: integer
                     description: Browser slots currently held.
+                quota:
+                    description: Quota usage when quotas are enabled.
+                    allOf:
+                        - $ref: '#/components/schemas/QuotaStatusResponse'
             required:
                 - name
                 - keys
@@ -28071,6 +28315,12 @@ x-surfmonkey-error-codes:
     - code: interrupted
       status: 500
       description: A server restart interrupted the job while it was running and it was not put back on the queue (reported in the job document).
+    - code: quota_exceeded
+      status: 429
+      description: The caller's daily or monthly operation quota is exhausted; details name the window and resetAt, Retry-After the seconds until it resets.
+    - code: quota_unavailable
+      status: 503
+      description: The quota counter (Redis) is unreachable and the server is configured to fail closed.
     - code: internal_error
       status: 500
       description: Unexpected failure.

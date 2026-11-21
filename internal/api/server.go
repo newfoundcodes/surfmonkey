@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/newfoundcodes/surfmonkey/internal/browser"
@@ -21,6 +22,7 @@ import (
 	"github.com/newfoundcodes/surfmonkey/internal/jobs"
 	"github.com/newfoundcodes/surfmonkey/internal/metrics"
 	"github.com/newfoundcodes/surfmonkey/internal/openapi"
+	"github.com/newfoundcodes/surfmonkey/internal/quota"
 	"github.com/newfoundcodes/surfmonkey/internal/ratelimit"
 	"github.com/newfoundcodes/surfmonkey/internal/urlpolicy"
 	"github.com/newfoundcodes/surfmonkey/internal/version"
@@ -55,6 +57,8 @@ type Server struct {
 	guard        *guards.Guard
 
 	tenantLimiters map[string]ratelimit.Allower
+	quotas         quota.Counter
+	quotaErrors    atomic.Int64
 
 	metrics         *metrics.Registry
 	mRequests       *metrics.Counter
@@ -67,6 +71,7 @@ type Server struct {
 	mDiskFree       *metrics.Gauge
 	mDiskTotal      *metrics.Gauge
 	mTenantRequests *metrics.Counter
+	mQuotaExceeded  *metrics.Counter
 }
 
 // Options configure a Server.
@@ -139,6 +144,11 @@ func New(opts Options) (*Server, error) {
 		}
 	}
 	s.guard = s.newGuard(opts.Config)
+	counter, err := s.newQuotaCounter(opts.Config)
+	if err != nil {
+		return nil, err
+	}
+	s.quotas = counter
 	s.setupMetrics()
 	if opts.Config.Jobs.Enabled {
 		s.jobs = jobs.New(opts.Config.Jobs, opts.Logger, func(ctx context.Context, u string) error {
@@ -187,7 +197,6 @@ func New(opts Options) (*Server, error) {
 		"x-surfmonkey-error-codes": errorCodes,
 	}
 	s.spec = spec
-	var err error
 	if s.specJSON, err = spec.JSON(); err != nil {
 		return nil, fmt.Errorf("render openapi json: %w", err)
 	}
@@ -320,6 +329,7 @@ func (s *Server) setupMetrics() {
 	s.mSlotWait = r.Histogram("surfmonkey_browser_slot_wait_seconds", "Time requests waited for a browser slot.", metrics.DefaultDurationBuckets)
 	s.mOps = r.Counter("surfmonkey_browser_operations_total", "Browser operations by kind.", "kind")
 	s.mTenantRequests = r.Counter("surfmonkey_tenant_requests_total", "Authenticated requests by tenant (security.tenants).", "tenant")
+	s.mQuotaExceeded = r.Counter("surfmonkey_quota_exceeded_total", "Operations refused because a daily or monthly quota was exhausted.", "tenant")
 	r.GaugeFunc("surfmonkey_sessions_active", "Live browser sessions.", func() float64 { return float64(s.engine.Sessions.Count()) })
 	r.GaugeFunc("surfmonkey_browser_instances_healthy", "Healthy browser processes.", func() float64 {
 		n := 0

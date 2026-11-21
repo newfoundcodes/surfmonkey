@@ -3016,6 +3016,16 @@
       "description": "A server restart interrupted the job while it was running and it was not put back on the queue (reported in the job document)."
     },
     {
+      "code": "quota_exceeded",
+      "status": 429,
+      "description": "The caller's daily or monthly operation quota is exhausted; details name the window and resetAt, Retry-After the seconds until it resets."
+    },
+    {
+      "code": "quota_unavailable",
+      "status": 503,
+      "description": "The quota counter (Redis) is unreachable and the server is configured to fail closed."
+    },
+    {
       "code": "internal_error",
       "status": 500,
       "description": "Unexpected failure."
@@ -3974,7 +3984,7 @@
       "path": "security.quotas.enabled",
       "env": "SURFMONKEY_SECURITY_QUOTAS_ENABLED",
       "flag": "security.quotas.enabled",
-      "doc": "Count requests per API key per UTC day and calendar month and answer 429 quota_exceeded above the limits.",
+      "doc": "Count browser operations per subject per UTC day and calendar month, report usage in RateLimit headers and answer 429 quota_exceeded above the limits.",
       "type": "bool",
       "default": "false"
     },
@@ -3982,7 +3992,7 @@
       "path": "security.quotas.daily",
       "env": "SURFMONKEY_SECURITY_QUOTAS_DAILY",
       "flag": "security.quotas.daily",
-      "doc": "Requests allowed per key per UTC day (0 = unlimited).",
+      "doc": "Operations allowed per subject per UTC day (0 = unlimited).",
       "type": "int",
       "default": "0"
     },
@@ -3990,7 +4000,7 @@
       "path": "security.quotas.monthly",
       "env": "SURFMONKEY_SECURITY_QUOTAS_MONTHLY",
       "flag": "security.quotas.monthly",
-      "doc": "Requests allowed per key per calendar month (0 = unlimited).",
+      "doc": "Operations allowed per subject per calendar month (0 = unlimited).",
       "type": "int",
       "default": "0"
     },
@@ -4703,6 +4713,14 @@
       "name": "surfmonkey_tenant_requests_total",
       "type": "counter",
       "help": "Authenticated requests by tenant (security.tenants).",
+      "labels": [
+        "tenant"
+      ]
+    },
+    {
+      "name": "surfmonkey_quota_exceeded_total",
+      "type": "counter",
+      "help": "Operations refused because a daily or monthly quota was exhausted.",
       "labels": [
         "tenant"
       ]

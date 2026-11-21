@@ -3,6 +3,7 @@ package api
 import (
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/newfoundcodes/surfmonkey/internal/browser"
 	"github.com/newfoundcodes/surfmonkey/internal/config"
@@ -181,6 +182,7 @@ type TenantSummary struct {
 	Metadata     map[string]string     `json:"metadata,omitempty" doc:"Labels."`
 	Sessions     int                   `json:"sessions" doc:"Open sessions owned by the tenant."`
 	SlotsHeld    int                   `json:"slotsHeld" doc:"Browser slots currently held."`
+	Quota        *QuotaStatusResponse  `json:"quota,omitempty" doc:"Quota usage when quotas are enabled."`
 }
 
 // TenantsResponse lists tenants.
@@ -195,6 +197,12 @@ func (s *Server) registerTenantRoutes(r *Router) {
 		out := TenantsResponse{Tenants: []TenantSummary{}}
 		for _, t := range s.cfg.Security.Tenants {
 			sum := TenantSummary{Name: t.Name, Keys: len(t.Keys), Admin: t.Admin, AllowedHosts: t.AllowedHosts, Defaults: t.Defaults, Limits: t.Limits, Metadata: t.Metadata, Sessions: s.engine.Sessions.CountOwned(t.Name), SlotsHeld: s.slots.Held(tenantClient(t.Name))}
+			if s.quotas != nil {
+				tenant := t
+				if q, err := s.quotaStatusFor(c.R.Context(), t.Name, &tenant, time.Now()); err == nil && len(q.Windows) > 0 {
+					sum.Quota = &q
+				}
+			}
 			out.Tenants = append(out.Tenants, sum)
 		}
 		out.Count = len(out.Tenants)

@@ -225,16 +225,21 @@ type SecurityConfig struct {
 	QueueTimeout           Duration        `yaml:"queueTimeout" json:"queueTimeout" env:"QUEUE_TIMEOUT" flag:"queue-timeout" doc:"How long a request may wait for a free browser slot before 503."`
 	URLPolicy              URLPolicyConfig `yaml:"urlPolicy" json:"urlPolicy" doc:"Rules deciding which URLs pages may open."`
 	RateLimit              RateLimitConfig `yaml:"rateLimit" json:"rateLimit" doc:"Token bucket rate limiting."`
-	Quotas                 QuotaConfig     `yaml:"quotas" json:"quotas" doc:"Daily and monthly request quotas per API key."`
+	Quotas                 QuotaConfig     `yaml:"quotas" json:"quotas" doc:"Daily and monthly operation quotas per tenant, API key or client address."`
 	Tenants                []TenantConfig  `yaml:"tenants" json:"tenants" doc:"Named API keys with their own defaults, allowed hosts and limits (YAML only). Tenant keys are accepted like apiKeys; sessions and jobs are scoped to the tenant that created them."`
 }
 
-// QuotaConfig sets request quotas that apply to every API key unless a
-// tenant overrides them.
+// QuotaConfig sets operation quotas that apply to every caller unless a
+// tenant overrides them. An operation is a one-shot render, a session or
+// page creation, a page action, a job submission or one entry of a batch;
+// reads of state (listing, status, health) are free. The subject is the
+// tenant, else the API key, else the client address. Counters live in
+// memory, or in Redis when security.rateLimit.redis is enabled, so every
+// replica shares them. Admins are never counted.
 type QuotaConfig struct {
-	Enabled bool  `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Count requests per API key per UTC day and calendar month and answer 429 quota_exceeded above the limits."`
-	Daily   int64 `yaml:"daily" json:"daily" env:"DAILY" flag:"daily" doc:"Requests allowed per key per UTC day (0 = unlimited)."`
-	Monthly int64 `yaml:"monthly" json:"monthly" env:"MONTHLY" flag:"monthly" doc:"Requests allowed per key per calendar month (0 = unlimited)."`
+	Enabled bool  `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Count browser operations per subject per UTC day and calendar month, report usage in RateLimit headers and answer 429 quota_exceeded above the limits."`
+	Daily   int64 `yaml:"daily" json:"daily" env:"DAILY" flag:"daily" doc:"Operations allowed per subject per UTC day (0 = unlimited)."`
+	Monthly int64 `yaml:"monthly" json:"monthly" env:"MONTHLY" flag:"monthly" doc:"Operations allowed per subject per calendar month (0 = unlimited)."`
 }
 
 // TenantConfig describes one named API client.
@@ -267,8 +272,8 @@ type TenantLimits struct {
 	MaxConcurrent      int     `yaml:"maxConcurrent" json:"maxConcurrent" doc:"Browser slots the tenant may hold at once (0 = security.maxConcurrentPerClient)."`
 	MaxSessions        int     `yaml:"maxSessions" json:"maxSessions" doc:"Open sessions the tenant may have (0 = no tenant cap)."`
 	MaxPagesPerSession int     `yaml:"maxPagesPerSession" json:"maxPagesPerSession" doc:"Pages per session for the tenant (0 = sessions.maxPagesPerSession)."`
-	Daily              int64   `yaml:"daily" json:"daily" doc:"Requests per UTC day (0 = security.quotas.daily, -1 = unlimited)."`
-	Monthly            int64   `yaml:"monthly" json:"monthly" doc:"Requests per calendar month (0 = security.quotas.monthly, -1 = unlimited)."`
+	Daily              int64   `yaml:"daily" json:"daily" doc:"Operations per UTC day (0 = security.quotas.daily, -1 = unlimited)."`
+	Monthly            int64   `yaml:"monthly" json:"monthly" doc:"Operations per calendar month (0 = security.quotas.monthly, -1 = unlimited)."`
 }
 
 // URLPolicyConfig restricts navigable URLs (SSRF protection).

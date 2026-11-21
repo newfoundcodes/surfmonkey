@@ -2,14 +2,14 @@ package ratelimit
 
 import (
 	"context"
-	"crypto/tls"
 	"errors"
 	"fmt"
-	"strings"
 	"sync/atomic"
 	"time"
 
 	"github.com/redis/go-redis/v9"
+
+	"github.com/newfoundcodes/surfmonkey/internal/redisx"
 )
 
 // Allower is implemented by every limiter the server can use.
@@ -121,36 +121,10 @@ func NewRedis(ctx context.Context, rps float64, burst int, opts RedisOptions) (*
 }
 
 func redisOptions(opts RedisOptions) (*redis.Options, error) {
-	addr := strings.TrimSpace(opts.Address)
-	if addr == "" {
-		return nil, errors.New("redis rate limiter: address is required")
+	ropts, err := redisx.ClientOptions(redisx.Options{Address: opts.Address, Username: opts.Username, Password: opts.Password, DB: opts.DB, TLS: opts.TLS})
+	if err != nil {
+		return nil, fmt.Errorf("redis rate limiter: %w", err)
 	}
-	var ropts *redis.Options
-	if strings.Contains(addr, "://") {
-		parsed, err := redis.ParseURL(addr)
-		if err != nil {
-			return nil, fmt.Errorf("redis rate limiter: %w", err)
-		}
-		ropts = parsed
-	} else {
-		ropts = &redis.Options{Addr: addr}
-	}
-	if opts.Username != "" {
-		ropts.Username = opts.Username
-	}
-	if opts.Password != "" {
-		ropts.Password = opts.Password
-	}
-	if opts.DB != 0 {
-		ropts.DB = opts.DB
-	}
-	if opts.TLS && ropts.TLSConfig == nil {
-		ropts.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12}
-	}
-	ropts.DialTimeout = 3 * time.Second
-	ropts.ReadTimeout = 500 * time.Millisecond
-	ropts.WriteTimeout = 500 * time.Millisecond
-	ropts.MaxRetries = 1
 	return ropts, nil
 }
 

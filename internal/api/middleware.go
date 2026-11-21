@@ -246,6 +246,11 @@ func (s *Server) routeHandler(h HandlerFunc, op openapi.Op) http.Handler {
 					return err
 				}
 			}
+			if countsAgainstQuota(op) {
+				if err := s.takeQuota(c, 1); err != nil {
+					return err
+				}
+			}
 			if op.Heavy {
 				release, err := s.acquireSlot(c.R.Context(), s.slotClient(c))
 				if err != nil {

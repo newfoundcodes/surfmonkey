@@ -81,6 +81,13 @@ type MemoryInfo struct {
 	HeapObjects uint64 `json:"heapObjects" doc:"Live heap objects."`
 }
 
+// QuotaCapability advertises the operation quotas in force.
+type QuotaCapability struct {
+	Store   string `json:"store" doc:"Counter backend (memory, redis)."`
+	Daily   int64  `json:"daily,omitempty" doc:"Default operations per UTC day (0 = unlimited)."`
+	Monthly int64  `json:"monthly,omitempty" doc:"Default operations per calendar month (0 = unlimited)."`
+}
+
 // Capabilities lists optional features.
 type Capabilities struct {
 	Jobs            bool                  `json:"jobs" doc:"Asynchronous jobs API."`
@@ -105,6 +112,7 @@ type Capabilities struct {
 	Features        []string              `json:"features" doc:"Feature flags clients can test for by name."`
 	ResultStore     string                `json:"resultStore,omitempty" doc:"Backend holding job results (memory, dir, s3)."`
 	JobStore        string                `json:"jobStore,omitempty" doc:"Backend persisting job records between restarts (memory, sqlite)."`
+	Quotas          *QuotaCapability      `json:"quotas,omitempty" doc:"Operation quotas when security.quotas is enabled."`
 }
 
 // BrowserCapabilities reports features detected from the browser build.
@@ -306,6 +314,9 @@ func (s *Server) capabilities() Capabilities {
 		caps.ResultStore = s.jobs.ResultStoreName()
 		caps.JobStore = s.jobs.StoreName()
 	}
+	if s.quotas != nil {
+		caps.Quotas = &QuotaCapability{Store: s.quotas.Name(), Daily: s.cfg.Security.Quotas.Daily, Monthly: s.cfg.Security.Quotas.Monthly}
+	}
 	rt := s.engine.Runtime()
 	b := BrowserCapabilities{Product: rt.Product, Source: "system", Headless: s.cfg.Browser.Headless, Screencast: true, TaggedPDF: true, ProxyAuth: true, Popups: true, Clipboard: true, Coverage: true, HeapSnapshots: true, StorageState: true, Frames: true, WebSocketTrace: true}
 	if rt.Embedded != nil {
@@ -328,7 +339,7 @@ func (s *Server) capabilities() Capabilities {
 		tr.Compression = []string{}
 	}
 	caps.Transport = tr
-	caps.Features = []string{"selector-engines", "frames", "popups", "websocket-capture", "storage-state", "proxy-auth", "screenshot-mask", "pdf-metadata", "pdf-merge", "html-templates", "font-upload", "coverage", "heap-snapshot", "clipboard", "ime", "service-workers", "cache-storage", "pool-elasticity", "host-rules", "screencast", "websocket-api", "idempotency-keys", "etags", "compression", "cursor-pagination", "signed-webhooks", "job-scheduling", "result-store", "job-persistence", "cbor", "msgpack", "ndjson-batch", "fields-projection", "cookie-import", "actions-schema", "asyncapi"}
+	caps.Features = []string{"selector-engines", "frames", "popups", "websocket-capture", "storage-state", "proxy-auth", "screenshot-mask", "pdf-metadata", "pdf-merge", "html-templates", "font-upload", "coverage", "heap-snapshot", "clipboard", "ime", "service-workers", "cache-storage", "pool-elasticity", "host-rules", "screencast", "websocket-api", "idempotency-keys", "etags", "compression", "cursor-pagination", "signed-webhooks", "job-scheduling", "result-store", "job-persistence", "quotas", "cbor", "msgpack", "ndjson-batch", "fields-projection", "cookie-import", "actions-schema", "asyncapi"}
 	return caps
 }
 
