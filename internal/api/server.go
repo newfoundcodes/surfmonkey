@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -82,6 +83,19 @@ type Server struct {
 	mOps            *metrics.Counter
 	mDiskFree       *metrics.Gauge
 	mDiskTotal      *metrics.Gauge
+	mReqBytes       *metrics.Counter
+	mRespBytes      *metrics.Counter
+	mNavDuration    *metrics.Histogram
+	mNavigations    *metrics.Counter
+	mJobQueueWait   *metrics.Histogram
+	mJobRun         *metrics.Histogram
+	mJobsFinished   *metrics.Counter
+	mWebhooks       *metrics.Counter
+	mPolicyDenials  *metrics.Counter
+	mInstanceRSS    *metrics.Gauge
+	mInstanceCPU    *metrics.Gauge
+	mDirUsed        *metrics.Gauge
+	mDirFiles       *metrics.Gauge
 	mTenantRequests *metrics.Counter
 	mQuotaExceeded  *metrics.Counter
 	mBreakerRefused *metrics.Counter
@@ -208,6 +222,7 @@ func New(opts Options) (*Server, error) {
 		}, version.UserAgent())
 		s.jobs = queue
 		s.jobs.SetNode(s.node)
+		queue.SetHooks(s.jobHooks())
 		store, err := newResultStore(opts.Config.Jobs.Results)
 		if err != nil {
 			return nil, fmt.Errorf("job result store: %w", err)
@@ -437,6 +452,47 @@ func (s *Server) setupMetrics() {
 	s.mTenantRequests = r.Counter("surfmonkey_tenant_requests_total", "Authenticated requests by tenant (security.tenants).", "tenant")
 	s.mQuotaExceeded = r.Counter("surfmonkey_quota_exceeded_total", "Operations refused because a daily or monthly quota was exhausted.", "tenant")
 	s.mBreakerRefused = r.Counter("surfmonkey_breaker_refused_total", "Requests answered 503 host_circuit_open because the target host is short-circuited.")
+	s.mReqBytes = r.Counter("surfmonkey_http_request_bytes_total", "Request body bytes received, by operation.", "operation")
+	s.mRespBytes = r.Counter("surfmonkey_http_response_bytes_total", "Response body bytes sent, by operation.", "operation")
+	s.mNavDuration = r.Histogram("surfmonkey_navigation_duration_seconds", "Time from the navigation request to the requested lifecycle event, by waitUntil.", metrics.DefaultDurationBuckets, "wait_until")
+	s.mNavigations = r.Counter("surfmonkey_navigations_outcome_total", "Navigations by waitUntil and outcome (ok, error).", "wait_until", "outcome")
+	s.engine.OnNavigation(func(waitUntil string, d time.Duration, err error) {
+		s.mNavDuration.Observe(d.Seconds(), waitUntil)
+		outcome := "ok"
+		if err != nil {
+			outcome = "error"
+		}
+		s.mNavigations.Inc(waitUntil, outcome)
+	})
+	s.mJobQueueWait = r.Histogram("surfmonkey_jobs_queue_latency_seconds", "Time jobs waited between submission (or notBefore) and start.", metrics.DefaultDurationBuckets)
+	s.mJobRun = r.Histogram("surfmonkey_jobs_run_duration_seconds", "Run time of finished jobs, by type and outcome.", metrics.DefaultDurationBuckets, "type", "outcome")
+	s.mJobsFinished = r.Counter("surfmonkey_jobs_finished_total", "Jobs that reached a final state, by type and outcome (succeeded, failed, canceled).", "type", "outcome")
+	s.mWebhooks = r.Counter("surfmonkey_webhook_deliveries_total", "Webhook delivery attempts by outcome: delivered, failed (will be retried), gave_up.", "outcome")
+	s.mPolicyDenials = r.Counter("surfmonkey_url_policy_denials_total", "URLs refused by the URL policy and the per-key and per-tenant host lists, by reason.", "reason")
+	s.mInstanceRSS = r.Gauge("surfmonkey_browser_instance_rss_bytes", "Resident memory of one browser process tree (Linux).", "instance")
+	s.mInstanceCPU = r.Gauge("surfmonkey_browser_instance_cpu_seconds_total", "CPU time used by one browser process tree, user plus system (Linux).", "instance")
+	s.mDirUsed = r.Gauge("surfmonkey_directory_used_bytes", "Bytes held by the files of a watched directory (downloads, data).", "path")
+	s.mDirFiles = r.Gauge("surfmonkey_directory_files", "Files in a watched directory (downloads, data).", "path")
+	metrics.RegisterRuntime(r, s.started)
+	var lastDenials map[string]int64
+	r.BeforeCollect(func() {
+		// Per-instance series come and go with the pool; the gauges are
+		// rewritten from the current instances at every scrape.
+		for _, i := range s.engine.Instances() {
+			info := i.Info()
+			id := strconv.Itoa(info.ID)
+			s.mInstanceRSS.Set(float64(info.RSSBytes), id)
+			s.mInstanceCPU.Set(info.CPUSeconds, id)
+		}
+		// The policy counts denials itself; the counter follows it.
+		now := s.policy.Denials()
+		for reason, n := range now {
+			if d := n - lastDenials[reason]; d > 0 {
+				s.mPolicyDenials.Add(d, reason)
+			}
+		}
+		lastDenials = now
+	})
 	if b := s.engine.Breaker(); b != nil {
 		r.GaugeFunc("surfmonkey_breaker_open_hosts", "Hosts whose circuit is open right now (limits.breaker).", func() float64 { return float64(b.OpenCount()) })
 		r.GaugeFunc("surfmonkey_breaker_trips_total", "Times a host's circuit opened since start.", func() float64 { t, _ := b.Counters(); return float64(t) })

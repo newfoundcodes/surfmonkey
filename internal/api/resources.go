@@ -5,10 +5,12 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/newfoundcodes/surfmonkey/internal/bundled"
 	"github.com/newfoundcodes/surfmonkey/internal/config"
 	"github.com/newfoundcodes/surfmonkey/internal/guards"
+	"github.com/newfoundcodes/surfmonkey/internal/jobs"
 	"github.com/newfoundcodes/surfmonkey/internal/openapi"
 )
 
@@ -71,6 +73,22 @@ func (s *Server) publishGuardSample(st guards.Status) {
 		}
 		s.mDiskFree.Set(float64(d.FreeBytes), d.Name)
 		s.mDiskTotal.Set(float64(d.TotalBytes), d.Name)
+		if d.Name == "downloads" || d.Name == "data" {
+			s.mDirUsed.Set(float64(d.UsedBytes), d.Name)
+			s.mDirFiles.Set(float64(d.Files), d.Name)
+		}
+	}
+}
+
+// jobHooks feeds the job and webhook metrics.
+func (s *Server) jobHooks() jobs.Hooks {
+	return jobs.Hooks{
+		Started: func(_ *jobs.Job, queued time.Duration) { s.mJobQueueWait.Observe(queued.Seconds()) },
+		Finished: func(job *jobs.Job, ran time.Duration) {
+			s.mJobRun.Observe(ran.Seconds(), job.Type, string(job.Status))
+			s.mJobsFinished.Inc(job.Type, string(job.Status))
+		},
+		Webhook: func(_ *jobs.Job, _ int, outcome string, _ time.Duration) { s.mWebhooks.Inc(outcome) },
 	}
 }
 

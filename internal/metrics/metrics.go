@@ -14,6 +14,7 @@ import (
 
 // Registry holds metrics.
 type Registry struct {
+	hooks      []func()
 	mu         sync.RWMutex
 	counters   map[string]*Counter
 	gauges     map[string]*Gauge
@@ -244,7 +245,22 @@ func (h *Histogram) Timer(start time.Time, values ...string) {
 }
 
 // WriteTo renders the registry in Prometheus text exposition format.
+// BeforeCollect registers a function run at the start of every scrape,
+// before the registry is read: the place to copy snapshots (per-instance
+// browser memory, policy denials) into labelled series.
+func (r *Registry) BeforeCollect(fn func()) {
+	r.mu.Lock()
+	r.hooks = append(r.hooks, fn)
+	r.mu.Unlock()
+}
+
 func (r *Registry) WriteTo(w io.Writer) (int64, error) {
+	r.mu.RLock()
+	hooks := append([]func(){}, r.hooks...)
+	r.mu.RUnlock()
+	for _, fn := range hooks {
+		fn()
+	}
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	var b strings.Builder

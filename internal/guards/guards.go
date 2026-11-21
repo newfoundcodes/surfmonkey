@@ -54,6 +54,10 @@ type DiskStatus struct {
 	MinPercent  float64 `json:"minPercent,omitempty" doc:"Threshold in percent."`
 	Tripped     bool    `json:"tripped" doc:"Free space is below a threshold."`
 	Error       string  `json:"error,omitempty" doc:"The path could not be inspected."`
+	// UsedBytes and Files are what the directory itself holds (downloads
+	// and the data directory), as opposed to the filesystem around it.
+	UsedBytes int64 `json:"usedBytes,omitempty" doc:"Bytes held by the directory's own files (downloads and data only)."`
+	Files     int64 `json:"files,omitempty" doc:"Files in the directory (downloads and data only)."`
 }
 
 // Status is the last sample.
@@ -195,6 +199,9 @@ func (g *Guard) Sample() Status {
 			ds.Tripped = true
 			st.Reasons = append(st.Reasons, fmt.Sprintf("%s: %.1f%% free on %s, minimum %.1f%%", p.Name, ds.FreePercent, clean, ds.MinPercent))
 		}
+		if p.Name == "downloads" || p.Name == "data" {
+			ds.UsedBytes, ds.Files = dirUsage(clean)
+		}
 		st.Disks = append(st.Disks, ds)
 	}
 	if g.opts.BrowserRSS != nil {
@@ -219,6 +226,35 @@ func (g *Guard) Sample() Status {
 		g.opts.OnSample(st)
 	}
 	return st
+}
+
+// dirUsage sums the files under dir; the walk stops after maxUsageFiles
+// entries so a huge directory cannot stall the sampler.
+const maxUsageFiles = 200000
+
+func dirUsage(dir string) (bytes, files int64) {
+	_ = filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			if path == dir {
+				return err
+			}
+			return nil
+		}
+		if d.IsDir() {
+			return nil
+		}
+		info, err := d.Info()
+		if err != nil {
+			return nil
+		}
+		files++
+		bytes += info.Size()
+		if files >= maxUsageFiles {
+			return filepath.SkipAll
+		}
+		return nil
+	})
+	return bytes, files
 }
 
 // nearestExisting walks up until a directory exists.

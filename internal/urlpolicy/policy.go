@@ -12,6 +12,7 @@ import (
 	"path"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/newfoundcodes/surfmonkey/internal/config"
@@ -20,10 +21,14 @@ import (
 // ErrDenied is wrapped by every policy failure.
 var ErrDenied = errors.New("url denied by policy")
 
-// DeniedError describes why a URL was refused.
+// DeniedError describes why a URL was refused. Kind is a bounded category
+// for metrics (too_long, malformed, scheme, data_url, file_url, about_url,
+// no_host, credentials, denied_host, not_allowed, localhost, unresolvable,
+// private_network, key_allow_list, callback); Reason is the message.
 type DeniedError struct {
 	URL    string
 	Reason string
+	Kind   string
 }
 
 // Error implements the error interface.
@@ -44,7 +49,41 @@ type Policy struct {
 	mu       sync.Mutex
 	cache    map[string]cacheEntry
 	now      func() time.Time
+	denials  sync.Map // kind -> *atomic.Int64
 }
+
+// deny builds a DeniedError and counts it by kind.
+func (p *Policy) deny(raw, kind, reason string) error {
+	v, _ := p.denials.LoadOrStore(kind, new(atomic.Int64))
+	v.(*atomic.Int64).Add(1)
+	return &DeniedError{URL: truncate(raw), Reason: reason, Kind: kind}
+}
+
+// Denials returns how many URLs were refused since start, by kind,
+// including the per-key and per-tenant host checks.
+func (p *Policy) Denials() map[string]int64 {
+	out := map[string]int64{}
+	p.denials.Range(func(k, v any) bool {
+		out[k.(string)] = v.(*atomic.Int64).Load()
+		return true
+	})
+	hostDenials.Range(func(k, v any) bool {
+		out[k.(string)] += v.(*atomic.Int64).Load()
+		return true
+	})
+	return out
+}
+
+// denialCounters counts refusals of the host checks that run without a
+// policy instance (CheckHosts).
+type denialCounters struct{ sync.Map }
+
+func (d *denialCounters) Add(kind string) {
+	v, _ := d.LoadOrStore(kind, new(atomic.Int64))
+	v.(*atomic.Int64).Add(1)
+}
+
+var hostDenials denialCounters
 
 type cacheEntry struct {
 	ips     []net.IP
@@ -73,50 +112,50 @@ func (p *Policy) Permissive() bool {
 // Check validates a URL.
 func (p *Policy) Check(ctx context.Context, raw string) error {
 	if p.cfg.MaxURLLength > 0 && len(raw) > p.cfg.MaxURLLength {
-		return &DeniedError{URL: truncate(raw), Reason: fmt.Sprintf("url longer than %d characters", p.cfg.MaxURLLength)}
+		return p.deny(raw, "too_long", fmt.Sprintf("url longer than %d characters", p.cfg.MaxURLLength))
 	}
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil {
-		return &DeniedError{URL: truncate(raw), Reason: "malformed url"}
+		return p.deny(raw, "malformed", "malformed url")
 	}
 	scheme := strings.ToLower(u.Scheme)
 	switch scheme {
 	case "":
-		return &DeniedError{URL: truncate(raw), Reason: "url has no scheme"}
+		return p.deny(raw, "scheme", "url has no scheme")
 	case "about":
 		if u.Opaque == "blank" || u.Path == "blank" {
 			return nil
 		}
-		return &DeniedError{URL: truncate(raw), Reason: "about: urls other than about:blank are not allowed"}
+		return p.deny(raw, "about_url", "about: urls other than about:blank are not allowed")
 	case "data":
 		if p.cfg.AllowDataURLs {
 			return nil
 		}
-		return &DeniedError{URL: truncate(raw), Reason: "data: urls are disabled"}
+		return p.deny(raw, "data_url", "data: urls are disabled")
 	case "file":
 		if p.cfg.AllowFileURLs {
 			return nil
 		}
-		return &DeniedError{URL: truncate(raw), Reason: "file: urls are disabled"}
+		return p.deny(raw, "file_url", "file: urls are disabled")
 	case "javascript", "vbscript", "chrome", "chrome-extension", "devtools", "view-source", "blob", "filesystem", "ws", "wss", "ftp":
 		if !p.schemeAllowed(scheme) {
-			return &DeniedError{URL: truncate(raw), Reason: "scheme " + scheme + " is not allowed"}
+			return p.deny(raw, "scheme", "scheme "+scheme+" is not allowed")
 		}
 	}
 	if !p.schemeAllowed(scheme) {
-		return &DeniedError{URL: truncate(raw), Reason: "scheme " + scheme + " is not allowed"}
+		return p.deny(raw, "scheme", "scheme "+scheme+" is not allowed")
 	}
 	host := strings.ToLower(u.Hostname())
 	if host == "" {
-		return &DeniedError{URL: truncate(raw), Reason: "url has no host"}
+		return p.deny(raw, "no_host", "url has no host")
 	}
 	host = strings.TrimSuffix(host, ".")
 	if u.User != nil && u.User.String() != "" {
-		return &DeniedError{URL: truncate(raw), Reason: "credentials in the url are not allowed; use the credentials option"}
+		return p.deny(raw, "credentials", "credentials in the url are not allowed; use the credentials option")
 	}
 	for _, pat := range p.cfg.DeniedHosts {
 		if hostMatch(pat, host) {
-			return &DeniedError{URL: truncate(raw), Reason: "host matches denied pattern " + pat}
+			return p.deny(raw, "denied_host", "host matches denied pattern "+pat)
 		}
 	}
 	if len(p.cfg.AllowedHosts) > 0 {
@@ -128,7 +167,7 @@ func (p *Policy) Check(ctx context.Context, raw string) error {
 			}
 		}
 		if !allowed {
-			return &DeniedError{URL: truncate(raw), Reason: "host is not in the allowed list"}
+			return p.deny(raw, "not_allowed", "host is not in the allowed list")
 		}
 	}
 	if p.cfg.BlockPrivateNetworks {
@@ -136,18 +175,18 @@ func (p *Policy) Check(ctx context.Context, raw string) error {
 			if p.cfg.AllowLocalhost {
 				return nil
 			}
-			return &DeniedError{URL: truncate(raw), Reason: "localhost is not allowed"}
+			return p.deny(raw, "localhost", "localhost is not allowed")
 		}
 		ips, err := p.resolve(ctx, host)
 		if err != nil {
-			return &DeniedError{URL: truncate(raw), Reason: "host could not be resolved"}
+			return p.deny(raw, "unresolvable", "host could not be resolved")
 		}
 		for _, ip := range ips {
 			if reason := privateReason(ip); reason != "" {
 				if p.cfg.AllowLocalhost && ip.IsLoopback() {
 					continue
 				}
-				return &DeniedError{URL: truncate(raw), Reason: fmt.Sprintf("host resolves to %s address %s", reason, ip)}
+				return p.deny(raw, "private_network", fmt.Sprintf("host resolves to %s address %s", reason, ip))
 			}
 		}
 	}
@@ -267,7 +306,8 @@ func CheckHosts(raw string, patterns []string) error {
 	}
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil {
-		return &DeniedError{URL: truncate(raw), Reason: "malformed url"}
+		hostDenials.Add("malformed")
+		return &DeniedError{URL: truncate(raw), Reason: "malformed url", Kind: "malformed"}
 	}
 	host := strings.ToLower(u.Hostname())
 	if host == "" {
@@ -275,7 +315,8 @@ func CheckHosts(raw string, patterns []string) error {
 		return nil
 	}
 	if !HostAllowed(patterns, host) {
-		return &DeniedError{URL: truncate(raw), Reason: "host is not allowed for this API key"}
+		hostDenials.Add("key_allow_list")
+		return &DeniedError{URL: truncate(raw), Reason: "host is not allowed for this API key", Kind: "key_allow_list"}
 	}
 	return nil
 }
@@ -318,7 +359,7 @@ func (p *Policy) CheckCallback(ctx context.Context, raw string, allowed []string
 	if len(allowed) > 0 {
 		u, err := url.Parse(raw)
 		if err != nil {
-			return &DeniedError{URL: truncate(raw), Reason: "malformed url"}
+			return p.deny(raw, "malformed", "malformed url")
 		}
 		host := strings.ToLower(u.Hostname())
 		for _, pat := range allowed {
@@ -326,7 +367,7 @@ func (p *Policy) CheckCallback(ctx context.Context, raw string, allowed []string
 				return nil
 			}
 		}
-		return &DeniedError{URL: truncate(raw), Reason: "callback host is not allowed"}
+		return p.deny(raw, "callback", "callback host is not allowed")
 	}
 	return p.Check(ctx, raw)
 }

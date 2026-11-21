@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -107,7 +108,9 @@ type Engine struct {
 	policy         URLPolicy
 	egress         config.EgressConfig
 	propagateTrace atomic.Bool
-	breaker        *breaker.Breaker // limits.breaker; nil when disabled
+	// onNavigation observes finished navigations (metrics); may be nil.
+	onNavigation atomic.Pointer[func(waitUntil string, d time.Duration, err error)]
+	breaker      *breaker.Breaker // limits.breaker; nil when disabled
 
 	execPath    string
 	source      string // "bundled" or "system"
@@ -565,6 +568,8 @@ type Instance struct {
 	// idleSince is when the instance last had no open pages (unix nanos).
 	idleSince atomic.Int64
 	rssBytes  atomic.Int64
+	// cpuSeconds holds the process tree's CPU time as float64 bits.
+	cpuSeconds atomic.Uint64
 
 	mu    sync.Mutex
 	pages map[target.ID]*Page
@@ -575,6 +580,10 @@ func (i *Instance) Draining() bool { return i.draining.Load() }
 
 // RSSBytes returns the last measured resident memory of the process tree.
 func (i *Instance) RSSBytes() int64 { return i.rssBytes.Load() }
+
+// CPUSeconds returns the last measured CPU time of the process tree (user
+// plus system, Linux only).
+func (i *Instance) CPUSeconds() float64 { return math.Float64frombits(i.cpuSeconds.Load()) }
 
 // Version returns the browser version information.
 func (i *Instance) Version() browser.GetVersionResult { return i.version }
@@ -599,6 +608,7 @@ type InstanceInfo struct {
 	OpenPages       int64     `json:"openPages" doc:"Currently open pages."`
 	PID             int       `json:"pid,omitempty" doc:"Operating system process id."`
 	RSSBytes        int64     `json:"rssBytes,omitempty" doc:"Resident memory of the process tree in bytes (Linux)."`
+	CPUSeconds      float64   `json:"cpuSeconds,omitempty" doc:"CPU time used by the process tree in seconds, user plus system (Linux)."`
 	Draining        bool      `json:"draining,omitempty" doc:"Not accepting new pages; replaced when the last page closes."`
 	OnDemand        bool      `json:"onDemand,omitempty" doc:"Started above poolSize and retired when idle."`
 }
@@ -617,6 +627,7 @@ func (i *Instance) Info() InstanceInfo {
 		PagesOpened:     i.pagesOpened.Load(),
 		OpenPages:       i.openPages.Load(),
 		RSSBytes:        i.rssBytes.Load(),
+		CPUSeconds:      i.CPUSeconds(),
 		Draining:        i.draining.Load(),
 		OnDemand:        i.onDemand,
 	}
@@ -803,12 +814,13 @@ func (e *Engine) housekeeping() {
 			} else if inst.idleSince.Load() == 0 {
 				inst.idleSince.Store(now.UnixNano())
 			}
-			if e.cfg.MaxRSSMB > 0 {
-				if rss := processTreeRSS(instancePID(inst)); rss > 0 {
-					inst.rssBytes.Store(rss)
-					if rss > int64(e.cfg.MaxRSSMB)<<20 && inst.draining.CompareAndSwap(false, true) {
-						e.log.Warn("browser process exceeds its memory budget; draining", "instance", inst.ID, "rssMb", rss>>20, "limitMb", e.cfg.MaxRSSMB, "openPages", inst.openPages.Load())
-					}
+			// Memory and CPU of the process tree, for metrics and the memory
+			// budget.
+			if rss, cpu := processTreeStats(instancePID(inst)); rss > 0 {
+				inst.rssBytes.Store(rss)
+				inst.cpuSeconds.Store(math.Float64bits(cpu))
+				if e.cfg.MaxRSSMB > 0 && rss > int64(e.cfg.MaxRSSMB)<<20 && inst.draining.CompareAndSwap(false, true) {
+					e.log.Warn("browser process exceeds its memory budget; draining", "instance", inst.ID, "rssMb", rss>>20, "limitMb", e.cfg.MaxRSSMB, "openPages", inst.openPages.Load())
 				}
 			}
 			if max := e.cfg.RecycleAfter.Std(); max > 0 && now.Sub(inst.startedAt) > max && inst.draining.CompareAndSwap(false, true) {
@@ -1084,3 +1096,9 @@ func (e *Engine) Breaker() *breaker.Breaker { return e.breaker }
 // SetPropagateTrace turns traceparent propagation to target sites on or off
 // at run time (telemetry.tracing.propagateToTargets).
 func (e *Engine) SetPropagateTrace(on bool) { e.propagateTrace.Store(on) }
+
+// OnNavigation installs an observer called after every navigation with the
+// requested lifecycle event, the time it took and the error, if any.
+func (e *Engine) OnNavigation(fn func(waitUntil string, d time.Duration, err error)) {
+	e.onNavigation.Store(&fn)
+}

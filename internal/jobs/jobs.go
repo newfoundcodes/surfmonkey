@@ -106,6 +106,30 @@ type Job struct {
 	version        int64
 }
 
+// Hooks are observation points for metrics; every function may be nil.
+// Started and Finished run with the queue lock held and must not call back
+// into the queue.
+type Hooks struct {
+	// Started is called when a job leaves the queue; queued is how long it
+	// waited.
+	Started func(job *Job, queued time.Duration)
+	// Finished is called when a job reaches a final state with its run time.
+	Finished func(job *Job, ran time.Duration)
+	// Webhook is called after each delivery attempt: outcome is delivered,
+	// failed (will be retried) or gave_up.
+	Webhook func(job *Job, attempt int, outcome string, took time.Duration)
+}
+
+// SetHooks installs observation hooks (metrics).
+func (q *Queue) SetHooks(h Hooks) { q.hooks.Store(&h) }
+
+func (q *Queue) hook() Hooks {
+	if h := q.hooks.Load(); h != nil {
+		return *h
+	}
+	return Hooks{}
+}
+
 // errInterrupted is the cancellation cause of a run that must be handed back
 // to the queue (node shutdown in a cluster) rather than reported as canceled.
 var errInterrupted = errors.New("job interrupted; requeued")
@@ -132,6 +156,7 @@ type Queue struct {
 	log       *slog.Logger
 	runners   map[string]Runner
 	check     CallbackChecker
+	hooks     atomic.Pointer[Hooks]
 	client    *http.Client
 	userAgent string
 	store     ResultStore
@@ -657,6 +682,13 @@ func (q *Queue) next() *Job {
 		job.Attempt++
 		q.running++
 		records = append(records, q.record(job))
+		if h := q.hook().Started; h != nil {
+			queued := now.Sub(job.CreatedAt)
+			if job.NotBefore != nil && job.NotBefore.After(job.CreatedAt) {
+				queued = now.Sub(*job.NotBefore)
+			}
+			h(job, queued)
+		}
 	}
 	q.mu.Unlock()
 	for _, r := range records {
@@ -773,6 +805,9 @@ func (q *Queue) run(job *Job) {
 			}
 			q.stats.Succeeded++
 		}
+	}
+	if h := q.hook().Finished; h != nil {
+		h(job, time.Duration(job.DurationMs)*time.Millisecond)
 	}
 	snapshot := job.snapshot()
 	rec := q.record(job)
@@ -902,15 +937,34 @@ func (q *Queue) deliverFrom(job *Job, snapshot *Job, replayed bool) {
 		resp, err := q.client.Do(req)
 		if err != nil {
 			q.recordCallback(job, i+1, 0, err, time.Since(started), replayed)
+			q.webhookOutcome(job, i+1, i+1 >= maxAttempts, time.Since(started))
 			continue
 		}
 		_ = resp.Body.Close()
 		if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 			q.recordCallback(job, i+1, resp.StatusCode, nil, time.Since(started), replayed)
+			if h := q.hook().Webhook; h != nil {
+				h(job, i+1, "delivered", time.Since(started))
+			}
 			return
 		}
 		q.recordCallback(job, i+1, resp.StatusCode, fmt.Errorf("callback returned %d", resp.StatusCode), time.Since(started), replayed)
+		q.webhookOutcome(job, i+1, i+1 >= maxAttempts, time.Since(started))
 	}
+}
+
+// webhookOutcome reports a failed attempt: retried, or given up after the
+// last one.
+func (q *Queue) webhookOutcome(job *Job, attempt int, last bool, took time.Duration) {
+	h := q.hook().Webhook
+	if h == nil {
+		return
+	}
+	outcome := "failed"
+	if last {
+		outcome = "gave_up"
+	}
+	h(job, attempt, outcome, took)
 }
 
 func (q *Queue) recordCallback(job *Job, attempt, status int, err error, took time.Duration, replayed bool) {

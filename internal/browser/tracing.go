@@ -2,6 +2,8 @@ package browser
 
 import (
 	"context"
+	"strings"
+	"time"
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
@@ -28,7 +30,12 @@ func (p *Page) Navigate(ctx context.Context, o NavigateOptions) (*NavigateResult
 		attrs = append(attrs, attribute.Int("surfmonkey.html_bytes", len(o.HTML)))
 	}
 	ctx, span := startSpan(ctx, p, "browser.navigate", attrs...)
+	start := time.Now()
 	res, err := p.navigateLocked(ctx, o)
+	if fn := p.engine.onNavigation.Load(); fn != nil && *fn != nil {
+		wait, _ := normaliseWaitUntil(o.WaitUntil)
+		(*fn)(strings.ToLower(wait), time.Since(start), err)
+	}
 	if res != nil {
 		span.SetAttributes(
 			attribute.Int("http.response.status_code", res.Status),

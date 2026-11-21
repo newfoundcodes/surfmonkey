@@ -14475,6 +14475,9 @@ components:
                     type: integer
                     format: int64
                     description: Resident memory of the process tree in bytes (Linux).
+                cpuSeconds:
+                    type: number
+                    description: CPU time used by the process tree in seconds, user plus system (Linux).
                 draining:
                     type: boolean
                     description: Not accepting new pages; replaced when the last page closes.
@@ -28846,6 +28849,14 @@ components:
                 error:
                     type: string
                     description: The path could not be inspected.
+                usedBytes:
+                    type: integer
+                    format: int64
+                    description: Bytes held by the directory's own files (downloads and data only).
+                files:
+                    type: integer
+                    format: int64
+                    description: Files in the directory (downloads and data only).
             required:
                 - name
                 - path

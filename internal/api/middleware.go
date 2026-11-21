@@ -158,6 +158,12 @@ func (s *Server) logRequest(r *http.Request, sw *statusWriter, start time.Time, 
 	}
 	s.mRequests.Inc(op, strconv.Itoa(status/100)+"xx")
 	s.mDuration.Timer(start, op)
+	if r.ContentLength > 0 {
+		s.mReqBytes.Add(r.ContentLength, op)
+	}
+	if sw.bytes > 0 {
+		s.mRespBytes.Add(sw.bytes, op)
+	}
 	if !s.cfg.Logging.RequestLogging {
 		return
 	}

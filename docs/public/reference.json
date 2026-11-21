@@ -5323,6 +5323,205 @@
       "help": "Requests answered 503 host_circuit_open because the target host is short-circuited."
     },
     {
+      "name": "surfmonkey_http_request_bytes_total",
+      "type": "counter",
+      "help": "Request body bytes received, by operation.",
+      "labels": [
+        "operation"
+      ]
+    },
+    {
+      "name": "surfmonkey_http_response_bytes_total",
+      "type": "counter",
+      "help": "Response body bytes sent, by operation.",
+      "labels": [
+        "operation"
+      ]
+    },
+    {
+      "name": "surfmonkey_navigation_duration_seconds",
+      "type": "histogram",
+      "help": "Time from the navigation request to the requested lifecycle event, by waitUntil.",
+      "labels": [
+        "wait_until"
+      ]
+    },
+    {
+      "name": "surfmonkey_navigations_outcome_total",
+      "type": "counter",
+      "help": "Navigations by waitUntil and outcome (ok, error).",
+      "labels": [
+        "wait_until",
+        "outcome"
+      ]
+    },
+    {
+      "name": "surfmonkey_jobs_queue_latency_seconds",
+      "type": "histogram",
+      "help": "Time jobs waited between submission (or notBefore) and start."
+    },
+    {
+      "name": "surfmonkey_jobs_run_duration_seconds",
+      "type": "histogram",
+      "help": "Run time of finished jobs, by type and outcome.",
+      "labels": [
+        "type",
+        "outcome"
+      ]
+    },
+    {
+      "name": "surfmonkey_jobs_finished_total",
+      "type": "counter",
+      "help": "Jobs that reached a final state, by type and outcome (succeeded, failed, canceled).",
+      "labels": [
+        "type",
+        "outcome"
+      ]
+    },
+    {
+      "name": "surfmonkey_webhook_deliveries_total",
+      "type": "counter",
+      "help": "Webhook delivery attempts by outcome: delivered, failed (will be retried), gave_up.",
+      "labels": [
+        "outcome"
+      ]
+    },
+    {
+      "name": "surfmonkey_url_policy_denials_total",
+      "type": "counter",
+      "help": "URLs refused by the URL policy and the per-key and per-tenant host lists, by reason.",
+      "labels": [
+        "reason"
+      ]
+    },
+    {
+      "name": "surfmonkey_browser_instance_rss_bytes",
+      "type": "gauge",
+      "help": "Resident memory of one browser process tree (Linux).",
+      "labels": [
+        "instance"
+      ]
+    },
+    {
+      "name": "surfmonkey_browser_instance_cpu_seconds_total",
+      "type": "gauge",
+      "help": "CPU time used by one browser process tree, user plus system (Linux).",
+      "labels": [
+        "instance"
+      ]
+    },
+    {
+      "name": "surfmonkey_directory_used_bytes",
+      "type": "gauge",
+      "help": "Bytes held by the files of a watched directory (downloads, data).",
+      "labels": [
+        "path"
+      ]
+    },
+    {
+      "name": "surfmonkey_directory_files",
+      "type": "gauge",
+      "help": "Files in a watched directory (downloads, data).",
+      "labels": [
+        "path"
+      ]
+    },
+    {
+      "name": "go_goroutines",
+      "type": "gauge",
+      "help": "Number of goroutines that currently exist."
+    },
+    {
+      "name": "go_threads",
+      "type": "gauge",
+      "help": "Number of OS threads created."
+    },
+    {
+      "name": "go_memstats_heap_alloc_bytes",
+      "type": "gauge",
+      "help": "Number of heap bytes allocated and still in use."
+    },
+    {
+      "name": "go_memstats_heap_inuse_bytes",
+      "type": "gauge",
+      "help": "Number of heap bytes that are in use."
+    },
+    {
+      "name": "go_memstats_heap_idle_bytes",
+      "type": "gauge",
+      "help": "Number of heap bytes waiting to be used."
+    },
+    {
+      "name": "go_memstats_stack_inuse_bytes",
+      "type": "gauge",
+      "help": "Number of bytes in use by the stack allocator."
+    },
+    {
+      "name": "go_memstats_sys_bytes",
+      "type": "gauge",
+      "help": "Number of bytes obtained from system."
+    },
+    {
+      "name": "go_memstats_next_gc_bytes",
+      "type": "gauge",
+      "help": "Number of heap bytes when next garbage collection will take place."
+    },
+    {
+      "name": "go_gc_cycles_total",
+      "type": "gauge",
+      "help": "Completed garbage collection cycles."
+    },
+    {
+      "name": "go_gc_pause_seconds_total",
+      "type": "gauge",
+      "help": "Total time the program was stopped for garbage collection."
+    },
+    {
+      "name": "go_gc_heap_allocs_bytes_total",
+      "type": "gauge",
+      "help": "Cumulative bytes allocated for heap objects."
+    },
+    {
+      "name": "go_sched_gomaxprocs_threads",
+      "type": "gauge",
+      "help": "The current runtime.GOMAXPROCS setting."
+    },
+    {
+      "name": "go_info",
+      "type": "gauge",
+      "help": "Information about the Go environment (value is always 1)."
+    },
+    {
+      "name": "process_start_time_seconds",
+      "type": "gauge",
+      "help": "Start time of the process since unix epoch in seconds."
+    },
+    {
+      "name": "process_cpu_seconds_total",
+      "type": "gauge",
+      "help": "Total user and system CPU time spent in seconds."
+    },
+    {
+      "name": "process_resident_memory_bytes",
+      "type": "gauge",
+      "help": "Resident memory size in bytes."
+    },
+    {
+      "name": "process_virtual_memory_bytes",
+      "type": "gauge",
+      "help": "Virtual memory size in bytes."
+    },
+    {
+      "name": "process_open_fds",
+      "type": "gauge",
+      "help": "Number of open file descriptors."
+    },
+    {
+      "name": "process_max_fds",
+      "type": "gauge",
+      "help": "Maximum number of open file descriptors."
+    },
+    {
       "name": "surfmonkey_breaker_open_hosts",
       "type": "gauge",
       "help": "Hosts whose circuit is open right now (limits.breaker)."
