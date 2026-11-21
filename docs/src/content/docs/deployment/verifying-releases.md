@@ -1,0 +1,84 @@
+---
+title: Verifying releases
+description: How every Surfmonkey release is signed and attested — Sigstore signatures on the checksums and images, SLSA build provenance for each asset, CycloneDX SBOMs — and the commands that check them before you install.
+sidebar:
+  order: 11
+keywords: [verify, signature, cosign, sigstore, slsa, provenance, attestation, sbom, cyclonedx, supply chain, checksums]
+---
+
+Every asset of a release can be traced back to the tagged commit and the workflow run that built it, without trusting the download location. Three mechanisms, all produced by the [release workflow](/project/release-process/) and all verifiable offline against public transparency logs:
+
+| What | Where | Proves |
+| --- | --- | --- |
+| **Sigstore signature** on `SHA256SUMS` | `SHA256SUMS.sigstore.json` next to the assets | The checksum file was produced by `release.yml` in `newfoundcodes/surfmonkey` for that tag; together with `sha256sum -c` it covers every asset |
+| **SLSA build provenance** | GitHub attestations for each archive, package, installer, SBOM and the checksum file; for images, pushed to the registry next to the image | Which commit, workflow and runner built the file, and that nothing touched it afterwards |
+| **CycloneDX SBOM** | `surfmonkey-<version>.source.cdx.json` (the module graph) and `surfmonkey-<version>-<os>-<arch>.cdx.json` (one per binary, read from the executable's build information) | The exact Go modules and embedded browser in each artefact, for vulnerability matching |
+
+Container images carry the same guarantees: the image index is signed with cosign, a CycloneDX SBOM is attached as an attestation, BuildKit's own SBOM and provenance attestations are included, and a GitHub attestation is pushed to the registry.
+
+Keyless signing means there is no key to leak or rotate: the signing certificate is bound to the workflow's OIDC identity and recorded in the Rekor transparency log. Verification therefore checks the identity, not a key.
+
+## Archives and installers
+
+```sh title="Download, verify, install"
+V=1.2.0
+R=https://github.com/newfoundcodes/surfmonkey/releases/download/v$V
+curl -fsSLO $R/surfmonkey_${V}-1_amd64.deb
+curl -fsSLO $R/SHA256SUMS
+curl -fsSLO $R/SHA256SUMS.sigstore.json
+
+# 1. The checksum file comes from the release workflow of this repository, for this tag.
+cosign verify-blob SHA256SUMS --bundle SHA256SUMS.sigstore.json \
+  --certificate-identity "https://github.com/newfoundcodes/surfmonkey/.github/workflows/release.yml@refs/tags/v$V" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+
+# 2. The download matches the checksum file.
+sha256sum -c SHA256SUMS --ignore-missing
+
+# 3. Optionally, the asset's own provenance (needs the GitHub CLI).
+gh attestation verify surfmonkey_${V}-1_amd64.deb --repo newfoundcodes/surfmonkey
+```
+
+`cosign verify-blob` prints `Verified OK` and the identity it checked; anything else, including a certificate for a different workflow or a signature made outside a tag, fails. `gh attestation verify` shows the SLSA predicate: repository, commit, workflow file and run. Pin `--certificate-identity` to the tag you are installing; `--certificate-identity-regexp '^https://github.com/newfoundcodes/surfmonkey/.github/workflows/release.yml@refs/tags/v'` accepts any release when scripting.
+
+## Container images
+
+```sh
+IMAGE=ghcr.io/newfoundcodes/surfmonkey:1.2.0
+
+# Signature on the image index (covers both architectures).
+cosign verify $IMAGE \
+  --certificate-identity-regexp '^https://github.com/newfoundcodes/surfmonkey/.github/workflows/docker.yml@' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+
+# The SBOM attestation, as CycloneDX JSON.
+cosign verify-attestation $IMAGE --type cyclonedx \
+  --certificate-identity-regexp '^https://github.com/newfoundcodes/surfmonkey/.github/workflows/docker.yml@' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  | jq -r .payload | base64 -d | jq .predicate > sbom.cdx.json
+
+# GitHub's build provenance for the image digest.
+gh attestation verify oci://$IMAGE --repo newfoundcodes/surfmonkey
+```
+
+Deploy by digest once verified (`ghcr.io/newfoundcodes/surfmonkey@sha256:…`); an admission controller such as Sigstore's policy-controller or Kyverno can enforce the same identity check cluster-wide. The `edge` and `sha-*` tags built from `main` are signed the same way, with the identity of the `docker.yml` workflow on `refs/heads/main`.
+
+## Software bills of materials
+
+The SBOMs are plain CycloneDX 1.5 JSON. Feed the one for the artefact you run to your scanner:
+
+```sh
+grype sbom:surfmonkey-1.2.0-linux-amd64.cdx.json
+trivy sbom surfmonkey-1.2.0-linux-amd64.cdx.json
+```
+
+A binary's SBOM lists the Go modules compiled into it (from the Go build information) and the embedded Chrome for Testing build with its version, so a browser CVE is matched as readily as a Go one. The browser's own third-party components are not enumerated; the [release notes](https://github.com/newfoundcodes/surfmonkey/releases) name the exact Chromium version and the [embedded browser update](/concepts/embedded-browser/) workflow tracks new builds weekly.
+
+## What is checked before a release is cut
+
+- `go mod verify` confirms that every module in the module cache matches `go.sum` on the runner that cuts the release, and CI fails on an untidy `go.mod`.
+- [govulncheck](https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck) and Trivy run on every push and daily; Dependabot and dependency review gate pull requests.
+- The embedded browser archive is verified against the SHA-256 pinned in `browsers.lock.json` at build time and again at unpack time on every start.
+- Workflows run with the least permissions they need; the release job alone holds `id-token: write` (for Sigstore) and `attestations: write`.
+
+The [threat model](/concepts/threat-model/) places these controls among the others; report a supply-chain concern as described in the [security policy](/project/security/).

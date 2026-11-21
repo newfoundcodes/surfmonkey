@@ -23,7 +23,7 @@ The executable carries a verified, zstd compressed archive of the browser (about
 | Any | `surfmonkey-<version>-<os>-<arch>.tar.gz` / `.zip` | The self-contained binary plus `LICENSE` and `README.md` |
 | Containers | `ghcr.io/newfoundcodes/surfmonkey:<version>`, `:latest`, `:edge` | Debian based image with the browser unpacked, fonts and `tini`; runs as UID 10001 |
 
-Every release ships a `SHA256SUMS` file. Verify downloads with `sha256sum -c SHA256SUMS --ignore-missing`. The release notes name the exact Chromium version embedded in that release; `surfmonkey version` prints it too.
+Every release ships a `SHA256SUMS` file signed with Sigstore, SLSA build provenance for each asset and CycloneDX SBOMs. `sha256sum -c SHA256SUMS --ignore-missing` checks a download; [Verifying releases](/deployment/verifying-releases/) shows how to check the signature and provenance too. The release notes name the exact Chromium version embedded in that release; `surfmonkey version` prints it too.
 
 ## Linux packages
 

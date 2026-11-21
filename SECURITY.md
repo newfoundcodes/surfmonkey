@@ -20,6 +20,7 @@ In scope:
 - Raw DevTools protocol methods that should be denied but are reachable.
 - Denial of service that bypasses the documented limits (body size, concurrency, timeouts, buffers).
 - Issues in the installers and service definitions (privilege escalation, insecure file permissions).
+- Weaknesses in the release pipeline: artefacts that verify against the published signatures, provenance or SBOMs but do not match the tagged source.
 
 Out of scope:
 
@@ -34,4 +35,4 @@ Out of scope:
 - Set `security.disableEvaluate` and `security.disableRawCdp` if clients do not need arbitrary JavaScript or protocol access.
 - Run behind TLS (`server.tls` or a reverse proxy) and set `server.trustedProxies` so rate limits apply to real client addresses.
 - Use the packaged systemd unit, launchd daemon or Windows service rather than running as root/Administrator.
-- Keep Chromium updated; Surfmonkey launches whatever browser is installed.
+- Keep up with releases: every binary embeds its own Chromium build, so a Surfmonkey update is also a browser update. Verify downloads with the Sigstore signature on `SHA256SUMS`, the SLSA provenance (`gh attestation verify`) and the SBOMs; see https://newfoundcodes.github.io/surfmonkey/deployment/verifying-releases/.

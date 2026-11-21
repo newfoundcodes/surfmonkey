@@ -8,6 +8,7 @@ permissions:
   contents: write
   packages: write
   id-token: write
+  attestations: write
 
 jobs:
   version:
@@ -37,11 +38,59 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Verify the module graph
+        run: go mod verify
       - name: Collect assets
         run: |
           mkdir -p release
           find artifacts -type f \( -name '*.tar.gz' -o -name '*.zip' -o -name '*.deb' -o -name '*.rpm' -o -name '*.msi' -o -name '*.pkg' \) -exec cp {} release/ \;
-          cd release && sha256sum * > SHA256SUMS && cat SHA256SUMS
+      - name: Install syft
+        uses: anchore/sbom-action/download-syft@v0
+      - name: Software bills of materials (CycloneDX)
+        run: |
+          V="${{ needs.version.outputs.version }}"
+          # The source SBOM lists every Go module that went into the build.
+          syft scan "dir:." --source-name surfmonkey --source-version "$V" -o cyclonedx-json="release/surfmonkey-${V}.source.cdx.json"
+          # One SBOM per archived binary: syft reads the Go build info and
+          # the embedded browser manifest out of the executable itself.
+          for a in release/surfmonkey-${V}-*.tar.gz release/surfmonkey-${V}-*.zip; do
+            [ -f "$a" ] || continue
+            d="$(mktemp -d)"
+            case "$a" in *.tar.gz) tar -xzf "$a" -C "$d" ;; *.zip) unzip -q "$a" -d "$d" ;; esac
+            bin="$(find "$d" -type f \( -name surfmonkey -o -name surfmonkey.exe \) | head -n1)"
+            name="$(basename "$a")"; name="${name%.tar.gz}"; name="${name%.zip}"
+            syft scan "file:$bin" --source-name "$name" --source-version "$V" -o cyclonedx-json="release/${name}.cdx.json"
+            rm -rf "$d"
+          done
+          ls -l release/*.cdx.json
+      - name: Checksums
+        run: cd release && sha256sum * > SHA256SUMS && cat SHA256SUMS
+      - name: Install cosign
+        uses: sigstore/cosign-installer@v3
+      - name: Sign the checksums (Sigstore keyless)
+        run: |
+          cd release
+          cosign sign-blob --yes --bundle SHA256SUMS.sigstore.json SHA256SUMS
+          # Verify what we just produced, the way a user would.
+          cosign verify-blob --bundle SHA256SUMS.sigstore.json \
+            --certificate-identity "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/release.yml@${GITHUB_REF}" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com SHA256SUMS
+      - name: Build provenance (SLSA)
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            release/*.tar.gz
+            release/*.zip
+            release/*.deb
+            release/*.rpm
+            release/*.msi
+            release/*.pkg
+            release/*.cdx.json
+            release/SHA256SUMS
       - name: Changelog excerpt
         id: notes
         run: |
@@ -74,6 +123,10 @@ jobs:
             echo "# Docker"
             echo "docker run -p 9876:9876 ghcr.io/${GITHUB_REPOSITORY,,}:${V}"
             echo '```'
+            echo ""
+            echo "### Verifying this release"
+            echo ""
+            echo "\`SHA256SUMS\` is signed with Sigstore (keyless, \`SHA256SUMS.sigstore.json\`), every asset carries SLSA build provenance (\`gh attestation verify <file> --repo ${GITHUB_REPOSITORY}\`) and ships with a CycloneDX SBOM (\`*.cdx.json\`); the container image is signed and attested the same way. See https://newfoundcodes.github.io/surfmonkey/deployment/verifying-releases/."
           } >> notes.md
       - name: Create release
         uses: softprops/action-gh-release@v2

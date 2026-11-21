@@ -17,6 +17,7 @@ permissions:
   contents: read
   packages: write
   id-token: write
+  attestations: write
 
 jobs:
   image:
@@ -45,6 +46,7 @@ jobs:
             type=edge,branch=main
             type=sha
       - name: Build (and push)
+        id: build
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -56,8 +58,36 @@ jobs:
             VERSION=${{ inputs.version || format('0.0.0-dev+{0}', github.sha) }}
             COMMIT=${{ github.sha }}
             DATE=${{ github.event.head_commit.timestamp || github.event.repository.updated_at }}
+          # BuildKit attaches SLSA provenance and an SPDX SBOM to the image index.
+          provenance: mode=max
+          sbom: true
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - name: Install cosign
+        if: github.event_name != 'pull_request'
+        uses: sigstore/cosign-installer@v3
+      - name: Install syft
+        if: github.event_name != 'pull_request'
+        uses: anchore/sbom-action/download-syft@v0
+      - name: Sign and attest the images (Sigstore keyless)
+        if: github.event_name != 'pull_request'
+        env:
+          IMAGE: ghcr.io/${{ github.repository }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          for d in "$DIGEST"; do
+            ref="${IMAGE}@${d}"
+            cosign sign --yes --recursive "$ref"
+            syft scan "registry:${ref}" -o cyclonedx-json=sbom.cdx.json
+            cosign attest --yes --type cyclonedx --predicate sbom.cdx.json "$ref"
+          done
+      - name: Build provenance (SLSA, GitHub attestation)
+        if: github.event_name != 'pull_request'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ghcr.io/${{ github.repository }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
       - name: Smoke test image
         if: github.event_name == 'pull_request'
         run: |
