@@ -21,6 +21,7 @@ import (
 	"github.com/chromedp/cdproto/target"
 	"github.com/chromedp/chromedp"
 
+	"github.com/newfoundcodes/surfmonkey/internal/breaker"
 	"github.com/newfoundcodes/surfmonkey/internal/bundled"
 	"github.com/newfoundcodes/surfmonkey/internal/config"
 )
@@ -86,6 +87,7 @@ type Engine struct {
 	sessions config.SessionsConfig
 	log      *slog.Logger
 	policy   URLPolicy
+	breaker  *breaker.Breaker // limits.breaker; nil when disabled
 
 	execPath    string
 	source      string // "bundled" or "system"
@@ -132,6 +134,7 @@ func New(opts Options) (*Engine, error) {
 		sessions: opts.Sessions,
 		log:      opts.Logger.With("component", "browser"),
 		policy:   opts.Policy,
+		breaker:  newBreaker(opts.Limits.Breaker),
 	}
 	e.Sessions = newSessionManager(e)
 	return e, nil
@@ -1016,3 +1019,24 @@ func (e *Engine) Stop(ctx context.Context) error {
 func (e *Engine) nextID(prefix string) string {
 	return fmt.Sprintf("%s_%s", prefix, randomID(12))
 }
+
+// newBreaker builds the per-host circuit breaker from limits.breaker.
+func newBreaker(cfg config.BreakerConfig) *breaker.Breaker {
+	if !cfg.Enabled {
+		return nil
+	}
+	return breaker.New(breaker.Config{
+		Window:            cfg.Window.Std(),
+		MinRequests:       cfg.MinRequests,
+		FailureRatio:      cfg.FailureRatio,
+		Cooldown:          cfg.Cooldown.Std(),
+		MaxCooldown:       cfg.MaxCooldown.Std(),
+		HalfOpenProbes:    cfg.HalfOpenProbes,
+		CountServerErrors: cfg.CountServerErrors,
+		MaxHosts:          cfg.MaxHosts,
+		Exempt:            cfg.ExemptHosts,
+	}, nil)
+}
+
+// Breaker returns the per-host circuit breaker, or nil when disabled.
+func (e *Engine) Breaker() *breaker.Breaker { return e.breaker }

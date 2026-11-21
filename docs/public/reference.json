@@ -3061,6 +3061,11 @@
       "description": "No browser process or slot is available."
     },
     {
+      "code": "host_circuit_open",
+      "status": 503,
+      "description": "The target host is short-circuited by the circuit breaker (limits.breaker) after repeated failures or by an administrator; details carry host, retryAfterMs, since, trips and lastFailure, and Retry-After is set."
+    },
+    {
       "code": "timeout",
       "status": 504,
       "description": "The operation exceeded its timeout."
@@ -4053,6 +4058,86 @@
       "default": "0"
     },
     {
+      "path": "limits.breaker.enabled",
+      "env": "SURFMONKEY_LIMITS_BREAKER_ENABLED",
+      "flag": "limits.breaker.enabled",
+      "doc": "Short-circuit navigations to hosts that keep failing.",
+      "type": "bool",
+      "default": "true"
+    },
+    {
+      "path": "limits.breaker.window",
+      "env": "SURFMONKEY_LIMITS_BREAKER_WINDOW",
+      "flag": "limits.breaker.window",
+      "doc": "Sliding window over which failures are counted.",
+      "type": "duration",
+      "default": "1m0s"
+    },
+    {
+      "path": "limits.breaker.minRequests",
+      "env": "SURFMONKEY_LIMITS_BREAKER_MIN_REQUESTS",
+      "flag": "limits.breaker.min-requests",
+      "doc": "Navigations to a host within the window before it may trip.",
+      "type": "int",
+      "default": "20"
+    },
+    {
+      "path": "limits.breaker.failureRatio",
+      "env": "SURFMONKEY_LIMITS_BREAKER_FAILURE_RATIO",
+      "flag": "limits.breaker.failure-ratio",
+      "doc": "Share of failed navigations (0-1) that trips the host.",
+      "type": "float",
+      "default": "0.75"
+    },
+    {
+      "path": "limits.breaker.cooldown",
+      "env": "SURFMONKEY_LIMITS_BREAKER_COOLDOWN",
+      "flag": "limits.breaker.cooldown",
+      "doc": "How long a host stays open after its first trip; doubles with each consecutive trip.",
+      "type": "duration",
+      "default": "30s"
+    },
+    {
+      "path": "limits.breaker.maxCooldown",
+      "env": "SURFMONKEY_LIMITS_BREAKER_MAX_COOLDOWN",
+      "flag": "limits.breaker.max-cooldown",
+      "doc": "Longest open period.",
+      "type": "duration",
+      "default": "10m0s"
+    },
+    {
+      "path": "limits.breaker.halfOpenProbes",
+      "env": "SURFMONKEY_LIMITS_BREAKER_HALF_OPEN_PROBES",
+      "flag": "limits.breaker.half-open-probes",
+      "doc": "Navigations let through at a time once the cooldown ended, to test the host.",
+      "type": "int",
+      "default": "1"
+    },
+    {
+      "path": "limits.breaker.countServerErrors",
+      "env": "SURFMONKEY_LIMITS_BREAKER_COUNT_SERVER_ERRORS",
+      "flag": "limits.breaker.count-server-errors",
+      "doc": "Treat documents answered with HTTP 5xx as failures.",
+      "type": "bool",
+      "default": "true"
+    },
+    {
+      "path": "limits.breaker.maxHosts",
+      "env": "SURFMONKEY_LIMITS_BREAKER_MAX_HOSTS",
+      "flag": "limits.breaker.max-hosts",
+      "doc": "Hosts tracked at once; the least recently seen closed host is dropped beyond it.",
+      "type": "int",
+      "default": "10000"
+    },
+    {
+      "path": "limits.breaker.exemptHosts",
+      "env": "SURFMONKEY_LIMITS_BREAKER_EXEMPT_HOSTS",
+      "flag": "limits.breaker.exempt-hosts",
+      "doc": "Hosts never short-circuited (exact names or *.suffix patterns).",
+      "type": "list",
+      "default": ""
+    },
+    {
       "path": "limits.maxViewportWidth",
       "env": "SURFMONKEY_LIMITS_MAX_VIEWPORT_WIDTH",
       "flag": "limits.max-viewport-width",
@@ -4772,6 +4857,26 @@
       "labels": [
         "tenant"
       ]
+    },
+    {
+      "name": "surfmonkey_breaker_refused_total",
+      "type": "counter",
+      "help": "Requests answered 503 host_circuit_open because the target host is short-circuited."
+    },
+    {
+      "name": "surfmonkey_breaker_open_hosts",
+      "type": "gauge",
+      "help": "Hosts whose circuit is open right now (limits.breaker)."
+    },
+    {
+      "name": "surfmonkey_breaker_trips_total",
+      "type": "gauge",
+      "help": "Times a host's circuit opened since start."
+    },
+    {
+      "name": "surfmonkey_breaker_short_circuits_total",
+      "type": "gauge",
+      "help": "Navigations refused by the circuit breaker since start."
     },
     {
       "name": "surfmonkey_sessions_active",

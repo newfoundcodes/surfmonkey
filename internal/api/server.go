@@ -73,6 +73,7 @@ type Server struct {
 	mDiskTotal      *metrics.Gauge
 	mTenantRequests *metrics.Counter
 	mQuotaExceeded  *metrics.Counter
+	mBreakerRefused *metrics.Counter
 }
 
 // Options configure a Server.
@@ -334,6 +335,12 @@ func (s *Server) setupMetrics() {
 	s.mOps = r.Counter("surfmonkey_browser_operations_total", "Browser operations by kind.", "kind")
 	s.mTenantRequests = r.Counter("surfmonkey_tenant_requests_total", "Authenticated requests by tenant (security.tenants).", "tenant")
 	s.mQuotaExceeded = r.Counter("surfmonkey_quota_exceeded_total", "Operations refused because a daily or monthly quota was exhausted.", "tenant")
+	s.mBreakerRefused = r.Counter("surfmonkey_breaker_refused_total", "Requests answered 503 host_circuit_open because the target host is short-circuited.")
+	if b := s.engine.Breaker(); b != nil {
+		r.GaugeFunc("surfmonkey_breaker_open_hosts", "Hosts whose circuit is open right now (limits.breaker).", func() float64 { return float64(b.OpenCount()) })
+		r.GaugeFunc("surfmonkey_breaker_trips_total", "Times a host's circuit opened since start.", func() float64 { t, _ := b.Counters(); return float64(t) })
+		r.GaugeFunc("surfmonkey_breaker_short_circuits_total", "Navigations refused by the circuit breaker since start.", func() float64 { _, sc := b.Counters(); return float64(sc) })
+	}
 	r.GaugeFunc("surfmonkey_sessions_active", "Live browser sessions.", func() float64 { return float64(s.engine.Sessions.Count()) })
 	r.GaugeFunc("surfmonkey_browser_instances_healthy", "Healthy browser processes.", func() float64 {
 		n := 0

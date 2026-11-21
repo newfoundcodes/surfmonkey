@@ -6,9 +6,11 @@ import (
 	"encoding/json"
 	"errors"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/newfoundcodes/surfmonkey/internal/breaker"
 	"github.com/newfoundcodes/surfmonkey/internal/config"
 
 	"github.com/chromedp/cdproto/cdp"
@@ -123,6 +125,24 @@ func (p *Page) navigate(ctx context.Context, o NavigateOptions) (*NavigateResult
 		return nil, err
 	}
 
+	// Circuit breaker: refuse hosts that keep failing and report how this
+	// navigation went. Only real navigations count, not rendered HTML.
+	var breakerHost string
+	if o.HTML == "" && p.engine.breaker != nil {
+		breakerHost = hostOfURL(target)
+		if err := p.engine.breaker.Allow(breakerHost); err != nil {
+			return nil, circuitOpenError(breakerHost, err)
+		}
+	}
+	recorded := false
+	record := func(failed bool, reason string) {
+		if breakerHost == "" || recorded {
+			return
+		}
+		recorded = true
+		p.engine.breaker.Record(breakerHost, failed, reason)
+	}
+
 	// Main request overrides (method, body, headers).
 	if o.Method != "" || o.Body != "" || len(o.Headers) > 0 {
 		ov := &requestOverride{url: target, method: strings.ToUpper(o.Method), headers: o.Headers}
@@ -160,12 +180,16 @@ func (p *Page) navigate(ctx context.Context, o NavigateOptions) (*NavigateResult
 	}
 	res, err := call(ctx, p, page.Navigate, params)
 	if err != nil {
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			record(true, "timeout")
+		}
 		return nil, WrapError(CodeNavigationFailed, err, "navigate to %s", target)
 	}
 	result := &NavigateResult{RequestedURL: target, LoaderID: string(res.LoaderID)}
 	failOnNet := o.FailOnNetError == nil || *o.FailOnNetError
 	if res.ErrorText != "" {
 		result.ErrorText = res.ErrorText
+		record(true, res.ErrorText)
 		if failOnNet {
 			return result, NewError(CodeNavigationFailed, "navigation to %s failed: %s", target, res.ErrorText).WithDetails(result)
 		}
@@ -173,8 +197,18 @@ func (p *Page) navigate(ctx context.Context, o NavigateOptions) (*NavigateResult
 
 	if res.LoaderID != "" && waitUntil != "none" && res.ErrorText == "" {
 		if err := p.waitLifecycle(ctx, res.LoaderID, waitUntil); err != nil {
+			if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+				record(true, "timeout waiting for "+waitUntil)
+			}
 			return result, err
 		}
+	}
+	// The document arrived: that is the breaker's verdict, whatever the
+	// optional waits below make of the page.
+	if status := p.mainStatus(res.LoaderID); status >= 500 {
+		record(true, "http "+strconv.Itoa(status))
+	} else {
+		record(false, "")
 	}
 	if err := p.applyPostNavigationWaits(ctx, o); err != nil {
 		return result, err
@@ -186,6 +220,37 @@ func (p *Page) navigate(ctx context.Context, o NavigateOptions) (*NavigateResult
 		return result, NewError(CodeHTTPError, "document responded with HTTP %d", result.Status).WithDetails(result)
 	}
 	return result, nil
+}
+
+// mainStatus returns the HTTP status of the document the loader fetched
+// (0 when unknown).
+func (p *Page) mainStatus(loader cdp.LoaderID) int {
+	p.evMu.Lock()
+	defer p.evMu.Unlock()
+	if resp := p.mainResponse[loader]; resp != nil {
+		return int(resp.Status)
+	}
+	return 0
+}
+
+// hostOfURL extracts the lower-cased host (with port) of a URL.
+func hostOfURL(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" {
+		return strings.ToLower(raw)
+	}
+	return strings.ToLower(u.Host)
+}
+
+// circuitOpenError converts the breaker's refusal into an engine error.
+func circuitOpenError(host string, err error) error {
+	var oe *breaker.OpenError
+	if errors.As(err, &oe) {
+		return NewError(CodeHostCircuitOpen, "%s", oe.Error()).WithDetails(map[string]any{
+			"host": oe.Host, "retryAfterMs": oe.RetryAfter.Milliseconds(), "since": oe.Since, "trips": oe.Trips, "manual": oe.Manual, "lastFailure": oe.LastReason,
+		})
+	}
+	return NewError(CodeHostCircuitOpen, "navigations to %s are short-circuited: %v", host, err)
 }
 
 // waitLifecycle waits until the loader reached the lifecycle event.

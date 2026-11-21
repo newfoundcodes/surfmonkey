@@ -332,30 +332,52 @@ type RateLimitRedis struct {
 	FailOpen  bool     `yaml:"failOpen" json:"failOpen" env:"FAIL_OPEN" flag:"fail-open" doc:"When Redis is unreachable, fall back to the in-process limiter instead of rejecting requests."`
 }
 
+// BreakerConfig is the circuit breaker for hosts that keep failing: once a
+// large enough share of the navigations to a host within the window has
+// failed (network errors, timeouts and, optionally, HTTP 5xx documents),
+// further navigations to it are refused at once with 503 host_circuit_open
+// for a cooling period that doubles with every trip, up to maxCooldown.
+// After the cooldown a few probe navigations are let through; one success
+// closes the circuit, one failure opens it again. Administrators can
+// inspect, reset and trip hosts under /api/v1/admin/breaker.
+type BreakerConfig struct {
+	Enabled           bool     `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Short-circuit navigations to hosts that keep failing."`
+	Window            Duration `yaml:"window" json:"window" env:"WINDOW" flag:"window" doc:"Sliding window over which failures are counted."`
+	MinRequests       int      `yaml:"minRequests" json:"minRequests" env:"MIN_REQUESTS" flag:"min-requests" doc:"Navigations to a host within the window before it may trip."`
+	FailureRatio      float64  `yaml:"failureRatio" json:"failureRatio" env:"FAILURE_RATIO" flag:"failure-ratio" doc:"Share of failed navigations (0-1) that trips the host."`
+	Cooldown          Duration `yaml:"cooldown" json:"cooldown" env:"COOLDOWN" flag:"cooldown" doc:"How long a host stays open after its first trip; doubles with each consecutive trip."`
+	MaxCooldown       Duration `yaml:"maxCooldown" json:"maxCooldown" env:"MAX_COOLDOWN" flag:"max-cooldown" doc:"Longest open period."`
+	HalfOpenProbes    int      `yaml:"halfOpenProbes" json:"halfOpenProbes" env:"HALF_OPEN_PROBES" flag:"half-open-probes" doc:"Navigations let through at a time once the cooldown ended, to test the host."`
+	CountServerErrors bool     `yaml:"countServerErrors" json:"countServerErrors" env:"COUNT_SERVER_ERRORS" flag:"count-server-errors" doc:"Treat documents answered with HTTP 5xx as failures."`
+	MaxHosts          int      `yaml:"maxHosts" json:"maxHosts" env:"MAX_HOSTS" flag:"max-hosts" doc:"Hosts tracked at once; the least recently seen closed host is dropped beyond it."`
+	ExemptHosts       []string `yaml:"exemptHosts" json:"exemptHosts" env:"EXEMPT_HOSTS" flag:"exempt-hosts" doc:"Hosts never short-circuited (exact names or *.suffix patterns)." example:"[\"*.internal.example\"]"`
+}
+
 // LimitsConfig contains protective limits for browser operations.
 type LimitsConfig struct {
-	MaxViewportWidth      int          `yaml:"maxViewportWidth" json:"maxViewportWidth" env:"MAX_VIEWPORT_WIDTH" flag:"max-viewport-width" doc:"Largest accepted viewport width."`
-	MaxViewportHeight     int          `yaml:"maxViewportHeight" json:"maxViewportHeight" env:"MAX_VIEWPORT_HEIGHT" flag:"max-viewport-height" doc:"Largest accepted viewport height."`
-	MaxDeviceScaleFactor  float64      `yaml:"maxDeviceScaleFactor" json:"maxDeviceScaleFactor" env:"MAX_DEVICE_SCALE_FACTOR" flag:"max-device-scale-factor" doc:"Largest accepted device scale factor."`
-	MaxOperationTimeout   Duration     `yaml:"maxOperationTimeout" json:"maxOperationTimeout" env:"MAX_OPERATION_TIMEOUT" flag:"max-operation-timeout" doc:"Upper bound for client requested timeouts."`
-	MaxWaitTimeout        Duration     `yaml:"maxWaitTimeout" json:"maxWaitTimeout" env:"MAX_WAIT_TIMEOUT" flag:"max-wait-timeout" doc:"Upper bound for wait steps (selectors, functions, delays)."`
-	MaxBatchSize          int          `yaml:"maxBatchSize" json:"maxBatchSize" env:"MAX_BATCH_SIZE" flag:"max-batch-size" doc:"Maximum operations in one batch request."`
-	MaxActionsPerRequest  int          `yaml:"maxActionsPerRequest" json:"maxActionsPerRequest" env:"MAX_ACTIONS_PER_REQUEST" flag:"max-actions-per-request" doc:"Maximum steps in one automation script."`
-	MaxScriptLength       int          `yaml:"maxScriptLength" json:"maxScriptLength" env:"MAX_SCRIPT_LENGTH" flag:"max-script-length" doc:"Maximum length of a client supplied JavaScript snippet."`
-	MaxHTMLLength         int          `yaml:"maxHtmlLength" json:"maxHtmlLength" env:"MAX_HTML_LENGTH" flag:"max-html-length" doc:"Maximum length of client supplied HTML to render."`
-	MaxResponseBodyBytes  int64        `yaml:"maxResponseBodyBytes" json:"maxResponseBodyBytes" env:"MAX_RESPONSE_BODY_BYTES" flag:"max-response-body-bytes" doc:"Maximum size of captured resource bodies returned to clients."`
-	MaxDownloadBytes      int64        `yaml:"maxDownloadBytes" json:"maxDownloadBytes" env:"MAX_DOWNLOAD_BYTES" flag:"max-download-bytes" doc:"Maximum size of a page download kept on disk."`
-	MaxUploadBytes        int64        `yaml:"maxUploadBytes" json:"maxUploadBytes" env:"MAX_UPLOAD_BYTES" flag:"max-upload-bytes" doc:"Maximum size of files uploaded into file inputs."`
-	MaxPDFPages           int          `yaml:"maxPdfPages" json:"maxPdfPages" env:"MAX_PDF_PAGES" flag:"max-pdf-pages" doc:"Informational cap communicated to clients for PDF generation."`
-	MaxInterceptRules     int          `yaml:"maxInterceptRules" json:"maxInterceptRules" env:"MAX_INTERCEPT_RULES" flag:"max-intercept-rules" doc:"Maximum network interception rules per page."`
-	MaxCookies            int          `yaml:"maxCookies" json:"maxCookies" env:"MAX_COOKIES" flag:"max-cookies" doc:"Maximum cookies accepted in one request."`
-	MaxHeaders            int          `yaml:"maxHeaders" json:"maxHeaders" env:"MAX_HEADERS" flag:"max-headers" doc:"Maximum custom headers accepted in one request."`
-	MaxTracingDuration    Duration     `yaml:"maxTracingDuration" json:"maxTracingDuration" env:"MAX_TRACING_DURATION" flag:"max-tracing-duration" doc:"Maximum duration of a performance trace."`
-	MaxRecordingDuration  Duration     `yaml:"maxRecordingDuration" json:"maxRecordingDuration" env:"MAX_RECORDING_DURATION" flag:"max-recording-duration" doc:"Maximum duration of a screen recording."`
-	MaxScrollSteps        int          `yaml:"maxScrollSteps" json:"maxScrollSteps" env:"MAX_SCROLL_STEPS" flag:"max-scroll-steps" doc:"Maximum steps when auto-scrolling to trigger lazy content."`
-	MaxImageDiffPixels    int64        `yaml:"maxImageDiffPixels" json:"maxImageDiffPixels" env:"MAX_IMAGE_DIFF_PIXELS" flag:"max-image-diff-pixels" doc:"Maximum pixel count accepted by the visual comparison endpoint."`
-	MaxConcurrentBatchOps int          `yaml:"maxConcurrentBatchOps" json:"maxConcurrentBatchOps" env:"MAX_CONCURRENT_BATCH_OPS" flag:"max-concurrent-batch-ops" doc:"Operations of one batch executed in parallel."`
-	Guards                GuardsConfig `yaml:"guards" json:"guards" doc:"Resource guards: free disk, shared memory and browser memory thresholds below which the instance reports not ready and refuses new browser work."`
+	Breaker               BreakerConfig `yaml:"breaker" json:"breaker" doc:"Circuit breaker for hosts that keep failing."`
+	MaxViewportWidth      int           `yaml:"maxViewportWidth" json:"maxViewportWidth" env:"MAX_VIEWPORT_WIDTH" flag:"max-viewport-width" doc:"Largest accepted viewport width."`
+	MaxViewportHeight     int           `yaml:"maxViewportHeight" json:"maxViewportHeight" env:"MAX_VIEWPORT_HEIGHT" flag:"max-viewport-height" doc:"Largest accepted viewport height."`
+	MaxDeviceScaleFactor  float64       `yaml:"maxDeviceScaleFactor" json:"maxDeviceScaleFactor" env:"MAX_DEVICE_SCALE_FACTOR" flag:"max-device-scale-factor" doc:"Largest accepted device scale factor."`
+	MaxOperationTimeout   Duration      `yaml:"maxOperationTimeout" json:"maxOperationTimeout" env:"MAX_OPERATION_TIMEOUT" flag:"max-operation-timeout" doc:"Upper bound for client requested timeouts."`
+	MaxWaitTimeout        Duration      `yaml:"maxWaitTimeout" json:"maxWaitTimeout" env:"MAX_WAIT_TIMEOUT" flag:"max-wait-timeout" doc:"Upper bound for wait steps (selectors, functions, delays)."`
+	MaxBatchSize          int           `yaml:"maxBatchSize" json:"maxBatchSize" env:"MAX_BATCH_SIZE" flag:"max-batch-size" doc:"Maximum operations in one batch request."`
+	MaxActionsPerRequest  int           `yaml:"maxActionsPerRequest" json:"maxActionsPerRequest" env:"MAX_ACTIONS_PER_REQUEST" flag:"max-actions-per-request" doc:"Maximum steps in one automation script."`
+	MaxScriptLength       int           `yaml:"maxScriptLength" json:"maxScriptLength" env:"MAX_SCRIPT_LENGTH" flag:"max-script-length" doc:"Maximum length of a client supplied JavaScript snippet."`
+	MaxHTMLLength         int           `yaml:"maxHtmlLength" json:"maxHtmlLength" env:"MAX_HTML_LENGTH" flag:"max-html-length" doc:"Maximum length of client supplied HTML to render."`
+	MaxResponseBodyBytes  int64         `yaml:"maxResponseBodyBytes" json:"maxResponseBodyBytes" env:"MAX_RESPONSE_BODY_BYTES" flag:"max-response-body-bytes" doc:"Maximum size of captured resource bodies returned to clients."`
+	MaxDownloadBytes      int64         `yaml:"maxDownloadBytes" json:"maxDownloadBytes" env:"MAX_DOWNLOAD_BYTES" flag:"max-download-bytes" doc:"Maximum size of a page download kept on disk."`
+	MaxUploadBytes        int64         `yaml:"maxUploadBytes" json:"maxUploadBytes" env:"MAX_UPLOAD_BYTES" flag:"max-upload-bytes" doc:"Maximum size of files uploaded into file inputs."`
+	MaxPDFPages           int           `yaml:"maxPdfPages" json:"maxPdfPages" env:"MAX_PDF_PAGES" flag:"max-pdf-pages" doc:"Informational cap communicated to clients for PDF generation."`
+	MaxInterceptRules     int           `yaml:"maxInterceptRules" json:"maxInterceptRules" env:"MAX_INTERCEPT_RULES" flag:"max-intercept-rules" doc:"Maximum network interception rules per page."`
+	MaxCookies            int           `yaml:"maxCookies" json:"maxCookies" env:"MAX_COOKIES" flag:"max-cookies" doc:"Maximum cookies accepted in one request."`
+	MaxHeaders            int           `yaml:"maxHeaders" json:"maxHeaders" env:"MAX_HEADERS" flag:"max-headers" doc:"Maximum custom headers accepted in one request."`
+	MaxTracingDuration    Duration      `yaml:"maxTracingDuration" json:"maxTracingDuration" env:"MAX_TRACING_DURATION" flag:"max-tracing-duration" doc:"Maximum duration of a performance trace."`
+	MaxRecordingDuration  Duration      `yaml:"maxRecordingDuration" json:"maxRecordingDuration" env:"MAX_RECORDING_DURATION" flag:"max-recording-duration" doc:"Maximum duration of a screen recording."`
+	MaxScrollSteps        int           `yaml:"maxScrollSteps" json:"maxScrollSteps" env:"MAX_SCROLL_STEPS" flag:"max-scroll-steps" doc:"Maximum steps when auto-scrolling to trigger lazy content."`
+	MaxImageDiffPixels    int64         `yaml:"maxImageDiffPixels" json:"maxImageDiffPixels" env:"MAX_IMAGE_DIFF_PIXELS" flag:"max-image-diff-pixels" doc:"Maximum pixel count accepted by the visual comparison endpoint."`
+	MaxConcurrentBatchOps int           `yaml:"maxConcurrentBatchOps" json:"maxConcurrentBatchOps" env:"MAX_CONCURRENT_BATCH_OPS" flag:"max-concurrent-batch-ops" doc:"Operations of one batch executed in parallel."`
+	Guards                GuardsConfig  `yaml:"guards" json:"guards" doc:"Resource guards: free disk, shared memory and browser memory thresholds below which the instance reports not ready and refuses new browser work."`
 }
 
 // GuardsConfig configures the resource guards.
@@ -548,6 +570,17 @@ func Default() *Config {
 				MinFreeDiskBytes: 256 << 20,
 				MinFreeShmBytes:  16 << 20,
 			},
+			Breaker: BreakerConfig{
+				Enabled:           true,
+				Window:            Duration(time.Minute),
+				MinRequests:       20,
+				FailureRatio:      0.75,
+				Cooldown:          Duration(30 * time.Second),
+				MaxCooldown:       Duration(10 * time.Minute),
+				HalfOpenProbes:    1,
+				CountServerErrors: true,
+				MaxHosts:          10000,
+			},
 		},
 		Jobs: JobsConfig{
 			Enabled:         true,
@@ -669,6 +702,29 @@ func (c *Config) Validate() error {
 		}
 	default:
 		add("jobs.results.backend must be memory, dir or s3")
+	}
+	if b := c.Limits.Breaker; b.Enabled {
+		if b.Window <= 0 {
+			add("limits.breaker.window must be positive")
+		}
+		if b.MinRequests <= 0 {
+			add("limits.breaker.minRequests must be positive")
+		}
+		if b.FailureRatio <= 0 || b.FailureRatio > 1 {
+			add("limits.breaker.failureRatio must be between 0 (exclusive) and 1")
+		}
+		if b.Cooldown <= 0 {
+			add("limits.breaker.cooldown must be positive")
+		}
+		if b.MaxCooldown > 0 && b.MaxCooldown < b.Cooldown {
+			add("limits.breaker.maxCooldown must not be shorter than cooldown")
+		}
+		if b.HalfOpenProbes <= 0 {
+			add("limits.breaker.halfOpenProbes must be positive")
+		}
+		if b.MaxHosts <= 0 {
+			add("limits.breaker.maxHosts must be positive")
+		}
 	}
 	if g := c.Limits.Guards; g.Enabled {
 		if g.Interval <= 0 {

@@ -28,6 +28,7 @@ const (
 	CodeSessionClosed      = "session_closed"
 	CodeCanceled           = "canceled"
 	CodeProtocol           = "protocol_error"
+	CodeHostCircuitOpen    = "host_circuit_open"
 )
 
 // Error is a typed engine error.
@@ -64,7 +65,7 @@ func (e *Error) HTTPStatus() int {
 		return http.StatusGatewayTimeout
 	case CodeJSException:
 		return http.StatusUnprocessableEntity
-	case CodeBrowserUnavailable:
+	case CodeBrowserUnavailable, CodeHostCircuitOpen:
 		return http.StatusServiceUnavailable
 	case CodeLimitExceeded:
 		return http.StatusTooManyRequests

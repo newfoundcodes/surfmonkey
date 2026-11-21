@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/newfoundcodes/surfmonkey/internal/browser"
 	"github.com/newfoundcodes/surfmonkey/internal/openapi"
 )
 
@@ -392,6 +393,10 @@ func isLoopback(ip string) bool {
 // writeError renders an error as a problem document.
 func (s *Server) writeError(c *Ctx, err error) {
 	p := toProblem(err, c.R.URL.Path, c.RequestID)
+	if p.Code == browser.CodeHostCircuitOpen {
+		s.mBreakerRefused.Inc()
+		breakerRetryAfter(c.W.Header(), p)
+	}
 	switch {
 	case p.Status == http.StatusBadGateway || p.Status == http.StatusGatewayTimeout:
 		// Upstream pages failing or timing out is routine, not a server fault.

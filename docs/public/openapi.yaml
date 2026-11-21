@@ -13316,6 +13316,215 @@ paths:
                     $ref: '#/components/responses/500'
             security:
                 - adminKey: []
+    /api/v1/admin/breaker:
+        get:
+            tags:
+                - Admin
+            summary: Circuit breaker state
+            description: Every host with recent failures, its state (closed, open, half-open), failure rate, trips and when it reopens.
+            operationId: adminBreaker
+            responses:
+                "200":
+                    description: Breaker state.
+                    headers:
+                        X-Request-ID:
+                            description: Unique id of the request.
+                        X-Surfmonkey-Duration:
+                            description: Server side processing time in milliseconds.
+                            schema:
+                                type: integer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BreakerResponse'
+                "400":
+                    $ref: '#/components/responses/400'
+                "401":
+                    $ref: '#/components/responses/401'
+                "403":
+                    $ref: '#/components/responses/403'
+                "429":
+                    $ref: '#/components/responses/429'
+                "500":
+                    $ref: '#/components/responses/500'
+            security:
+                - adminKey: []
+        delete:
+            tags:
+                - Admin
+            summary: Close every circuit
+            description: Forgets the failure history of every host.
+            operationId: adminBreakerResetAll
+            responses:
+                "200":
+                    description: Hosts forgotten.
+                    headers:
+                        X-Request-ID:
+                            description: Unique id of the request.
+                        X-Surfmonkey-Duration:
+                            description: Server side processing time in milliseconds.
+                            schema:
+                                type: integer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/CountResult'
+                "400":
+                    $ref: '#/components/responses/400'
+                "401":
+                    $ref: '#/components/responses/401'
+                "403":
+                    $ref: '#/components/responses/403'
+                "429":
+                    $ref: '#/components/responses/429'
+                "500":
+                    $ref: '#/components/responses/500'
+            security:
+                - adminKey: []
+    /api/v1/admin/breaker/{host}:
+        get:
+            tags:
+                - Admin
+            summary: Circuit state of a host
+            operationId: adminBreakerHost
+            parameters:
+                - name: host
+                  in: path
+                  description: Path parameter.
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Host state (closed with no counters when unknown).
+                    headers:
+                        X-Request-ID:
+                            description: Unique id of the request.
+                        X-Surfmonkey-Duration:
+                            description: Server side processing time in milliseconds.
+                            schema:
+                                type: integer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/HostStatus'
+                "400":
+                    $ref: '#/components/responses/400'
+                "401":
+                    $ref: '#/components/responses/401'
+                "403":
+                    $ref: '#/components/responses/403'
+                "404":
+                    $ref: '#/components/responses/404'
+                "409":
+                    $ref: '#/components/responses/409'
+                "429":
+                    $ref: '#/components/responses/429'
+                "500":
+                    $ref: '#/components/responses/500'
+            security:
+                - adminKey: []
+        delete:
+            tags:
+                - Admin
+            summary: Close a host's circuit
+            description: Forgets the host's failures so navigations resume at once.
+            operationId: adminBreakerReset
+            parameters:
+                - name: host
+                  in: path
+                  description: Path parameter.
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Reset.
+                    headers:
+                        X-Request-ID:
+                            description: Unique id of the request.
+                        X-Surfmonkey-Duration:
+                            description: Server side processing time in milliseconds.
+                            schema:
+                                type: integer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BreakerResetResult'
+                "400":
+                    $ref: '#/components/responses/400'
+                "401":
+                    $ref: '#/components/responses/401'
+                "403":
+                    $ref: '#/components/responses/403'
+                "404":
+                    $ref: '#/components/responses/404'
+                "409":
+                    $ref: '#/components/responses/409'
+                "429":
+                    $ref: '#/components/responses/429'
+                "500":
+                    $ref: '#/components/responses/500'
+            security:
+                - adminKey: []
+    /api/v1/admin/breaker/{host}/trip:
+        post:
+            tags:
+                - Admin
+            summary: Open a host's circuit by hand
+            description: Refuses navigations to the host for the given duration, for example to spare a partner site during an incident.
+            operationId: adminBreakerTrip
+            parameters:
+                - name: host
+                  in: path
+                  description: Path parameter.
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/BreakerTripRequest'
+            responses:
+                "200":
+                    description: Host state.
+                    headers:
+                        X-Request-ID:
+                            description: Unique id of the request.
+                        X-Surfmonkey-Duration:
+                            description: Server side processing time in milliseconds.
+                            schema:
+                                type: integer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/HostStatus'
+                "409":
+                    description: The host is exempt.
+                    headers:
+                        X-Request-ID:
+                            description: Unique id of the request.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Problem'
+                "400":
+                    $ref: '#/components/responses/400'
+                "401":
+                    $ref: '#/components/responses/401'
+                "403":
+                    $ref: '#/components/responses/403'
+                "404":
+                    $ref: '#/components/responses/404'
+                "413":
+                    $ref: '#/components/responses/413'
+                "429":
+                    $ref: '#/components/responses/429'
+                "500":
+                    $ref: '#/components/responses/500'
+            security:
+                - adminKey: []
     /api/v1/admin/metrics:
         get:
             tags:
@@ -14276,6 +14485,10 @@ components:
         LimitsConfig:
             type: object
             properties:
+                breaker:
+                    description: Circuit breaker for hosts that keep failing.
+                    allOf:
+                        - $ref: '#/components/schemas/BreakerConfig'
                 maxViewportWidth:
                     type: integer
                     description: Largest accepted viewport width.
@@ -14352,6 +14565,7 @@ components:
                     allOf:
                         - $ref: '#/components/schemas/GuardsConfig'
             required:
+                - breaker
                 - maxViewportWidth
                 - maxViewportHeight
                 - maxDeviceScaleFactor
@@ -14374,6 +14588,56 @@ components:
                 - maxImageDiffPixels
                 - maxConcurrentBatchOps
                 - guards
+        BreakerConfig:
+            type: object
+            properties:
+                enabled:
+                    type: boolean
+                    description: Short-circuit navigations to hosts that keep failing.
+                window:
+                    type: integer
+                    format: int64
+                    description: Sliding window over which failures are counted.
+                minRequests:
+                    type: integer
+                    description: Navigations to a host within the window before it may trip.
+                failureRatio:
+                    type: number
+                    description: Share of failed navigations (0-1) that trips the host.
+                cooldown:
+                    type: integer
+                    format: int64
+                    description: How long a host stays open after its first trip; doubles with each consecutive trip.
+                maxCooldown:
+                    type: integer
+                    format: int64
+                    description: Longest open period.
+                halfOpenProbes:
+                    type: integer
+                    description: Navigations let through at a time once the cooldown ended, to test the host.
+                countServerErrors:
+                    type: boolean
+                    description: Treat documents answered with HTTP 5xx as failures.
+                maxHosts:
+                    type: integer
+                    description: Hosts tracked at once; the least recently seen closed host is dropped beyond it.
+                exemptHosts:
+                    type: array
+                    description: Hosts never short-circuited (exact names or *.suffix patterns).
+                    example:
+                        - '*.internal.example'
+                    items:
+                        type: string
+            required:
+                - enabled
+                - window
+                - minRequests
+                - failureRatio
+                - cooldown
+                - maxCooldown
+                - halfOpenProbes
+                - countServerErrors
+                - maxHosts
         GuardsConfig:
             type: object
             properties:
@@ -27432,6 +27696,116 @@ components:
                 - limits
                 - sessions
                 - slotsHeld
+        BreakerResponse:
+            type: object
+            properties:
+                enabled:
+                    type: boolean
+                    description: limits.breaker.enabled.
+                window:
+                    type: string
+                    description: Sliding window.
+                minRequests:
+                    type: integer
+                    description: Navigations before a host may trip.
+                failureRatio:
+                    type: number
+                    description: Share of failures that trips a host.
+                cooldown:
+                    type: string
+                    description: First open period.
+                maxCooldown:
+                    type: string
+                    description: Longest open period.
+                open:
+                    type: integer
+                    description: Hosts currently short-circuited.
+                trips:
+                    type: integer
+                    format: int64
+                    description: Trips since start.
+                shortCircuits:
+                    type: integer
+                    format: int64
+                    description: Navigations refused since start.
+                hosts:
+                    type: array
+                    description: Tracked hosts, open ones first.
+                    items:
+                        $ref: '#/components/schemas/HostStatus'
+            required:
+                - enabled
+                - open
+                - trips
+                - shortCircuits
+        HostStatus:
+            type: object
+            properties:
+                host:
+                    type: string
+                    description: Host name (with port unless 80/443).
+                state:
+                    type: string
+                    description: closed, open or half-open.
+                requests:
+                    type: integer
+                    description: Navigations in the current window.
+                failures:
+                    type: integer
+                    description: Failed navigations in the current window.
+                failureRate:
+                    type: number
+                    description: failures / requests.
+                trips:
+                    type: integer
+                    description: How often the host has been opened since it was first seen.
+                openedAt:
+                    type: string
+                    format: date-time
+                    description: When the circuit last opened.
+                until:
+                    type: string
+                    format: date-time
+                    description: When probes are let through again (open) or the current open period ends.
+                lastFailure:
+                    type: string
+                    description: Reason of the latest failure.
+                lastFailureAt:
+                    type: string
+                    format: date-time
+                    description: When it happened.
+                manual:
+                    type: boolean
+                    description: Opened by an administrator.
+                exempt:
+                    type: boolean
+                    description: Matched limits.breaker.exemptHosts; never short-circuited.
+            required:
+                - host
+                - state
+                - requests
+                - failures
+                - failureRate
+                - trips
+        BreakerResetResult:
+            type: object
+            properties:
+                host:
+                    type: string
+                    description: Normalised host name.
+                known:
+                    type: boolean
+                    description: The host had a record.
+            required:
+                - host
+                - known
+        BreakerTripRequest:
+            type: object
+            properties:
+                duration:
+                    type: string
+                    description: How long to keep the host open, as a Go duration (default limits.breaker.cooldown).
+                    example: 10m
         StepAccessibilityParams:
             type: object
             properties:
@@ -28394,6 +28768,9 @@ x-surfmonkey-error-codes:
     - code: browser_unavailable
       status: 503
       description: No browser process or slot is available.
+    - code: host_circuit_open
+      status: 503
+      description: The target host is short-circuited by the circuit breaker (limits.breaker) after repeated failures or by an administrator; details carry host, retryAfterMs, since, trips and lastFailure, and Retry-After is set.
     - code: timeout
       status: 504
       description: The operation exceeded its timeout.
