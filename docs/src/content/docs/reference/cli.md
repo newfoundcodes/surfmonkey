@@ -105,9 +105,10 @@ surfmonkey browser path                 # print the executable serve would run, 
 surfmonkey browser verify               # check the embedded archive and the unpacked installation
 surfmonkey browser clean                # remove other unpacked versions and leftover temporary directories
 surfmonkey browser lock                 # the pinned version, URL, size and checksum per platform
+surfmonkey browser flags                # the Chromium switches browser.hardened adds, and whether it is on
 ```
 
-All subcommands accept `--config`, `--browser.bundle-dir <dir>` (the unpack directory; defaults to the user cache directory or the value in the configuration) and `--json` for machine readable output. `install` and `path` honour `browser.source`/`browser.path` the same way `serve` does. Exit codes: `0` success, `1` the binary embeds no browser (`install`) or verification failed (`verify`), `2` usage error. Aliases: `chromium`, `chrome`; `status` for `info`, `unpack` for `install`, `which` for `path`, `prune` for `clean`, `versions` for `lock`.
+All subcommands accept `--config`, `--browser.bundle-dir <dir>` (the unpack directory; defaults to the user cache directory or the value in the configuration) and `--json` for machine readable output. `install` and `path` honour `browser.source`/`browser.path` the same way `serve` does. Exit codes: `0` success, `1` the binary embeds no browser (`install`) or verification failed (`verify`), `2` usage error. Aliases: `chromium`, `chrome`; `status` for `info`, `unpack` for `install`, `which` for `path`, `prune` for `clean`, `versions` for `lock`, `hardened` for `flags`.
 
 ```text title="surfmonkey browser info"
 surfmonkey 1.0.0 (linux/amd64)

@@ -172,6 +172,7 @@ type RuntimeInfo struct {
 	Product         string            `json:"product,omitempty" doc:"Browser product string reported by the DevTools protocol." example:"HeadlessChrome/158.0.8127.36"`
 	Sandbox         bool              `json:"sandbox" doc:"The Chromium sandbox is active."`
 	SandboxFallback bool              `json:"sandboxFallback" doc:"The sandbox was disabled automatically because the environment does not support it."`
+	Hardened        bool              `json:"hardened" doc:"The browser runs with the hardening profile (browser.hardened): no self-initiated network traffic, no local integrations, no prompts."`
 	Embedded        *bundled.Manifest `json:"embedded,omitempty" doc:"Details of the embedded browser when source is bundled."`
 	InstallDir      string            `json:"installDir,omitempty" doc:"Directory the embedded browser was unpacked into."`
 }
@@ -183,6 +184,7 @@ func (e *Engine) Runtime() RuntimeInfo {
 		Executable:      e.execPath,
 		Sandbox:         !e.noSandbox.Load(),
 		SandboxFallback: e.sandboxFallback.Load(),
+		Hardened:        e.cfg.Hardened,
 	}
 	if e.bundle != nil {
 		m := e.bundle.Manifest
@@ -401,6 +403,11 @@ func (e *Engine) allocatorOptions(instance int) []chromedp.ExecAllocatorOption {
 	if e.cfg.IgnoreCertificateErrors {
 		opts = append(opts, chromedp.IgnoreCertErrors)
 	}
+	disabledFeatures := defaultDisabledFeatures
+	if e.cfg.Hardened {
+		opts = append(opts, hardenedOptions(disabledFeatures)...)
+		disabledFeatures = mergeFeatures(disabledFeatures, hardenedFeatures)
+	}
 	if e.cfg.UserAgent != "" {
 		opts = append(opts, chromedp.UserAgent(e.cfg.UserAgent))
 	}
@@ -430,6 +437,13 @@ func (e *Engine) allocatorOptions(instance int) []chromedp.ExecAllocatorOption {
 		name, value := parseArg(arg)
 		if name == "" {
 			continue
+		}
+		// A --disable-features in browser.args adds to the list rather than
+		// replacing the defaults and the hardening profile.
+		if name == "disable-features" {
+			if s, ok := value.(string); ok {
+				value = strings.Join(mergeFeatures(disabledFeatures, []string{s}), ",")
+			}
 		}
 		opts = append(opts, chromedp.Flag(name, value))
 	}

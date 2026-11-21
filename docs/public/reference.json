@@ -3526,9 +3526,17 @@
       "path": "browser.args",
       "env": "SURFMONKEY_BROWSER_ARGS",
       "flag": "browser.args",
-      "doc": "Additional command line switches passed to Chromium (e.g. --lang=en-US).",
+      "doc": "Additional command line switches passed to Chromium (e.g. --lang=en-US). A --disable-features entry adds to the default list instead of replacing it.",
       "type": "list",
       "default": ""
+    },
+    {
+      "path": "browser.hardened",
+      "env": "SURFMONKEY_BROWSER_HARDENED",
+      "flag": "browser.hardened",
+      "doc": "Run Chromium with the server hardening profile: no traffic the browser starts on its own (component, variations and optimisation-hint downloads, field trials, media routing, crash and domain-reliability reports, network-time and safe-browsing lookups), no local integrations (background mode, speech, printing, cloud import, keychains) and no prompts; device APIs (WebUSB, WebHID, WebBluetooth, Web Serial, WebNFC, WebAuthn, FedCM) and advertising APIs (Topics, FLEDGE, attribution reporting, shared storage) are turned off. Pages render exactly as before. surfmonkey browser flags prints the switches.",
+      "type": "bool",
+      "default": "false"
     },
     {
       "path": "browser.env",

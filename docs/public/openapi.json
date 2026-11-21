@@ -22142,6 +22142,10 @@
             "type": "boolean",
             "description": "The sandbox was disabled automatically because the environment does not support it."
           },
+          "hardened": {
+            "type": "boolean",
+            "description": "The browser runs with the hardening profile (browser.hardened): no self-initiated network traffic, no local integrations, no prompts."
+          },
           "embedded": {
             "description": "Details of the embedded browser when source is bundled.",
             "allOf": [
@@ -22158,7 +22162,8 @@
         "required": [
           "source",
           "sandbox",
-          "sandboxFallback"
+          "sandboxFallback",
+          "hardened"
         ]
       },
       "Manifest": {
@@ -22513,6 +22518,10 @@
             "type": "boolean",
             "description": "Running without a window."
           },
+          "hardened": {
+            "type": "boolean",
+            "description": "The hardening profile is on (browser.hardened): device and advertising web APIs are unavailable to pages and the browser starts no traffic of its own."
+          },
           "recording": {
             "type": "boolean",
             "description": "Page.startScreenRecording works (probed on first request; null until known)."
@@ -22570,6 +22579,7 @@
           "product",
           "source",
           "headless",
+          "hardened",
           "screencast",
           "taggedPdf",
           "webgpu",
@@ -40124,10 +40134,14 @@
           },
           "args": {
             "type": "array",
-            "description": "Additional command line switches passed to Chromium (e.g. --lang=en-US).",
+            "description": "Additional command line switches passed to Chromium (e.g. --lang=en-US). A --disable-features entry adds to the default list instead of replacing it.",
             "items": {
               "type": "string"
             }
+          },
+          "hardened": {
+            "type": "boolean",
+            "description": "Run Chromium with the server hardening profile: no traffic the browser starts on its own (component, variations and optimisation-hint downloads, field trials, media routing, crash and domain-reliability reports, network-time and safe-browsing lookups), no local integrations (background mode, speech, printing, cloud import, keychains) and no prompts; device APIs (WebUSB, WebHID, WebBluetooth, Web Serial, WebNFC, WebAuthn, FedCM) and advertising APIs (Topics, FLEDGE, attribution reporting, shared storage) are turned off. Pages render exactly as before. surfmonkey browser flags prints the switches."
           },
           "env": {
             "type": "array",
@@ -40244,6 +40258,7 @@
           "sandboxFallback",
           "disableGpu",
           "ignoreCertificateErrors",
+          "hardened",
           "userDataDir",
           "downloadDir",
           "proxy",

@@ -29,11 +29,12 @@ commands:
   verify    Hash the embedded archive and check the unpacked installation
   clean     Remove unpacked browsers of other versions and leftover temporary files
   lock      Print the pinned browser versions (browsers.lock.json)
+  flags     Print the Chromium switches of the hardening profile (browser.hardened)
 
 flags accepted by every command:
   --config <path>                 Configuration file
   --browser.bundle-dir <dir>      Where the browser is unpacked (default: user cache directory)
-  --json                          Machine readable output (info, verify, path, lock)
+  --json                          Machine readable output (info, verify, path, lock, flags)
   --force                         install: unpack again even when the installation is valid
   --warm                          install: start the browser once afterwards so font and
                                   shader caches are built now instead of on the first request
@@ -135,6 +136,24 @@ func cmdBrowser(args []string, stdout, stderr io.Writer) int {
 				return 1
 			}
 			fmt.Fprintf(stdout, "warmed up in %s\n", warmTook)
+		}
+		return 0
+
+	case "flags", "hardened":
+		if *asJSON {
+			enc := json.NewEncoder(stdout)
+			enc.SetIndent("", "  ")
+			_ = enc.Encode(map[string]any{"hardened": cfg.Browser.Hardened, "switches": browser.HardenedSwitches()})
+			return 0
+		}
+		state := "off"
+		if cfg.Browser.Hardened {
+			state = "on"
+		}
+		fmt.Fprintf(stdout, "hardening profile: %s (browser.hardened)\n", state)
+		fmt.Fprintln(stdout, "switches added to Chromium's command line when it is on:")
+		for _, s := range browser.HardenedSwitches() {
+			fmt.Fprintln(stdout, "  "+s)
 		}
 		return 0
 

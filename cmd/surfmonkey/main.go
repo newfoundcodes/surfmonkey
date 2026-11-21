@@ -580,6 +580,11 @@ func cmdDoctor(args []string, stdout, stderr io.Writer) int {
 				default:
 					fmt.Fprintln(stdout, "[ OK ] sandbox        on")
 				}
+				if cfg.Browser.Hardened {
+					fmt.Fprintln(stdout, "[ OK ] hardened       browser.hardened is on: no self-initiated network traffic, no local integrations, no prompts")
+				} else {
+					fmt.Fprintln(stdout, "[INFO] hardened       browser.hardened is off; turn it on when rendering pages you do not control (surfmonkey browser flags lists the switches)")
+				}
 				sctx, scancel := context.WithTimeout(context.Background(), 30*time.Second)
 				sess, serr := engine.Sessions.Create(sctx, browser.SessionOptions{}, true)
 				if serr == nil {

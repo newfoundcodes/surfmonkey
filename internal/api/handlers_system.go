@@ -137,6 +137,7 @@ type BrowserCapabilities struct {
 	Source         string `json:"source" doc:"embedded or system."`
 	Flavor         string `json:"flavor,omitempty" doc:"Embedded flavour (chrome-headless-shell or chrome)."`
 	Headless       bool   `json:"headless" doc:"Running without a window."`
+	Hardened       bool   `json:"hardened" doc:"The hardening profile is on (browser.hardened): device and advertising web APIs are unavailable to pages and the browser starts no traffic of its own."`
 	Recording      *bool  `json:"recording,omitempty" doc:"Page.startScreenRecording works (probed on first request; null until known)."`
 	Screencast     bool   `json:"screencast" doc:"Live frame streaming."`
 	TaggedPDF      bool   `json:"taggedPdf" doc:"Tagged (accessible) PDF generation."`
@@ -346,7 +347,7 @@ func (s *Server) capabilities() Capabilities {
 		caps.Quotas = &QuotaCapability{Store: s.quotas.Name(), Daily: s.cfg.Security.Quotas.Daily, Monthly: s.cfg.Security.Quotas.Monthly}
 	}
 	rt := s.engine.Runtime()
-	b := BrowserCapabilities{Product: rt.Product, Source: "system", Headless: s.cfg.Browser.Headless, Screencast: true, TaggedPDF: true, ProxyAuth: true, Popups: true, Clipboard: true, Coverage: true, HeapSnapshots: true, StorageState: true, Frames: true, WebSocketTrace: true}
+	b := BrowserCapabilities{Product: rt.Product, Source: "system", Headless: s.cfg.Browser.Headless, Hardened: rt.Hardened, Screencast: true, TaggedPDF: true, ProxyAuth: true, Popups: true, Clipboard: true, Coverage: true, HeapSnapshots: true, StorageState: true, Frames: true, WebSocketTrace: true}
 	if rt.Embedded != nil {
 		b.Source = "embedded"
 		b.Flavor = rt.Embedded.Name

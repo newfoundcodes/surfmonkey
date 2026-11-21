@@ -37,6 +37,7 @@ browser:
   sandboxFallback: true
   disableGpu: true
   ignoreCertificateErrors: false
+  hardened: false
   args: ["--disable-dev-shm-usage", "--lang=en-US"]
   env: ["TZ=UTC"]
 ```
@@ -46,8 +47,18 @@ browser:
 - `sandboxFallback` (Linux only, default `true` for ad-hoc runs and the container image): when the browser fails to start with the sandbox enabled — user namespaces disabled or restricted by AppArmor, as on Ubuntu 24.04 without a profile — retry once with `--no-sandbox`, log a warning and report `sandbox: false`, `sandboxFallback: true` in `/health` and `/api/v1/system/info`. The **packaged configurations set it to `false`**: the `.deb`/`.rpm` and `.pkg` run Surfmonkey as a dedicated user with an AppArmor profile, so a sandbox that does not come up is a misconfigured host that should fail loudly rather than quietly render without isolation. Keep `true` only where the environment is not under your control (a container on an unknown runtime, a laptop) and treat the warning as a to-do. `surfmonkey doctor` prints the effective state and whether the fallback is armed.
 - `disableGpu` keeps rendering on the CPU, which is the stable choice on servers without a GPU. Turn it off on machines with a working GPU stack if you need WebGL performance.
 - `ignoreCertificateErrors` is global; per request `ignoreHttpsErrors` is safer.
-- `args` are passed verbatim; `--disable-dev-shm-usage` is useful in containers with a small `/dev/shm`. Avoid flags that conflict with what Surfmonkey sets (window size, headless, remote debugging).
+- `args` are passed verbatim; `--disable-dev-shm-usage` is useful in containers with a small `/dev/shm`. Avoid flags that conflict with what Surfmonkey sets (window size, headless, remote debugging). A `--disable-features=` entry is merged into the list Surfmonkey already passes rather than replacing it.
 - `env` adds variables to the Chromium process.
+
+### Hardening profile
+
+`hardened: true` runs Chromium with a command line meant for servers that render pages they do not control. Surfmonkey already starts the browser the way automation tools do (no first run, no default browser check, no background networking, no component updates, no extensions, no sync, no crash uploads, metrics recording only); the profile completes that baseline:
+
+- **Nothing the browser starts on its own reaches the network**: field-trial and variations seed fetches, optimisation hints and model downloads, media-router discovery (DIAL, Cast), domain-reliability and crash reports, network-time and safe-browsing lookups, autofill and certificate-transparency component traffic, prerendering and search preconnects are switched off.
+- **No local integrations or prompts**: background mode, speech, print preview, cloud import, account services, crash bubbles, info bars and permission prompts are gone (prompts are denied, not shown).
+- **Device and advertising APIs are off**: WebUSB, WebHID, Web Bluetooth, Web Serial, WebNFC, WebAuthn, FedCM and digital credentials, Topics, FLEDGE, attribution reporting, shared storage, compute pressure and idle detection are disabled, so `navigator.usb` and friends do not exist in rendered pages.
+
+Rendering is unaffected: pages load their own fonts, scripts, images, media and WebGL exactly as before; only what Chromium would do *besides* loading the page changes. `surfmonkey browser flags` prints the switches, `surfmonkey doctor` and `/api/v1/system/info` (`hardened`) report whether the profile is on, and a test in the repository checks the browser's command line and renders under it. Going further is a matter of `args`: `--js-flags=--jitless` removes V8's JIT (a large reduction of the attack surface at a cost in script speed), `--disable-3d-apis` removes WebGL, `--disable-remote-fonts` keeps pages from loading web fonts.
 
 ## Profile and downloads
 
@@ -128,6 +139,7 @@ These are applied in `init` of every page before session and request emulation. 
 | `browser.noSandbox` | `false` |
 | `browser.disableGpu` | `true` |
 | `browser.ignoreCertificateErrors` | `false` |
+| `browser.hardened` | `false` |
 | `browser.args`, `browser.env` | — |
 | `browser.userDataDir`, `browser.downloadDir` | temporary |
 | `browser.proxy`, `browser.proxyBypass` | — |
