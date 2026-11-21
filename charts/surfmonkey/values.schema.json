@@ -1,0 +1,2846 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Surfmonkey chart values",
+  "description": "Values of the Surfmonkey Helm chart. Unknown keys are rejected so a typo fails at `helm lint` or `helm install`; the `config` section is checked against the server's own configuration schema. Edit tools/chartschema/values.schema.tmpl.json and run `make chart-schema`; charts/surfmonkey/values.schema.json is generated.",
+  "type": "object",
+  "additionalProperties": false,
+  "definitions": {
+    "quantity": {
+      "description": "A Kubernetes quantity such as 500m, 2 or 1.5Gi.",
+      "type": ["string", "number"]
+    },
+    "stringMap": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "objectList": {
+      "type": "array",
+      "items": { "type": "object" }
+    },
+    "probe": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "path": { "type": "string", "pattern": "^/" },
+        "periodSeconds": { "type": "integer", "minimum": 1 },
+        "timeoutSeconds": { "type": "integer", "minimum": 1 },
+        "failureThreshold": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "duration": {
+      "type": "string",
+      "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$"
+    }
+  },
+  "properties": {
+    "global": { "type": "object" },
+    "nameOverride": { "type": "string" },
+    "fullnameOverride": { "type": "string" },
+    "replicaCount": { "type": "integer", "minimum": 0 },
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "repository": { "type": "string", "minLength": 1 },
+        "tag": {
+          "description": "A string; quote tags that look like numbers (158.0) or use --set-string.",
+          "type": "string"
+        },
+        "variant": { "enum": ["", "distroless"] },
+        "digest": { "type": "string", "pattern": "^$|^sha256:[a-f0-9]{64}$" },
+        "pullPolicy": { "enum": ["Always", "IfNotPresent", "Never"] }
+      }
+    },
+    "imagePullSecrets": { "$ref": "#/definitions/objectList" },
+    "slots": { "type": "integer", "minimum": 1 },
+    "publicUrl": { "type": "string", "pattern": "^$|^https?://" },
+    "keys": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "existingSecret": { "type": "string" },
+        "secretKeys": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "apiKeys": { "type": "string" },
+            "adminKeys": { "type": "string" },
+            "tokenSecret": { "type": "string" }
+          }
+        },
+        "apiKeys": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "adminKeys": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "tokenSecret": {
+          "description": "At least 16 characters (the server refuses shorter ones); empty means generated.",
+          "type": "string",
+          "pattern": "^(|.{16,})$"
+        },
+        "generate": { "type": "boolean" }
+      }
+    },
+    "config": {
+      "additionalProperties": false,
+      "description": "The server's config.yaml, merged over the chart's defaults (maps merge, lists are replaced). `slots`, `publicUrl` and the sandbox mode are written into it from their own values. Every key is checked against the configuration schema.",
+      "properties": {
+        "browser": {
+          "additionalProperties": false,
+          "description": "Chromium process and pool settings.",
+          "properties": {
+            "args": {
+              "description": "Additional command line switches passed to Chromium (e.g. --lang=en-US). A --disable-features entry adds to the default list instead of replacing it.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "blockedUrls": {
+              "description": "URL patterns blocked on every page (Chromium wildcard syntax).",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "bundleDir": {
+              "description": "Directory the embedded browser is unpacked into on first start. Defaults to the per user cache directory (for example ~/.cache/surfmonkey/browser).",
+              "type": "string"
+            },
+            "cleanOnStart": {
+              "default": true,
+              "description": "After a successful start, remove temporary unpack directories older than an hour left behind by interrupted starts (bundleDir/.tmp-*). Other browser versions are kept; surfmonkey browser clean removes those.",
+              "type": "boolean"
+            },
+            "defaultLocale": {
+              "description": "Locale applied to new pages. Browser default when empty.",
+              "type": "string"
+            },
+            "defaultTimezone": {
+              "description": "IANA timezone applied to new pages. Browser default when empty.",
+              "type": "string"
+            },
+            "defaultViewport": {
+              "additionalProperties": false,
+              "description": "Viewport applied to new pages unless the request overrides it.",
+              "properties": {
+                "deviceScaleFactor": {
+                  "default": 1,
+                  "description": "Device pixel ratio.",
+                  "type": "number"
+                },
+                "height": {
+                  "default": 800,
+                  "description": "Viewport height in CSS pixels.",
+                  "type": "integer"
+                },
+                "mobile": {
+                  "default": false,
+                  "description": "Emulate a mobile viewport (meta viewport, overlay scrollbars).",
+                  "type": "boolean"
+                },
+                "width": {
+                  "default": 1280,
+                  "description": "Viewport width in CSS pixels.",
+                  "type": "integer"
+                }
+              },
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "disableGpu": {
+              "default": true,
+              "description": "Disable GPU hardware acceleration.",
+              "type": "boolean"
+            },
+            "downloadDir": {
+              "description": "Directory where page downloads are stored. A temporary directory is used when empty.",
+              "type": "string"
+            },
+            "env": {
+              "description": "Additional environment variables for the Chromium process (KEY=VALUE).",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "hardened": {
+              "default": false,
+              "description": "Run Chromium with the server hardening profile: no traffic the browser starts on its own (component, variations and optimisation-hint downloads, field trials, media routing, crash and domain-reliability reports, network-time and safe-browsing lookups), no local integrations (background mode, speech, printing, cloud import, keychains) and no prompts; device APIs (WebUSB, WebHID, WebBluetooth, Web Serial, WebNFC, WebAuthn, FedCM) and advertising APIs (Topics, FLEDGE, attribution reporting, shared storage) are turned off. Pages render exactly as before. surfmonkey browser flags prints the switches.",
+              "type": "boolean"
+            },
+            "headless": {
+              "default": true,
+              "description": "Run the browser without a visible window. The embedded chrome-headless-shell cannot show a window: with headless=false a system browser is used when one is installed, otherwise start-up fails with a hint.",
+              "type": "boolean"
+            },
+            "hostRules": {
+              "description": "Chromium host resolver rules applied to every page, e.g. MAP staging.example.com 10.0.0.5, MAP *.test 127.0.0.1:8080, EXCLUDE localhost. Lets pages resolve names without touching DNS.",
+              "examples": [
+                [
+                  "MAP app.local 127.0.0.1"
+                ]
+              ],
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "idleRetireAfter": {
+              "default": "5m0s",
+              "description": "Processes started on demand are stopped again after being idle (no open pages) for this long.",
+              "examples": [
+                "30s"
+              ],
+              "minimum": 0,
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+              "type": [
+                "string",
+                "number"
+              ]
+            },
+            "ignoreCertificateErrors": {
+              "default": false,
+              "description": "Ignore TLS certificate errors for all pages.",
+              "type": "boolean"
+            },
+            "language": {
+              "default": "en-US,en",
+              "description": "Default Accept-Language value.",
+              "type": "string"
+            },
+            "maxPagesPerBrowser": {
+              "default": 64,
+              "description": "Maximum simultaneously open pages per browser process.",
+              "type": "integer"
+            },
+            "maxPoolSize": {
+              "default": 0,
+              "description": "Upper bound for the pool: when every process is at maxPagesPerBrowser, extra processes are started on demand up to this many. Zero or poolSize keeps the pool fixed.",
+              "maximum": 256,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "maxRssMb": {
+              "default": 0,
+              "description": "Restart a browser process whose process tree (browser, renderers, GPU) uses more resident memory than this many MiB. Checked every few seconds; the process drains first. Linux only, zero disables.",
+              "type": "integer"
+            },
+            "noSandbox": {
+              "default": false,
+              "description": "Disable the Chromium sandbox (required when running as root, e.g. in containers).",
+              "type": "boolean"
+            },
+            "path": {
+              "description": "Path to a Chromium/Chrome executable. Selects a system browser instead of the embedded one when set; auto-detected when empty and no browser is embedded.",
+              "type": "string"
+            },
+            "poolSize": {
+              "default": 1,
+              "description": "Number of Chromium processes started up front and kept running (the pool's minimum).",
+              "maximum": 64,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "proxy": {
+              "description": "Default proxy server (e.g. http://proxy:3128 or socks5://proxy:1080). Accepts file: and exec: providers because the URL may carry credentials.",
+              "type": "string",
+              "writeOnly": true
+            },
+            "proxyBypass": {
+              "description": "Comma separated hosts that bypass the proxy.",
+              "type": "string"
+            },
+            "recycleAfter": {
+              "description": "Restart a browser process once it is older than this. The process stops taking new pages and is replaced when its last page closes. Zero disables age based recycling.",
+              "examples": [
+                "30s"
+              ],
+              "minimum": 0,
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+              "type": [
+                "string",
+                "number"
+              ]
+            },
+            "recycleAfterPages": {
+              "default": 0,
+              "description": "Restart a browser process after it opened this many pages. Zero disables recycling.",
+              "type": "integer"
+            },
+            "restartBackoff": {
+              "default": "2s",
+              "description": "Delay before restarting a crashed browser process.",
+              "examples": [
+                "30s"
+              ],
+              "minimum": 0,
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+              "type": [
+                "string",
+                "number"
+              ]
+            },
+            "sandboxFallback": {
+              "default": true,
+              "description": "Linux only: when the browser fails to start with the sandbox enabled (running as root, user namespaces restricted), retry once without it. The fallback is logged and reported by the system endpoints.",
+              "type": "boolean"
+            },
+            "source": {
+              "default": "auto",
+              "description": "Which browser to run: auto uses the Chromium build embedded in the Surfmonkey binary when present and falls back to a system installation; bundled requires the embedded browser; system only uses browser.path or an installed browser.",
+              "enum": [
+                "auto",
+                "bundled",
+                "system"
+              ],
+              "type": "string"
+            },
+            "startupTimeout": {
+              "default": "45s",
+              "description": "Maximum time to wait for a browser process to become ready.",
+              "examples": [
+                "30s"
+              ],
+              "minimum": 0,
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+              "type": [
+                "string",
+                "number"
+              ]
+            },
+            "userAgent": {
+              "description": "Default User-Agent override. The browser default is used when empty.",
+              "type": "string"
+            },
+            "userDataDir": {
+              "description": "Profile directory. A temporary directory is used when empty.",
+              "type": "string"
+            }
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "dataDir": {
+          "description": "Directory for state that outlives a process: the job database and session snapshots. Defaults to the per-user state directory (~/.local/state/surfmonkey on Linux, ~/Library/Application Support/surfmonkey on macOS, %LocalAppData%\\surfmonkey\\state on Windows).",
+          "type": "string"
+        },
+        "docs": {
+          "additionalProperties": false,
+          "description": "Embedded API documentation settings.",
+          "properties": {
+            "contactName": {
+              "default": "Surfmonkey",
+              "description": "Contact name in the OpenAPI document.",
+              "type": "string"
+            },
+            "contactUrl": {
+              "default": "https://github.com/newfoundcodes/surfmonkey",
+              "description": "Contact URL in the OpenAPI document.",
+              "type": "string"
+            },
+            "description": {
+              "default": "HTTP API for driving headless Chromium: screenshots, PDFs, scraping, emulation, sessions and automation.",
+              "description": "Description shown in the OpenAPI document.",
+              "type": "string"
+            },
+            "enabled": {
+              "default": true,
+              "description": "Serve the interactive API reference at /docs.",
+              "type": "boolean"
+            },
+            "externalUrl": {
+              "default": "https://newfoundcodes.github.io/surfmonkey",
+              "description": "URL of the full documentation site.",
+              "type": "string"
+            },
+            "licenseName": {
+              "default": "MIT",
+              "description": "License name in the OpenAPI document.",
+              "type": "string"
+            },
+            "licenseUrl": {
+              "default": "https://opensource.org/licenses/MIT",
+              "description": "License URL in the OpenAPI document.",
+              "type": "string"
+            },
+            "openapi": {
+              "default": true,
+              "description": "Serve /openapi.json and /openapi.yaml.",
+              "type": "boolean"
+            },
+            "scriptIntegrity": {
+              "description": "Subresource Integrity value (sha384-...) of the self-hosted bundle; the browser refuses a file that does not match. Empty disables the check for docs.scriptUrl only; the CDN file is always checked.",
+              "type": "string"
+            },
+            "scriptUrl": {
+              "description": "Self-hosted copy of Scalar's standalone bundle for /docs instead of the pinned CDN file (air-gapped deployments). The page's Content Security Policy allows exactly this URL.",
+              "type": "string"
+            },
+            "title": {
+              "default": "Surfmonkey API",
+              "description": "Title shown in the OpenAPI document.",
+              "type": "string"
+            }
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "jobs": {
+          "additionalProperties": false,
+          "description": "Asynchronous job queue settings.",
+          "properties": {
+            "allowedCallbacks": {
+              "description": "Glob patterns of hosts allowed as webhook targets. Falls back to the URL policy when empty.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "callbackRetries": {
+              "default": 3,
+              "description": "Retries for failed webhook callbacks.",
+              "type": "integer"
+            },
+            "callbackTimeout": {
+              "default": "15s",
+              "description": "Timeout for webhook callbacks.",
+              "examples": [
+                "30s"
+              ],
+              "minimum": 0,
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+              "type": [
+                "string",
+                "number"
+              ]
+            },
+            "enabled": {
+              "default": true,
+              "description": "Enable the asynchronous jobs API.",
+              "type": "boolean"
+            },
+            "maxDelay": {
+              "default": "24h0m0s",
+              "description": "How far in the future a job's notBefore may lie.",
+              "examples": [
+                "30s"
+              ],
+              "minimum": 0,
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+              "type": [
+                "string",
+                "number"
+              ]
+            },
+            "maxResultBytes": {
+              "default": 67108864,
+              "description": "Maximum stored result size per job.",
+              "type": "integer"
+            },
+            "persistence": {
+              "additionalProperties": false,
+              "description": "Where job records and webhook delivery attempts are kept between restarts.",
+              "properties": {
+                "backend": {
+                  "default": "sqlite",
+                  "description": "sqlite keeps job records, queue state and webhook attempts in an embedded database so they survive restarts; memory forgets everything when the process stops.",
+                  "enum": [
+                    "memory",
+                    "sqlite"
+                  ],
+                  "type": "string"
+                },
+                "path": {
+                  "description": "Database file for the sqlite backend. Defaults to <dataDir>/jobs.db.",
+                  "type": "string"
+                },
+                "requeueInterrupted": {
+                  "default": true,
+                  "description": "Put jobs that were running when the server stopped back on the queue (up to two times) instead of failing them with interrupted.",
+                  "type": "boolean"
+                }
+              },
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "queue": {
+              "additionalProperties": false,
+              "description": "Where queued jobs wait: in this process, or in Redis shared by several nodes.",
+              "properties": {
+                "backend": {
+                  "default": "memory",
+                  "description": "memory runs jobs on the node that accepted them; redis shares the queue between every node pointed at the same Redis.",
+                  "enum": [
+                    "memory",
+                    "redis"
+                  ],
+                  "type": "string"
+                },
+                "group": {
+                  "default": "workers",
+                  "description": "Consumer group name; nodes in the same group share the work.",
+                  "type": "string"
+                },
+                "keyPrefix": {
+                  "default": "surfmonkey:jobs:",
+                  "description": "Prefix of the queue keys.",
+                  "examples": [
+                    "surfmonkey:jobs:"
+                  ],
+                  "type": "string"
+                },
+                "lease": {
+                  "default": "1m0s",
+                  "description": "How long a running job may go without a heartbeat from its node before another node takes it over. Longer than a GC pause or Redis hiccup, shorter than the time you accept losing on a crash.",
+                  "examples": [
+                    "30s"
+                  ],
+                  "minimum": 0,
+                  "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                },
+                "redis": {
+                  "additionalProperties": false,
+                  "description": "Redis connection for the shared queue. When address is empty, security.rateLimit.redis is used.",
+                  "properties": {
+                    "address": {
+                      "description": "Redis host:port or a redis:// / rediss:// URL.",
+                      "examples": [
+                        "redis://cache.internal:6379/0"
+                      ],
+                      "type": "string"
+                    },
+                    "db": {
+                      "default": 0,
+                      "description": "Logical database.",
+                      "type": "integer"
+                    },
+                    "password": {
+                      "description": "Redis password (optional).",
+                      "type": "string",
+                      "writeOnly": true
+                    },
+                    "timeout": {
+                      "default": "2s",
+                      "description": "Per command timeout.",
+                      "examples": [
+                        "30s"
+                      ],
+                      "minimum": 0,
+                      "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+                      "type": [
+                        "string",
+                        "number"
+                      ]
+                    },
+                    "tls": {
+                      "default": false,
+                      "description": "Connect with TLS (implied by rediss:// URLs).",
+                      "type": "boolean"
+                    },
+                    "username": {
+                      "description": "Redis ACL user (optional).",
+                      "type": "string"
+                    }
+                  },
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                }
+              },
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "queueSize": {
+              "default": 256,
+              "description": "Maximum queued jobs before 429.",
+              "type": "integer"
+            },
+            "results": {
+              "additionalProperties": false,
+              "description": "Where binary job results (screenshots, PDFs, archives) are kept.",
+              "properties": {
+                "backend": {
+                  "default": "memory",
+                  "description": "memory keeps results in RAM (bounded by maxResultBytes and retention); dir writes them to a directory; s3 uploads them to an S3-compatible bucket and hands out pre-signed download links.",
+                  "enum": [
+                    "memory",
+                    "dir",
+                    "s3"
+                  ],
+                  "type": "string"
+                },
+                "dir": {
+                  "description": "Directory for the dir backend.",
+                  "type": "string"
+                },
+                "presignTtl": {
+                  "default": "1h0m0s",
+                  "description": "Lifetime of pre-signed result links (s3).",
+                  "examples": [
+                    "30s"
+                  ],
+                  "minimum": 0,
+                  "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                },
+                "s3": {
+                  "additionalProperties": false,
+                  "description": "S3-compatible object storage settings.",
+                  "properties": {
+                    "accessKey": {
+                      "description": "Access key id.",
+                      "type": "string",
+                      "writeOnly": true
+                    },
+                    "bucket": {
+                      "description": "Bucket name.",
+                      "type": "string"
+                    },
+                    "endpoint": {
+                      "description": "Service endpoint, e.g. https://s3.eu-central-1.amazonaws.com or http://minio:9000.",
+                      "type": "string"
+                    },
+                    "pathStyle": {
+                      "default": false,
+                      "description": "Use path-style addressing (bucket in the path), needed by most self-hosted services.",
+                      "type": "boolean"
+                    },
+                    "prefix": {
+                      "description": "Key prefix inside the bucket.",
+                      "examples": [
+                        "surfmonkey/results"
+                      ],
+                      "type": "string"
+                    },
+                    "publicBase": {
+                      "description": "Scheme and host substituted into pre-signed links when clients reach the storage through a different address than the server does.",
+                      "type": "string"
+                    },
+                    "region": {
+                      "description": "Signing region (default us-east-1).",
+                      "type": "string"
+                    },
+                    "secretKey": {
+                      "description": "Secret access key.",
+                      "type": "string",
+                      "writeOnly": true
+                    },
+                    "sessionToken": {
+                      "description": "Session token for temporary credentials.",
+                      "type": "string"
+                    }
+                  },
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                }
+              },
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "retention": {
+              "default": "30m0s",
+              "description": "How long finished jobs and their results are kept.",
+              "examples": [
+                "30s"
+              ],
+              "minimum": 0,
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+              "type": [
+                "string",
+                "number"
+              ]
+            },
+            "webhookSecret": {
+              "description": "Secret used to sign webhook callbacks (Surfmonkey-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<body>\">). Jobs may override it with callbackSecret. Unsigned when empty.",
+              "type": "string",
+              "writeOnly": true
+            },
+            "workers": {
+              "default": 2,
+              "description": "Number of concurrent job workers. With jobs.queue.backend redis, 0 makes a node that accepts and serves jobs but runs none.",
+              "type": "integer"
+            }
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "limits": {
+          "additionalProperties": false,
+          "description": "Hard limits that protect the server.",
+          "properties": {
+            "breaker": {
+              "additionalProperties": false,
+              "description": "Circuit breaker for hosts that keep failing.",
+              "properties": {
+                "cooldown": {
+                  "default": "30s",
+                  "description": "How long a host stays open after its first trip; doubles with each consecutive trip.",
+                  "examples": [
+                    "30s"
+                  ],
+                  "minimum": 0,
+                  "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                },
+                "countServerErrors": {
+                  "default": true,
+                  "description": "Treat documents answered with HTTP 5xx as failures.",
+                  "type": "boolean"
+                },
+                "enabled": {
+                  "default": true,
+                  "description": "Short-circuit navigations to hosts that keep failing.",
+                  "type": "boolean"
+                },
+                "exemptHosts": {
+                  "description": "Hosts never short-circuited (exact names or *.suffix patterns).",
+                  "examples": [
+                    [
+                      "*.internal.example"
+                    ]
+                  ],
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": [
+                    "array",
+                    "null"
+                  ]
+                },
+                "failureRatio": {
+                  "default": 0.75,
+                  "description": "Share of failed navigations (0-1) that trips the host.",
+                  "exclusiveMinimum": 0,
+                  "maximum": 1,
+                  "type": "number"
+                },
+                "halfOpenProbes": {
+                  "default": 1,
+                  "description": "Navigations let through at a time once the cooldown ended, to test the host.",
+                  "type": "integer"
+                },
+                "maxCooldown": {
+                  "default": "10m0s",
+                  "description": "Longest open period.",
+                  "examples": [
+                    "30s"
+                  ],
+                  "minimum": 0,
+                  "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                },
+                "maxHosts": {
+                  "default": 10000,
+                  "description": "Hosts tracked at once; the least recently seen closed host is dropped beyond it.",
+                  "type": "integer"
+                },
+                "minRequests": {
+                  "default": 20,
+                  "description": "Navigations to a host within the window before it may trip.",
+                  "type": "integer"
+                },
+                "window": {
+                  "default": "1m0s",
+                  "description": "Sliding window over which failures are counted.",
+                  "examples": [
+                    "30s"
+                  ],
+                  "minimum": 0,
+                  "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                }
+              },
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "guards": {
+              "additionalProperties": false,
+              "description": "Resource guards: free disk, shared memory and browser memory thresholds below which the instance reports not ready and refuses new browser work.",
+              "properties": {
+                "enabled": {
+                  "default": true,
+                  "description": "Sample free disk, shared memory and browser memory and refuse new work when a threshold is crossed.",
+                  "type": "boolean"
+                },
+                "interval": {
+                  "default": "5s",
+                  "description": "How often the resources are sampled.",
+                  "examples": [
+                    "30s"
+                  ],
+                  "minimum": 0,
+                  "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                },
+                "maxBrowserRssMb": {
+                  "default": 0,
+                  "description": "Maximum resident memory of all browser process trees together, in MiB (Linux; 0 disables). Unlike browser.maxRssMb, which recycles one process, this refuses new work for the whole instance.",
+                  "type": "integer",
+                  "x-reload": "live"
+                },
+                "minFreeDiskBytes": {
+                  "default": 268435456,
+                  "description": "Minimum free bytes on the filesystems holding the download, data and browser directories (0 disables the byte threshold).",
+                  "type": "integer",
+                  "x-reload": "live"
+                },
+                "minFreeDiskPercent": {
+                  "default": 0,
+                  "description": "Minimum free space on those filesystems as a percentage (0 disables).",
+                  "maximum": 100,
+                  "minimum": 0,
+                  "type": "number",
+                  "x-reload": "live"
+                },
+                "minFreeShmBytes": {
+                  "default": 16777216,
+                  "description": "Minimum free bytes on /dev/shm (Linux). Chromium renderers share memory there; a full /dev/shm crashes tabs.",
+                  "type": "integer",
+                  "x-reload": "live"
+                },
+                "paths": {
+                  "description": "Additional directories whose filesystems are watched with the same thresholds.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "x-reload": "live"
+                }
+              },
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "maxActionsPerRequest": {
+              "default": 200,
+              "description": "Maximum steps in one automation script.",
+              "type": "integer",
+              "x-reload": "live"
+            },
+            "maxBatchSize": {
+              "default": 25,
+              "description": "Maximum operations in one batch request.",
+              "type": "integer",
+              "x-reload": "live"
+            },
+            "maxConcurrentBatchOps": {
+              "default": 4,
+              "description": "Operations of one batch executed in parallel.",
+              "type": "integer",
+              "x-reload": "live"
+            },
+            "maxCookies": {
+              "default": 200,
+              "description": "Maximum cookies accepted in one request.",
+              "type": "integer",
+              "x-reload": "live"
+            },
+            "maxDeviceScaleFactor": {
+              "default": 4,
+              "description": "Largest accepted device scale factor.",
+              "type": "number",
+              "x-reload": "live"
+            },
+            "maxDownloadBytes": {
+              "default": 268435456,
+              "description": "Maximum size of a page download kept on disk.",
+              "type": "integer",
+              "x-reload": "live"
+            },
+            "maxHeaders": {
+              "default": 100,
+              "description": "Maximum custom headers accepted in one request.",
+              "type": "integer",
+              "x-reload": "live"
+            },
+            "maxHtmlLength": {
+              "default": 8388608,
+              "description": "Maximum length of client supplied HTML to render.",
+              "type": "integer",
+              "x-reload": "live"
+            },
+            "maxImageDiffPixels": {
+              "default": 50000000,
+              "description": "Maximum pixel count accepted by the visual comparison endpoint.",
+              "type": "integer",
+              "x-reload": "live"
+            },
+            "maxInterceptRules": {
+              "default": 100,
+              "description": "Maximum network interception rules per page.",
+              "type": "integer",
+              "x-reload": "live"
+            },
+            "maxOperationTimeout": {
+              "default": "5m0s",
+              "description": "Upper bound for client requested timeouts.",
+              "examples": [
+                "30s"
+              ],
+              "minimum": 0,
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+              "type": [
+                "string",
+                "number"
+              ],
+              "x-reload": "live"
+            },
+            "maxPdfPages": {
+              "default": 500,
+              "description": "Informational cap communicated to clients for PDF generation.",
+              "type": "integer",
+              "x-reload": "live"
+            },
+            "maxRecordingDuration": {
+              "default": "1m0s",
+              "description": "Maximum duration of a screen recording.",
+              "examples": [
+                "30s"
+              ],
+              "minimum": 0,
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+              "type": [
+                "string",
+                "number"
+              ],
+              "x-reload": "live"
+            },
+            "maxRedirects": {
+              "default": 0,
+              "description": "Redirects followed for one document request (navigations and frames) before it fails with too_many_redirects. 0 leaves Chromium's own limit of 20.",
+              "maximum": 100,
+              "minimum": 0,
+              "type": "integer",
+              "x-reload": "live"
+            },
+            "maxResourceBytes": {
+              "default": 0,
+              "description": "Largest response body the browser may fetch for one resource. Responses declaring a larger Content-Length are refused before the body is read; a document streamed past the limit stops the page and fails the operation with resource_too_large. 0 = unlimited.",
+              "type": "integer",
+              "x-reload": "live"
+            },
+            "maxResponseBodyBytes": {
+              "default": 16777216,
+              "description": "Maximum size of captured resource bodies returned to clients.",
+              "type": "integer",
+              "x-reload": "live"
+            },
+            "maxScriptLength": {
+              "default": 262144,
+              "description": "Maximum length of a client supplied JavaScript snippet.",
+              "type": "integer",
+              "x-reload": "live"
+            },
+            "maxScrollSteps": {
+              "default": 200,
+              "description": "Maximum steps when auto-scrolling to trigger lazy content.",
+              "type": "integer",
+              "x-reload": "live"
+            },
+            "maxTracingDuration": {
+              "default": "1m0s",
+              "description": "Maximum duration of a performance trace.",
+              "examples": [
+                "30s"
+              ],
+              "minimum": 0,
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+              "type": [
+                "string",
+                "number"
+              ],
+              "x-reload": "live"
+            },
+            "maxUploadBytes": {
+              "default": 33554432,
+              "description": "Maximum size of files uploaded into file inputs.",
+              "type": "integer",
+              "x-reload": "live"
+            },
+            "maxUploadFiles": {
+              "default": 50,
+              "description": "Maximum number of files in one upload request.",
+              "type": "integer",
+              "x-reload": "live"
+            },
+            "maxViewportHeight": {
+              "default": 20000,
+              "description": "Largest accepted viewport height.",
+              "type": "integer",
+              "x-reload": "live"
+            },
+            "maxViewportWidth": {
+              "default": 10000,
+              "description": "Largest accepted viewport width.",
+              "type": "integer",
+              "x-reload": "live"
+            },
+            "maxWaitTimeout": {
+              "default": "2m0s",
+              "description": "Upper bound for wait steps (selectors, functions, delays).",
+              "examples": [
+                "30s"
+              ],
+              "minimum": 0,
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+              "type": [
+                "string",
+                "number"
+              ],
+              "x-reload": "live"
+            }
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "logging": {
+          "additionalProperties": false,
+          "description": "Logging settings.",
+          "properties": {
+            "addSource": {
+              "default": false,
+              "description": "Include source file and line in log records.",
+              "type": "boolean"
+            },
+            "audit": {
+              "additionalProperties": false,
+              "description": "Append-only log of authenticated actions, separate from the request log.",
+              "properties": {
+                "enabled": {
+                  "default": false,
+                  "description": "Write the audit log.",
+                  "type": "boolean"
+                },
+                "includeReads": {
+                  "default": false,
+                  "description": "Also log read-only operations (listings, status polls); by default only operations that make the browser work or change state are logged.",
+                  "type": "boolean"
+                },
+                "maxFiles": {
+                  "default": 5,
+                  "description": "Rotated files to keep.",
+                  "type": "integer"
+                },
+                "maxSizeMb": {
+                  "default": 64,
+                  "description": "Rotate the file when it grows past this size.",
+                  "type": "integer"
+                },
+                "path": {
+                  "description": "File to append to (default <dataDir>/audit.log, mode 0600, rotated by size).",
+                  "type": "string"
+                },
+                "stdout": {
+                  "default": false,
+                  "description": "Also write events to standard output (for container log shippers); with an empty path, only there.",
+                  "type": "boolean"
+                }
+              },
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "browserLogging": {
+              "default": false,
+              "description": "Forward Chromium process output to the log.",
+              "type": "boolean"
+            },
+            "file": {
+              "description": "Append logs to this file instead of standard error. Rotation is left to the platform (logrotate, newsyslog). Used by the Windows service. Cannot be combined with the native format.",
+              "type": "string"
+            },
+            "format": {
+              "default": "text",
+              "description": "Output format: text or json on standard error (or logging.file), or native to hand records to the platform's own log: journald on Linux, the Windows Event Log, the macOS unified log. Native falls back to text on standard error when the facility cannot be reached.",
+              "enum": [
+                "text",
+                "json",
+                "native"
+              ],
+              "type": "string"
+            },
+            "level": {
+              "default": "info",
+              "description": "Minimum level: debug, info, warn or error.",
+              "enum": [
+                "debug",
+                "info",
+                "warn",
+                "error"
+              ],
+              "type": "string",
+              "x-reload": "live"
+            },
+            "requestLogging": {
+              "default": true,
+              "description": "Log one line per HTTP request.",
+              "type": "boolean"
+            },
+            "sampling": {
+              "additionalProperties": false,
+              "description": "Log the (redacted) request body of slow and failing requests, at a sampled rate.",
+              "properties": {
+                "enabled": {
+                  "default": false,
+                  "description": "Keep the first maxBodyBytes of every request body and log it, redacted, when the request turns out slow or fails with a 5xx.",
+                  "type": "boolean",
+                  "x-reload": "live"
+                },
+                "failureRate": {
+                  "default": 1,
+                  "description": "Fraction of requests failing with a 5xx logged, 0 to 1.",
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number",
+                  "x-reload": "live"
+                },
+                "maxBodyBytes": {
+                  "default": 4096,
+                  "description": "How much of each request body is kept for the sample; longer bodies are marked truncated.",
+                  "maximum": 1048576,
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-reload": "live"
+                },
+                "slowRate": {
+                  "default": 1,
+                  "description": "Fraction of slow requests logged, 0 to 1.",
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number",
+                  "x-reload": "live"
+                },
+                "slowThreshold": {
+                  "default": "10s",
+                  "description": "Requests that take longer than this are sampled.",
+                  "examples": [
+                    "30s"
+                  ],
+                  "minimum": 0,
+                  "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+                  "type": [
+                    "string",
+                    "number"
+                  ],
+                  "x-reload": "live"
+                }
+              },
+              "type": [
+                "object",
+                "null"
+              ]
+            }
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "metrics": {
+          "additionalProperties": false,
+          "description": "Prometheus metrics settings.",
+          "properties": {
+            "enabled": {
+              "default": true,
+              "description": "Expose Prometheus metrics.",
+              "type": "boolean"
+            },
+            "path": {
+              "default": "/metrics",
+              "description": "Path of the metrics endpoint.",
+              "type": "string"
+            },
+            "requireAuth": {
+              "default": false,
+              "description": "Protect the metrics endpoint with the API keys.",
+              "type": "boolean"
+            }
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "profile": {
+          "description": "Preset of settings: development (pages on localhost can be opened, debug logging, no key needed) or production (the hardening checklist, JSON logs, an audit trail, no anonymous access). It sits under the configuration file, the environment and flags, so each of them overrides what it sets; surfmonkey config profiles lists the values.",
+          "enum": [
+            "",
+            "development",
+            "production"
+          ],
+          "type": "string"
+        },
+        "security": {
+          "additionalProperties": false,
+          "description": "Authentication, URL policy and rate limiting.",
+          "properties": {
+            "adminKeys": {
+              "description": "API keys accepted for admin endpoints. Falls back to apiKeys when empty. Entries may be file:<path> or exec:<command> providers.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ],
+              "writeOnly": true
+            },
+            "allowQueryKey": {
+              "default": false,
+              "description": "Deprecated: also accept long-lived API keys as the api_key query parameter. Mint short-lived tokens (POST /api/v1/auth/tokens) and pass them as ?token= instead; they are always accepted in URLs.",
+              "type": "boolean"
+            },
+            "apiKeyHeader": {
+              "default": "X-API-Key",
+              "description": "Header carrying the API key. Authorization: Bearer is always accepted too.",
+              "type": "string"
+            },
+            "apiKeys": {
+              "description": "API keys accepted for regular endpoints. Anonymous access is allowed when empty. Entries may be file:<path> or exec:<command> providers.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ],
+              "writeOnly": true
+            },
+            "clientCertificates": {
+              "description": "Identities for verified client certificates when server.tls.clientCAs is set (YAML only).",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "description": "Identity name used in the audit log and listings.",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._@-]{0,63}$",
+                    "type": "string"
+                  },
+                  "scopes": {
+                    "description": "capture, sessions, cdp, admin; empty = capture and sessions.",
+                    "items": {
+                      "enum": [
+                        "capture",
+                        "sessions",
+                        "cdp",
+                        "admin"
+                      ],
+                      "type": "string"
+                    },
+                    "type": [
+                      "array",
+                      "null"
+                    ]
+                  },
+                  "subjects": {
+                    "description": "Patterns matched against the certificate's subject common name, DNS and URI subject alternative names (globs such as *.render.svc or spiffe://cluster/ns/render/*).",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": [
+                      "array",
+                      "null"
+                    ]
+                  },
+                  "tenant": {
+                    "description": "Tenant the identity belongs to.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "disableAdminApi": {
+              "default": false,
+              "description": "Do not register the /api/v1/admin endpoints.",
+              "type": "boolean"
+            },
+            "disableEvaluate": {
+              "default": false,
+              "description": "Reject requests that execute client supplied JavaScript. Scripts registered under security.scripts.dir stay available by id.",
+              "type": "boolean"
+            },
+            "disableRawCdp": {
+              "default": false,
+              "description": "Do not register the raw Chrome DevTools Protocol passthrough endpoints.",
+              "type": "boolean"
+            },
+            "egress": {
+              "additionalProperties": false,
+              "description": "What leaves the browser towards sites other than the one a request was addressed to.",
+              "properties": {
+                "thirdPartyCredentials": {
+                  "default": true,
+                  "description": "Send client supplied credentials to sites other than the one a navigation was addressed to. When false, requests and redirects to another registrable domain go without the Authorization, Proxy-Authorization and Cookie headers the client set, and HTTP authentication challenges from third parties are cancelled instead of answered with the page's credentials.",
+                  "type": "boolean"
+                }
+              },
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "keyRotationGrace": {
+              "default": "10m0s",
+              "description": "Default time a rotated-out secret stays valid after POST /api/v1/admin/keys/{name}/rotate.",
+              "examples": [
+                "30s"
+              ],
+              "minimum": 0,
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+              "type": [
+                "string",
+                "number"
+              ]
+            },
+            "keys": {
+              "description": "Named API keys with scopes, expiry, allowed hosts and optional tenant membership (YAML only). Store the sha256 of a key instead of the key itself with hash; surfmonkey keys hash prints it. Keys created through the admin API live in keysFile instead.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "allowedHosts": {
+                    "description": "Glob patterns of hosts this key may navigate to, on top of the URL policy and the tenant's list.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": [
+                      "array",
+                      "null"
+                    ]
+                  },
+                  "disabled": {
+                    "default": false,
+                    "description": "Keep the entry but refuse the key.",
+                    "type": "boolean"
+                  },
+                  "expiresAt": {
+                    "description": "The key stops working at this time (RFC 3339).",
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "hash": {
+                    "description": "sha256:<hex> of the secret, as printed by surfmonkey keys hash; the secret itself never has to be on disk.",
+                    "examples": [
+                      "sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+                    ],
+                    "pattern": "^$|^sha256:[0-9a-f]{64}$",
+                    "type": "string"
+                  },
+                  "key": {
+                    "description": "The secret in the clear (at least 16 characters), or a file:/exec: provider. Prefer hash in committed files.",
+                    "type": "string",
+                    "writeOnly": true
+                  },
+                  "metadata": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "Free form labels returned by the admin listing.",
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "description": "Unique name (letters, digits, dot, dash, underscore, @); appears in the audit log, metrics and listings.",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._@-]{0,63}$",
+                    "type": "string"
+                  },
+                  "scopes": {
+                    "description": "capture, sessions, cdp, admin; empty = capture and sessions.",
+                    "examples": [
+                      [
+                        "capture",
+                        "sessions"
+                      ]
+                    ],
+                    "items": {
+                      "enum": [
+                        "capture",
+                        "sessions",
+                        "cdp",
+                        "admin"
+                      ],
+                      "type": "string"
+                    },
+                    "type": [
+                      "array",
+                      "null"
+                    ]
+                  },
+                  "tenant": {
+                    "description": "Name of the tenant the key belongs to; its defaults, limits, quota and scoping apply.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "keysFile": {
+              "description": "JSON file holding the keys created, rotated and revoked through /api/v1/admin/keys, plus last-used times (default <dataDir>/keys.json, mode 0600).",
+              "type": "string"
+            },
+            "maxConcurrentPerClient": {
+              "default": 0,
+              "description": "Browser slots one client (API key, or IP without keys) may hold at the same time; zero means no cap. Waiting requests are served round-robin between clients either way, so one busy caller cannot starve the others.",
+              "type": "integer"
+            },
+            "maxConcurrentRequests": {
+              "default": 8,
+              "description": "Maximum browser operations executed at the same time.",
+              "type": "integer"
+            },
+            "queueTimeout": {
+              "default": "30s",
+              "description": "How long a request may wait for a free browser slot before 503.",
+              "examples": [
+                "30s"
+              ],
+              "minimum": 0,
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+              "type": [
+                "string",
+                "number"
+              ]
+            },
+            "quotas": {
+              "additionalProperties": false,
+              "description": "Daily and monthly operation quotas per tenant, API key or client address.",
+              "properties": {
+                "daily": {
+                  "default": 0,
+                  "description": "Operations allowed per subject per UTC day (0 = unlimited).",
+                  "type": "integer"
+                },
+                "enabled": {
+                  "default": false,
+                  "description": "Count browser operations per subject per UTC day and calendar month, report usage in RateLimit headers and answer 429 quota_exceeded above the limits.",
+                  "type": "boolean"
+                },
+                "monthly": {
+                  "default": 0,
+                  "description": "Operations allowed per subject per calendar month (0 = unlimited).",
+                  "type": "integer"
+                }
+              },
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "rateLimit": {
+              "additionalProperties": false,
+              "description": "Token bucket rate limiting.",
+              "properties": {
+                "burst": {
+                  "default": 40,
+                  "description": "Burst capacity per client.",
+                  "type": "integer"
+                },
+                "enabled": {
+                  "default": false,
+                  "description": "Enable rate limiting.",
+                  "type": "boolean"
+                },
+                "maxClients": {
+                  "default": 10000,
+                  "description": "Maximum tracked clients before the oldest buckets are evicted (in-process limiter).",
+                  "type": "integer"
+                },
+                "perApiKey": {
+                  "default": false,
+                  "description": "Key buckets by API key instead of client IP when a key is present.",
+                  "type": "boolean"
+                },
+                "redis": {
+                  "additionalProperties": false,
+                  "description": "Share the limiter between replicas through Redis. Without it every process enforces the limit on its own, so N replicas allow N times the configured rate.",
+                  "properties": {
+                    "address": {
+                      "description": "Redis host:port or a redis:// / rediss:// URL.",
+                      "examples": [
+                        "redis://cache.internal:6379/0"
+                      ],
+                      "type": "string"
+                    },
+                    "db": {
+                      "default": 0,
+                      "description": "Logical database.",
+                      "type": "integer"
+                    },
+                    "enabled": {
+                      "default": false,
+                      "description": "Keep token buckets in Redis so the limit applies across all replicas.",
+                      "type": "boolean"
+                    },
+                    "failOpen": {
+                      "default": true,
+                      "description": "When Redis is unreachable, fall back to the in-process limiter instead of rejecting requests.",
+                      "type": "boolean"
+                    },
+                    "keyPrefix": {
+                      "default": "surfmonkey:ratelimit:",
+                      "description": "Prefix of the bucket keys.",
+                      "examples": [
+                        "surfmonkey:ratelimit:"
+                      ],
+                      "type": "string"
+                    },
+                    "password": {
+                      "description": "Redis password (optional).",
+                      "type": "string",
+                      "writeOnly": true
+                    },
+                    "timeout": {
+                      "default": "200ms",
+                      "description": "Per decision timeout; slower answers count as Redis failures.",
+                      "examples": [
+                        "30s"
+                      ],
+                      "minimum": 0,
+                      "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+                      "type": [
+                        "string",
+                        "number"
+                      ]
+                    },
+                    "tls": {
+                      "default": false,
+                      "description": "Connect with TLS (implied by rediss:// URLs).",
+                      "type": "boolean"
+                    },
+                    "username": {
+                      "description": "Redis ACL user (optional).",
+                      "type": "string"
+                    }
+                  },
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "requestsPerSecond": {
+                  "default": 20,
+                  "description": "Sustained requests per second per client.",
+                  "type": "number"
+                }
+              },
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "scripts": {
+              "additionalProperties": false,
+              "description": "JavaScript pre-registered on the server, runnable by id even when client JavaScript is disabled.",
+              "properties": {
+                "dir": {
+                  "description": "Directory of *.js files. The file name without .js is the script id (letters, digits, dot, underscore, hyphen); the first comment line is its description. Scripts are read at start and again on SIGHUP or POST /api/v1/admin/reload. A file may hold an expression, statements or a function (functions take the request's args).",
+                  "type": "string"
+                }
+              },
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "secureHeaders": {
+              "default": true,
+              "description": "Add defensive HTTP response headers.",
+              "type": "boolean"
+            },
+            "tenants": {
+              "description": "Named API keys with their own defaults, allowed hosts and limits (YAML only). Tenant keys are accepted like apiKeys; sessions and jobs are scoped to the tenant that created them.",
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "admin": {
+                    "default": false,
+                    "description": "The tenant's keys may call admin endpoints.",
+                    "type": "boolean"
+                  },
+                  "allowedHosts": {
+                    "description": "Glob patterns of hosts the tenant may navigate to, checked on top of security.urlPolicy. Empty allows every host the policy allows.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": [
+                      "array",
+                      "null"
+                    ]
+                  },
+                  "defaults": {
+                    "additionalProperties": false,
+                    "description": "Values applied to requests that do not set them.",
+                    "properties": {
+                      "deviceScaleFactor": {
+                        "default": 0,
+                        "description": "Default device scale factor.",
+                        "type": "number"
+                      },
+                      "locale": {
+                        "description": "Default locale.",
+                        "type": "string"
+                      },
+                      "timeout": {
+                        "description": "Default operation timeout.",
+                        "examples": [
+                          "30s"
+                        ],
+                        "minimum": 0,
+                        "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+                        "type": [
+                          "string",
+                          "number"
+                        ]
+                      },
+                      "timezone": {
+                        "description": "Default timezone.",
+                        "type": "string"
+                      },
+                      "userAgent": {
+                        "description": "Default user agent.",
+                        "type": "string"
+                      },
+                      "viewportHeight": {
+                        "default": 0,
+                        "description": "Default viewport height.",
+                        "type": "integer"
+                      },
+                      "viewportWidth": {
+                        "default": 0,
+                        "description": "Default viewport width.",
+                        "type": "integer"
+                      },
+                      "waitUntil": {
+                        "description": "Default navigation wait strategy.",
+                        "enum": [
+                          "",
+                          "load",
+                          "domcontentloaded",
+                          "networkidle",
+                          "networkalmostidle",
+                          "commit",
+                          "none"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  },
+                  "keys": {
+                    "description": "API keys of the tenant; several keys allow rotation. Entries may be file:<path> or exec:<command> providers.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "writeOnly": true
+                  },
+                  "limits": {
+                    "additionalProperties": false,
+                    "description": "Caps for this tenant; zero values inherit the global settings.",
+                    "properties": {
+                      "burst": {
+                        "default": 0,
+                        "description": "Burst of the tenant limiter (defaults to requestsPerSecond).",
+                        "type": "integer"
+                      },
+                      "daily": {
+                        "default": 0,
+                        "description": "Operations per UTC day (0 = security.quotas.daily, -1 = unlimited).",
+                        "type": "integer"
+                      },
+                      "maxConcurrent": {
+                        "default": 0,
+                        "description": "Browser slots the tenant may hold at once (0 = security.maxConcurrentPerClient).",
+                        "type": "integer"
+                      },
+                      "maxPagesPerSession": {
+                        "default": 0,
+                        "description": "Pages per session for the tenant (0 = sessions.maxPagesPerSession).",
+                        "type": "integer"
+                      },
+                      "maxSessions": {
+                        "default": 0,
+                        "description": "Open sessions the tenant may have (0 = no tenant cap).",
+                        "type": "integer"
+                      },
+                      "monthly": {
+                        "default": 0,
+                        "description": "Operations per calendar month (0 = security.quotas.monthly, -1 = unlimited).",
+                        "type": "integer"
+                      },
+                      "requestsPerSecond": {
+                        "default": 0,
+                        "description": "Token bucket rate for the tenant's keys together (0 = only the global limiter applies).",
+                        "type": "number"
+                      }
+                    },
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  },
+                  "metadata": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "Free form labels returned by the admin tenant listing.",
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "description": "Unique name (letters, digits, dot, dash, underscore); appears in logs, metrics, session and job documents.",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+                    "type": "string"
+                  },
+                  "scopes": {
+                    "description": "Scopes of the tenant's own keys (capture, sessions, cdp); empty = capture, sessions and cdp. Named keys that belong to the tenant carry their own scopes.",
+                    "items": {
+                      "enum": [
+                        "capture",
+                        "sessions",
+                        "cdp"
+                      ],
+                      "type": "string"
+                    },
+                    "type": [
+                      "array",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "tokens": {
+              "additionalProperties": false,
+              "description": "Short-lived signed tokens minted by POST /api/v1/auth/tokens for URLs (EventSource, WebSocket, downloads).",
+              "properties": {
+                "defaultTtl": {
+                  "default": "10m0s",
+                  "description": "Lifetime when the request names none.",
+                  "examples": [
+                    "30s"
+                  ],
+                  "minimum": 0,
+                  "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                },
+                "enabled": {
+                  "default": true,
+                  "description": "Accept and mint tokens.",
+                  "type": "boolean"
+                },
+                "maxTtl": {
+                  "default": "1h0m0s",
+                  "description": "Longest lifetime a client may ask for.",
+                  "examples": [
+                    "30s"
+                  ],
+                  "minimum": 0,
+                  "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                },
+                "secret": {
+                  "description": "HMAC secret the tokens are signed with (32+ random characters); share it between the nodes of a cluster. Generated at start when empty, so tokens then stop working at a restart or on another node.",
+                  "type": "string",
+                  "writeOnly": true
+                }
+              },
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "urlPolicy": {
+              "additionalProperties": false,
+              "description": "Rules deciding which URLs pages may open.",
+              "properties": {
+                "allowDataUrls": {
+                  "default": false,
+                  "description": "Allow data: URLs.",
+                  "type": "boolean",
+                  "x-reload": "live"
+                },
+                "allowFileUrls": {
+                  "default": false,
+                  "description": "Allow file:// URLs.",
+                  "type": "boolean",
+                  "x-reload": "live"
+                },
+                "allowLocalhost": {
+                  "default": false,
+                  "description": "Allow localhost even when private networks are blocked.",
+                  "type": "boolean",
+                  "x-reload": "live"
+                },
+                "allowedHosts": {
+                  "description": "Glob patterns of hosts that may be navigated to. Any host when empty.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "x-reload": "live"
+                },
+                "allowedSchemes": {
+                  "default": [
+                    "http",
+                    "https"
+                  ],
+                  "description": "URL schemes that may be navigated to.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "x-reload": "live"
+                },
+                "blockPrivateNetworks": {
+                  "default": true,
+                  "description": "Refuse hosts that resolve to loopback, link-local or private addresses.",
+                  "type": "boolean",
+                  "x-reload": "live"
+                },
+                "deniedHosts": {
+                  "description": "Glob patterns of hosts that must never be navigated to.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "x-reload": "live"
+                },
+                "maxUrlLength": {
+                  "default": 8192,
+                  "description": "Maximum accepted URL length.",
+                  "type": "integer",
+                  "x-reload": "live"
+                }
+              },
+              "type": [
+                "object",
+                "null"
+              ]
+            }
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "server": {
+          "additionalProperties": false,
+          "description": "HTTP server settings.",
+          "properties": {
+            "affinity": {
+              "additionalProperties": false,
+              "description": "Session affinity cookie for cookie-aware load balancers.",
+              "properties": {
+                "cookie": {
+                  "description": "Cookie name; empty disables the cookie. The value is the node name. Set on session creation and on every session-scoped response.",
+                  "examples": [
+                    "surfmonkey_node"
+                  ],
+                  "pattern": "^$|^[A-Za-z0-9!#$%&'*+.^_`|~-]+$",
+                  "type": "string"
+                },
+                "maxAge": {
+                  "description": "Cookie lifetime; zero makes it a browser-session cookie.",
+                  "examples": [
+                    "30s"
+                  ],
+                  "minimum": 0,
+                  "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                },
+                "path": {
+                  "default": "/",
+                  "description": "Cookie path.",
+                  "type": "string"
+                },
+                "sameSite": {
+                  "default": "lax",
+                  "description": "SameSite attribute: lax, strict or none (none requires secure).",
+                  "enum": [
+                    "lax",
+                    "strict",
+                    "none"
+                  ],
+                  "type": "string"
+                },
+                "secure": {
+                  "default": false,
+                  "description": "Set the Secure attribute (HTTPS only).",
+                  "type": "boolean"
+                }
+              },
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "compression": {
+              "additionalProperties": false,
+              "description": "Response compression for text and JSON bodies.",
+              "properties": {
+                "enabled": {
+                  "default": true,
+                  "description": "Compress JSON, text, HTML, XML, SVG and JavaScript responses when the client sends Accept-Encoding (gzip or br). Images, PDFs, videos and event streams are never compressed.",
+                  "type": "boolean"
+                },
+                "level": {
+                  "default": 5,
+                  "description": "Compression level 1 (fastest) to 9 (smallest); applies to gzip and, scaled, to brotli.",
+                  "type": "integer"
+                },
+                "minBytes": {
+                  "default": 1024,
+                  "description": "Bodies smaller than this are sent uncompressed.",
+                  "type": "integer"
+                }
+              },
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "cors": {
+              "additionalProperties": false,
+              "description": "Cross-Origin Resource Sharing settings.",
+              "properties": {
+                "allowCredentials": {
+                  "default": false,
+                  "description": "Allow credentials on cross-origin requests.",
+                  "type": "boolean"
+                },
+                "allowedHeaders": {
+                  "default": [
+                    "Authorization",
+                    "Content-Type",
+                    "X-API-Key",
+                    "X-Request-ID"
+                  ],
+                  "description": "Request headers allowed for cross-origin requests.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": [
+                    "array",
+                    "null"
+                  ]
+                },
+                "allowedMethods": {
+                  "default": [
+                    "GET",
+                    "POST",
+                    "PUT",
+                    "PATCH",
+                    "DELETE",
+                    "OPTIONS"
+                  ],
+                  "description": "HTTP methods allowed for cross-origin requests.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": [
+                    "array",
+                    "null"
+                  ]
+                },
+                "allowedOrigins": {
+                  "default": [
+                    "*"
+                  ],
+                  "description": "Origins allowed to call the API. Use * for any origin.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": [
+                    "array",
+                    "null"
+                  ]
+                },
+                "enabled": {
+                  "default": false,
+                  "description": "Enable CORS headers.",
+                  "type": "boolean"
+                },
+                "exposedHeaders": {
+                  "default": [
+                    "X-Request-ID",
+                    "X-Surfmonkey-Duration",
+                    "X-Surfmonkey-Final-URL",
+                    "X-Surfmonkey-Status",
+                    "Surfmonkey-Node",
+                    "RateLimit",
+                    "RateLimit-Policy"
+                  ],
+                  "description": "Response headers exposed to browsers.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": [
+                    "array",
+                    "null"
+                  ]
+                },
+                "maxAge": {
+                  "default": "10m0s",
+                  "description": "How long browsers may cache preflight responses.",
+                  "examples": [
+                    "30s"
+                  ],
+                  "minimum": 0,
+                  "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                }
+              },
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "drainDelay": {
+              "description": "On SIGTERM, how long to keep serving after the readiness probe starts failing before the listener closes, so load balancers notice the instance is leaving. New sessions are refused during the delay.",
+              "examples": [
+                "30s"
+              ],
+              "minimum": 0,
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+              "type": [
+                "string",
+                "number"
+              ]
+            },
+            "drainGracePeriod": {
+              "default": "30s",
+              "description": "Default grace period of POST /api/v1/admin/drain when the request names none.",
+              "examples": [
+                "30s"
+              ],
+              "minimum": 0,
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+              "type": [
+                "string",
+                "number"
+              ]
+            },
+            "host": {
+              "default": "127.0.0.1",
+              "description": "Interface to bind. Use 0.0.0.0 to listen on all interfaces.",
+              "type": "string"
+            },
+            "idempotency": {
+              "additionalProperties": false,
+              "description": "Replay protection for POST requests carrying an Idempotency-Key header.",
+              "properties": {
+                "enabled": {
+                  "default": true,
+                  "description": "Honour Idempotency-Key on session, page, job and batch creation: a repeated key returns the stored response instead of running the request again.",
+                  "type": "boolean"
+                },
+                "maxBodyBytes": {
+                  "default": 1048576,
+                  "description": "Responses larger than this are not stored (the request still runs; a replay re-executes it).",
+                  "type": "integer"
+                },
+                "maxEntries": {
+                  "default": 10000,
+                  "description": "Maximum keys kept in memory; the oldest are evicted first.",
+                  "type": "integer"
+                },
+                "ttl": {
+                  "default": "24h0m0s",
+                  "description": "How long a stored response can be replayed.",
+                  "examples": [
+                    "30s"
+                  ],
+                  "minimum": 0,
+                  "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                }
+              },
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "idleTimeout": {
+              "default": "2m0s",
+              "description": "Maximum time to wait for the next request on a keep-alive connection.",
+              "examples": [
+                "30s"
+              ],
+              "minimum": 0,
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+              "type": [
+                "string",
+                "number"
+              ]
+            },
+            "maxBodyBytes": {
+              "default": 33554432,
+              "description": "Maximum accepted request body size in bytes.",
+              "type": "integer"
+            },
+            "maxHeaderBytes": {
+              "default": 262144,
+              "description": "Maximum size of a request's line and headers together; larger requests are refused with 431 before a handler runs.",
+              "minimum": 4096,
+              "type": "integer"
+            },
+            "maxHeaderCount": {
+              "default": 100,
+              "description": "Maximum number of header fields in a request (431 beyond it).",
+              "minimum": 8,
+              "type": "integer"
+            },
+            "nodeName": {
+              "description": "Name of this instance, sent as the Surfmonkey-Node header on every response and reported in session, job and health documents, so load balancers and surfmonkey proxy can route session requests to the node that holds the session. Defaults to the host name.",
+              "examples": [
+                "render-2"
+              ],
+              "pattern": "^$|^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$",
+              "type": "string"
+            },
+            "port": {
+              "default": 9876,
+              "description": "TCP port to listen on.",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "publicUrl": {
+              "description": "Externally reachable base URL, used in the OpenAPI document and job callbacks.",
+              "type": "string"
+            },
+            "readTimeout": {
+              "default": "30s",
+              "description": "Maximum duration for reading the entire request.",
+              "examples": [
+                "30s"
+              ],
+              "minimum": 0,
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+              "type": [
+                "string",
+                "number"
+              ]
+            },
+            "requestTimeout": {
+              "default": "1m0s",
+              "description": "Default time budget for a browser operation when the request does not specify one.",
+              "examples": [
+                "30s"
+              ],
+              "minimum": 0,
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+              "type": [
+                "string",
+                "number"
+              ]
+            },
+            "sessionHandoff": {
+              "description": "On SIGTERM, after the drain delay, how long to wait for open sessions to end before they are closed. Zero closes them right away.",
+              "examples": [
+                "30s"
+              ],
+              "minimum": 0,
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+              "type": [
+                "string",
+                "number"
+              ]
+            },
+            "shutdownTimeout": {
+              "default": "20s",
+              "description": "Grace period for in-flight requests during shutdown.",
+              "examples": [
+                "30s"
+              ],
+              "minimum": 0,
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+              "type": [
+                "string",
+                "number"
+              ]
+            },
+            "streamWriteTimeout": {
+              "default": "30s",
+              "description": "Deadline for each write of a streaming response (events, screencasts, NDJSON batches): a client that stops reading is disconnected after this long instead of holding the connection and its page open. Zero disables it.",
+              "examples": [
+                "30s"
+              ],
+              "minimum": 0,
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+              "type": [
+                "string",
+                "number"
+              ]
+            },
+            "tls": {
+              "additionalProperties": false,
+              "description": "TLS termination settings.",
+              "properties": {
+                "certFile": {
+                  "description": "Path to the PEM encoded certificate chain.",
+                  "type": "string"
+                },
+                "clientAuth": {
+                  "description": "require (default with clientCAs): every connection must present a certificate signed by one of the clientCAs; optional: a certificate is verified when presented and the connection is accepted without one.",
+                  "enum": [
+                    "",
+                    "require",
+                    "optional"
+                  ],
+                  "type": "string"
+                },
+                "clientCAs": {
+                  "description": "PEM files (bundles allowed) with the authorities client certificates must chain to. Setting any turns on mutual TLS: connections without a valid client certificate are refused unless clientAuth is optional.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": [
+                    "array",
+                    "null"
+                  ]
+                },
+                "enabled": {
+                  "default": false,
+                  "description": "Serve HTTPS instead of HTTP.",
+                  "type": "boolean"
+                },
+                "keyFile": {
+                  "description": "Path to the PEM encoded private key.",
+                  "type": "string"
+                },
+                "minVersion": {
+                  "description": "Lowest TLS version accepted: 1.2 or 1.3.",
+                  "enum": [
+                    "",
+                    "1.2",
+                    "1.3"
+                  ],
+                  "type": "string"
+                }
+              },
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "trustedProxies": {
+              "description": "CIDR ranges of reverse proxies whose X-Forwarded-For header is trusted.",
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "writeTimeout": {
+              "description": "Maximum duration before timing out writes of the response. Zero disables it (recommended for long-running operations and SSE).",
+              "examples": [
+                "30s"
+              ],
+              "minimum": 0,
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+              "type": [
+                "string",
+                "number"
+              ]
+            }
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "sessions": {
+          "additionalProperties": false,
+          "description": "Stateful browser session settings.",
+          "properties": {
+            "defaultTtl": {
+              "default": "10m0s",
+              "description": "Idle time after which a session is reaped unless the client specifies a TTL.",
+              "examples": [
+                "30s"
+              ],
+              "minimum": 0,
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+              "type": [
+                "string",
+                "number"
+              ]
+            },
+            "eventBufferSize": {
+              "default": 256,
+              "description": "Buffered events per SSE subscriber before slow clients drop events.",
+              "type": "integer"
+            },
+            "max": {
+              "default": 32,
+              "description": "Maximum number of concurrently alive sessions.",
+              "type": "integer"
+            },
+            "maxConsoleEntries": {
+              "default": 500,
+              "description": "Console messages buffered per page.",
+              "type": "integer"
+            },
+            "maxDialogEntries": {
+              "default": 100,
+              "description": "Dialog records buffered per page.",
+              "type": "integer"
+            },
+            "maxEventSubscribers": {
+              "default": 8,
+              "description": "Maximum concurrent SSE subscribers per page.",
+              "type": "integer"
+            },
+            "maxNetworkEntries": {
+              "default": 1000,
+              "description": "Network requests buffered per page.",
+              "type": "integer"
+            },
+            "maxPagesPerSession": {
+              "default": 16,
+              "description": "Maximum pages (tabs) per session.",
+              "type": "integer"
+            },
+            "maxTtl": {
+              "default": "2h0m0s",
+              "description": "Upper bound for client requested TTLs.",
+              "examples": [
+                "30s"
+              ],
+              "minimum": 0,
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+              "type": [
+                "string",
+                "number"
+              ]
+            },
+            "maxWebSocketFrames": {
+              "default": 1000,
+              "description": "WebSocket frames buffered per connection; older frames are dropped first.",
+              "type": "integer"
+            },
+            "maxWebSocketPayloadBytes": {
+              "default": 65536,
+              "description": "Bytes kept per WebSocket frame payload; longer payloads are truncated and flagged.",
+              "type": "integer"
+            },
+            "persistence": {
+              "additionalProperties": false,
+              "description": "Snapshot sessions at shutdown and restore them at start.",
+              "properties": {
+                "enabled": {
+                  "default": false,
+                  "description": "Write a snapshot of every session at shutdown and restore it at start.",
+                  "type": "boolean"
+                },
+                "includeSessionStorage": {
+                  "default": false,
+                  "description": "Also capture sessionStorage of open pages.",
+                  "type": "boolean"
+                },
+                "interval": {
+                  "description": "Also snapshot periodically so a crash loses at most this much (0 = only at shutdown).",
+                  "examples": [
+                    "30s"
+                  ],
+                  "minimum": 0,
+                  "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                },
+                "navigateTimeout": {
+                  "default": "10s",
+                  "description": "Time budget per page reopened at start and per session's storage export at shutdown.",
+                  "examples": [
+                    "30s"
+                  ],
+                  "minimum": 0,
+                  "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                },
+                "path": {
+                  "description": "Snapshot file (default <dataDir>/sessions.json).",
+                  "type": "string"
+                },
+                "restorePages": {
+                  "default": true,
+                  "description": "Reopen pages at their last URL; otherwise they come back blank with their ids.",
+                  "type": "boolean"
+                }
+              },
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "reapInterval": {
+              "default": "30s",
+              "description": "How often expired sessions are collected.",
+              "examples": [
+                "30s"
+              ],
+              "minimum": 0,
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+              "type": [
+                "string",
+                "number"
+              ]
+            }
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "telemetry": {
+          "additionalProperties": false,
+          "description": "Tracing and profiling.",
+          "properties": {
+            "pprof": {
+              "additionalProperties": false,
+              "description": "Go profiling endpoints.",
+              "properties": {
+                "enabled": {
+                  "default": true,
+                  "description": "Serve Go's profiling endpoints under /debug/pprof for callers with the admin scope (surfmonkey profile uses them).",
+                  "type": "boolean"
+                }
+              },
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "tracing": {
+              "additionalProperties": false,
+              "description": "OpenTelemetry tracing.",
+              "properties": {
+                "attributes": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "description": "Extra resource attributes, such as deployment.environment (YAML only).",
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "enabled": {
+                  "default": false,
+                  "description": "Record spans for requests, slot waits, navigations, captures, steps and jobs and export them. Incoming traceparent headers are honoured and echoed even when disabled.",
+                  "type": "boolean"
+                },
+                "endpoint": {
+                  "description": "Collector address as host:port or a URL (https://otel.example.com:4318/v1/traces). Empty uses the exporter's default and the OTEL_EXPORTER_OTLP_* environment variables.",
+                  "type": "string"
+                },
+                "exporter": {
+                  "default": "otlp",
+                  "description": "otlp (OTLP over HTTP/protobuf, port 4318), otlp-grpc (port 4317), stdout (spans as JSON on stderr, for development) or none.",
+                  "enum": [
+                    "otlp",
+                    "otlp-grpc",
+                    "stdout",
+                    "none"
+                  ],
+                  "type": "string"
+                },
+                "headers": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "description": "Headers sent with every export, such as an authorization token (YAML only).",
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "insecure": {
+                  "default": false,
+                  "description": "Export without TLS (plain HTTP or gRPC).",
+                  "type": "boolean"
+                },
+                "propagateToTargets": {
+                  "default": false,
+                  "description": "Send the traceparent header with the browser's document requests to target sites, so your own services can join a render's trace. Off by default because it reveals trace ids to third parties.",
+                  "type": "boolean"
+                },
+                "sampleRatio": {
+                  "default": 1,
+                  "description": "Fraction of new traces recorded, 0 to 1; traces that arrive with a sampled traceparent are always recorded.",
+                  "maximum": 1,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "serviceName": {
+                  "default": "surfmonkey",
+                  "description": "service.name of the exported resource.",
+                  "type": "string"
+                },
+                "timeout": {
+                  "default": "10s",
+                  "description": "Deadline for one export batch.",
+                  "examples": [
+                    "30s"
+                  ],
+                  "minimum": 0,
+                  "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                }
+              },
+              "type": [
+                "object",
+                "null"
+              ]
+            }
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "rolloutOnConfigChange": { "type": "boolean" },
+    "sandbox": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mode": { "enum": ["fallback", "required", "disabled"] }
+      }
+    },
+    "podSecurity": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "runAsUser": { "type": ["integer", "null"], "minimum": 1 },
+        "runAsGroup": { "type": ["integer", "null"], "minimum": 0 },
+        "fsGroup": { "type": ["integer", "null"], "minimum": 0 },
+        "readOnlyRootFilesystem": { "type": "boolean" },
+        "seccomp": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "type": { "enum": ["RuntimeDefault", "Localhost", "Unconfined"] },
+            "localhostProfile": { "type": "string" }
+          }
+        }
+      }
+    },
+    "runtimeClassName": { "type": "string" },
+    "resources": { "type": "object" },
+    "shm": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sizeLimit": { "$ref": "#/definitions/quantity" }
+      }
+    },
+    "state": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sizeLimit": { "$ref": "#/definitions/quantity" }
+      }
+    },
+    "persistence": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "existingClaim": { "type": "string" },
+        "storageClass": { "type": "string" },
+        "accessModes": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "enum": ["ReadWriteOnce", "ReadOnlyMany", "ReadWriteMany", "ReadWriteOncePod"] }
+        },
+        "size": { "$ref": "#/definitions/quantity" },
+        "annotations": { "$ref": "#/definitions/stringMap" }
+      }
+    },
+    "terminationGracePeriodSeconds": { "type": "integer", "minimum": 0 },
+    "probes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "startup": { "$ref": "#/definitions/probe" },
+        "readiness": { "$ref": "#/definitions/probe" },
+        "liveness": { "$ref": "#/definitions/probe" }
+      }
+    },
+    "service": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": { "enum": ["ClusterIP", "NodePort", "LoadBalancer"] },
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "annotations": { "$ref": "#/definitions/stringMap" },
+        "sessionAffinity": { "enum": ["None", "ClientIP"] },
+        "sessionAffinityTimeoutSeconds": { "type": "integer", "minimum": 1, "maximum": 86400 },
+        "loadBalancerIP": { "type": "string" },
+        "loadBalancerSourceRanges": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "ingress": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "className": { "type": "string" },
+        "annotations": { "$ref": "#/definitions/stringMap" },
+        "hosts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["host", "paths"],
+            "properties": {
+              "host": { "type": "string", "minLength": 1 },
+              "paths": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["path"],
+                  "properties": {
+                    "path": { "type": "string", "pattern": "^/" },
+                    "pathType": { "enum": ["Prefix", "Exact", "ImplementationSpecific"] }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tls": { "$ref": "#/definitions/objectList" }
+      }
+    },
+    "podDisruptionBudget": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "maxUnavailable": { "type": ["integer", "string"] },
+        "minAvailable": { "type": ["integer", "string", "null"] }
+      }
+    },
+    "autoscaling": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "minReplicas": { "type": "integer", "minimum": 1 },
+        "maxReplicas": { "type": "integer", "minimum": 1 },
+        "cpu": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "targetUtilization": { "type": "integer", "minimum": 1, "maximum": 100 }
+          }
+        },
+        "slots": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "targetAverage": { "type": ["integer", "string"] }
+          }
+        },
+        "metrics": { "$ref": "#/definitions/objectList" },
+        "behavior": { "type": "object" }
+      }
+    },
+    "tests": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "timeout": { "$ref": "#/definitions/duration" }
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "scrapeAnnotations": { "type": "boolean" }
+      }
+    },
+    "serviceMonitor": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "interval": { "$ref": "#/definitions/duration" },
+        "scrapeTimeout": { "$ref": "#/definitions/duration" },
+        "labels": { "$ref": "#/definitions/stringMap" },
+        "bearerTokenSecret": { "type": "object" }
+      }
+    },
+    "networkPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "ingressFrom": { "$ref": "#/definitions/objectList" },
+        "egress": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "dns": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "namespaceSelector": { "type": "object" },
+                "podSelector": { "type": "object" }
+              }
+            },
+            "blockedCIDRs": { "type": "array", "items": { "type": "string" } },
+            "ipv6": { "type": "boolean" }
+          }
+        },
+        "extraEgress": { "$ref": "#/definitions/objectList" }
+      }
+    },
+    "serviceAccount": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "create": { "type": "boolean" },
+        "name": { "type": "string" },
+        "annotations": { "$ref": "#/definitions/stringMap" }
+      }
+    },
+    "podAnnotations": { "$ref": "#/definitions/stringMap" },
+    "podLabels": { "$ref": "#/definitions/stringMap" },
+    "priorityClassName": { "type": "string" },
+    "nodeSelector": { "$ref": "#/definitions/stringMap" },
+    "tolerations": { "$ref": "#/definitions/objectList" },
+    "affinity": { "type": "object" },
+    "topologySpreadConstraints": { "$ref": "#/definitions/objectList" },
+    "extraEnv": { "$ref": "#/definitions/objectList" },
+    "extraEnvFrom": { "$ref": "#/definitions/objectList" },
+    "extraVolumes": { "$ref": "#/definitions/objectList" },
+    "extraVolumeMounts": { "$ref": "#/definitions/objectList" }
+  }
+}
