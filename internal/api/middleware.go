@@ -234,6 +234,11 @@ func (s *Server) routeHandler(h HandlerFunc, op openapi.Op) http.Handler {
 			}
 		}
 		run := func(c *Ctx) error {
+			if isNewWork(op, c.R.URL.Path) {
+				if err := s.refuseIfExhausted(c); err != nil {
+					return err
+				}
+			}
 			if op.Heavy {
 				release, err := s.acquireSlot(c.R.Context(), s.slotClient(c))
 				if err != nil {

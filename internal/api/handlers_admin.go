@@ -59,6 +59,7 @@ func (s *Server) registerAdminRoutes(r *Router) {
 	r.Handle("POST", "/api/v1/admin/jobs/purge", s.handleAdminPurgeJobs, openapi.Op{ID: "adminPurgeJobs", Summary: "Purge finished jobs", Tags: tag, Admin: true, Responses: []openapi.Resp{{Status: 200, Description: "Purged jobs.", Body: CountResult{}}}})
 	r.Handle("POST", "/api/v1/admin/gc", s.handleAdminGC, openapi.Op{ID: "adminGc", Summary: "Run garbage collection", Tags: tag, Admin: true, Responses: []openapi.Resp{{Status: 200, Description: "Memory before and after.", Body: GCResponse{}}}})
 	s.registerDrainRoutes(r)
+	s.registerResourceRoutes(r)
 	r.Handle("GET", "/api/v1/admin/metrics", s.handleMetrics, openapi.Op{ID: "adminMetrics", Summary: "Prometheus metrics (admin)", Description: "Same output as the metrics endpoint, always protected by the admin key.", Tags: tag, Admin: true, Responses: []openapi.Resp{{Status: 200, Description: "Metrics.", ContentType: "text/plain; version=0.0.4"}}})
 }
 

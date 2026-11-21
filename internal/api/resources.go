@@ -1,0 +1,130 @@
+package api
+
+import (
+	"net/http"
+	"os"
+	"strconv"
+	"strings"
+
+	"github.com/newfoundcodes/surfmonkey/internal/bundled"
+	"github.com/newfoundcodes/surfmonkey/internal/config"
+	"github.com/newfoundcodes/surfmonkey/internal/guards"
+	"github.com/newfoundcodes/surfmonkey/internal/openapi"
+)
+
+// newGuard builds the resource guard from the configuration.
+func (s *Server) newGuard(cfg *config.Config) *guards.Guard {
+	g := cfg.Limits.Guards
+	if !g.Enabled {
+		return nil
+	}
+	downloads := cfg.Browser.DownloadDir
+	if strings.TrimSpace(downloads) == "" {
+		downloads = os.TempDir()
+	}
+	browserDir := ""
+	if bundled.Available() {
+		browserDir = bundled.Dir(cfg.Browser.BundleDir)
+	}
+	paths := guards.DefaultPaths(downloads, cfg.ResolvedDataDir(), browserDir)
+	for i := range paths {
+		if paths[i].Name == "shm" {
+			// Shared memory has its own byte threshold and no percentage one.
+			paths[i].MinFreeBytes = g.MinFreeShmBytes
+			if g.MinFreeShmBytes == 0 {
+				paths[i].MinFreeBytes = -1
+			}
+			paths[i].MinFreePercent = -1
+		}
+	}
+	for _, p := range g.Paths {
+		if strings.TrimSpace(p) != "" {
+			paths = append(paths, guards.Path{Name: p, Path: os.ExpandEnv(p)})
+		}
+	}
+	return guards.New(guards.Options{
+		Interval:       g.Interval.Std(),
+		Paths:          paths,
+		MinFreeBytes:   g.MinFreeDiskBytes,
+		MinFreePercent: g.MinFreeDiskPercent,
+		MaxBrowserRSS:  g.MaxBrowserRssMb << 20,
+		BrowserRSS: func() int64 {
+			var total int64
+			for _, i := range s.engine.Instances() {
+				total += i.RSSBytes()
+			}
+			return total
+		},
+		OnSample: s.publishGuardSample,
+		Logger:   s.log,
+	})
+}
+
+// publishGuardSample copies a sample into the disk gauges.
+func (s *Server) publishGuardSample(st guards.Status) {
+	if s.mDiskFree == nil {
+		return
+	}
+	for _, d := range st.Disks {
+		if d.Error != "" {
+			continue
+		}
+		s.mDiskFree.Set(float64(d.FreeBytes), d.Name)
+		s.mDiskTotal.Set(float64(d.TotalBytes), d.Name)
+	}
+}
+
+// resourcesOK reports whether the guard allows new work.
+func (s *Server) resourcesOK() bool {
+	return s.guard == nil || s.guard.OK()
+}
+
+// guardRetryAfter is the Retry-After hint while resources are short.
+const guardRetryAfter = 15
+
+// refuseIfExhausted rejects new work while a resource guard is tripped.
+func (s *Server) refuseIfExhausted(c *Ctx) error {
+	if s.resourcesOK() {
+		return nil
+	}
+	reasons := s.guard.Reasons()
+	c.W.Header().Set("Retry-After", strconv.Itoa(guardRetryAfter))
+	return Errorf(http.StatusServiceUnavailable, "insufficient_resources", "new browser work is refused until resources recover: %s", strings.Join(reasons, "; ")).WithDetails(map[string]any{"reasons": reasons})
+}
+
+// isNewWork tells whether an operation starts fresh browser work (one-shot
+// renders, new sessions and pages, job submissions) as opposed to acting on
+// a session that already exists, which stays allowed while draining or
+// short on resources so clients can finish and clean up.
+func isNewWork(op openapi.Op, path string) bool {
+	switch op.ID {
+	case "createSession", "createPage", "createJob", "runBatch", "automate":
+		return true
+	}
+	return op.Heavy && !strings.HasPrefix(path, "/api/v1/sessions/")
+}
+
+// ResourcesResponse is the guard status for the admin API.
+type ResourcesResponse struct {
+	Enabled bool           `json:"enabled" doc:"Resource guards are configured."`
+	Status  *guards.Status `json:"status,omitempty" doc:"Last sample."`
+}
+
+func (s *Server) registerResourceRoutes(r *Router) {
+	tag := []string{"Admin"}
+	r.Handle("GET", "/api/v1/admin/resources", func(c *Ctx) error {
+		resp := ResourcesResponse{Enabled: s.guard != nil}
+		if s.guard != nil {
+			st := s.guard.Status()
+			resp.Status = &st
+		}
+		return c.OK(resp)
+	}, openapi.Op{ID: "adminResources", Summary: "Resource guard status", Description: "Free disk under the watched directories, shared memory and browser memory as last sampled, with the thresholds and whether a guard is tripped. A tripped guard makes /readyz fail and new browser work answer 503 insufficient_resources.", Tags: tag, Admin: true, Responses: []openapi.Resp{{Status: 200, Description: "Status.", Body: ResourcesResponse{}}}})
+	r.Handle("POST", "/api/v1/admin/resources/sample", func(c *Ctx) error {
+		if s.guard == nil {
+			return c.OK(ResourcesResponse{Enabled: false})
+		}
+		st := s.guard.Sample()
+		return c.OK(ResourcesResponse{Enabled: true, Status: &st})
+	}, openapi.Op{ID: "adminSampleResources", Summary: "Sample resources now", Description: "Takes a fresh sample instead of waiting for the next interval; useful after freeing disk space.", Tags: tag, Admin: true, Responses: []openapi.Resp{{Status: 200, Description: "Fresh sample.", Body: ResourcesResponse{}}}})
+}

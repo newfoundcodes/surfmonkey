@@ -13069,6 +13069,72 @@ paths:
                     $ref: '#/components/responses/500'
             security:
                 - adminKey: []
+    /api/v1/admin/resources:
+        get:
+            tags:
+                - Admin
+            summary: Resource guard status
+            description: Free disk under the watched directories, shared memory and browser memory as last sampled, with the thresholds and whether a guard is tripped. A tripped guard makes /readyz fail and new browser work answer 503 insufficient_resources.
+            operationId: adminResources
+            responses:
+                "200":
+                    description: Status.
+                    headers:
+                        X-Request-ID:
+                            description: Unique id of the request.
+                        X-Surfmonkey-Duration:
+                            description: Server side processing time in milliseconds.
+                            schema:
+                                type: integer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ResourcesResponse'
+                "400":
+                    $ref: '#/components/responses/400'
+                "401":
+                    $ref: '#/components/responses/401'
+                "403":
+                    $ref: '#/components/responses/403'
+                "429":
+                    $ref: '#/components/responses/429'
+                "500":
+                    $ref: '#/components/responses/500'
+            security:
+                - adminKey: []
+    /api/v1/admin/resources/sample:
+        post:
+            tags:
+                - Admin
+            summary: Sample resources now
+            description: Takes a fresh sample instead of waiting for the next interval; useful after freeing disk space.
+            operationId: adminSampleResources
+            responses:
+                "200":
+                    description: Fresh sample.
+                    headers:
+                        X-Request-ID:
+                            description: Unique id of the request.
+                        X-Surfmonkey-Duration:
+                            description: Server side processing time in milliseconds.
+                            schema:
+                                type: integer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ResourcesResponse'
+                "400":
+                    $ref: '#/components/responses/400'
+                "401":
+                    $ref: '#/components/responses/401'
+                "403":
+                    $ref: '#/components/responses/403'
+                "429":
+                    $ref: '#/components/responses/429'
+                "500":
+                    $ref: '#/components/responses/500'
+            security:
+                - adminKey: []
     /api/v1/admin/metrics:
         get:
             tags:
@@ -13899,6 +13965,9 @@ components:
                 workers:
                     type: integer
                     description: Worker goroutines.
+                paused:
+                    type: boolean
+                    description: Workers are waiting because a resource guard is tripped; queued jobs start when it clears.
                 store:
                     type: string
                     description: Persistence backend of the job records (memory, sqlite).
@@ -14067,6 +14136,10 @@ components:
                 maxConcurrentBatchOps:
                     type: integer
                     description: Operations of one batch executed in parallel.
+                guards:
+                    description: 'Resource guards: free disk, shared memory and browser memory thresholds below which the instance reports not ready and refuses new browser work.'
+                    allOf:
+                        - $ref: '#/components/schemas/GuardsConfig'
             required:
                 - maxViewportWidth
                 - maxViewportHeight
@@ -14089,6 +14162,44 @@ components:
                 - maxScrollSteps
                 - maxImageDiffPixels
                 - maxConcurrentBatchOps
+                - guards
+        GuardsConfig:
+            type: object
+            properties:
+                enabled:
+                    type: boolean
+                    description: Sample free disk, shared memory and browser memory and refuse new work when a threshold is crossed.
+                interval:
+                    type: integer
+                    format: int64
+                    description: How often the resources are sampled.
+                minFreeDiskBytes:
+                    type: integer
+                    format: int64
+                    description: Minimum free bytes on the filesystems holding the download, data and browser directories (0 disables the byte threshold).
+                minFreeDiskPercent:
+                    type: number
+                    description: Minimum free space on those filesystems as a percentage (0 disables).
+                minFreeShmBytes:
+                    type: integer
+                    format: int64
+                    description: Minimum free bytes on /dev/shm (Linux). Chromium renderers share memory there; a full /dev/shm crashes tabs.
+                maxBrowserRssMb:
+                    type: integer
+                    format: int64
+                    description: Maximum resident memory of all browser process trees together, in MiB (Linux; 0 disables). Unlike browser.maxRssMb, which recycles one process, this refuses new work for the whole instance.
+                paths:
+                    type: array
+                    description: Additional directories whose filesystems are watched with the same thresholds.
+                    items:
+                        type: string
+            required:
+                - enabled
+                - interval
+                - minFreeDiskBytes
+                - minFreeDiskPercent
+                - minFreeShmBytes
+                - maxBrowserRssMb
         RateLimitConfig:
             type: object
             properties:
@@ -26705,6 +26816,94 @@ components:
                 shutdown:
                     type: boolean
                     description: Stop the process gracefully when the grace period ends (in-flight requests get server.shutdownTimeout).
+        ResourcesResponse:
+            type: object
+            properties:
+                enabled:
+                    type: boolean
+                    description: Resource guards are configured.
+                status:
+                    description: Last sample.
+                    allOf:
+                        - $ref: '#/components/schemas/Status'
+            required:
+                - enabled
+        Status:
+            type: object
+            properties:
+                ok:
+                    type: boolean
+                    description: No guard is tripped.
+                reasons:
+                    type: array
+                    description: Human readable reasons for refusing new work.
+                    items:
+                        type: string
+                disks:
+                    type: array
+                    description: Watched directories.
+                    items:
+                        $ref: '#/components/schemas/DiskStatus'
+                browserRssBytes:
+                    type: integer
+                    format: int64
+                    description: Resident memory of all browser process trees.
+                browserRssLimitBytes:
+                    type: integer
+                    format: int64
+                    description: Configured limit.
+                browserRssTripped:
+                    type: boolean
+                    description: The browser memory guard is tripped.
+                sampledAt:
+                    type: string
+                    format: date-time
+                    description: When the sample was taken.
+            required:
+                - ok
+                - browserRssBytes
+                - browserRssTripped
+                - sampledAt
+        DiskStatus:
+            type: object
+            properties:
+                name:
+                    type: string
+                    description: Label of the watched directory (downloads, data, browser, shm or a configured path).
+                path:
+                    type: string
+                    description: Directory.
+                freeBytes:
+                    type: integer
+                    format: int64
+                    description: Bytes available to the service.
+                totalBytes:
+                    type: integer
+                    format: int64
+                    description: Size of the filesystem.
+                freePercent:
+                    type: number
+                    description: Free space as a percentage of the filesystem.
+                minBytes:
+                    type: integer
+                    format: int64
+                    description: Threshold in bytes.
+                minPercent:
+                    type: number
+                    description: Threshold in percent.
+                tripped:
+                    type: boolean
+                    description: Free space is below a threshold.
+                error:
+                    type: string
+                    description: The path could not be inspected.
+            required:
+                - name
+                - path
+                - freeBytes
+                - totalBytes
+                - freePercent
+                - tripped
         StepAccessibilityParams:
             type: object
             properties:
@@ -27631,6 +27830,15 @@ x-surfmonkey-error-codes:
     - code: limit_exceeded
       status: 429
       description: A capacity limit (sessions, pages, rules, queue) was reached.
+    - code: draining
+      status: 503
+      description: 'The instance is draining: readiness is off and no new sessions or jobs are accepted; existing sessions keep working. Retry-After says when to try again (elsewhere).'
+    - code: insufficient_resources
+      status: 503
+      description: A resource guard is tripped (free disk, shared memory or browser memory below the configured threshold); new browser work is refused until it clears. Retry-After is set.
+    - code: interrupted
+      status: 500
+      description: A server restart interrupted the job while it was running and it was not put back on the queue (reported in the job document).
     - code: internal_error
       status: 500
       description: Unexpected failure.

@@ -251,6 +251,10 @@ func (s *Server) health() HealthResponse {
 	if s.slots.InUse() >= s.slots.Capacity() {
 		checks["slots"] = "all browser slots busy"
 	}
+	if s.guard != nil && !s.guard.OK() {
+		checks["resources"] = strings.Join(s.guard.Reasons(), "; ")
+		status = "degraded"
+	}
 	if ds := s.drainStatus(); ds.Draining {
 		msg := "draining"
 		if ds.Reason != "" {
@@ -276,7 +280,7 @@ func (s *Server) handleHealth(c *Ctx) error {
 // handleReady is the readiness probe: health plus "willing to take new work".
 func (s *Server) handleReady(c *Ctx) error {
 	h := s.health()
-	if !h.Browser.Healthy || s.Draining() {
+	if !h.Browser.Healthy || s.Draining() || !s.resourcesOK() {
 		return c.JSON(http.StatusServiceUnavailable, h)
 	}
 	return c.OK(h)

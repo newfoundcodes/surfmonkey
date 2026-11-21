@@ -261,27 +261,39 @@ type RateLimitRedis struct {
 
 // LimitsConfig contains protective limits for browser operations.
 type LimitsConfig struct {
-	MaxViewportWidth      int      `yaml:"maxViewportWidth" json:"maxViewportWidth" env:"MAX_VIEWPORT_WIDTH" flag:"max-viewport-width" doc:"Largest accepted viewport width."`
-	MaxViewportHeight     int      `yaml:"maxViewportHeight" json:"maxViewportHeight" env:"MAX_VIEWPORT_HEIGHT" flag:"max-viewport-height" doc:"Largest accepted viewport height."`
-	MaxDeviceScaleFactor  float64  `yaml:"maxDeviceScaleFactor" json:"maxDeviceScaleFactor" env:"MAX_DEVICE_SCALE_FACTOR" flag:"max-device-scale-factor" doc:"Largest accepted device scale factor."`
-	MaxOperationTimeout   Duration `yaml:"maxOperationTimeout" json:"maxOperationTimeout" env:"MAX_OPERATION_TIMEOUT" flag:"max-operation-timeout" doc:"Upper bound for client requested timeouts."`
-	MaxWaitTimeout        Duration `yaml:"maxWaitTimeout" json:"maxWaitTimeout" env:"MAX_WAIT_TIMEOUT" flag:"max-wait-timeout" doc:"Upper bound for wait steps (selectors, functions, delays)."`
-	MaxBatchSize          int      `yaml:"maxBatchSize" json:"maxBatchSize" env:"MAX_BATCH_SIZE" flag:"max-batch-size" doc:"Maximum operations in one batch request."`
-	MaxActionsPerRequest  int      `yaml:"maxActionsPerRequest" json:"maxActionsPerRequest" env:"MAX_ACTIONS_PER_REQUEST" flag:"max-actions-per-request" doc:"Maximum steps in one automation script."`
-	MaxScriptLength       int      `yaml:"maxScriptLength" json:"maxScriptLength" env:"MAX_SCRIPT_LENGTH" flag:"max-script-length" doc:"Maximum length of a client supplied JavaScript snippet."`
-	MaxHTMLLength         int      `yaml:"maxHtmlLength" json:"maxHtmlLength" env:"MAX_HTML_LENGTH" flag:"max-html-length" doc:"Maximum length of client supplied HTML to render."`
-	MaxResponseBodyBytes  int64    `yaml:"maxResponseBodyBytes" json:"maxResponseBodyBytes" env:"MAX_RESPONSE_BODY_BYTES" flag:"max-response-body-bytes" doc:"Maximum size of captured resource bodies returned to clients."`
-	MaxDownloadBytes      int64    `yaml:"maxDownloadBytes" json:"maxDownloadBytes" env:"MAX_DOWNLOAD_BYTES" flag:"max-download-bytes" doc:"Maximum size of a page download kept on disk."`
-	MaxUploadBytes        int64    `yaml:"maxUploadBytes" json:"maxUploadBytes" env:"MAX_UPLOAD_BYTES" flag:"max-upload-bytes" doc:"Maximum size of files uploaded into file inputs."`
-	MaxPDFPages           int      `yaml:"maxPdfPages" json:"maxPdfPages" env:"MAX_PDF_PAGES" flag:"max-pdf-pages" doc:"Informational cap communicated to clients for PDF generation."`
-	MaxInterceptRules     int      `yaml:"maxInterceptRules" json:"maxInterceptRules" env:"MAX_INTERCEPT_RULES" flag:"max-intercept-rules" doc:"Maximum network interception rules per page."`
-	MaxCookies            int      `yaml:"maxCookies" json:"maxCookies" env:"MAX_COOKIES" flag:"max-cookies" doc:"Maximum cookies accepted in one request."`
-	MaxHeaders            int      `yaml:"maxHeaders" json:"maxHeaders" env:"MAX_HEADERS" flag:"max-headers" doc:"Maximum custom headers accepted in one request."`
-	MaxTracingDuration    Duration `yaml:"maxTracingDuration" json:"maxTracingDuration" env:"MAX_TRACING_DURATION" flag:"max-tracing-duration" doc:"Maximum duration of a performance trace."`
-	MaxRecordingDuration  Duration `yaml:"maxRecordingDuration" json:"maxRecordingDuration" env:"MAX_RECORDING_DURATION" flag:"max-recording-duration" doc:"Maximum duration of a screen recording."`
-	MaxScrollSteps        int      `yaml:"maxScrollSteps" json:"maxScrollSteps" env:"MAX_SCROLL_STEPS" flag:"max-scroll-steps" doc:"Maximum steps when auto-scrolling to trigger lazy content."`
-	MaxImageDiffPixels    int64    `yaml:"maxImageDiffPixels" json:"maxImageDiffPixels" env:"MAX_IMAGE_DIFF_PIXELS" flag:"max-image-diff-pixels" doc:"Maximum pixel count accepted by the visual comparison endpoint."`
-	MaxConcurrentBatchOps int      `yaml:"maxConcurrentBatchOps" json:"maxConcurrentBatchOps" env:"MAX_CONCURRENT_BATCH_OPS" flag:"max-concurrent-batch-ops" doc:"Operations of one batch executed in parallel."`
+	MaxViewportWidth      int          `yaml:"maxViewportWidth" json:"maxViewportWidth" env:"MAX_VIEWPORT_WIDTH" flag:"max-viewport-width" doc:"Largest accepted viewport width."`
+	MaxViewportHeight     int          `yaml:"maxViewportHeight" json:"maxViewportHeight" env:"MAX_VIEWPORT_HEIGHT" flag:"max-viewport-height" doc:"Largest accepted viewport height."`
+	MaxDeviceScaleFactor  float64      `yaml:"maxDeviceScaleFactor" json:"maxDeviceScaleFactor" env:"MAX_DEVICE_SCALE_FACTOR" flag:"max-device-scale-factor" doc:"Largest accepted device scale factor."`
+	MaxOperationTimeout   Duration     `yaml:"maxOperationTimeout" json:"maxOperationTimeout" env:"MAX_OPERATION_TIMEOUT" flag:"max-operation-timeout" doc:"Upper bound for client requested timeouts."`
+	MaxWaitTimeout        Duration     `yaml:"maxWaitTimeout" json:"maxWaitTimeout" env:"MAX_WAIT_TIMEOUT" flag:"max-wait-timeout" doc:"Upper bound for wait steps (selectors, functions, delays)."`
+	MaxBatchSize          int          `yaml:"maxBatchSize" json:"maxBatchSize" env:"MAX_BATCH_SIZE" flag:"max-batch-size" doc:"Maximum operations in one batch request."`
+	MaxActionsPerRequest  int          `yaml:"maxActionsPerRequest" json:"maxActionsPerRequest" env:"MAX_ACTIONS_PER_REQUEST" flag:"max-actions-per-request" doc:"Maximum steps in one automation script."`
+	MaxScriptLength       int          `yaml:"maxScriptLength" json:"maxScriptLength" env:"MAX_SCRIPT_LENGTH" flag:"max-script-length" doc:"Maximum length of a client supplied JavaScript snippet."`
+	MaxHTMLLength         int          `yaml:"maxHtmlLength" json:"maxHtmlLength" env:"MAX_HTML_LENGTH" flag:"max-html-length" doc:"Maximum length of client supplied HTML to render."`
+	MaxResponseBodyBytes  int64        `yaml:"maxResponseBodyBytes" json:"maxResponseBodyBytes" env:"MAX_RESPONSE_BODY_BYTES" flag:"max-response-body-bytes" doc:"Maximum size of captured resource bodies returned to clients."`
+	MaxDownloadBytes      int64        `yaml:"maxDownloadBytes" json:"maxDownloadBytes" env:"MAX_DOWNLOAD_BYTES" flag:"max-download-bytes" doc:"Maximum size of a page download kept on disk."`
+	MaxUploadBytes        int64        `yaml:"maxUploadBytes" json:"maxUploadBytes" env:"MAX_UPLOAD_BYTES" flag:"max-upload-bytes" doc:"Maximum size of files uploaded into file inputs."`
+	MaxPDFPages           int          `yaml:"maxPdfPages" json:"maxPdfPages" env:"MAX_PDF_PAGES" flag:"max-pdf-pages" doc:"Informational cap communicated to clients for PDF generation."`
+	MaxInterceptRules     int          `yaml:"maxInterceptRules" json:"maxInterceptRules" env:"MAX_INTERCEPT_RULES" flag:"max-intercept-rules" doc:"Maximum network interception rules per page."`
+	MaxCookies            int          `yaml:"maxCookies" json:"maxCookies" env:"MAX_COOKIES" flag:"max-cookies" doc:"Maximum cookies accepted in one request."`
+	MaxHeaders            int          `yaml:"maxHeaders" json:"maxHeaders" env:"MAX_HEADERS" flag:"max-headers" doc:"Maximum custom headers accepted in one request."`
+	MaxTracingDuration    Duration     `yaml:"maxTracingDuration" json:"maxTracingDuration" env:"MAX_TRACING_DURATION" flag:"max-tracing-duration" doc:"Maximum duration of a performance trace."`
+	MaxRecordingDuration  Duration     `yaml:"maxRecordingDuration" json:"maxRecordingDuration" env:"MAX_RECORDING_DURATION" flag:"max-recording-duration" doc:"Maximum duration of a screen recording."`
+	MaxScrollSteps        int          `yaml:"maxScrollSteps" json:"maxScrollSteps" env:"MAX_SCROLL_STEPS" flag:"max-scroll-steps" doc:"Maximum steps when auto-scrolling to trigger lazy content."`
+	MaxImageDiffPixels    int64        `yaml:"maxImageDiffPixels" json:"maxImageDiffPixels" env:"MAX_IMAGE_DIFF_PIXELS" flag:"max-image-diff-pixels" doc:"Maximum pixel count accepted by the visual comparison endpoint."`
+	MaxConcurrentBatchOps int          `yaml:"maxConcurrentBatchOps" json:"maxConcurrentBatchOps" env:"MAX_CONCURRENT_BATCH_OPS" flag:"max-concurrent-batch-ops" doc:"Operations of one batch executed in parallel."`
+	Guards                GuardsConfig `yaml:"guards" json:"guards" doc:"Resource guards: free disk, shared memory and browser memory thresholds below which the instance reports not ready and refuses new browser work."`
+}
+
+// GuardsConfig configures the resource guards.
+type GuardsConfig struct {
+	Enabled            bool     `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Sample free disk, shared memory and browser memory and refuse new work when a threshold is crossed."`
+	Interval           Duration `yaml:"interval" json:"interval" env:"INTERVAL" flag:"interval" doc:"How often the resources are sampled."`
+	MinFreeDiskBytes   int64    `yaml:"minFreeDiskBytes" json:"minFreeDiskBytes" env:"MIN_FREE_DISK_BYTES" flag:"min-free-disk-bytes" doc:"Minimum free bytes on the filesystems holding the download, data and browser directories (0 disables the byte threshold)."`
+	MinFreeDiskPercent float64  `yaml:"minFreeDiskPercent" json:"minFreeDiskPercent" env:"MIN_FREE_DISK_PERCENT" flag:"min-free-disk-percent" doc:"Minimum free space on those filesystems as a percentage (0 disables)."`
+	MinFreeShmBytes    int64    `yaml:"minFreeShmBytes" json:"minFreeShmBytes" env:"MIN_FREE_SHM_BYTES" flag:"min-free-shm-bytes" doc:"Minimum free bytes on /dev/shm (Linux). Chromium renderers share memory there; a full /dev/shm crashes tabs."`
+	MaxBrowserRssMb    int64    `yaml:"maxBrowserRssMb" json:"maxBrowserRssMb" env:"MAX_BROWSER_RSS_MB" flag:"max-browser-rss-mb" doc:"Maximum resident memory of all browser process trees together, in MiB (Linux; 0 disables). Unlike browser.maxRssMb, which recycles one process, this refuses new work for the whole instance."`
+	Paths              []string `yaml:"paths" json:"paths" env:"PATHS" flag:"paths" doc:"Additional directories whose filesystems are watched with the same thresholds."`
 }
 
 // JobsConfig configures the asynchronous job queue.
@@ -456,6 +468,12 @@ func Default() *Config {
 			MaxScrollSteps:        200,
 			MaxImageDiffPixels:    50_000_000,
 			MaxConcurrentBatchOps: 4,
+			Guards: GuardsConfig{
+				Enabled:          true,
+				Interval:         Duration(5 * time.Second),
+				MinFreeDiskBytes: 256 << 20,
+				MinFreeShmBytes:  16 << 20,
+			},
 		},
 		Jobs: JobsConfig{
 			Enabled:         true,
@@ -557,6 +575,17 @@ func (c *Config) Validate() error {
 		}
 	default:
 		add("jobs.results.backend must be memory, dir or s3")
+	}
+	if g := c.Limits.Guards; g.Enabled {
+		if g.Interval <= 0 {
+			add("limits.guards.interval must be positive")
+		}
+		if g.MinFreeDiskBytes < 0 || g.MinFreeShmBytes < 0 || g.MaxBrowserRssMb < 0 {
+			add("limits.guards thresholds must not be negative")
+		}
+		if g.MinFreeDiskPercent < 0 || g.MinFreeDiskPercent > 100 {
+			add("limits.guards.minFreeDiskPercent must be between 0 and 100")
+		}
 	}
 	switch strings.ToLower(c.Jobs.Persistence.Backend) {
 	case "", "memory", "sqlite":

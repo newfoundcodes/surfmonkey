@@ -130,6 +130,8 @@ type Queue struct {
 	persist       Store
 	persistErrors atomic.Int64
 	recovered     Recovered
+	gate          func() error
+	gateHeld      atomic.Bool
 }
 
 // Stats are queue counters.
@@ -142,6 +144,7 @@ type Stats struct {
 	Running   int   `json:"running" doc:"Jobs executing."`
 	Retained  int   `json:"retained" doc:"Jobs kept in memory."`
 	Workers   int   `json:"workers" doc:"Worker goroutines."`
+	Paused    bool  `json:"paused,omitempty" doc:"Workers are waiting because a resource guard is tripped; queued jobs start when it clears."`
 	// Store and recovery describe persistence.
 	Store         string     `json:"store,omitempty" doc:"Persistence backend of the job records (memory, sqlite)."`
 	PersistErrors int64      `json:"persistErrors,omitempty" doc:"Writes to the persistence backend that failed since start."`
@@ -188,6 +191,15 @@ func (q *Queue) ResultStoreName() string {
 	q.mu.RLock()
 	defer q.mu.RUnlock()
 	return q.store.Name()
+}
+
+// SetGate installs a check consulted before a job is started. While it
+// returns an error the workers wait (jobs stay queued) and Stats reports the
+// reason as GateReason; it is how resource guards pause the queue.
+func (q *Queue) SetGate(gate func() error) {
+	q.mu.Lock()
+	q.gate = gate
+	q.mu.Unlock()
 }
 
 // Register adds a runner for a job type.
@@ -509,6 +521,7 @@ func (q *Queue) Stats() Stats {
 	s.Running = q.running
 	s.Retained = len(q.jobs)
 	s.Workers = q.cfg.Workers
+	s.Paused = q.gateHeld.Load()
 	s.Store = "memory"
 	if q.persist != nil {
 		s.Store = q.persist.Name()
@@ -553,6 +566,20 @@ func (q *Queue) next() *Job {
 	case <-q.stop:
 		return nil
 	default:
+	}
+	q.mu.RLock()
+	gate := q.gate
+	q.mu.RUnlock()
+	if gate != nil {
+		if err := gate(); err != nil {
+			if q.gateHeld.CompareAndSwap(false, true) {
+				q.log.Warn("job workers paused", "reason", err)
+			}
+			return nil
+		}
+		if q.gateHeld.CompareAndSwap(true, false) {
+			q.log.Info("job workers resumed")
+		}
 	}
 	q.mu.Lock()
 	now := time.Now()

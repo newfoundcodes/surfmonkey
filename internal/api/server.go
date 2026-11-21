@@ -17,6 +17,7 @@ import (
 	"github.com/newfoundcodes/surfmonkey/internal/browser"
 	"github.com/newfoundcodes/surfmonkey/internal/config"
 	"github.com/newfoundcodes/surfmonkey/internal/fairqueue"
+	"github.com/newfoundcodes/surfmonkey/internal/guards"
 	"github.com/newfoundcodes/surfmonkey/internal/jobs"
 	"github.com/newfoundcodes/surfmonkey/internal/metrics"
 	"github.com/newfoundcodes/surfmonkey/internal/openapi"
@@ -51,6 +52,7 @@ type Server struct {
 	drain        drainState
 	shutdownReq  chan struct{}
 	shutdownOnce sync.Once
+	guard        *guards.Guard
 
 	metrics      *metrics.Registry
 	mRequests    *metrics.Counter
@@ -60,6 +62,8 @@ type Server struct {
 	mAuthFail    *metrics.Counter
 	mSlotWait    *metrics.Histogram
 	mOps         *metrics.Counter
+	mDiskFree    *metrics.Gauge
+	mDiskTotal   *metrics.Gauge
 }
 
 // Options configure a Server.
@@ -130,6 +134,7 @@ func New(opts Options) (*Server, error) {
 			s.limiter = local
 		}
 	}
+	s.guard = s.newGuard(opts.Config)
 	s.setupMetrics()
 	if opts.Config.Jobs.Enabled {
 		s.jobs = jobs.New(opts.Config.Jobs, opts.Logger, func(ctx context.Context, u string) error {
@@ -159,6 +164,16 @@ func New(opts Options) (*Server, error) {
 			}
 		}
 		s.registerJobRunners()
+		if s.guard != nil {
+			// Workers wait instead of starting jobs that would fail on a
+			// full disk; the jobs stay queued and resume when the guard clears.
+			s.jobs.SetGate(func() error {
+				if s.guard.OK() {
+					return nil
+				}
+				return errors.New(strings.Join(s.guard.Reasons(), "; "))
+			})
+		}
 	}
 	s.router = newRouter(s)
 	s.registerRoutes()
@@ -195,6 +210,9 @@ func (s *Server) Router() *Router { return s.router }
 // Start begins serving on the configured address. It blocks until the
 // listener fails or Shutdown is called.
 func (s *Server) Start() error {
+	if s.guard != nil {
+		s.guard.Start()
+	}
 	if s.jobs != nil {
 		s.jobs.Start()
 	}
@@ -246,6 +264,9 @@ func (s *Server) Shutdown(ctx context.Context) error {
 	}
 	if s.jobs != nil {
 		s.jobs.Stop(ctx)
+	}
+	if s.guard != nil {
+		s.guard.Stop()
 	}
 	if err := s.engine.Stop(ctx); err != nil {
 		errs = append(errs, err)
@@ -326,6 +347,20 @@ func (s *Server) setupMetrics() {
 		}
 		return 0
 	})
+	if s.guard != nil {
+		r.GaugeFunc("surfmonkey_resource_guard_tripped", "1 while a resource guard (disk, shared memory, browser memory) refuses new work.", func() float64 {
+			if s.guard.OK() {
+				return 0
+			}
+			return 1
+		})
+		r.GaugeFunc("surfmonkey_browser_rss_bytes", "Resident memory of all browser process trees (Linux).", func() float64 {
+			return float64(s.guard.Status().BrowserRSSBytes)
+		})
+		s.mDiskFree = r.Gauge("surfmonkey_disk_free_bytes", "Free bytes on the filesystem of a watched directory.", "path")
+		s.mDiskTotal = r.Gauge("surfmonkey_disk_total_bytes", "Size of the filesystem of a watched directory.", "path")
+		s.publishGuardSample(s.guard.Status())
+	}
 	r.GaugeFunc("surfmonkey_jobs_queued", "Queued jobs.", func() float64 {
 		if s.jobs == nil {
 			return 0

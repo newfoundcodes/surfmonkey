@@ -3001,6 +3001,21 @@
       "description": "A capacity limit (sessions, pages, rules, queue) was reached."
     },
     {
+      "code": "draining",
+      "status": 503,
+      "description": "The instance is draining: readiness is off and no new sessions or jobs are accepted; existing sessions keep working. Retry-After says when to try again (elsewhere)."
+    },
+    {
+      "code": "insufficient_resources",
+      "status": 503,
+      "description": "A resource guard is tripped (free disk, shared memory or browser memory below the configured threshold); new browser work is refused until it clears. Retry-After is set."
+    },
+    {
+      "code": "interrupted",
+      "status": 500,
+      "description": "A server restart interrupted the job while it was running and it was not put back on the queue (reported in the job document)."
+    },
+    {
       "code": "internal_error",
       "status": 500,
       "description": "Unexpected failure."
@@ -4124,6 +4139,62 @@
       "default": "4"
     },
     {
+      "path": "limits.guards.enabled",
+      "env": "SURFMONKEY_LIMITS_GUARDS_ENABLED",
+      "flag": "limits.guards.enabled",
+      "doc": "Sample free disk, shared memory and browser memory and refuse new work when a threshold is crossed.",
+      "type": "bool",
+      "default": "true"
+    },
+    {
+      "path": "limits.guards.interval",
+      "env": "SURFMONKEY_LIMITS_GUARDS_INTERVAL",
+      "flag": "limits.guards.interval",
+      "doc": "How often the resources are sampled.",
+      "type": "duration",
+      "default": "5s"
+    },
+    {
+      "path": "limits.guards.minFreeDiskBytes",
+      "env": "SURFMONKEY_LIMITS_GUARDS_MIN_FREE_DISK_BYTES",
+      "flag": "limits.guards.min-free-disk-bytes",
+      "doc": "Minimum free bytes on the filesystems holding the download, data and browser directories (0 disables the byte threshold).",
+      "type": "int",
+      "default": "268435456"
+    },
+    {
+      "path": "limits.guards.minFreeDiskPercent",
+      "env": "SURFMONKEY_LIMITS_GUARDS_MIN_FREE_DISK_PERCENT",
+      "flag": "limits.guards.min-free-disk-percent",
+      "doc": "Minimum free space on those filesystems as a percentage (0 disables).",
+      "type": "float",
+      "default": "0"
+    },
+    {
+      "path": "limits.guards.minFreeShmBytes",
+      "env": "SURFMONKEY_LIMITS_GUARDS_MIN_FREE_SHM_BYTES",
+      "flag": "limits.guards.min-free-shm-bytes",
+      "doc": "Minimum free bytes on /dev/shm (Linux). Chromium renderers share memory there; a full /dev/shm crashes tabs.",
+      "type": "int",
+      "default": "16777216"
+    },
+    {
+      "path": "limits.guards.maxBrowserRssMb",
+      "env": "SURFMONKEY_LIMITS_GUARDS_MAX_BROWSER_RSS_MB",
+      "flag": "limits.guards.max-browser-rss-mb",
+      "doc": "Maximum resident memory of all browser process trees together, in MiB (Linux; 0 disables). Unlike browser.maxRssMb, which recycles one process, this refuses new work for the whole instance.",
+      "type": "int",
+      "default": "0"
+    },
+    {
+      "path": "limits.guards.paths",
+      "env": "SURFMONKEY_LIMITS_GUARDS_PATHS",
+      "flag": "limits.guards.paths",
+      "doc": "Additional directories whose filesystems are watched with the same thresholds.",
+      "type": "list",
+      "default": ""
+    },
+    {
       "path": "jobs.enabled",
       "env": "SURFMONKEY_JOBS_ENABLED",
       "flag": "jobs.enabled",
@@ -4668,6 +4739,32 @@
       "name": "surfmonkey_draining",
       "type": "gauge",
       "help": "1 while the instance refuses new work (drain in progress)."
+    },
+    {
+      "name": "surfmonkey_resource_guard_tripped",
+      "type": "gauge",
+      "help": "1 while a resource guard (disk, shared memory, browser memory) refuses new work."
+    },
+    {
+      "name": "surfmonkey_browser_rss_bytes",
+      "type": "gauge",
+      "help": "Resident memory of all browser process trees (Linux)."
+    },
+    {
+      "name": "surfmonkey_disk_free_bytes",
+      "type": "gauge",
+      "help": "Free bytes on the filesystem of a watched directory.",
+      "labels": [
+        "path"
+      ]
+    },
+    {
+      "name": "surfmonkey_disk_total_bytes",
+      "type": "gauge",
+      "help": "Size of the filesystem of a watched directory.",
+      "labels": [
+        "path"
+      ]
     },
     {
       "name": "surfmonkey_jobs_queued",
