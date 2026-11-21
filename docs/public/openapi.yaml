@@ -14721,6 +14721,9 @@ components:
                 header:
                     type: string
                     description: Header carrying the key.
+                mutualTls:
+                    type: string
+                    description: 'Client certificates: require or optional when server.tls.clientCAs is set.'
             required:
                 - required
                 - tokens
@@ -27186,10 +27189,23 @@ components:
                 keyFile:
                     type: string
                     description: Path to the PEM encoded private key.
+                minVersion:
+                    type: string
+                    description: 'Lowest TLS version accepted: 1.2 or 1.3.'
+                clientCAs:
+                    type: array
+                    description: 'PEM files (bundles allowed) with the authorities client certificates must chain to. Setting any turns on mutual TLS: connections without a valid client certificate are refused unless clientAuth is optional.'
+                    items:
+                        type: string
+                clientAuth:
+                    type: string
+                    description: 'require (default with clientCAs): every connection must present a certificate signed by one of the clientCAs; optional: a certificate is verified when presented and the connection is accepted without one.'
             required:
                 - enabled
                 - certFile
                 - keyFile
+                - minVersion
+                - clientAuth
         CORSConfig:
             type: object
             properties:
@@ -27312,7 +27328,7 @@ components:
                     description: Directory where page downloads are stored. A temporary directory is used when empty.
                 proxy:
                     type: string
-                    description: Default proxy server (e.g. http://proxy:3128 or socks5://proxy:1080).
+                    description: 'Default proxy server (e.g. http://proxy:3128 or socks5://proxy:1080). Accepts file: and exec: providers because the URL may carry credentials.'
                 proxyBypass:
                     type: string
                     description: Comma separated hosts that bypass the proxy.
@@ -27518,12 +27534,12 @@ components:
             properties:
                 apiKeys:
                     type: array
-                    description: API keys accepted for regular endpoints. Anonymous access is allowed when empty.
+                    description: API keys accepted for regular endpoints. Anonymous access is allowed when empty. Entries may be file:<path> or exec:<command> providers.
                     items:
                         type: string
                 adminKeys:
                     type: array
-                    description: API keys accepted for admin endpoints. Falls back to apiKeys when empty.
+                    description: API keys accepted for admin endpoints. Falls back to apiKeys when empty. Entries may be file:<path> or exec:<command> providers.
                     items:
                         type: string
                 apiKeyHeader:
@@ -27571,6 +27587,11 @@ components:
                     description: Named API keys with their own defaults, allowed hosts and limits (YAML only). Tenant keys are accepted like apiKeys; sessions and jobs are scoped to the tenant that created them.
                     items:
                         $ref: '#/components/schemas/TenantConfig'
+                clientCertificates:
+                    type: array
+                    description: Identities for verified client certificates when server.tls.clientCAs is set (YAML only).
+                    items:
+                        $ref: '#/components/schemas/ClientCertConfig'
                 keys:
                     type: array
                     description: Named API keys with scopes, expiry, allowed hosts and optional tenant membership (YAML only). Store the sha256 of a key instead of the key itself with hash; surfmonkey keys hash prints it. Keys created through the admin API live in keysFile instead.
@@ -27668,7 +27689,7 @@ components:
                     description: Unique name (letters, digits, dot, dash, underscore); appears in logs, metrics, session and job documents.
                 keys:
                     type: array
-                    description: API keys of the tenant; several keys allow rotation.
+                    description: API keys of the tenant; several keys allow rotation. Entries may be file:<path> or exec:<command> providers.
                     items:
                         type: string
                 admin:
@@ -27773,6 +27794,28 @@ components:
                 - maxPagesPerSession
                 - daily
                 - monthly
+        ClientCertConfig:
+            type: object
+            properties:
+                name:
+                    type: string
+                    description: Identity name used in the audit log and listings.
+                subjects:
+                    type: array
+                    description: Patterns matched against the certificate's subject common name, DNS and URI subject alternative names (globs such as *.render.svc or spiffe://cluster/ns/render/*).
+                    items:
+                        type: string
+                scopes:
+                    type: array
+                    description: capture, sessions, cdp, admin; empty = capture and sessions.
+                    items:
+                        type: string
+                tenant:
+                    type: string
+                    description: Tenant the identity belongs to.
+            required:
+                - name
+                - tenant
         KeyConfig:
             type: object
             properties:
@@ -27781,7 +27824,7 @@ components:
                     description: Unique name (letters, digits, dot, dash, underscore, @); appears in the audit log, metrics and listings.
                 key:
                     type: string
-                    description: The secret in the clear (at least 16 characters). Prefer hash in committed files.
+                    description: 'The secret in the clear (at least 16 characters), or a file:/exec: provider. Prefer hash in committed files.'
                 hash:
                     type: string
                     description: sha256:<hex> of the secret, as printed by surfmonkey keys hash; the secret itself never has to be on disk.

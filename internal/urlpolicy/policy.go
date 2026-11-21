@@ -330,3 +330,39 @@ func (p *Policy) CheckCallback(ctx context.Context, raw string, allowed []string
 	}
 	return p.Check(ctx, raw)
 }
+
+// Glob matches s against a pattern with * (any run) and ? (one character);
+// everything else is literal.
+func Glob(pattern, s string) bool {
+	if pattern == "" || pattern == "*" {
+		return true
+	}
+	if len(pattern) > 4096 || len(s) > 65536 {
+		return false
+	}
+	px, sx := 0, 0
+	starPx, starSx := -1, -1
+	for sx < len(s) {
+		if px < len(pattern) && (pattern[px] == '?' || pattern[px] == s[sx]) {
+			px++
+			sx++
+			continue
+		}
+		if px < len(pattern) && pattern[px] == '*' {
+			starPx, starSx = px, sx
+			px++
+			continue
+		}
+		if starPx >= 0 {
+			px = starPx + 1
+			starSx++
+			sx = starSx
+			continue
+		}
+		return false
+	}
+	for px < len(pattern) && pattern[px] == '*' {
+		px++
+	}
+	return px == len(pattern)
+}

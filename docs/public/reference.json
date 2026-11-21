@@ -3305,6 +3305,30 @@
       "default": ""
     },
     {
+      "path": "server.tls.minVersion",
+      "env": "SURFMONKEY_SERVER_TLS_MIN_VERSION",
+      "flag": "server.tls.min-version",
+      "doc": "Lowest TLS version accepted: 1.2 or 1.3.",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "server.tls.clientCAs",
+      "env": "SURFMONKEY_SERVER_TLS_CLIENT_CAS",
+      "flag": "server.tls.client-c-as",
+      "doc": "PEM files (bundles allowed) with the authorities client certificates must chain to. Setting any turns on mutual TLS: connections without a valid client certificate are refused unless clientAuth is optional.",
+      "type": "list",
+      "default": ""
+    },
+    {
+      "path": "server.tls.clientAuth",
+      "env": "SURFMONKEY_SERVER_TLS_CLIENT_AUTH",
+      "flag": "server.tls.client-auth",
+      "doc": "require (default with clientCAs): every connection must present a certificate signed by one of the clientCAs; optional: a certificate is verified when presented and the connection is accepted without one.",
+      "type": "string",
+      "default": ""
+    },
+    {
       "path": "server.cors.enabled",
       "env": "SURFMONKEY_SERVER_CORS_ENABLED",
       "flag": "server.cors.enabled",
@@ -3524,7 +3548,7 @@
       "path": "browser.proxy",
       "env": "SURFMONKEY_BROWSER_PROXY",
       "flag": "browser.proxy",
-      "doc": "Default proxy server (e.g. http://proxy:3128 or socks5://proxy:1080).",
+      "doc": "Default proxy server (e.g. http://proxy:3128 or socks5://proxy:1080). Accepts file: and exec: providers because the URL may carry credentials.",
       "type": "string",
       "default": ""
     },
@@ -3836,7 +3860,7 @@
       "path": "security.apiKeys",
       "env": "SURFMONKEY_SECURITY_API_KEYS",
       "flag": "security.api-keys",
-      "doc": "API keys accepted for regular endpoints. Anonymous access is allowed when empty.",
+      "doc": "API keys accepted for regular endpoints. Anonymous access is allowed when empty. Entries may be file:\u003cpath\u003e or exec:\u003ccommand\u003e providers.",
       "type": "list",
       "default": ""
     },
@@ -3844,7 +3868,7 @@
       "path": "security.adminKeys",
       "env": "SURFMONKEY_SECURITY_ADMIN_KEYS",
       "flag": "security.admin-keys",
-      "doc": "API keys accepted for admin endpoints. Falls back to apiKeys when empty.",
+      "doc": "API keys accepted for admin endpoints. Falls back to apiKeys when empty. Entries may be file:\u003cpath\u003e or exec:\u003ccommand\u003e providers.",
       "type": "list",
       "default": ""
     },

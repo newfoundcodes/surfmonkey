@@ -32,6 +32,8 @@ type Identity struct {
 	// fair queuing and idempotency: key:<name> for named keys,
 	// key:<digest> for flat keys, tenant:<name> otherwise.
 	ID string `json:"id,omitempty"`
+	// Tenant names the tenant the caller belongs to, when any.
+	Tenant string `json:"tenant,omitempty"`
 	// Key is the named key record when the caller used one.
 	Key *keys.Key `json:"-"`
 	// Token is set when a short-lived token was used instead of a key.
@@ -109,8 +111,8 @@ func (s *Server) authenticate(c *Ctx, op openapi.Op) error {
 	}
 	c.Ident = id
 	c.Admin = id.Admin
-	if id.Key != nil && id.Key.Tenant != "" {
-		c.Tenant = s.cfg.TenantByName(id.Key.Tenant)
+	if id.Tenant != "" {
+		c.Tenant = s.cfg.TenantByName(id.Tenant)
 	}
 	required := scopeFor(op, c.R.URL.Path)
 	if op.Admin {
@@ -146,12 +148,26 @@ func (s *Server) resolveIdentity(c *Ctx, secret string, fromQuery bool) (*Identi
 		c.W.Header().Set("WWW-Authenticate", `Bearer realm="surfmonkey"`)
 		return nil, Errorf(http.StatusUnauthorized, "unauthorized", "API keys are not accepted in the query string; send a short-lived token (POST /api/v1/auth/tokens) as ?token= instead")
 	}
+	// A verified client certificate authenticates a request that carries no
+	// key, when security.clientCertificates knows it.
+	if secret == "" {
+		if cert := clientCertificate(c.R); cert != nil && len(sec.ClientCertificates) > 0 {
+			id, err := s.certificateIdentity(cert)
+			if err == nil {
+				if id.Admin {
+					c.Admin = true
+				}
+				return id, nil
+			}
+			return nil, Errorf(http.StatusUnauthorized, "unauthorized", "the client certificate (%s) matches no identity in security.clientCertificates", cert.Subject.CommonName)
+		}
+	}
 	// Named keys.
 	if secret != "" && s.keys != nil && s.keys.Count() > 0 {
 		k, kerr := s.keys.Authenticate(secret)
 		switch {
 		case kerr == nil:
-			id := &Identity{Name: k.Name, Kind: "key", Scopes: k.EffectiveScopes(), Admin: k.Has(keys.ScopeAdmin), ID: "key:" + k.Name, Key: k}
+			id := &Identity{Name: k.Name, Kind: "key", Scopes: k.EffectiveScopes(), Admin: k.Has(keys.ScopeAdmin), ID: "key:" + k.Name, Key: k, Tenant: k.Tenant}
 			if len(k.AllowedHosts) > 0 {
 				id.HostLists = append(id.HostLists, append([]string{}, k.AllowedHosts...))
 			}
@@ -173,7 +189,7 @@ func (s *Server) resolveIdentity(c *Ctx, secret string, fromQuery bool) (*Identi
 		if len(t.Scopes) > 0 {
 			scopes = append([]string{}, t.Scopes...)
 		}
-		id := &Identity{Name: t.Name, Kind: "tenant", Scopes: scopes, Admin: t.Admin, ID: "tenant:" + t.Name}
+		id := &Identity{Name: t.Name, Kind: "tenant", Scopes: scopes, Admin: t.Admin, ID: "tenant:" + t.Name, Tenant: t.Name}
 		if len(t.AllowedHosts) > 0 {
 			id.HostLists = [][]string{append([]string{}, t.AllowedHosts...)}
 		}

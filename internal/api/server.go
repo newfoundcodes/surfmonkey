@@ -295,7 +295,15 @@ func (s *Server) Start() error {
 	scheme := "http"
 	if s.cfg.Server.TLS.Enabled {
 		scheme = "https"
-		srv.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12}
+		tc, err := s.TLSConfig()
+		if err != nil {
+			_ = ln.Close()
+			return err
+		}
+		srv.TLSConfig = tc
+		if tc.ClientAuth != tls.NoClientCert {
+			s.log.Info("mutual TLS enabled", "clientAuth", s.cfg.Server.TLS.ClientAuth, "identities", len(s.cfg.Security.ClientCertificates))
+		}
 	}
 	s.log.Info("surfmonkey listening", "url", fmt.Sprintf("%s://%s", scheme, ln.Addr()), "version", version.Version, "operations", s.spec.Stats().Operations, "auth", s.cfg.AuthRequired())
 	if s.cfg.Server.TLS.Enabled {

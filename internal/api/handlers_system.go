@@ -91,6 +91,7 @@ type AuthCapability struct {
 	TokenMaxTTL string   `json:"tokenMaxTtl,omitempty" doc:"Longest token lifetime."`
 	QueryKeys   bool     `json:"queryKeys" doc:"Long-lived keys are accepted as ?api_key= (deprecated); tokens are always accepted as ?token=."`
 	Header      string   `json:"header" doc:"Header carrying the key."`
+	MutualTLS   string   `json:"mutualTls,omitempty" doc:"Client certificates: require or optional when server.tls.clientCAs is set."`
 }
 
 // QuotaCapability advertises the operation quotas in force.
@@ -335,6 +336,12 @@ func (s *Server) capabilities() Capabilities {
 	if s.cfg.Security.Tokens.Enabled {
 		caps.Auth.TokenMaxTTL = s.cfg.Security.Tokens.MaxTTL.Std().String()
 	}
+	if len(s.cfg.Server.TLS.ClientCAs) > 0 {
+		caps.Auth.MutualTLS = "require"
+		if strings.EqualFold(s.cfg.Server.TLS.ClientAuth, "optional") {
+			caps.Auth.MutualTLS = "optional"
+		}
+	}
 	if s.quotas != nil {
 		caps.Quotas = &QuotaCapability{Store: s.quotas.Name(), Daily: s.cfg.Security.Quotas.Daily, Monthly: s.cfg.Security.Quotas.Monthly}
 	}
@@ -360,7 +367,7 @@ func (s *Server) capabilities() Capabilities {
 		tr.Compression = []string{}
 	}
 	caps.Transport = tr
-	caps.Features = []string{"selector-engines", "frames", "popups", "websocket-capture", "storage-state", "proxy-auth", "screenshot-mask", "pdf-metadata", "pdf-merge", "html-templates", "font-upload", "coverage", "heap-snapshot", "clipboard", "ime", "service-workers", "cache-storage", "pool-elasticity", "host-rules", "screencast", "websocket-api", "idempotency-keys", "etags", "compression", "cursor-pagination", "signed-webhooks", "job-scheduling", "result-store", "job-persistence", "distributed-jobs", "session-snapshots", "scoped-keys", "short-lived-tokens", "audit-log", "quotas", "circuit-breaker", "cbor", "msgpack", "ndjson-batch", "fields-projection", "cookie-import", "actions-schema", "asyncapi"}
+	caps.Features = []string{"selector-engines", "frames", "popups", "websocket-capture", "storage-state", "proxy-auth", "screenshot-mask", "pdf-metadata", "pdf-merge", "html-templates", "font-upload", "coverage", "heap-snapshot", "clipboard", "ime", "service-workers", "cache-storage", "pool-elasticity", "host-rules", "screencast", "websocket-api", "idempotency-keys", "etags", "compression", "cursor-pagination", "signed-webhooks", "job-scheduling", "result-store", "job-persistence", "distributed-jobs", "session-snapshots", "scoped-keys", "short-lived-tokens", "mutual-tls", "secret-providers", "audit-log", "quotas", "circuit-breaker", "cbor", "msgpack", "ndjson-batch", "fields-projection", "cookie-import", "actions-schema", "asyncapi"}
 	return caps
 }
 

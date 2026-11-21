@@ -158,9 +158,24 @@ func (s ServerConfig) Addr() string { return net.JoinHostPort(s.Host, fmt.Sprint
 
 // TLSConfig configures HTTPS.
 type TLSConfig struct {
-	Enabled  bool   `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Serve HTTPS instead of HTTP."`
-	CertFile string `yaml:"certFile" json:"certFile" env:"CERT_FILE" flag:"cert-file" doc:"Path to the PEM encoded certificate chain."`
-	KeyFile  string `yaml:"keyFile" json:"keyFile" env:"KEY_FILE" flag:"key-file" doc:"Path to the PEM encoded private key."`
+	Enabled    bool     `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Serve HTTPS instead of HTTP."`
+	CertFile   string   `yaml:"certFile" json:"certFile" env:"CERT_FILE" flag:"cert-file" doc:"Path to the PEM encoded certificate chain."`
+	KeyFile    string   `yaml:"keyFile" json:"keyFile" env:"KEY_FILE" flag:"key-file" doc:"Path to the PEM encoded private key."`
+	MinVersion string   `yaml:"minVersion" json:"minVersion" env:"MIN_VERSION" flag:"min-version" doc:"Lowest TLS version accepted: 1.2 or 1.3."`
+	ClientCAs  []string `yaml:"clientCAs" json:"clientCAs" env:"CLIENT_CAS" flag:"client-cas" doc:"PEM files (bundles allowed) with the authorities client certificates must chain to. Setting any turns on mutual TLS: connections without a valid client certificate are refused unless clientAuth is optional."`
+	ClientAuth string   `yaml:"clientAuth" json:"clientAuth" env:"CLIENT_AUTH" flag:"client-auth" doc:"require (default with clientCAs): every connection must present a certificate signed by one of the clientCAs; optional: a certificate is verified when presented and the connection is accepted without one."`
+}
+
+// ClientCertConfig maps a verified client certificate to an identity, so
+// mutual TLS can replace API keys for services that already carry
+// certificates (service meshes, SPIFFE). A request that presents a key
+// still authenticates with the key; the certificate is then transport
+// security only.
+type ClientCertConfig struct {
+	Name     string   `yaml:"name" json:"name" doc:"Identity name used in the audit log and listings."`
+	Subjects []string `yaml:"subjects" json:"subjects" doc:"Patterns matched against the certificate's subject common name, DNS and URI subject alternative names (globs such as *.render.svc or spiffe://cluster/ns/render/*)."`
+	Scopes   []string `yaml:"scopes" json:"scopes" doc:"capture, sessions, cdp, admin; empty = capture and sessions."`
+	Tenant   string   `yaml:"tenant" json:"tenant" doc:"Tenant the identity belongs to."`
 }
 
 // CORSConfig configures CORS handling.
@@ -253,25 +268,26 @@ type SessionPersistenceConfig struct {
 
 // SecurityConfig configures authentication and abuse protection.
 type SecurityConfig struct {
-	APIKeys                []string        `yaml:"apiKeys" json:"apiKeys" env:"API_KEYS" flag:"api-keys" secret:"true" doc:"API keys accepted for regular endpoints. Anonymous access is allowed when empty. Entries may be file:<path> or exec:<command> providers."`
-	AdminKeys              []string        `yaml:"adminKeys" json:"adminKeys" env:"ADMIN_KEYS" flag:"admin-keys" secret:"true" doc:"API keys accepted for admin endpoints. Falls back to apiKeys when empty. Entries may be file:<path> or exec:<command> providers."`
-	APIKeyHeader           string          `yaml:"apiKeyHeader" json:"apiKeyHeader" env:"API_KEY_HEADER" flag:"api-key-header" doc:"Header carrying the API key. Authorization: Bearer is always accepted too."`
-	AllowQueryKey          bool            `yaml:"allowQueryKey" json:"allowQueryKey" env:"ALLOW_QUERY_KEY" flag:"allow-query-key" doc:"Deprecated: also accept long-lived API keys as the api_key query parameter. Mint short-lived tokens (POST /api/v1/auth/tokens) and pass them as ?token= instead; they are always accepted in URLs."`
-	DisableAdminAPI        bool            `yaml:"disableAdminApi" json:"disableAdminApi" env:"DISABLE_ADMIN_API" flag:"disable-admin-api" doc:"Do not register the /api/v1/admin endpoints."`
-	DisableRawCDP          bool            `yaml:"disableRawCdp" json:"disableRawCdp" env:"DISABLE_RAW_CDP" flag:"disable-raw-cdp" doc:"Do not register the raw Chrome DevTools Protocol passthrough endpoints."`
-	DisableEvaluate        bool            `yaml:"disableEvaluate" json:"disableEvaluate" env:"DISABLE_EVALUATE" flag:"disable-evaluate" doc:"Reject requests that execute client supplied JavaScript."`
-	SecureHeaders          bool            `yaml:"secureHeaders" json:"secureHeaders" env:"SECURE_HEADERS" flag:"secure-headers" doc:"Add defensive HTTP response headers."`
-	MaxConcurrentRequests  int             `yaml:"maxConcurrentRequests" json:"maxConcurrentRequests" env:"MAX_CONCURRENT_REQUESTS" flag:"max-concurrent-requests" doc:"Maximum browser operations executed at the same time."`
-	MaxConcurrentPerClient int             `yaml:"maxConcurrentPerClient" json:"maxConcurrentPerClient" env:"MAX_CONCURRENT_PER_CLIENT" flag:"max-concurrent-per-client" doc:"Browser slots one client (API key, or IP without keys) may hold at the same time; zero means no cap. Waiting requests are served round-robin between clients either way, so one busy caller cannot starve the others."`
-	QueueTimeout           Duration        `yaml:"queueTimeout" json:"queueTimeout" env:"QUEUE_TIMEOUT" flag:"queue-timeout" doc:"How long a request may wait for a free browser slot before 503."`
-	URLPolicy              URLPolicyConfig `yaml:"urlPolicy" json:"urlPolicy" doc:"Rules deciding which URLs pages may open."`
-	RateLimit              RateLimitConfig `yaml:"rateLimit" json:"rateLimit" doc:"Token bucket rate limiting."`
-	Quotas                 QuotaConfig     `yaml:"quotas" json:"quotas" doc:"Daily and monthly operation quotas per tenant, API key or client address."`
-	Tenants                []TenantConfig  `yaml:"tenants" json:"tenants" doc:"Named API keys with their own defaults, allowed hosts and limits (YAML only). Tenant keys are accepted like apiKeys; sessions and jobs are scoped to the tenant that created them."`
-	Keys                   []KeyConfig     `yaml:"keys" json:"keys" doc:"Named API keys with scopes, expiry, allowed hosts and optional tenant membership (YAML only). Store the sha256 of a key instead of the key itself with hash; surfmonkey keys hash prints it. Keys created through the admin API live in keysFile instead."`
-	KeysFile               string          `yaml:"keysFile" json:"keysFile" env:"KEYS_FILE" flag:"keys-file" doc:"JSON file holding the keys created, rotated and revoked through /api/v1/admin/keys, plus last-used times (default <dataDir>/keys.json, mode 0600)."`
-	KeyRotationGrace       Duration        `yaml:"keyRotationGrace" json:"keyRotationGrace" env:"KEY_ROTATION_GRACE" flag:"key-rotation-grace" doc:"Default time a rotated-out secret stays valid after POST /api/v1/admin/keys/{name}/rotate."`
-	Tokens                 TokenConfig     `yaml:"tokens" json:"tokens" doc:"Short-lived signed tokens minted by POST /api/v1/auth/tokens for URLs (EventSource, WebSocket, downloads)."`
+	APIKeys                []string           `yaml:"apiKeys" json:"apiKeys" env:"API_KEYS" flag:"api-keys" secret:"true" doc:"API keys accepted for regular endpoints. Anonymous access is allowed when empty. Entries may be file:<path> or exec:<command> providers."`
+	AdminKeys              []string           `yaml:"adminKeys" json:"adminKeys" env:"ADMIN_KEYS" flag:"admin-keys" secret:"true" doc:"API keys accepted for admin endpoints. Falls back to apiKeys when empty. Entries may be file:<path> or exec:<command> providers."`
+	APIKeyHeader           string             `yaml:"apiKeyHeader" json:"apiKeyHeader" env:"API_KEY_HEADER" flag:"api-key-header" doc:"Header carrying the API key. Authorization: Bearer is always accepted too."`
+	AllowQueryKey          bool               `yaml:"allowQueryKey" json:"allowQueryKey" env:"ALLOW_QUERY_KEY" flag:"allow-query-key" doc:"Deprecated: also accept long-lived API keys as the api_key query parameter. Mint short-lived tokens (POST /api/v1/auth/tokens) and pass them as ?token= instead; they are always accepted in URLs."`
+	DisableAdminAPI        bool               `yaml:"disableAdminApi" json:"disableAdminApi" env:"DISABLE_ADMIN_API" flag:"disable-admin-api" doc:"Do not register the /api/v1/admin endpoints."`
+	DisableRawCDP          bool               `yaml:"disableRawCdp" json:"disableRawCdp" env:"DISABLE_RAW_CDP" flag:"disable-raw-cdp" doc:"Do not register the raw Chrome DevTools Protocol passthrough endpoints."`
+	DisableEvaluate        bool               `yaml:"disableEvaluate" json:"disableEvaluate" env:"DISABLE_EVALUATE" flag:"disable-evaluate" doc:"Reject requests that execute client supplied JavaScript."`
+	SecureHeaders          bool               `yaml:"secureHeaders" json:"secureHeaders" env:"SECURE_HEADERS" flag:"secure-headers" doc:"Add defensive HTTP response headers."`
+	MaxConcurrentRequests  int                `yaml:"maxConcurrentRequests" json:"maxConcurrentRequests" env:"MAX_CONCURRENT_REQUESTS" flag:"max-concurrent-requests" doc:"Maximum browser operations executed at the same time."`
+	MaxConcurrentPerClient int                `yaml:"maxConcurrentPerClient" json:"maxConcurrentPerClient" env:"MAX_CONCURRENT_PER_CLIENT" flag:"max-concurrent-per-client" doc:"Browser slots one client (API key, or IP without keys) may hold at the same time; zero means no cap. Waiting requests are served round-robin between clients either way, so one busy caller cannot starve the others."`
+	QueueTimeout           Duration           `yaml:"queueTimeout" json:"queueTimeout" env:"QUEUE_TIMEOUT" flag:"queue-timeout" doc:"How long a request may wait for a free browser slot before 503."`
+	URLPolicy              URLPolicyConfig    `yaml:"urlPolicy" json:"urlPolicy" doc:"Rules deciding which URLs pages may open."`
+	RateLimit              RateLimitConfig    `yaml:"rateLimit" json:"rateLimit" doc:"Token bucket rate limiting."`
+	Quotas                 QuotaConfig        `yaml:"quotas" json:"quotas" doc:"Daily and monthly operation quotas per tenant, API key or client address."`
+	Tenants                []TenantConfig     `yaml:"tenants" json:"tenants" doc:"Named API keys with their own defaults, allowed hosts and limits (YAML only). Tenant keys are accepted like apiKeys; sessions and jobs are scoped to the tenant that created them."`
+	ClientCertificates     []ClientCertConfig `yaml:"clientCertificates" json:"clientCertificates" doc:"Identities for verified client certificates when server.tls.clientCAs is set (YAML only)."`
+	Keys                   []KeyConfig        `yaml:"keys" json:"keys" doc:"Named API keys with scopes, expiry, allowed hosts and optional tenant membership (YAML only). Store the sha256 of a key instead of the key itself with hash; surfmonkey keys hash prints it. Keys created through the admin API live in keysFile instead."`
+	KeysFile               string             `yaml:"keysFile" json:"keysFile" env:"KEYS_FILE" flag:"keys-file" doc:"JSON file holding the keys created, rotated and revoked through /api/v1/admin/keys, plus last-used times (default <dataDir>/keys.json, mode 0600)."`
+	KeyRotationGrace       Duration           `yaml:"keyRotationGrace" json:"keyRotationGrace" env:"KEY_ROTATION_GRACE" flag:"key-rotation-grace" doc:"Default time a rotated-out secret stays valid after POST /api/v1/admin/keys/{name}/rotate."`
+	Tokens                 TokenConfig        `yaml:"tokens" json:"tokens" doc:"Short-lived signed tokens minted by POST /api/v1/auth/tokens for URLs (EventSource, WebSocket, downloads)."`
 }
 
 // QuotaConfig sets operation quotas that apply to every caller unless a
@@ -754,6 +770,40 @@ func (c *Config) Validate() error {
 	}
 	if c.Server.TLS.Enabled && (c.Server.TLS.CertFile == "" || c.Server.TLS.KeyFile == "") {
 		add("server.tls.certFile and server.tls.keyFile are required when TLS is enabled")
+	}
+	switch c.Server.TLS.MinVersion {
+	case "", "1.2", "1.3":
+	default:
+		add("server.tls.minVersion must be 1.2 or 1.3")
+	}
+	switch strings.ToLower(c.Server.TLS.ClientAuth) {
+	case "", "require", "optional":
+	default:
+		add("server.tls.clientAuth must be require or optional")
+	}
+	if len(c.Server.TLS.ClientCAs) > 0 && !c.Server.TLS.Enabled {
+		add("server.tls.clientCAs needs server.tls.enabled")
+	}
+	if len(c.Security.ClientCertificates) > 0 && len(c.Server.TLS.ClientCAs) == 0 {
+		add("security.clientCertificates needs server.tls.clientCAs")
+	}
+	for i, cc := range c.Security.ClientCertificates {
+		if !keyNameRe.MatchString(cc.Name) {
+			add("security.clientCertificates[%d].name %q is invalid", i, cc.Name)
+		}
+		if len(cc.Subjects) == 0 {
+			add("security.clientCertificates[%d] (%s) needs at least one subject pattern", i, cc.Name)
+		}
+		for _, sc := range cc.Scopes {
+			switch strings.ToLower(sc) {
+			case "capture", "sessions", "cdp", "admin":
+			default:
+				add("security.clientCertificates[%d] (%s): unknown scope %q", i, cc.Name, sc)
+			}
+		}
+		if cc.Tenant != "" && c.TenantByName(cc.Tenant) == nil {
+			add("security.clientCertificates[%d] (%s): tenant %q is not defined", i, cc.Name, cc.Tenant)
+		}
 	}
 	for _, cidr := range c.Server.TrustedProxies {
 		if _, _, err := net.ParseCIDR(cidr); err != nil {

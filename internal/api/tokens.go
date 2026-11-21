@@ -131,7 +131,7 @@ func (s *Server) resolveToken(tok string) (*Identity, error) {
 	if err != nil {
 		return nil, Errorf(http.StatusUnauthorized, "unauthorized", "invalid token: %v", err)
 	}
-	id := &Identity{Name: claims.Subject, Kind: "token", Scopes: append([]string{}, claims.Scopes...), ID: claims.ID, Token: claims}
+	id := &Identity{Name: claims.Subject, Kind: "token", Scopes: append([]string{}, claims.Scopes...), ID: claims.ID, Token: claims, Tenant: claims.Tenant}
 	if id.Scopes == nil {
 		id.Scopes = []string{}
 	}

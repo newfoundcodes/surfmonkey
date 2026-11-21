@@ -1,9 +1,9 @@
 ---
 title: Server
-description: Listener address, public URL, HTTP timeouts, body limit, trusted proxies, TLS, CORS, response compression, the Idempotency-Key store, the node name and affinity cookie that make sessions routable in a cluster, and how a stop or drain unwinds.
+description: Listener address, public URL, HTTP timeouts, body limit, trusted proxies, TLS and mutual TLS, CORS, response compression, the Idempotency-Key store, the node name and affinity cookie that make sessions routable in a cluster, and how a stop or drain unwinds.
 sidebar:
   order: 2
-keywords: [server, host, port, tls, cors, timeouts, trusted proxies, public url, node name, affinity cookie, drain, graceful shutdown, session handoff]
+keywords: [server, host, port, tls, mtls, client certificates, cors, timeouts, trusted proxies, public url, node name, affinity cookie, drain, graceful shutdown, session handoff]
 ---
 
 ## Listener
@@ -85,7 +85,34 @@ server:
     keyFile: /etc/surfmonkey/tls/privkey.pem
 ```
 
-Serves HTTPS directly with Go's TLS stack (TLS 1.2+, modern cipher suites, HTTP/2). Files are read at start-up; rotate by restarting. Most deployments terminate TLS in a reverse proxy instead — see [Reverse proxy](/deployment/reverse-proxy/).
+Serves HTTPS directly with Go's TLS stack (TLS 1.2+, modern cipher suites, HTTP/2). Files are read at start-up; rotate by restarting. Most deployments terminate TLS in a reverse proxy instead — see [Reverse proxy](/deployment/reverse-proxy/). `minVersion: "1.3"` refuses TLS 1.2 clients.
+
+### Mutual TLS
+
+```yaml
+server:
+  tls:
+    enabled: true
+    certFile: /etc/surfmonkey/tls/fullchain.pem
+    keyFile: /etc/surfmonkey/tls/privkey.pem
+    clientCAs: [/etc/surfmonkey/tls/clients-ca.pem]
+    clientAuth: require          # or optional
+security:
+  clientCertificates:
+    - name: renderer
+      subjects: ["spiffe://cluster.local/ns/render/*"]
+      scopes: [capture]
+      tenant: render
+    - name: operator
+      subjects: [ops.internal]
+      scopes: [admin]
+```
+
+`clientCAs` lists PEM files (bundles allowed) and turns on client-certificate verification for every connection: with `clientAuth: require` (the default once `clientCAs` is set) a connection without a certificate chaining to one of those authorities is closed during the handshake, before a request is read; with `optional` a certificate is verified when presented and connections without one are still accepted. A certificate from an unknown authority always fails the handshake.
+
+A verified certificate is transport security on its own: the request still needs an API key, unless `security.clientCertificates` maps the certificate to an identity. Each entry matches the certificate's subject common name, DNS and URI subject alternative names against `subjects` globs (`*` and `?`), and gives the caller the entry's scopes (`capture` and `sessions` when empty, see [Scopes](/configuration/security/#scopes)) and tenant, including the tenant's allowed hosts and quotas. The identity appears in the [audit log](/operations/audit-log/) as kind `mtls` with the entry's name. A request that carries an API key authenticates with the key and the certificate is ignored. A valid certificate that matches no entry gets `401 unauthorized` naming the common name, so an unmapped workload is visible rather than silently anonymous.
+
+Mutual TLS covers the connection *to* Surfmonkey. It cannot make the browser present a client certificate to the sites it visits: Chromium's certificate selection is not reachable over CDP in headless mode. For targets that require client certificates, put a forward proxy that holds the certificate in front of the browser (`browser.proxy`, or a per-session proxy) and let it perform the mTLS handshake.
 
 ## CORS
 
@@ -152,6 +179,8 @@ Stores the responses of `POST /api/v1/sessions`, `POST …/pages`, `POST /api/v1
 | `server.maxBodyBytes` | `33554432` |
 | `server.trustedProxies` | — |
 | `server.tls.enabled` / `certFile` / `keyFile` | `false` / — / — |
+| `server.tls.minVersion` | `1.2` |
+| `server.tls.clientCAs` / `clientAuth` | — / `require` |
 | `server.cors.enabled` | `false` |
 | `server.cors.allowedOrigins` | `*` |
 | `server.cors.allowedMethods` | `GET,POST,PUT,PATCH,DELETE,OPTIONS` |
