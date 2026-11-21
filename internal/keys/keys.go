@@ -166,14 +166,13 @@ type Info struct {
 
 // Store holds every key.
 type Store struct {
-	mu      sync.RWMutex
-	byName  map[string]*Key
-	byHash  map[[32]byte]*Key
-	file    string
-	dirty   bool
-	now     func() time.Time
-	usage   map[string]Usage // for config keys, persisted in the file too
-	loadErr error
+	mu     sync.RWMutex
+	byName map[string]*Key
+	byHash map[[32]byte]*Key
+	file   string
+	dirty  bool
+	now    func() time.Time
+	usage  map[string]Usage // for config keys, persisted in the file too
 }
 
 // Errors reported by Authenticate.

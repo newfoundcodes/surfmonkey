@@ -48,8 +48,7 @@ func TestAPIEgressControls(t *testing.T) {
 	defer third.Close()
 	thirdURL := strings.Replace(third.URL, "127.0.0.1", "localhost", 1)
 
-	var first *httptest.Server
-	first = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	first := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		record(r)
 		switch {
 		case strings.HasPrefix(r.URL.Path, "/loop/"):
@@ -142,7 +141,7 @@ func TestAPIEgressControls(t *testing.T) {
 	// Credentials stay with the first party: the client's Authorization and
 	// Cookie headers reach 127.0.0.1 but not localhost, and the third party's
 	// authentication challenge is not answered with the page credentials.
-	out = h.json("POST", "/api/v1/content", map[string]any{
+	h.json("POST", "/api/v1/content", map[string]any{
 		"url": first.URL + "/mixed", "waitUntil": "networkidle", "timeout": 15000,
 		"headers":     map[string]string{"Authorization": "Bearer first-party-secret", "Cookie": "sid=42", "X-Trace": "keep"},
 		"credentials": map[string]string{"username": "u", "password": "p"},

@@ -141,16 +141,16 @@ func resolveString(path, raw string) ([]string, error) {
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), ExecTimeout)
 		defer cancel()
-		cmd := exec.CommandContext(ctx, cmdline[0], cmdline[1:]...) //nolint:gosec // the operator's configuration names the command on purpose
+		cmd := exec.CommandContext(ctx, cmdline[0], cmdline[1:]...)
 		var stdout, stderr bytes.Buffer
 		cmd.Stdout, cmd.Stderr = &stdout, &stderr
 		cmd.Env = os.Environ()
 		if err := cmd.Run(); err != nil {
 			msg := strings.TrimSpace(stderr.String())
 			if msg != "" {
-				return nil, fmt.Errorf("%s: %s: %v: %s", path, cmdline[0], err, msg)
+				return nil, fmt.Errorf("%s: %s: %w: %s", path, cmdline[0], err, msg)
 			}
-			return nil, fmt.Errorf("%s: %s: %v", path, cmdline[0], err)
+			return nil, fmt.Errorf("%s: %s: %w", path, cmdline[0], err)
 		}
 		return splitSecret(stdout.String()), nil
 	default:

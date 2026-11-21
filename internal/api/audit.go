@@ -74,19 +74,6 @@ func targetFrom(ctx context.Context, u string) {
 	}
 }
 
-// auditField attaches an extra fact to the request's event.
-func (c *Ctx) auditField(k string, v any) {
-	if c == nil || c.aud == nil {
-		return
-	}
-	c.aud.mu.Lock()
-	if c.aud.fields == nil {
-		c.aud.fields = map[string]any{}
-	}
-	c.aud.fields[k] = v
-	c.aud.mu.Unlock()
-}
-
 func (c *Ctx) auditIDs(session, page, job string) {
 	if c == nil || c.aud == nil {
 		return

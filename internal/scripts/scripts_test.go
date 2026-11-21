@@ -1,6 +1,7 @@
 package scripts
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -40,7 +41,7 @@ func TestStore(t *testing.T) {
 	if err != nil || sc.Source() != "document.title" || len(sc.SHA256) != 64 {
 		t.Fatalf("get: %+v %v", sc, err)
 	}
-	if _, err := st.Get("missing"); err != ErrNotFound {
+	if _, err := st.Get("missing"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("missing: %v", err)
 	}
 	// Reload picks up changes and refuses bad files.

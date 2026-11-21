@@ -61,9 +61,7 @@ func certificateSubjects(cert *x509.Certificate) []string {
 	for _, u := range cert.URIs {
 		out = append(out, u.String())
 	}
-	for _, e := range cert.EmailAddresses {
-		out = append(out, e)
-	}
+	out = append(out, cert.EmailAddresses...)
 	return out
 }
 
