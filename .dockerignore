@@ -7,4 +7,10 @@ dist
 bin
 *.md
 !README.md
-packaging
+# The image needs packaging/docker (config, seccomp profile, rootfs script);
+# the other packaging trees are installers for other platforms.
+packaging/linux
+packaging/macos
+packaging/windows
+packaging/homebrew
+packaging/nfpm.yaml
