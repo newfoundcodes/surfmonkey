@@ -40,13 +40,13 @@ const features = [
 	},
 	{
 		title: 'Script and schedule',
-		text: 'A JSON step language with 70+ step types, batches that run many operations in one request and an asynchronous job queue with webhooks for long renders.',
+		text: 'A JSON step language with 70+ step types, batches that run many operations in one request and an asynchronous job queue with webhooks that survives restarts and can be shared between nodes through Redis.',
 		href: '/guides/automation/',
 		icon: 'M5 4l6 8-6 8M12 20h7',
 	},
 	{
 		title: 'Built for production',
-		text: 'API keys, rate limits, SSRF-safe URL policy enforced on redirects, bounded resources, Prometheus metrics, health probes, graceful shutdown and crash recovery.',
+		text: 'API keys and tenants with quotas, rate limits, SSRF-safe URL policy enforced on redirects, bounded resources, resource guards and a circuit breaker, Prometheus metrics, health probes, graceful drain and crash recovery.',
 		href: '/concepts/security-model/',
 		icon: 'M12 3l8 4v5c0 5-3.5 8.5-8 9-4.5-.5-8-4-8-9V7zM9 12l2 2 4-4',
 	},

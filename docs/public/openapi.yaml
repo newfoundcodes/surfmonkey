@@ -27338,7 +27338,7 @@ components:
                     description: Enable the asynchronous jobs API.
                 workers:
                     type: integer
-                    description: Number of concurrent job workers.
+                    description: Number of concurrent job workers. With jobs.queue.backend redis, 0 makes a node that accepts and serves jobs but runs none.
                 queueSize:
                     type: integer
                     description: Maximum queued jobs before 429.

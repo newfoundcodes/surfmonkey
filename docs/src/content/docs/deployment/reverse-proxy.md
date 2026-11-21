@@ -128,6 +128,38 @@ backend surfmonkey
     server sm1 127.0.0.1:9876 check inter 10s
 ```
 
+## Several backends
+
+With more than one Surfmonkey behind the proxy, session traffic has to reach the node that holds the session. Turn on `server.affinity.cookie: surfmonkey_node` on the nodes and let the proxy stick on it:
+
+```nginx
+upstream surfmonkey {
+    server 10.0.0.11:9876;   # render-1 (server.nodeName)
+    server 10.0.0.12:9876;   # render-2
+    sticky route $cookie_surfmonkey_node;   # nginx Plus; open source: map $cookie_surfmonkey_node to an upstream
+    keepalive 32;
+}
+```
+
+```txt title="haproxy.cfg"
+backend surfmonkey
+    cookie surfmonkey_node preserve        # the nodes set it; HAProxy only reads it
+    server render-1 10.0.0.11:9876 check cookie render-1
+    server render-2 10.0.0.12:9876 check cookie render-2
+```
+
+```yaml title="traefik (dynamic configuration)"
+http:
+  services:
+    surfmonkey:
+      loadBalancer:
+        sticky: { cookie: { name: surfmonkey_node } }
+        healthCheck: { path: /readyz, interval: 5s }
+        servers: [{ url: http://10.0.0.11:9876 }, { url: http://10.0.0.12:9876 }]
+```
+
+Clients that do not keep cookies, or proxies without cookie stickiness, can route on the session id in the path instead, or you can place [`surfmonkey proxy`](/deployment/scaling/#surfmonkey-proxy) between the edge proxy and the nodes: it routes sessions and jobs by id without any configuration on the edge. Use `/readyz` as the health check in every case — a node that is draining or short on resources takes itself out of rotation through it. See [Scaling](/deployment/scaling/#horizontal-several-nodes).
+
 ## Authentication at the edge
 
 Keep Surfmonkey's own keys and let the proxy add them, so credentials of your users never equal the server's key:
@@ -154,3 +186,4 @@ Point load balancer health checks at `/readyz` (browser healthy) rather than `/h
 - `X-Forwarded-For` forwarded and `server.trustedProxies` set to the proxy addresses.
 - `server.publicUrl` set so the OpenAPI document and job `Location` headers advertise the external URL.
 - HTTP/1.1 keep-alive between proxy and backend (`proxy_http_version 1.1`, `keepalive`).
+- With several backends: cookie stickiness on `server.affinity.cookie`, path hashing on the session id, or `surfmonkey proxy` in between; `/readyz` as the health check so draining nodes leave the rotation.

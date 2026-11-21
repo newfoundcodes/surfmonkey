@@ -1,9 +1,9 @@
 ---
 title: Limits
-description: Per-request caps on viewport size, timeouts, batch and script sizes, response bodies, downloads, uploads, interception rules, cookies, headers, tracing, recording and image comparison.
+description: Per-request caps on viewport size, timeouts, batch and script sizes, response bodies, downloads, uploads, interception rules, cookies, headers, tracing, recording and image comparison, plus the resource guards that refuse new work when disk or memory run short and the circuit breaker for hosts that keep failing.
 sidebar:
   order: 6
-keywords: [limits, max timeout, viewport limit, batch size, upload size, download size]
+keywords: [limits, max timeout, viewport limit, batch size, upload size, download size, resource guards, free disk, dev shm, browser memory, circuit breaker]
 ---
 
 ```yaml
@@ -29,6 +29,25 @@ limits:
   maxScrollSteps: 200
   maxImageDiffPixels: 50000000
   maxConcurrentBatchOps: 4
+  guards:
+    enabled: true
+    interval: 5s
+    minFreeDiskBytes: 268435456   # 256 MiB
+    minFreeDiskPercent: 0
+    minFreeShmBytes: 16777216     # 16 MiB (/dev/shm, Linux)
+    maxBrowserRssMb: 0            # 0 = no limit
+    paths: []                     # extra directories to watch
+  breaker:
+    enabled: true
+    window: 1m
+    minRequests: 20
+    failureRatio: 0.75
+    cooldown: 30s
+    maxCooldown: 10m
+    halfOpenProbes: 1
+    countServerErrors: true
+    maxHosts: 10000
+    exemptHosts: []
 ```
 
 Limits are validated **before** any browser work, so a violation costs nothing and returns `400 invalid_argument` with the offending field and the maximum in `detail`. Clients can read the effective values from `GET /api/v1/limits`.
@@ -53,3 +72,40 @@ Limits are validated **before** any browser work, so a violation costs nothing a
 | `maxImageDiffPixels` | Area compared by `/compare` | Two images are decoded in memory |
 
 Raise limits deliberately: each one maps to memory, disk or time on the server. Dedicated instances for heavy workloads (huge PDFs, long traces) keep the defaults sane for everyone else.
+
+## Resource guards
+
+`guards` samples the machine every `interval`: free space on the download directory, the data directory and every entry of `paths` (`minFreeDiskBytes`, `minFreeDiskPercent`), free space on `/dev/shm` where Chromium keeps shared memory (`minFreeShmBytes`), and the resident memory of all browser processes together (`maxBrowserRssMb`). While a threshold is crossed:
+
+- `/readyz` answers `503` with `checks.resources` naming the reason, so balancers stop sending new traffic;
+- requests that would start new browser work (one-shot renders, session and page creation, navigation, job submission) are refused with `503 insufficient_resources` and `Retry-After`, while reads and work on open pages continue;
+- the job workers pause (`paused: true` in `GET /api/v1/jobs/stats`) and resume when the guard clears;
+- `surfmonkey_resource_guard_tripped`, `surfmonkey_disk_free_bytes{path}` and `surfmonkey_browser_rss_bytes` show it in Prometheus, `GET /api/v1/admin/resources` shows the last sample and `POST …/resources/sample` takes one now.
+
+The defaults protect against the two things that silently break a render farm — a full disk under downloads and a `/dev/shm` of 64 MiB in a container — without tripping on healthy hosts. See [Guards and circuit breaker](/operations/guards-and-breaker/).
+
+## Circuit breaker
+
+`breaker` keeps a sliding window of navigation outcomes per host (network errors, timeouts and, with `countServerErrors`, HTTP 5xx documents). Once a host has at least `minRequests` navigations in the window and `failureRatio` of them failed, its circuit opens: navigations to it are refused at once with `503 host_circuit_open` and `Retry-After` for `cooldown`, which doubles with each consecutive trip up to `maxCooldown`. After the cooldown `halfOpenProbes` navigations are let through; one success closes the circuit, one failure opens it again. `exemptHosts` (names or `*.suffix` patterns) are never short-circuited, `maxHosts` bounds the table. Rendered HTML (`html` requests) never counts, and a navigation that merely waits for a selector or function does not count against the host once the document has arrived. `GET /api/v1/admin/breaker` lists the tracked hosts, `DELETE …/breaker/{host}` closes one, `POST …/breaker/{host}/trip` opens one by hand (`{"duration": "10m"}`), `DELETE …/breaker` forgets everything; `surfmonkey_breaker_open_hosts`, `…_trips_total`, `…_short_circuits_total` and `surfmonkey_breaker_refused_total` are the metrics. Raise `minRequests` or `failureRatio` for farms that legitimately hit many flaky hosts, or disable the breaker on a deployment that must try every URL every time.
+
+## Reference
+
+| Key | Default |
+| --- | --- |
+| `limits.guards.enabled` | `true` |
+| `limits.guards.interval` | `5s` |
+| `limits.guards.minFreeDiskBytes` | `268435456` |
+| `limits.guards.minFreeDiskPercent` | `0` |
+| `limits.guards.minFreeShmBytes` | `16777216` |
+| `limits.guards.maxBrowserRssMb` | `0` |
+| `limits.guards.paths` | — |
+| `limits.breaker.enabled` | `true` |
+| `limits.breaker.window` | `1m` |
+| `limits.breaker.minRequests` | `20` |
+| `limits.breaker.failureRatio` | `0.75` |
+| `limits.breaker.cooldown` | `30s` |
+| `limits.breaker.maxCooldown` | `10m` |
+| `limits.breaker.halfOpenProbes` | `1` |
+| `limits.breaker.countServerErrors` | `true` |
+| `limits.breaker.maxHosts` | `10000` |
+| `limits.breaker.exemptHosts` | — |

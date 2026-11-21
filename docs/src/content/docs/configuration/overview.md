@@ -76,6 +76,10 @@ The packages install their defaults at `/etc/surfmonkey/config.yaml` (Linux), `/
 surfmonkey config init -o surfmonkey.yaml
 ```
 
+## Data directory
+
+A few features keep state between restarts: the job database (`jobs.persistence`), the session snapshot file (`sessions.persistence`) and anything else that must outlive the process. They live under `dataDir` (top level, `SURFMONKEY_DATA_DIR`, `--data-dir`), which defaults to the platform's state directory: `$XDG_STATE_HOME/surfmonkey` or `~/.local/state/surfmonkey` on Linux, `~/Library/Application Support/surfmonkey` on macOS and `%LOCALAPPDATA%\surfmonkey\state` on Windows. The packages set it to `/var/lib/surfmonkey` (Linux), `/usr/local/var/lib/surfmonkey` (macOS) and `C:\ProgramData\Surfmonkey\state` (Windows), the container image to `/var/lib/surfmonkey` (declared as a volume). The directory is created with mode `0700`; files in it may contain cookies and other secrets. Each feature can point at its own path instead (`jobs.persistence.path`, `sessions.persistence.path`).
+
 ## Environment variables
 
 Every setting maps to `SURFMONKEY_` + the path in upper snake case:
@@ -142,12 +146,12 @@ Configuration is read at start-up. Changing it requires a restart (`systemctl re
 
 | Section | Covers | Page |
 | --- | --- | --- |
-| `server` | Listener, timeouts, body limit, proxies, TLS, CORS, public URL | [Server](/configuration/server/) |
+| `server` | Listener, timeouts, body limit, proxies, TLS, CORS, public URL, node name, affinity cookie, drain | [Server](/configuration/server/) |
 | `browser` | Executable, flags, pool, profile, proxy, defaults for new pages | [Browser](/configuration/browser/) |
-| `sessions` | Session and page caps, TTLs, buffers, event subscribers | [Sessions](/configuration/sessions/) |
-| `security` | Keys, admin, feature switches, concurrency, URL policy, rate limits | [Security](/configuration/security/) |
-| `limits` | Sizes, counts, durations enforced per request | [Limits](/configuration/limits/) |
-| `jobs` | Job queue, workers, retention, webhooks | [Jobs](/configuration/jobs/) |
+| `sessions` | Session and page caps, TTLs, buffers, event subscribers, snapshots across restarts | [Sessions](/configuration/sessions/) |
+| `security` | Keys, admin, feature switches, concurrency, URL policy, rate limits, quotas, tenants | [Security](/configuration/security/) |
+| `limits` | Sizes, counts, durations enforced per request, resource guards, circuit breaker | [Limits](/configuration/limits/) |
+| `jobs` | Job queue, workers, retention, webhooks, persistence, shared queue | [Jobs](/configuration/jobs/) |
 | `logging`, `metrics`, `docs` | Logs, Prometheus, OpenAPI/docs serving | [Logging, metrics and docs](/configuration/logging-metrics-docs/) |
 
 Each page explains the trade-offs; the [complete reference](/reference/configuration/) lists defaults and descriptions, and [Examples](/configuration/examples/) has ready-made files for common deployments.

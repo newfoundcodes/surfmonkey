@@ -53,8 +53,9 @@ Browser automation libraries make you write code in one language and ship a brow
 - **Analyze** — navigation and paint timing, runtime metrics, accessibility tree, console/exception capture, request log with response bodies, WebSocket frames, HAR 1.2 export (with socket messages), JavaScript/CSS coverage, heap usage and V8 heap snapshots, performance traces and pixel-level visual comparison with diff images.
 - **Emulate** — 120+ device presets (landscape variants included), custom viewports and scale factors, user agent and client hints, locale, timezone, geolocation, color scheme / reduced motion / forced colors / contrast / reduced transparency, touch, network throttling presets (offline, 3G, 4G, …), CPU throttling, vision deficiencies, permissions, service-worker blocking and JavaScript on/off.
 - **Sessions** — long-lived isolated browser contexts (own cookies, storage, cache, optional proxy with authentication) with multiple pages, popups adopted automatically, idle TTLs, Playwright-compatible storage state export/import and a full page-level API: navigation and history, input (click, type, fill, press, hover, select, scroll, drag, upload, tap, clipboard, IME, raw mouse/keyboard), waits on element states, text, URLs, network and WebSocket traffic, DOM queries, cookies (with Netscape and browser-export imports), local/session storage, CacheStorage and service workers, console, dialogs, downloads, interception rules, init scripts, raw DevTools protocol passthrough, a **Server-Sent Events** stream of everything the page does and a **WebSocket** channel that multiplexes commands, events and live frames.
-- **Automate** — a JSON step language (74 step types, published as a JSON Schema) that runs against a fresh page or an existing one, batches that execute many operations in one request or stream results as NDJSON, and an asynchronous job queue with priorities, scheduling, deadlines, HMAC-signed webhooks and results kept in memory, on disk or in S3-compatible storage with pre-signed links.
-- **Production ready** — API keys and admin keys, token-bucket rate limiting (optionally shared through Redis), fair per-client browser-slot queuing, strict request validation, URL policy with private-network blocking enforced on redirects and frames, idempotency keys, ETags and conditional requests, gzip/Brotli compression, cursor pagination, CBOR/MessagePack responses, body limits, request IDs, structured logging, Prometheus metrics, health/readiness probes, graceful shutdown, crash recovery with automatic browser restarts, an elastic browser pool with memory- and age-based recycling, TLS, CORS, trusted-proxy support and a documented versioning and deprecation policy.
+- **Automate** — a JSON step language (74 step types, published as a JSON Schema) that runs against a fresh page or an existing one, batches that execute many operations in one request or stream results as NDJSON, and an asynchronous job queue with priorities, scheduling, deadlines, HMAC-signed webhooks and results kept in memory, on disk or in S3-compatible storage with pre-signed links. Job records, queue order and webhook deliveries survive restarts in an embedded SQLite database, and several nodes can share one queue through Redis Streams with leases, heartbeats and take-over of dead nodes.
+- **Production ready** — API keys and admin keys, named tenants with their own defaults, allowed hosts, limits and daily/monthly quotas (IETF `RateLimit` headers), token-bucket rate limiting and quota counters optionally shared through Redis, fair per-client browser-slot queuing, strict request validation, URL policy with private-network blocking enforced on redirects and frames, idempotency keys, ETags and conditional requests, gzip/Brotli compression, cursor pagination, CBOR/MessagePack responses, body limits, request IDs, structured logging, Prometheus metrics, health/readiness probes, graceful drain for rolling deploys, session snapshots across restarts, resource guards for disk, `/dev/shm` and browser memory, a per-host circuit breaker, crash recovery with automatic browser restarts, an elastic browser pool with memory- and age-based recycling, TLS, CORS, trusted-proxy support and a documented versioning and deprecation policy.
+- **Clusters without a control plane** — every response names its node (`Surfmonkey-Node`), an optional affinity cookie keeps sticky balancers simple, and `surfmonkey proxy` fronts a few nodes and routes sessions and jobs to the one that holds them, skipping nodes that drain or run short on resources.
 - **Ships everywhere** — `.deb`/`.rpm` with a systemd unit, `.msi` with a Windows service, `.pkg` for Intel, Apple Silicon and Universal macOS with a launchd daemon, a multi-arch Docker image, a Homebrew formula template and static binaries for Linux, macOS and Windows.
 
 ## Quick start
@@ -461,10 +462,18 @@ A Deployment with one replica per browser pool, a readiness probe on `/readyz`, 
 
 Set `server.publicUrl` so the OpenAPI document and job `Location` headers advertise the right address, `server.trustedProxies` so rate limiting and logs see the real client IP, and disable response buffering for the SSE endpoint (`X-Accel-Buffering: no` is already sent).
 
+### Several nodes
+
+```sh
+surfmonkey proxy --listen 0.0.0.0:8080 --node render-1=http://10.0.0.11:9876 --node render-2=http://10.0.0.12:9876
+```
+
+One-shot requests balance over any number of nodes; sessions and jobs live on the node that created them, which every response names in `Surfmonkey-Node`. `surfmonkey proxy` routes them there, probes nodes for ids it does not know and replays requests a draining node refused. Share rate limits, quotas and the job queue through Redis (`security.rateLimit.redis`, `security.quotas`, `jobs.queue.backend: redis`) when the nodes should act as one, and drain a node before a deploy with `POST /api/v1/admin/drain` or `SIGTERM` plus `server.drainDelay`. See the [scaling guide](https://newfoundcodes.github.io/surfmonkey/deployment/scaling/).
+
 ## Observability
 
-- `GET /health` (503 when no browser answers), `GET /readyz`, `GET /livez`.
-- `GET /metrics` — Prometheus text format: request counts and latencies per operation, in-flight requests, auth failures, rate limited requests, browser slot wait time, sessions, open pages, browser restarts, screenshots/PDFs/navigations, job queue depth.
+- `GET /health` (503 when no browser answers), `GET /readyz` (also 503 while draining or while a resource guard is tripped, with the reason), `GET /livez`.
+- `GET /metrics` — Prometheus text format: request counts and latencies per operation, in-flight requests, auth failures, rate limited and quota-refused requests per tenant, browser slot wait time, sessions, open pages, browser restarts and memory, free disk per watched directory, drain and guard state, circuit breaker trips, screenshots/PDFs/navigations, job queue depth.
 - `GET /api/v1/system/info` and `/api/v1/system/stats` — versions, memory, pool state, counters.
 - Structured logs (`text` or `json`) with request ids; `logging.level=debug` forwards Chromium's own output.
 - `X-Request-ID` is accepted from clients and echoed on every response.
@@ -483,6 +492,7 @@ surfmonkey doctor                   check browser, config and a test render
 surfmonkey browser <info|install|path|verify|clean|lock>
                                     inspect or unpack the Chromium build embedded in the binary
 surfmonkey health [--url URL]       probe a running server (used by the Docker healthcheck)
+surfmonkey proxy --node URL ...     front several nodes, routing sessions and jobs to their node
 surfmonkey shot <url> [-o file] [--full] [--device NAME] [--width W --height H]
 surfmonkey pdf <url> [-o file] [--format A4]
 ```
@@ -500,10 +510,12 @@ make test-short      # fast tests only
 make fuzz FUZZTIME=1m
 make lint            # gofmt, go vet, golangci-lint
 make openapi         # regenerate docs/public/openapi.{json,yaml}
+make soak            # hours of mixed traffic with leak detection (SURFMONKEY_SOAK_DURATION=4h)
+make chaos           # fault injection: browser kills, hanging upstreams, Redis outages
 make docs-dev        # documentation site with live reload
 ```
 
-Tests cover configuration loading, the OpenAPI generator, URL policy, rate limiting, metrics, image diffing, the job queue, the HTTP layer (with and without a browser) and the browser engine against a real Chromium. Fuzz targets exercise the configuration parsers, URL policy, query decoder, step parser, glob matcher, image header parser and more; CI runs them on every pull request and nightly.
+Tests cover configuration loading, the OpenAPI generator, URL policy, rate limiting, quotas, metrics, image diffing, the job queue (single node and shared through Redis, against miniredis), the proxy, the circuit breaker, the HTTP layer (with and without a browser) and the browser engine against a real Chromium. Fuzz targets exercise the configuration parsers, URL policy, query decoder, step parser, glob matcher, image header parser and more; CI runs them on every pull request and nightly. The opt-in soak and chaos suites (`-tags soak`, `-tags chaos`) watch goroutines, file descriptors, browser processes and memory while traffic runs and faults are injected.
 
 ## Project layout
 
@@ -518,8 +530,14 @@ internal/config/       configuration model and layered loading
 internal/devices/      device and network presets
 internal/openapi/      OpenAPI 3.1 builder and reflection based schema generator
 internal/urlpolicy/    SSRF protection
-internal/jobs/         asynchronous job queue, signed webhooks, result stores (memory, directory, S3)
+internal/jobs/         asynchronous job queue, persistence (SQLite, Redis), the Redis Streams cluster, signed webhooks, result stores (memory, directory, S3)
 internal/fairqueue/    per-client fair queuing of browser slots
+internal/quota/        daily and monthly operation counters, in memory or in Redis
+internal/breaker/      per-host circuit breaker
+internal/guards/       free disk, /dev/shm and browser memory guards
+internal/proxy/        the surfmonkey proxy: session and job routing for small clusters
+internal/soak/         traffic generator and leak samplers for the soak and chaos suites
+internal/redisx/       Redis clients from configuration, shared by rate limits, quotas and jobs
 internal/metrics/      Prometheus exposition
 internal/imagediff/    visual comparison
 internal/pdfx/         PDF metadata, merging and inspection

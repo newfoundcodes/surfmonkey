@@ -28,7 +28,14 @@ kind: ConfigMap
 metadata: { name: surfmonkey-config, namespace: surfmonkey }
 data:
   config.yaml: |
-    server: { host: 0.0.0.0, port: 9876, requestTimeout: 90s, trustedProxies: ["10.0.0.0/8"] }
+    server:
+      host: 0.0.0.0
+      port: 9876
+      requestTimeout: 90s
+      trustedProxies: ["10.0.0.0/8"]
+      drainDelay: 10s                # readiness fails for 10 s before the listener closes
+      sessionHandoff: 20s            # open sessions may finish for 20 s more
+      affinity: { cookie: surfmonkey_node }
     browser:
       poolSize: 1
       recycleAfterPages: 500
@@ -56,7 +63,7 @@ spec:
         prometheus.io/port: "9876"
         prometheus.io/path: "/metrics"
     spec:
-      terminationGracePeriodSeconds: 40
+      terminationGracePeriodSeconds: 60   # > drainDelay + sessionHandoff + shutdownTimeout
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
@@ -92,15 +99,14 @@ spec:
             failureThreshold: 24
           readinessProbe:
             httpGet: { path: /readyz, port: http }
-            periodSeconds: 10
-            failureThreshold: 3
+            periodSeconds: 5
+            failureThreshold: 2
           livenessProbe:
             httpGet: { path: /livez, port: http }
             periodSeconds: 20
             failureThreshold: 3
-          lifecycle:
-            preStop:
-              exec: { command: ["sh", "-c", "sleep 5"] }   # let the endpoint controller drain
+          # No preStop sleep needed: server.drainDelay fails /readyz first and keeps
+          # serving while the endpoint controller catches up.
       volumes:
         - name: config
           configMap: { name: surfmonkey-config }
@@ -151,8 +157,9 @@ curl -s localhost:9876/health | jq .
 - **Sandbox.** `seccompProfile: Unconfined` lets Chromium create user namespaces for its own sandbox. If cluster policy forbids it, set `SURFMONKEY_BROWSER_NO_SANDBOX=true` explicitly and rely on the pod security boundary (without it, `browser.sandboxFallback` does the same thing after the first failed launch and reports `sandbox: false`).
 - **Browser.** The image carries the browser already unpacked in `/opt/surfmonkey/browser`; pods need no init container, no download and no image rebuild to update Chromium other than moving to the next Surfmonkey tag.
 - **Read-only root.** The image needs writable `/tmp` and `/var/lib/surfmonkey`; both are provided as `emptyDir`s, so `readOnlyRootFilesystem: true` works.
-- **Graceful termination.** `terminationGracePeriodSeconds` must exceed `server.shutdownTimeout` (20 s) plus the preStop sleep.
-- **Sessions and scaling.** Sessions live in one pod. Route session traffic consistently (cookie or header based affinity on your ingress using the session id in the path) or keep sessions out of autoscaled deployments; one-shot requests balance freely. See [Scaling](/deployment/scaling/).
+- **Graceful termination.** On `SIGTERM` the pod fails `/readyz` for `server.drainDelay`, refuses new sessions and jobs with `503 draining`, waits `server.sessionHandoff` for open sessions, then stops with `server.shutdownTimeout` for in-flight requests; `terminationGracePeriodSeconds` must exceed the sum. Queued jobs survive in the job database under `/var/lib/surfmonkey` (mount a persistent volume there if that matters), running jobs are requeued, and sessions come back after the restart when `sessions.persistence` is on. With `jobs.queue.backend: redis` a stopping pod hands its running jobs to the other pods at once.
+- **Sessions and scaling.** Sessions live in one pod, which names itself in the `Surfmonkey-Node` header and, with `server.affinity.cookie`, in a cookie. Route session traffic consistently — ingress-nginx: `nginx.ingress.kubernetes.io/affinity: "cookie"` with `session-cookie-name: surfmonkey_node`, or hash the session id in the path — or run [`surfmonkey proxy`](/deployment/scaling/#surfmonkey-proxy) as a small Deployment in front of a headless Service. Keep sessions out of autoscaled deployments or let the HPA scale down slowly; one-shot requests balance freely. Pods in a shared job queue (`jobs.queue.backend: redis`, results in S3) can be scaled independently of the front doors. See [Scaling](/deployment/scaling/).
+- **Readiness reasons.** `/readyz` also fails while a [resource guard](/operations/guards-and-breaker/) is tripped (full `/dev/shm`, full state volume, bloated browsers); the response body says why. Size the `shm` and `state` `emptyDir`s above `limits.guards.minFreeShmBytes`/`minFreeDiskBytes` with room to spare.
 - **Ingress timeouts.** Set the ingress read/send timeouts above `limits.maxOperationTimeout`; disable response buffering for `/api/v1/sessions/*/pages/*/events` (SSE). Example annotations for ingress-nginx: `nginx.ingress.kubernetes.io/proxy-read-timeout: "330"`, `proxy-send-timeout: "330"`, `proxy-buffering: "off"`.
 - **Metrics.** Scrape `/metrics` with the annotations above or a `ServiceMonitor`. Useful HPA custom metrics: `surfmonkey_browser_slots_in_use` or the slot wait histogram, which react before CPU does.
 - **Network policy.** Egress from the pods is where SSRF would land; restrict it to the internet (deny cluster CIDRs and the metadata endpoint `169.254.169.254/32`) in addition to the URL policy.

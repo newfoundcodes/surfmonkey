@@ -36,7 +36,16 @@ The server reports its version in `GET /version`, `GET /health`, the start-up lo
 | Docker/Compose | `docker compose pull && docker compose up -d` | Container replaced |
 | Kubernetes | `kubectl set image deploy/surfmonkey surfmonkey=ghcr.io/newfoundcodes/surfmonkey:<v>` | Rolling, none with `maxUnavailable: 0` |
 
-The first start after an upgrade unpacks the new embedded browser next to the previous one (well under a second on Linux and macOS, a few seconds on Windows; the Linux and macOS packages do it during installation). Run `surfmonkey browser clean` afterwards to reclaim the roughly 300 MB used by each old version. In-flight requests get `server.shutdownTimeout` to finish; sessions and jobs are lost on restart. For zero downtime run at least two instances behind a load balancer and upgrade one at a time; drain sessions by lowering `sessions.maxTtl` ahead of the maintenance window or by routing new sessions elsewhere.
+The first start after an upgrade unpacks the new embedded browser next to the previous one (well under a second on Linux and macOS, a few seconds on Windows; the Linux and macOS packages do it during installation). Run `surfmonkey browser clean` afterwards to reclaim the roughly 300 MB used by each old version.
+
+What a restart keeps and loses:
+
+- In-flight requests get `server.shutdownTimeout` to finish.
+- Queued and scheduled jobs, running jobs (requeued) and due webhooks survive through the job database (`jobs.persistence`, on by default); binary results survive when the result store is `dir` or `s3`.
+- Sessions survive only with `sessions.persistence.enabled: true`, which snapshots cookies, storage, open page URLs and emulation at shutdown and restores them with the same ids at start ([details](/configuration/sessions/#snapshots-across-restarts)); otherwise they end and clients recreate them.
+- Quota counters survive when they live in Redis.
+
+For zero downtime run at least two instances behind a load balancer and take them out one at a time: `POST /api/v1/admin/drain` (or `SIGTERM` with `server.drainDelay` set) fails the readiness probe, refuses new sessions and jobs with `503 draining` and keeps existing sessions working for the grace period before the process stops. Behind [`surfmonkey proxy`](/deployment/scaling/#surfmonkey-proxy) a draining node's refusals are replayed on another node automatically. See [Draining a host](/deployment/scaling/#draining-a-host).
 
 ## Rolling back
 

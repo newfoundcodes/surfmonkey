@@ -87,7 +87,9 @@ Bounded lists (`pages`, `downloads`, `reference/*`) return their full content wi
 
 - One-shot operations are safe to retry; each attempt uses a fresh context.
 - `PUT` endpoints (emulation, cookies, storage, dialog policy, content) replace state and are idempotent. `POST` endpoints that act on a page (`click`, `navigate`, `type`) are not.
-- Rate-limited (`429`) and slot-exhausted (`503`) responses carry `Retry-After`; honour it with jittered backoff.
+- Rate-limited (`429 rate_limited`), quota-exhausted (`429 quota_exceeded`), slot-exhausted, draining, resource-guarded and short-circuited (`503`) responses carry `Retry-After`; honour it with jittered backoff — and note that a quota's `Retry-After` can be hours, so treat `quota_exceeded` as "stop" rather than "retry".
+- Every counted operation returns `RateLimit` and `RateLimit-Policy` headers when quotas are on, so a client can pace itself before the `429` ([details](/guides/tenants-and-quotas/#quotas)).
+- Every response names the node that produced it in `Surfmonkey-Node`; requests for a session or a job must reach that node in a cluster (a balancer with affinity or `surfmonkey proxy` does it for you, see [Scaling](/deployment/scaling/)).
 - Jobs are the right tool when retries of expensive renders must be controlled: submit once, poll the id.
 
 ### Idempotency keys
@@ -120,8 +122,12 @@ Deployments differ: an operator may disable `evaluate`, raw CDP, jobs or the adm
   "elementStates": ["attached", "visible", "hidden", "detached", "enabled", "disabled", "selected", "checked", "unchecked"],
   "browser": { "product": "HeadlessChrome/142.0.7444.59", "source": "embedded", "flavor": "chrome-headless-shell", "headless": true, "recording": false, "screencast": true, "taggedPdf": true, "webgpu": false, "extensions": false, "proxyAuthentication": true, "popups": true, "clipboard": true, "coverage": true, "heapSnapshots": true, "storageState": true, "frames": true, "webSocketCapture": true },
   "transport": { "compression": ["gzip", "br"], "responseFormats": ["json", "cbor", "msgpack", "ndjson"], "webSocket": true, "sse": true, "idempotencyKeys": true, "etags": true, "pagination": "cursor", "signedWebhooks": false, "fieldsProjection": true },
-  "features": ["selector-engines", "frames", "popups", "websocket-capture", "storage-state", "proxy-auth", "screenshot-mask", "pdf-metadata", "pdf-merge", "html-templates", "font-upload", "coverage", "heap-snapshot", "clipboard", "ime", "service-workers", "cache-storage", "pool-elasticity", "host-rules", "screencast", "websocket-api", "idempotency-keys", "etags", "compression", "cursor-pagination", "signed-webhooks", "job-scheduling", "result-store", "cbor", "msgpack", "ndjson-batch", "fields-projection", "cookie-import", "actions-schema", "asyncapi"],
-  "resultStore": "memory"
+  "features": ["selector-engines", "frames", "popups", "websocket-capture", "storage-state", "proxy-auth", "screenshot-mask", "pdf-metadata", "pdf-merge", "html-templates", "font-upload", "coverage", "heap-snapshot", "clipboard", "ime", "service-workers", "cache-storage", "pool-elasticity", "host-rules", "screencast", "websocket-api", "idempotency-keys", "etags", "compression", "cursor-pagination", "signed-webhooks", "job-scheduling", "result-store", "job-persistence", "distributed-jobs", "session-snapshots", "quotas", "circuit-breaker", "cbor", "msgpack", "ndjson-batch", "fields-projection", "cookie-import", "actions-schema", "asyncapi"],
+  "resultStore": "memory",
+  "jobStore": "sqlite",
+  "quotas": { "store": "redis", "daily": 5000, "monthly": 100000 },
+  "node": "render-2",
+  "affinityCookie": "surfmonkey_node"
 }
 ```
 

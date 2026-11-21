@@ -6,7 +6,7 @@ sidebar:
 keywords: [authentication, api key, bearer token, admin key, rate limit, security]
 ---
 
-Surfmonkey authenticates with shared keys. There are no users, scopes or tokens to refresh — a key either is in `security.apiKeys`, in `security.adminKeys`, or it is not.
+Surfmonkey authenticates with shared keys. There are no users, scopes or tokens to refresh — a key either is in `security.apiKeys`, in `security.adminKeys`, belongs to a named tenant in `security.tenants`, or it is not accepted.
 
 ## Modes
 
@@ -33,6 +33,10 @@ curl 'localhost:9876/api/v1/screenshot?url=https://example.com&api_key=sk_live_�
 - `Authorization: Bearer <key>` is always accepted.
 - `?api_key=` is accepted only when `security.allowQueryKey` is true. It exists for `<img src>` and `EventSource` clients that cannot set headers; keys in URLs end up in logs and browser history, so prefer a proxy that injects the header when you can.
 - Keys are compared in constant time. A missing key yields `401 unauthorized` with `WWW-Authenticate: Bearer realm="surfmonkey"`; a wrong key `401 unauthorized`; a non-admin key on an admin route `403 forbidden`.
+
+## Tenants
+
+`security.tenants` groups keys under a name and attaches defaults, allowed hosts, limits and quotas to them. A tenant's key is sent exactly like any other key; what changes is what the request may do and sees: its sessions and jobs are its own (other tenants get `404`), its navigations are confined to its `allowedHosts`, its requests inherit its defaults, and its usage is counted against its quota. `admin: true` makes a tenant's keys admin keys as well. The server never returns keys, not even to admins (`GET /api/v1/admin/tenants` lists names and usage only). See [Tenants and quotas](/guides/tenants-and-quotas/).
 
 ## Generating keys
 
@@ -69,7 +73,7 @@ security:
     maxClients: 10000
 ```
 
-A token bucket per client allows `burst` requests at once and refills at `requestsPerSecond`. Clients are keyed by IP address (respecting `server.trustedProxies`) or, with `perApiKey`, by API key when one is present. Limited requests receive `429 rate_limited` with `Retry-After`. Authentication happens before rate limiting, so unauthenticated floods are rejected by the cheaper check first; the limiter never applies to the infrastructure endpoints.
+A token bucket per client allows `burst` requests at once and refills at `requestsPerSecond`. Clients are keyed by IP address (respecting `server.trustedProxies`) or, with `perApiKey`, by API key when one is present; tenants may carry a bucket of their own. Limited requests receive `429 rate_limited` with `Retry-After`. Authentication happens before rate limiting, so unauthenticated floods are rejected by the cheaper check first; the limiter never applies to the infrastructure endpoints. Rate limits are about bursts; `security.quotas` caps volume per day and month and reports the remaining allowance in `RateLimit` headers ([details](/guides/tenants-and-quotas/#quotas)).
 
 ## Browser clients and CORS
 
@@ -94,4 +98,4 @@ When TLS termination and client identity live in a proxy, keep Surfmonkey's own 
 
 ## Admin endpoints
 
-`/api/v1/admin/*` exposes the effective configuration, every session (including ephemeral ones), the browser pool, DevTools targets, restart and reap actions, job purging, garbage collection and an authenticated copy of the metrics. These are operational tools, not something to hand to tenants. `security.disableAdminApi: true` removes the routes entirely.
+`/api/v1/admin/*` exposes the effective configuration, every session (including ephemeral ones), the browser pool, DevTools targets, restart and reap actions, job purging, garbage collection, drain, resource guard and circuit breaker controls, tenant and quota views, session snapshots and an authenticated copy of the metrics. These are operational tools, not something to hand to tenants. `security.disableAdminApi: true` removes the routes entirely.

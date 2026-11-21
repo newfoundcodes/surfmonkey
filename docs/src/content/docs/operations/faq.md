@@ -48,7 +48,15 @@ No. Every request renders fresh (Chromium's HTTP cache may serve assets within a
 
 ## Is there persistence across restarts?
 
-No. Sessions, jobs and results are in memory by design; see [Resilience](/concepts/resilience/#what-is-not-persisted).
+Some, where it matters for operations. Job records, queue order and webhook deliveries survive through an embedded SQLite database (on by default), binary results survive in the `dir` and `s3` result stores, and sessions can be snapshotted at shutdown and restored with their ids when `sessions.persistence` is on. What is inside a page (scroll, typed input, JavaScript state) is never persisted, and Surfmonkey is still not a system of record. See [What survives a restart](/concepts/resilience/#what-survives-a-restart).
+
+## Can I run more than one instance?
+
+Yes. One-shot requests balance freely; sessions and (with the default queue) jobs live on the node that created them, which every response names in `Surfmonkey-Node`. Use cookie or path affinity on your balancer, or `surfmonkey proxy`, which routes sessions and jobs by id; share rate limits, quotas and the job queue through Redis when several nodes should act as one. See [Scaling](/deployment/scaling/).
+
+## A site keeps failing and now every request to it returns 503 `host_circuit_open` — why?
+
+The per-host circuit breaker opened after most navigations to that host failed within a minute; it reopens after a cooldown or at once with `DELETE /api/v1/admin/breaker/{host}`. See [Guards and circuit breaker](/operations/guards-and-breaker/).
 
 ## How many requests per second can it do?
 

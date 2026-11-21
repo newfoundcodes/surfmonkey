@@ -57,7 +57,7 @@ flowchart TB
 
 | Package | Responsibility |
 | --- | --- |
-| `cmd/surfmonkey` | CLI: `serve`, `version`, `openapi`, `reference`, `config`, `devices`, `doctor`, `browser`, `health`, `shot`, `pdf`; Windows service wrapper; wiring and graceful shutdown |
+| `cmd/surfmonkey` | CLI: `serve`, `version`, `openapi`, `reference`, `config`, `devices`, `doctor`, `browser`, `health`, `proxy`, `shot`, `pdf`; Windows service wrapper; wiring, drain and graceful shutdown |
 | `internal/api` | HTTP server, middleware (compression, ETags, idempotency, versioning headers), router with OpenAPI registration, request binding and query decoding, every handler, the automation step language and its JSON Schema, SSE, the session WebSocket, AsyncAPI, batch, job runners, response encodings, problem documents, metrics wiring |
 | `internal/browser` | Engine with an elastic process pool, instances, sessions, pages and adopted popups; navigation, waits, capture, DOM, input, emulation, frames and selector engines, network and WebSocket capture, storage and storage state, interception and proxy authentication, coverage, heap, screencast, performance, raw CDP; error classification |
 | `internal/browser/js` | JavaScript helpers evaluated inside pages (selector engine, extraction, forms, metadata, SEO, waits, scrolling, …) with a shared prelude |
@@ -66,17 +66,23 @@ flowchart TB
 | `internal/openapi` | OpenAPI 3.1 types, ordered maps, reflection based schema generator, builder with tags/security/standard responses, JSON and YAML rendering |
 | `internal/config` | Configuration model with defaults, YAML/JSON loading, environment and flag binding via reflection, validation, redaction, documentation output |
 | `internal/urlpolicy` | SSRF protection: scheme and host rules, DNS resolution with private range detection and caching |
-| `internal/jobs` | In-memory priority queue with workers, scheduling and deadlines, retention, cancellation, signed webhook delivery and pluggable result stores (memory, directory, S3) |
+| `internal/jobs` | Priority queue with workers, scheduling and deadlines, retention, cancellation, signed webhook delivery; persistence through a `Store` interface (memory, SQLite, Redis) with recovery and webhook replay; a `Cluster` that shares the queue between nodes over Redis Streams; pluggable result stores (memory, directory, S3) |
 | `internal/fairqueue` | Browser slots handed out round-robin between clients with an optional per-client cap |
 | `internal/metrics` | Minimal Prometheus registry (counters, gauges, histograms, gauge functions) and text exposition |
 | `internal/ratelimit` | Token buckets keyed by client with bounded memory, optionally shared through Redis |
+| `internal/quota` | Daily and monthly operation counters per subject, in memory or in Redis, with the IETF rate-limit header model |
+| `internal/breaker` | Per-host circuit breaker with a sliding window, doubling cooldowns and half-open probes |
+| `internal/guards` | Samplers for free disk, `/dev/shm` and browser memory with thresholds that gate new work |
+| `internal/proxy` | `surfmonkey proxy`: session and job ownership learning, probing, round-robin, refusal replay |
+| `internal/redisx` | Redis clients built from configuration, shared by rate limits, quotas and the job cluster |
+| `internal/soak` | Traffic generator, process samplers and leak report for the soak and chaos suites |
 | `internal/pdfx` | PDF document information, metadata written as incremental updates, merging (pdfcpu) |
 | `internal/htmltemplate` | Go `html/template` rendering of request HTML with a helper library and output bounds |
 | `internal/devices` | Device and network presets |
 | `internal/imagediff` | Pixel comparison with anti-aliasing detection and diff rendering |
 | `internal/version` | Build information injected with `-ldflags` |
 
-Dependencies point downwards only: `api` imports `browser`, `browser` imports `bundled` for the embedded executable, and nothing imports `api`. The engine knows about the URL policy through a small interface so it can enforce it on redirects without depending on configuration types.
+Dependencies point downwards only: `api` imports `browser`, `browser` imports `bundled` for the embedded executable and `breaker` for the circuit breaker, and nothing imports `api`. The engine knows about the URL policy through a small interface so it can enforce it on redirects without depending on configuration types. State that must outlive the process — the job database, session snapshots — lives under `dataDir`; state that must be shared between nodes — rate-limit buckets, quota counters, the job queue — lives in Redis, and everything else stays in memory.
 
 ## Three request styles, one engine
 

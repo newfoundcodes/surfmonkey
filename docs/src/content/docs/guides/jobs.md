@@ -1,9 +1,9 @@
 ---
 title: Asynchronous jobs
-description: Queue one-shot operations, poll their status or receive a webhook, fetch binary results later and tune workers, retention and callbacks.
+description: Queue one-shot operations, poll their status or receive a webhook, fetch binary results later, tune workers, retention and callbacks, and understand what survives a restart and how several nodes share one queue.
 sidebar:
   order: 16
-keywords: [jobs, queue, async, webhook, callback, background, polling]
+keywords: [jobs, queue, async, webhook, callback, background, polling, persistence, restart, distributed, redis]
 ---
 
 Long renders, big PDFs and bulk work do not fit a synchronous HTTP request well. The jobs API accepts an operation, returns immediately with `202 Accepted`, runs it on a worker and keeps the result for a while.
@@ -78,6 +78,7 @@ stateDiagram-v2
 - `failed` jobs carry `error` with the same `code`/`message`/`details` the synchronous endpoint would have returned; `result_too_large` means the result exceeded `jobs.maxResultBytes` (64 MiB).
 - `GET /api/v1/jobs?status=running&type=pdf&limit=50` lists jobs and includes queue `stats`; `GET /api/v1/jobs/stats` returns just the counters (`submitted`, `succeeded`, `failed`, `canceled`, `queued`, `running`, `retained`, `workers`).
 - `DELETE /api/v1/jobs/{id}` cancels a queued or running job (the browser operation is aborted) and deletes a finished one together with its result.
+- Every job document names the instance that accepted it in `node` (the same value as the `Surfmonkey-Node` response header); with the default per-node queue that is where the job runs and where its result is served, so a client talking to a cluster polls that node or goes through [`surfmonkey proxy`](/deployment/scaling/#surfmonkey-proxy), which routes by job id.
 
 Finished jobs and their results are kept for `jobs.retention` (30 min) and then purged; `expiresAt` says when. Admins can purge early with `POST /api/v1/admin/jobs/purge`.
 
@@ -135,6 +136,8 @@ export function verify(secret, header, body, tolerance = 300) {
 
 Rotate secrets by accepting the old and the new one for a while on the receiver (the header can carry several `v1=` entries, and verifiers should accept any match). `transport.signedWebhooks` in `GET /api/v1/capabilities` tells whether a server-wide secret is configured.
 
+`GET /api/v1/jobs/{id}/callbacks` returns the delivery log — one entry per attempt with its time, HTTP status, error, round-trip time and whether it was replayed after a restart — which is the first place to look when a receiver claims it was never called.
+
 ## Result storage
 
 Binary results live in the configured result store (`jobs.results.backend`, reported per job as `resultStore` and server-wide in `capabilities.resultStore`):
@@ -149,6 +152,19 @@ Binary results live in the configured result store (`jobs.results.backend`, repo
 
 ## Workers and throughput
 
-`jobs.workers` (2) jobs run concurrently; each occupies a browser slot while it runs, so workers compete with synchronous requests for `security.maxConcurrentRequests`. A dedicated instance for background work with more workers and slots is a common setup; see [Scaling](/deployment/scaling/).
+`jobs.workers` (2) jobs run concurrently; each occupies a browser slot while it runs, so workers compete with synchronous requests for `security.maxConcurrentRequests`. A dedicated instance for background work with more workers and slots is a common setup; see [Scaling](/deployment/scaling/). While a [resource guard](/operations/guards-and-breaker/) is tripped the workers pause (`paused: true` in the stats) rather than start renders that would fail on a full disk.
 
-Jobs live in memory. A restart loses queued and finished jobs — clients should treat a `404 not_found` on a job id as "resubmit". Durable queues belong in your system; Surfmonkey's queue is about smoothing bursts and decoupling slow renders from HTTP timeouts.
+## What survives a restart
+
+Job records, their place in the queue and the webhook delivery log are written to an embedded SQLite database as they change (`jobs.persistence`, on by default, under the [data directory](/configuration/overview/#data-directory)). After a restart:
+
+- queued and scheduled jobs are still queued, in order;
+- a job that was running is put back on the queue and runs again (`interruptions` counts how often this happened; after two interruptions it fails with `interrupted` instead, and `jobs.persistence.requeueInterrupted: false` fails it right away);
+- webhooks that were still due are delivered, with attempt numbers and `Surfmonkey-Webhook-Id` continuing where they stopped;
+- finished jobs are listed until their retention ends. A succeeded job whose binary result lived in the `memory` result store of the old process is marked `resultExpired: true` and its `/result` answers `410 result_missing` — keep results in `dir` or `s3` when they must outlive the process.
+
+`GET /api/v1/jobs/stats` reports the `store`, write failures (`persistErrors`) and what the last start recovered (`recovered.loaded`, `requeued`, `interrupted`, `replayed`, `expired`, `resultsLost`). Idempotency keys on submission are still per process, so a retried submission after a restart creates a second job; make receivers tolerate duplicates.
+
+## Several nodes, one queue
+
+By default each node runs the jobs it accepted. With `jobs.queue.backend: redis` every node pointed at the same Redis shares one queue: a job submitted anywhere is run by whichever node has a free worker, can be polled, cancelled or deleted through any node, and `GET /api/v1/jobs` lists the whole cluster. The `node` field then names the node that ran the job. Results must live in a shared store (`dir` on a shared mount or `s3`). A node that dies mid-job loses it to another node after `jobs.queue.lease` (1 min; `interruptions` counts it); a node that stops cleanly hands its running jobs back at once. Jobs are at-least-once in this mode, so make side effects idempotent. The stats document gains a `cluster` object (consumer name, pending entries, scheduled jobs, take-overs). Setup is in [Jobs configuration](/configuration/jobs/#shared-queue-across-nodes).

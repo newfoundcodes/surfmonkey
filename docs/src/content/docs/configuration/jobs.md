@@ -1,9 +1,9 @@
 ---
 title: Jobs
-description: Enabling the asynchronous job queue, worker count, queue size, result retention and size, scheduling limits, webhook timeouts, retries, signing secret and allowed callback hosts, and where binary results are stored.
+description: Enabling the asynchronous job queue, worker count, queue size, result retention and size, scheduling limits, webhook timeouts, retries, signing secret and allowed callback hosts, where binary results are stored, how job records survive restarts and how several nodes share one queue through Redis.
 sidebar:
   order: 7
-keywords: [jobs config, workers, queue size, retention, webhook, callbacks, webhook secret, result store, s3]
+keywords: [jobs config, workers, queue size, retention, webhook, callbacks, webhook secret, result store, s3, sqlite, persistence, redis streams, distributed queue]
 ---
 
 ```yaml
@@ -32,10 +32,26 @@ jobs:
       sessionToken: ""
       pathStyle: false
       publicBase: ""
+  persistence:
+    backend: sqlite          # sqlite | memory
+    path: ""                 # default <dataDir>/jobs.db
+    requeueInterrupted: true
+  queue:
+    backend: memory          # memory | redis
+    redis:
+      address: ""            # falls back to security.rateLimit.redis
+      username: ""
+      password: ""
+      db: 0
+      tls: false
+      timeout: 2s
+    keyPrefix: "surfmonkey:jobs:"
+    group: workers
+    lease: 1m
 ```
 
 - `enabled: false` removes the `/api/v1/jobs` routes and the `jobs` capability.
-- `workers` run jobs concurrently; each takes a browser slot while running, so they share `security.maxConcurrentRequests` with synchronous requests. A background-only instance might use `workers: 8` with `maxConcurrentRequests: 8`.
+- `workers` run jobs concurrently; each takes a browser slot while running, so they share `security.maxConcurrentRequests` with synchronous requests. A background-only instance might use `workers: 8` with `maxConcurrentRequests: 8`; with the shared Redis queue, `workers: 0` makes a node that accepts and serves jobs but runs none.
 - `queueSize` bounds waiting jobs; submissions beyond it get `429 limit_exceeded`.
 - `retention` keeps finished jobs and their results for polling; `maxResultBytes` fails jobs whose result would exceed it (`result_too_large`). Memory use is roughly the sum of retained results — size accordingly or fetch and delete results promptly.
 - `callbackTimeout` and `callbackRetries` control webhook delivery (exponential backoff starting at 1 s).
@@ -69,7 +85,42 @@ jobs:
       publicBase: https://files.example.com
 ```
 
-Several Surfmonkey instances can share one bucket (job ids are unique per instance and random), but jobs themselves are still per instance: a job must be polled on the instance that accepted it unless the result link is used.
+Several Surfmonkey instances can share one bucket (job ids are unique per instance and random). With the default `queue.backend: memory` a job is still owned by the instance that accepted it — poll it there (the `node` field and the `Surfmonkey-Node` header name it, and [`surfmonkey proxy`](/deployment/scaling/#surfmonkey-proxy) routes by it) or use the result link. With `queue.backend: redis` any node answers for any job, which is why that mode requires `dir` or `s3`.
+
+## Persistence
+
+`persistence.backend: sqlite` (the default) writes every job record, its queue position and every webhook delivery attempt to an embedded database at `persistence.path` (default `<dataDir>/jobs.db`, see [`dataDir`](/configuration/overview/#data-directory)). After a restart:
+
+- queued and scheduled jobs are back on the queue in their original order;
+- jobs that were running are put back on the queue (`requeueInterrupted: true`, at most twice — the job document counts `interruptions`) or fail with `interrupted` when `requeueInterrupted` is `false` or the limit is reached;
+- webhooks that were still due are delivered, continuing the attempt numbering so `Surfmonkey-Webhook-Id` stays unique;
+- finished jobs are listed until their retention ends. A succeeded job whose binary result lived in the `memory` result store of the previous process is marked `resultExpired: true` and its `/result` answers `410 result_missing`; use the `dir` or `s3` store when results must survive restarts too.
+
+`GET /api/v1/jobs/{id}/callbacks` lists the recorded delivery attempts, `GET /api/v1/jobs/stats` reports the store, write failures (`persistErrors`) and what the last start recovered. `backend: memory` restores the previous behaviour where a restart forgets every job. When the default database location is not writable and neither `dataDir` nor `persistence.path` is set, the server logs a warning and runs with the memory store rather than refusing to start; an explicit path that cannot be opened is an error.
+
+## Shared queue across nodes
+
+`queue.backend: redis` makes every node pointed at the same Redis pull from one queue:
+
+- job records live in Redis (the `jobs.persistence` settings are not used), so a job submitted to one node can be polled, cancelled or deleted through any other, and `GET /api/v1/jobs` lists the whole cluster;
+- queued jobs wait in Redis Streams (one per priority band: positive, zero, negative `priority`) behind a consumer group named `queue.group`; scheduled jobs (`notBefore`) wait in a sorted set and are promoted when due;
+- a running job is a pending stream entry that its node keeps claiming every third of `queue.lease`; a node that stops heartbeating (crash, network partition, SIGKILL) loses the job after the lease, another node runs it again (`interruptions` counts this, `persistence.requeueInterrupted` and the same limit of two apply) or fails it with `interrupted`;
+- a node that shuts down cleanly hands its running jobs straight back to the queue instead of waiting for the lease to expire;
+- cancelling a job running on another node is relayed over Redis pub/sub; a webhook interrupted by a crash is replayed by the node that takes the job over.
+
+Results must be reachable from every node, so `results.backend` has to be `dir` on a shared mount or `s3` (`memory` is refused by validation). `queue.redis` names the connection; when `address` is empty the `security.rateLimit.redis` settings are reused, so one Redis serves rate limits, quotas and jobs. Keep `queue.lease` longer than any pause a healthy node may take (garbage collection, Redis failover) and shorter than the delay you accept before a dead node's jobs restart elsewhere. Jobs are at-least-once in this mode: a node that stalls longer than the lease and then resumes runs a job another node may also be running; make job side effects (webhook receivers, downstream writes) idempotent. `GET /api/v1/jobs/stats` returns a `cluster` object with the consumer name, pending entries, scheduled jobs and the reclaim counters; `surfmonkey doctor` checks the Redis connection and reports the stored job count.
+
+```yaml
+jobs:
+  queue:
+    backend: redis
+    redis:
+      address: redis://cache.internal:6379/1
+    lease: 1m
+  results:
+    backend: s3
+    s3: { endpoint: https://s3.eu-central-1.amazonaws.com, bucket: surfmonkey, prefix: results, accessKey: …, secretKey: … }
+```
 
 ## Reference
 
@@ -95,3 +146,12 @@ Several Surfmonkey instances can share one bucket (job ids are unique per instan
 | `jobs.results.s3.accessKey` / `secretKey` / `sessionToken` | — |
 | `jobs.results.s3.pathStyle` | `false` |
 | `jobs.results.s3.publicBase` | — |
+| `jobs.persistence.backend` | `sqlite` |
+| `jobs.persistence.path` | `<dataDir>/jobs.db` |
+| `jobs.persistence.requeueInterrupted` | `true` |
+| `jobs.queue.backend` | `memory` |
+| `jobs.queue.redis.address` / `username` / `password` / `db` / `tls` | — (falls back to `security.rateLimit.redis`) |
+| `jobs.queue.redis.timeout` | `2s` |
+| `jobs.queue.keyPrefix` | `surfmonkey:jobs:` |
+| `jobs.queue.group` | `workers` |
+| `jobs.queue.lease` | `1m` |

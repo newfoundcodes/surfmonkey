@@ -16,7 +16,7 @@ sudo apt install ./surfmonkey_1.0.0-1_amd64.deb
 sudo dnf install ./surfmonkey-1.0.0-1.x86_64.rpm
 ```
 
-The package creates the `surfmonkey` system user and group, `/var/lib/surfmonkey` (home, downloads, profile) and `/var/cache/surfmonkey/browser`, installs `/etc/surfmonkey/config.yaml` (kept on upgrade), `/etc/default/surfmonkey`, the systemd unit, an AppArmor profile, a man page (`man surfmonkey`), unpacks the [embedded browser](/concepts/embedded-browser/) as the service user and enables the service without starting it. Its dependencies are the shared libraries the browser links against and nothing else — no Chromium package is installed.
+The package creates the `surfmonkey` system user and group, `/var/lib/surfmonkey` (home, downloads, the job database and session snapshots — the packaged `dataDir`) and `/var/cache/surfmonkey/browser`, installs `/etc/surfmonkey/config.yaml` (kept on upgrade), `/etc/default/surfmonkey`, the systemd unit, an AppArmor profile, a man page (`man surfmonkey`), unpacks the [embedded browser](/concepts/embedded-browser/) as the service user and enables the service without starting it. Its dependencies are the shared libraries the browser links against and nothing else — no Chromium package is installed.
 
 ## Configure and start
 
@@ -63,7 +63,7 @@ LockPersonality=true
 SystemCallArchitectures=native
 ```
 
-- `KillMode=mixed` sends `SIGTERM` to Surfmonkey first (graceful shutdown) and `SIGKILL` to leftover Chromium processes after `TimeoutStopSec`; keep `TimeoutStopSec` above `server.shutdownTimeout`.
+- `KillMode=mixed` sends `SIGTERM` to Surfmonkey first (graceful shutdown) and `SIGKILL` to leftover Chromium processes after `TimeoutStopSec`; keep `TimeoutStopSec` above `server.drainDelay + server.sessionHandoff + server.shutdownTimeout` when you set the drain settings for rolling restarts.
 - `CacheDirectory=surfmonkey` creates `/var/cache/surfmonkey` owned by the service user; the packaged configuration points `browser.bundleDir` there, so the unpacked browser survives `ProtectSystem=strict`.
 - `RestrictNamespaces` is intentionally **not** set: Chromium's sandbox needs user namespaces. If your kernel disables unprivileged user namespaces (`sysctl kernel.unprivileged_userns_clone=0`, some hardened distributions), Surfmonkey's default `browser.sandboxFallback` starts the browser without the sandbox and logs it; set `browser.noSandbox: true` to make that explicit, `browser.sandboxFallback: false` to refuse, or enable the sysctl.
 - Ubuntu 24.04 and later restrict user namespaces to executables with an AppArmor profile (`kernel.apparmor_restrict_unprivileged_userns=1`). The package installs and loads `/etc/apparmor.d/surfmonkey-browser`, which grants `userns` to `/var/cache/surfmonkey/browser/*/chrome-headless-shell`; `sudo aa-status | grep surfmonkey` confirms it is loaded. If you move `browser.bundleDir`, adapt the path in a copy of the profile.
@@ -116,7 +116,7 @@ sudo sed -i 's|SURFMONKEY_CONFIG=/etc/surfmonkey/config.yaml|SURFMONKEY_CONFIG=/
 sudo systemctl enable --now surfmonkey@tenant-a surfmonkey@tenant-b
 ```
 
-Each instance needs its own `server.port` and ideally its own `browser.downloadDir` under `/var/lib/surfmonkey`.
+Each instance needs its own `server.port`, its own `dataDir` (the job database and session snapshot live there) and ideally its own `browser.downloadDir` under `/var/lib/surfmonkey`. For several tenants on one deployment, `security.tenants` in a single instance is usually simpler than one process per tenant ([Tenants and quotas](/guides/tenants-and-quotas/)); several instances on one host can be fronted by `surfmonkey proxy` ([Scaling](/deployment/scaling/#surfmonkey-proxy)).
 
 ## Uninstall
 

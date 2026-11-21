@@ -1,6 +1,6 @@
 ---
 title: Configuration examples
-description: Ready-to-use configuration files for local development, a hardened internet-facing deployment, a container, a high-throughput scraping worker and a locked-down single-site renderer.
+description: Ready-to-use configuration files for local development, a hardened internet-facing deployment, a container, a high-throughput scraping worker, a multi-tenant cluster node and a locked-down single-site renderer.
 sidebar:
   order: 9
 keywords: [configuration examples, production config, docker config, scraping config]
@@ -141,6 +141,59 @@ security:
   maxConcurrentRequests: 4
 jobs: { enabled: false }
 docs: { enabled: false, openapi: true }
+```
+
+## Multi-tenant cluster node
+
+One of several nodes behind `surfmonkey proxy` or a cookie-sticky ingress: named tenants with quotas, limits shared through Redis, a shared job queue with results in S3, sessions that survive a restart and a drain sequence for rolling deploys.
+
+```yaml title="/etc/surfmonkey/config.yaml"
+dataDir: /var/lib/surfmonkey
+server:
+  host: 0.0.0.0
+  nodeName: render-2
+  trustedProxies: ["10.0.0.0/8"]
+  drainDelay: 10s
+  sessionHandoff: 2m
+  affinity: { cookie: surfmonkey_node }
+sessions:
+  max: 48
+  defaultTtl: 10m
+  persistence: { enabled: true, interval: 5m }
+security:
+  adminKeys: ["${OPS_KEY}"]
+  maxConcurrentRequests: 10
+  rateLimit:
+    enabled: true
+    requestsPerSecond: 20
+    burst: 40
+    perApiKey: true
+    redis: { enabled: true, address: redis://cache.internal:6379/0, timeout: 50ms, failOpen: true }
+  quotas: { enabled: true, daily: 5000, monthly: 100000 }
+  tenants:
+    - name: acme
+      keys: ["${ACME_KEY}"]
+      allowedHosts: ["*.acme.example"]
+      defaults: { viewportWidth: 1440, viewportHeight: 900, timeout: 45s }
+      limits: { maxConcurrent: 4, maxSessions: 8, daily: 20000 }
+    - name: globex
+      keys: ["${GLOBEX_KEY}"]
+      limits: { maxConcurrent: 2, daily: 1000 }
+limits:
+  guards: { enabled: true, minFreeDiskBytes: 1073741824 }
+  breaker: { enabled: true, minRequests: 10, failureRatio: 0.6 }
+jobs:
+  workers: 4
+  queue: { backend: redis, lease: 1m }      # reuses security.rateLimit.redis
+  results:
+    backend: s3
+    s3: { endpoint: https://s3.eu-central-1.amazonaws.com, region: eu-central-1, bucket: surfmonkey, prefix: results, accessKey: "${S3_KEY}", secretKey: "${S3_SECRET}" }
+logging: { format: json }
+```
+
+```sh
+surfmonkey proxy --listen 0.0.0.0:8080 --affinity-cookie surfmonkey_node \
+  --node render-1=http://10.0.0.11:9876 --node render-2=http://10.0.0.12:9876
 ```
 
 ## Validating any of these

@@ -50,7 +50,7 @@ docker run -d -p 9876:9876 --shm-size=1g \
   ghcr.io/newfoundcodes/surfmonkey:1.0.0
 ```
 
-Downloads and the browser profile live in `/var/lib/surfmonkey`; mount a volume there if sessions download large files. Everything else is stateless, and the image runs with `--read-only` when `/tmp` and `/var/lib/surfmonkey` are `tmpfs` mounts (the compose file below does this).
+Downloads, the job database (`jobs.persistence`) and session snapshots (`sessions.persistence`) live in `/var/lib/surfmonkey`, the image's `dataDir` and declared volume. With a `tmpfs` there (the compose file below) the container is fully disposable and a restart starts with an empty queue; mount a named volume instead when queued jobs or sessions should survive a container replacement, or point the job queue at Redis (`jobs.queue.backend: redis`) and keep results in S3. Everything else is stateless, and the image runs with `--read-only` when `/tmp` and `/var/lib/surfmonkey` are writable mounts.
 
 ## Compose
 
@@ -79,10 +79,13 @@ services:
       timeout: 5s
       retries: 3
       start_period: 20s
+    stop_grace_period: 45s     # > drainDelay + sessionHandoff + shutdownTimeout
     deploy:
       resources:
         limits: { memory: 2g, cpus: "2" }
 ```
+
+The guards keep an eye on the `tmpfs` sizes: a `/dev/shm` or state mount below `limits.guards.minFreeShmBytes`/`minFreeDiskBytes` fails `/readyz` with the reason instead of crashing tabs mid-render.
 
 ```sh
 SURFMONKEY_API_KEY=$(openssl rand -hex 24) docker compose up -d

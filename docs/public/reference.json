@@ -4426,7 +4426,7 @@
       "path": "jobs.workers",
       "env": "SURFMONKEY_JOBS_WORKERS",
       "flag": "jobs.workers",
-      "doc": "Number of concurrent job workers.",
+      "doc": "Number of concurrent job workers. With jobs.queue.backend redis, 0 makes a node that accepts and serves jobs but runs none.",
       "type": "int",
       "default": "2"
     },
@@ -5225,6 +5225,26 @@
     {
       "name": "X-Surfmonkey-Event",
       "description": "Sent with webhook callbacks: job.succeeded, job.failed or job.canceled."
+    },
+    {
+      "name": "Surfmonkey-Node",
+      "description": "Name of the instance that answered (server.nodeName), on every response; sessions and jobs must be addressed to the node that holds them."
+    },
+    {
+      "name": "Set-Cookie",
+      "description": "With server.affinity.cookie, a cookie carrying the node name on session creation and session-scoped responses, for cookie-sticky load balancers."
+    },
+    {
+      "name": "RateLimit-Policy",
+      "description": "Quota windows in force (security.quotas): \"daily\";q=\u003climit\u003e;w=86400, \"monthly\";q=\u003climit\u003e;w=\u003cseconds\u003e, on every counted response."
+    },
+    {
+      "name": "RateLimit",
+      "description": "The tightest quota window: \"\u003cwindow\u003e\";r=\u003cremaining operations\u003e;t=\u003cseconds until reset\u003e, on every counted response."
+    },
+    {
+      "name": "Surfmonkey-Proxy-Node",
+      "description": "Request header understood by surfmonkey proxy: pins the request to the named node."
     }
   ]
 }

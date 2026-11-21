@@ -1,9 +1,9 @@
 ---
 title: Server
-description: Listener address, public URL, HTTP timeouts, body limit, trusted proxies, TLS, CORS, response compression and the Idempotency-Key store.
+description: Listener address, public URL, HTTP timeouts, body limit, trusted proxies, TLS, CORS, response compression, the Idempotency-Key store, the node name and affinity cookie that make sessions routable in a cluster, and how a stop or drain unwinds.
 sidebar:
   order: 2
-keywords: [server, host, port, tls, cors, timeouts, trusted proxies, public url]
+keywords: [server, host, port, tls, cors, timeouts, trusted proxies, public url, node name, affinity cookie, drain, graceful shutdown, session handoff]
 ---
 
 ## Listener
@@ -29,6 +29,33 @@ server:
 ```
 
 `requestTimeout` is the one clients notice: it is the default `timeout` of every browser operation. Raise it for slow sites, lower it to fail fast. The hard cap a client can request is `limits.maxOperationTimeout`. Keep `writeTimeout` at zero unless you also keep every request shorter than it — a write timeout cuts SSE streams and large PDFs.
+
+## Stopping and draining
+
+```yaml
+server:
+  drainDelay: 0s          # keep serving after readiness fails, so balancers notice
+  sessionHandoff: 0s      # after the delay, wait this long for sessions to end
+  drainGracePeriod: 30s   # default grace period of POST /api/v1/admin/drain
+  shutdownTimeout: 20s    # in-flight requests on the final stop
+```
+
+On `SIGTERM` the server first turns readiness off (`/readyz` answers `503` with `checks.drain: draining`) and refuses new sessions and jobs with `503 draining` while it keeps serving everything else for `drainDelay`; a load balancer that probes readiness stops sending traffic in that window. It then waits up to `sessionHandoff` for open sessions to be closed by their clients (a second signal skips the wait), stops the listener with `shutdownTimeout` for in-flight requests, snapshots sessions when [`sessions.persistence`](/configuration/sessions/#snapshots-across-restarts) is on, persists the job queue and stops the browsers. Rolling deployments usually set `drainDelay` to a few seconds above the probe interval and `sessionHandoff` to the longest session they are willing to wait for. `POST /api/v1/admin/drain` starts the same sequence by hand with an explicit grace period and an action (`closeSessions` or `shutdown`) when it ends; `DELETE` cancels it. See [Scaling › Draining](/deployment/scaling/#draining-a-host).
+
+## Node name and session affinity
+
+```yaml
+server:
+  nodeName: render-2          # default: host name
+  affinity:
+    cookie: surfmonkey_node   # empty = no cookie
+    path: /
+    secure: true
+    sameSite: lax
+    maxAge: 0s                # 0 = browser-session cookie
+```
+
+Every response carries `Surfmonkey-Node: <nodeName>`, and session, job and health documents repeat it in a `node` field, so a client, a balancer or [`surfmonkey proxy`](/deployment/scaling/#surfmonkey-proxy) can tell which instance holds a session. `affinity.cookie` additionally sets a cookie with the node name on session creation and on every session-scoped response, for balancers that route by cookie value (nginx `sticky route`, HAProxy `cookie`, Traefik `sticky.cookie`, ingress session-cookie annotations). API clients that do not keep cookies use the header instead. Node names are 1–63 characters of letters, digits, dots, underscores and hyphens.
 
 ## Body limit
 
@@ -112,7 +139,16 @@ Stores the responses of `POST /api/v1/sessions`, `POST …/pages`, `POST /api/v1
 | `server.writeTimeout` | `0s` |
 | `server.idleTimeout` | `2m` |
 | `server.shutdownTimeout` | `20s` |
+| `server.drainDelay` | `0s` |
+| `server.sessionHandoff` | `0s` |
+| `server.drainGracePeriod` | `30s` |
 | `server.requestTimeout` | `1m` |
+| `server.nodeName` | host name |
+| `server.affinity.cookie` | — |
+| `server.affinity.path` | `/` |
+| `server.affinity.secure` | `false` |
+| `server.affinity.sameSite` | `lax` |
+| `server.affinity.maxAge` | `0s` |
 | `server.maxBodyBytes` | `33554432` |
 | `server.trustedProxies` | — |
 | `server.tls.enabled` / `certFile` / `keyFile` | `false` / — / — |

@@ -11,7 +11,7 @@ keywords: [observability, monitoring, prometheus, alerts, logs, health checks, g
 | Endpoint | 200 when | Use |
 | --- | --- | --- |
 | `GET /livez` | The process serves HTTP | Liveness (never restart on browser trouble) |
-| `GET /readyz` | At least one Chromium instance is healthy | Readiness, load balancer health checks |
+| `GET /readyz` | At least one Chromium instance is healthy, no drain is in progress and no resource guard is tripped | Readiness, load balancer health checks |
 | `GET /health`, `/healthz` | Same as `/readyz`, with a JSON body: version, uptime, browser health, sessions, slots, checks | Dashboards, humans, `surfmonkey health` |
 
 ```sh
@@ -27,9 +27,12 @@ curl -s localhost:9876/health | jq .
   "sessions": 2,
   "slots": { "used": 1, "total": 8 },
   "checks": { "browser": "ok", "sessions": "ok", "slots": "ok" },
+  "node": "render-2",
   "time": "2026-11-18T10:00:00Z"
 }
 ```
+
+`checks.resources` appears while a [resource guard](/operations/guards-and-breaker/) holds new work back (and `status` is `degraded`), `checks.drain` while the node is [draining](/deployment/scaling/#draining-a-host) (`status: draining`); `node` is `server.nodeName`, the same value every response carries in `Surfmonkey-Node`.
 
 `status` is `degraded` (still HTTP 200) when some but not all processes are alive, the session limit is reached or every slot is busy; the `checks` map says which. It is `503` only when no browser process answers.
 
@@ -50,7 +53,11 @@ The CLI `surfmonkey health [--url URL]` exits 0/1 accordingly and is what the co
 | `surfmonkey_browser_restarts_total` | Crashes / OOM kills |
 | `surfmonkey_browser_errors_total` | Failed browser operations |
 | `surfmonkey_rate_limited_total`, `surfmonkey_auth_failures_total` | Abuse and misconfiguration |
+| `surfmonkey_quota_exceeded_total{tenant}`, `surfmonkey_tenant_requests_total{tenant}` | Which tenant is at its quota, who generates the load |
 | `surfmonkey_jobs_queued`, `surfmonkey_jobs_running` | Job backlog |
+| `surfmonkey_draining` | 1 while the node refuses new work for a rolling deploy |
+| `surfmonkey_resource_guard_tripped`, `surfmonkey_disk_free_bytes{path}`, `surfmonkey_browser_rss_bytes` | Disk and memory pressure; the guard holds work back while tripped |
+| `surfmonkey_breaker_open_hosts`, `surfmonkey_breaker_trips_total`, `surfmonkey_breaker_refused_total` | Target hosts that keep failing and are being short-circuited |
 
 ### Alert suggestions
 
@@ -76,6 +83,18 @@ groups:
       - alert: SurfmonkeySessionsNearLimit
         expr: surfmonkey_sessions_active > 28     # 90% of sessions.max (32 by default)
         for: 10m
+        labels: { severity: warning }
+      - alert: SurfmonkeyResourceGuardTripped
+        expr: surfmonkey_resource_guard_tripped == 1
+        for: 5m
+        labels: { severity: warning }
+      - alert: SurfmonkeyHostShortCircuited
+        expr: surfmonkey_breaker_open_hosts > 0
+        for: 15m
+        labels: { severity: info }
+      - alert: SurfmonkeyStuckDraining
+        expr: surfmonkey_draining == 1
+        for: 30m
         labels: { severity: warning }
 ```
 

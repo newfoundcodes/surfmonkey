@@ -1,9 +1,9 @@
 ---
 title: CLI
-description: Every command and flag of the surfmonkey binary — serve, version, openapi, reference, config, devices, doctor, browser, health, shot and pdf.
+description: Every command and flag of the surfmonkey binary — serve, version, openapi, reference, config, devices, doctor, browser, health, proxy, shot and pdf.
 sidebar:
   order: 2
-keywords: [cli, command line, serve, doctor, browser, shot, pdf, config]
+keywords: [cli, command line, serve, doctor, browser, health, proxy, shot, pdf, config]
 ---
 
 ```text
@@ -16,9 +16,10 @@ surfmonkey config show                  Print the effective configuration (secre
 surfmonkey config validate              Validate the configuration and exit
 surfmonkey config env                   List environment variables and flags
 surfmonkey devices [query]              List device presets
-surfmonkey doctor                       Check the environment (browser, configuration, test render)
+surfmonkey doctor                       Check the environment (browser, configuration, job store, test render)
 surfmonkey browser <subcommand>         Inspect or unpack the Chromium build embedded in the binary
 surfmonkey health [--url URL]           Probe a running server (exit code 0 when healthy)
+surfmonkey proxy --node URL ...         Front several nodes, routing sessions and jobs to the node that holds them
 surfmonkey shot <url> [-o file]         Take a screenshot without starting the server
 surfmonkey pdf <url> [-o file]          Print a page to PDF without starting the server
 surfmonkey help                         Show help
@@ -93,7 +94,7 @@ surfmonkey doctor
 surfmonkey doctor --config /etc/surfmonkey/config.yaml --browser.no-sandbox=true
 ```
 
-Prints the version, the configuration source, validation result, the embedded browser (version and unpack directory) or a warning for slim builds, the browser executable that will run and whether it is `bundled` or `system`, the launched browser version, a sandbox warning when the browser runs without it, a test render and a test screenshot. When the launch fails it adds a hint for the common causes (missing shared libraries with the packages to install, sandbox restrictions, permissions). Exit code 1 when any check fails. Run it as the service user to reproduce the service's environment.
+Prints the version, the configuration source, validation result, the job store (the SQLite database and how many jobs it holds, or the Redis connection and consumer group of a shared queue), the embedded browser (version and unpack directory) or a warning for slim builds, the browser executable that will run and whether it is `bundled` or `system`, the launched browser version, a sandbox warning when the browser runs without it, a test render and a test screenshot. When the launch fails it adds a hint for the common causes (missing shared libraries with the packages to install, sandbox restrictions, permissions). Exit code 1 when any check fails. Run it as the service user to reproduce the service's environment.
 
 ## browser
 
@@ -130,6 +131,28 @@ surfmonkey health --url https://render.example.com  # any base URL
 ```
 
 Used by the container `HEALTHCHECK`; prints the status line and exits 0 when healthy.
+
+## proxy
+
+```sh
+surfmonkey proxy --listen 0.0.0.0:8080 --node render-1=http://10.0.0.11:9876 --node http://10.0.0.12:9876
+SURFMONKEY_PROXY_NODES=http://a:9876,http://b:9876 surfmonkey proxy --affinity-cookie surfmonkey_node
+```
+
+A small reverse proxy for clusters of a few nodes. Sessions and jobs are routed to the node that holds them (learned from creation responses, or found by asking the nodes), everything else is spread over the ready nodes, and a node that is draining or out of resources is skipped — its refusals are replayed on the next node. Streams and WebSockets pass through.
+
+| Flag | Meaning |
+| --- | --- |
+| `--listen ADDR` | Address to listen on (default `127.0.0.1:8080`) |
+| `--node URL` | A node base URL, repeatable or comma separated; `name=URL` fixes the name, otherwise it is learned from `Surfmonkey-Node`. Also `SURFMONKEY_PROXY_NODES` |
+| `--health-interval DUR` | How often `/readyz` of every node is checked (`5s`) |
+| `--timeout DUR` | Health check, ownership probe and connect timeout (`3s`) |
+| `--affinity-cookie NAME` | Route requests carrying this cookie (the nodes' `server.affinity.cookie`) to the node it names |
+| `--retry-body-limit BYTES` | Largest request body kept for a replay on another node (`4194304`) |
+| `--tls-cert FILE`, `--tls-key FILE` | Serve TLS |
+| `--log-level`, `--log-format` | `info`/`debug`/`warn`/`error`, `text`/`json` |
+
+The proxy answers `/_proxy/status` (JSON: nodes, readiness, tracked ids, probes, retries), `/_proxy/healthz` (`200` while any node is reachable) and `/_proxy/readyz` (`200` while any node is ready); `Surfmonkey-Proxy-Node: <name>` on a request pins it to one node. It stops gracefully on `SIGINT`/`SIGTERM`. See [Scaling](/deployment/scaling/#surfmonkey-proxy).
 
 ## shot and pdf
 

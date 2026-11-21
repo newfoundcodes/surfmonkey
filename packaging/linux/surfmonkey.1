@@ -41,6 +41,9 @@ Inspect, unpack or verify the embedded Chromium build.
 .B health [--url URL]
 Probe a running server.
 .TP
+.B proxy --node URL ...
+Front several nodes, routing sessions and jobs to the node that holds them.
+.TP
 .B shot URL [-o FILE]
 Take a screenshot without starting the server.
 .TP
@@ -56,6 +59,9 @@ Environment overrides for the systemd service.
 .TP
 .I /var/cache/surfmonkey/browser
 Unpacked embedded browser (one directory per version).
+.TP
+.I /var/lib/surfmonkey
+Data directory: downloads, the job database (jobs.db) and session snapshots (sessions.json).
 .TP
 .I /etc/apparmor.d/surfmonkey-browser
 AppArmor profile allowing the embedded browser's sandbox to create user namespaces.

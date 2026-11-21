@@ -1,9 +1,9 @@
 ---
 title: Security
-description: API and admin keys, header and query key options, feature switches, browser slots and queue timeout, the URL policy and rate limiting.
+description: API and admin keys, header and query key options, feature switches, browser slots and queue timeout, the URL policy, rate limiting, daily and monthly quotas, and tenants with their own keys, defaults, allowed hosts and limits.
 sidebar:
   order: 5
-keywords: [security config, api keys, admin keys, url policy, rate limit, disable evaluate, disable cdp]
+keywords: [security config, api keys, admin keys, url policy, rate limit, quotas, tenants, multi-tenancy, disable evaluate, disable cdp]
 ---
 
 ```yaml
@@ -44,6 +44,11 @@ security:
       tls: false
       timeout: 200ms
       failOpen: true
+  quotas:
+    enabled: false
+    daily: 0        # operations per subject per UTC day (0 = unlimited)
+    monthly: 0      # operations per subject per calendar month
+  tenants: []       # see below
 ```
 
 ## Keys
@@ -89,6 +94,52 @@ Rate limits protect the server from one noisy client; they are not a quota syste
 
 The buckets live in the process, so N replicas behind a load balancer allow N times the configured rate for one client. `rateLimit.redis` moves them to Redis: every decision runs an atomic Lua script against one key per client (`keyPrefix` + client), one round trip per request, with `timeout` bounding the wait. `address` takes `host:port` or a `redis://` / `rediss://` URL (TLS is implied by `rediss://` or `tls: true`); `username`/`password` are for Redis ACLs. With `failOpen: true` (default) an unreachable Redis falls back to the in-process limiter, so a cache outage degrades to per-replica limiting instead of an outage of your own; `failOpen: false` rejects requests with `429 rate_limited` while Redis is down. The number of failed decisions is logged and counted. See [Limits across replicas](/deployment/scaling/#limits-across-replicas).
 
+## Quotas
+
+Rate limits smooth bursts; quotas cap volume. `quotas` counts **operations** — one-shot renders, session and page creation, page actions, job submissions and every entry of a batch; reads (listings, status, health) are free — per subject in the UTC day and the calendar month. The subject is the tenant when the key belongs to one, else `key:<api key>`, else `ip:<address>`; admins are never counted. Every counted response carries the IETF headers `RateLimit-Policy: "daily";q=1000;w=86400, "monthly";q=20000;w=2592000` and `RateLimit: "daily";r=412;t=31870` (the tightest window: remaining operations and seconds until it resets), and an exhausted window answers `429 quota_exceeded` with `Retry-After` and details naming the window, limit, usage and reset time; a batch that would exceed the window is refused whole. Counters live in memory, or in Redis when `rateLimit.redis` is enabled (sharing its connection under `<keyPrefix minus ratelimit:>quota:`), so every replica sees the same usage; with `failOpen` an unreachable Redis counts locally meanwhile, without it operations are refused with `503 quota_unavailable`. `GET /api/v1/quota` shows a caller its own usage, `GET /api/v1/admin/quotas[/{subject}]` lists usage and `DELETE /api/v1/admin/quotas/{subject}` resets a subject after a plan change. Tenants override the limits below. See [Tenants and quotas](/guides/tenants-and-quotas/).
+
+## Tenants
+
+`tenants` turns a flat key list into named clients with their own settings, the foundation for a hosted offering. It is a YAML/JSON-only list (environment variables and flags cannot express it):
+
+```yaml
+security:
+  tenants:
+    - name: acme
+      keys: ["${ACME_KEY}"]
+      allowedHosts: ["*.acme.example", "cdn.acme.example"]
+      defaults:
+        viewportWidth: 1440
+        viewportHeight: 900
+        deviceScaleFactor: 1
+        userAgent: ""
+        locale: en-GB
+        timezone: Europe/London
+        timeout: 45s
+        waitUntil: networkidle
+      limits:
+        requestsPerSecond: 10
+        burst: 20
+        maxConcurrent: 4
+        maxSessions: 8
+        maxPagesPerSession: 4
+        daily: 5000
+        monthly: 0           # 0 = security.quotas.monthly, -1 = unlimited
+      metadata: { plan: pro }
+    - name: ops
+      keys: ["${OPS_KEY}"]
+      admin: true
+```
+
+- `keys` are accepted exactly like `apiKeys` (compared in constant time); a tenant with `admin: true` is also an admin. Names are 1–64 characters of letters, digits, dots, underscores and hyphens and must be unique.
+- `allowedHosts` restricts every navigation, redirect, frame and intercepted request of the tenant's sessions and one-shot renders to the listed hosts (globs as in the URL policy), on top of the global policy.
+- `defaults` fill in viewport, scale factor, user agent, locale, time zone, timeout and wait strategy when a request does not set them; the response is exactly what the client would get had it sent them.
+- `limits.requestsPerSecond`/`burst` are a token bucket of the tenant's own, `maxConcurrent` caps its browser slots (`429 too_many_concurrent`), `maxSessions` and `maxPagesPerSession` cap what it may keep open (`429 limit_exceeded`), `daily`/`monthly` override the quotas.
+- Sessions and jobs belong to the tenant that created them: other tenants cannot see, use or delete them (`404`), admins see everything, plain `apiKeys` are unchanged. Session and job documents carry `owner`, downloads are stored under `tenants/<name>/<session>`, and `surfmonkey_tenant_requests_total{tenant}` counts traffic.
+- `GET /api/v1/admin/tenants` lists tenants with their live sessions, held slots and quota usage; keys are never returned.
+
+Tenants share browser processes; isolation is at the browser-context, policy and accounting level, not at the operating-system level. Dedicated profile directories per tenant are not provided.
+
 ## Reference
 
 | Key | Default |
@@ -117,3 +168,11 @@ The buckets live in the process, so N replicas behind a load balancer allow N ti
 | `security.rateLimit.redis.tls` | `false` |
 | `security.rateLimit.redis.timeout` | `200ms` |
 | `security.rateLimit.redis.failOpen` | `true` |
+| `security.quotas.enabled` | `false` |
+| `security.quotas.daily` / `monthly` | `0` (unlimited) |
+| `security.tenants` | — |
+| `security.tenants[].name` / `keys` / `admin` | — / — / `false` |
+| `security.tenants[].allowedHosts` | — |
+| `security.tenants[].defaults.*` | unset (request or global defaults apply) |
+| `security.tenants[].limits.*` | `0` (inherit) |
+| `security.tenants[].metadata` | — |

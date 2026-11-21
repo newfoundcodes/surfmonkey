@@ -45,6 +45,8 @@ make test-short       # unit tests only (-short)
 make cover            # coverage report (coverage.html)
 make fuzz FUZZTIME=1m # every Fuzz* target
 make bench            # benchmarks
+make soak             # hours of mixed traffic with leak detection (-tags soak, SURFMONKEY_SOAK_DURATION)
+make chaos            # fault injection: browser kills, hanging upstreams, Redis outages (-tags chaos)
 make lint             # gofmt, go vet, golangci-lint
 make vuln             # govulncheck
 make openapi          # regenerate docs/public/openapi.{json,yaml} and reference.json
@@ -58,10 +60,11 @@ make docs-dev         # documentation with live reload
 
 ## Tests
 
-- **Unit tests** cover configuration, the OpenAPI generator, URL policy, rate limiting, metrics, image diffing, the job queue, query decoding, problem mapping and step parsing. They run everywhere.
+- **Unit tests** cover configuration, the OpenAPI generator, URL policy, rate limiting, quotas, the circuit breaker, the resource guards, the proxy (against fake nodes), the job queue (memory, SQLite and, against an embedded [miniredis](https://github.com/alicebob/miniredis), the Redis store and the Redis Streams cluster), metrics, image diffing, query decoding, problem mapping and step parsing. They run everywhere.
 - **Integration tests** (`internal/browser`, `internal/api`) launch a real browser against a local HTTP test server. With `-tags bundled` (`make test-bundled`) they use the embedded browser — this is what CI runs on Linux, macOS and Windows; without the tag they use an installed browser (`SURFMONKEY_BROWSER_PATH` points them at a specific one) and skip automatically when none is found or `SURFMONKEY_SKIP_BROWSER_TESTS=1` is set. They pass with `-race`. `internal/bundled` has its own tests for verified unpacking, concurrency, corrupt archives and path traversal, plus `TestEmbeddedArchive` (tag `bundled`) that unpacks and starts the real archive.
 - **Fuzz targets** (`Fuzz*` functions) exercise the configuration parsers, URL policy, query decoder, step parser, glob matcher, image header parser, YAML rendering and more. `make fuzz` runs each for `FUZZTIME`; CI runs them on pull requests briefly and nightly for longer.
 - **Benchmarks** exist for hot paths (schema generation, URL checks, metrics, glob matching, query decoding, image comparison).
+- **Soak and chaos suites** (`internal/api/soak_test.go`, `chaos_test.go`, behind the `soak` and `chaos` build tags; `internal/soak` holds the traffic mix and the samplers). `make soak` drives a real server with screenshots, PDFs, content extraction, sessions with page work, jobs and batches for `SURFMONKEY_SOAK_DURATION` (default 10 min) and fails when goroutines, file descriptors, browser processes, heap or resident memory grow past the thresholds between a baseline taken after warm-up and a final sample taken at rest, or when more than 2 % of requests fail. `make chaos` kills browser processes mid-request, points the browser at hanging and connection-resetting upstreams, takes the Redis behind a shared job queue away and brings it back, and runs a randomised mix of those faults under traffic for `SURFMONKEY_CHAOS_DURATION`; it checks that requests fail fast with the right status, that the server recovers on its own and that nothing leaks. A six-second smoke run of the soak harness (`TestSoakSmoke`) is part of the regular suite.
 
 ```sh
 go test ./internal/urlpolicy/ -run TestPolicy -v

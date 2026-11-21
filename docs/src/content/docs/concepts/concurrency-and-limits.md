@@ -74,8 +74,12 @@ gantt
 | --- | --- | --- |
 | `503 browser_unavailable` + `Retry-After` | No slot within the queue timeout, or no healthy browser | Back off and retry; scale out if persistent |
 | `429 rate_limited` + `Retry-After` | Token bucket empty for this client | Respect `Retry-After` |
-| `429 too_many_concurrent` | This client holds `security.maxConcurrentPerClient` slots already | Wait for one of your own requests to finish |
+| `429 too_many_concurrent` | This client holds `security.maxConcurrentPerClient` (or its tenant's `maxConcurrent`) slots already | Wait for one of your own requests to finish |
 | `429 limit_exceeded` | Sessions, pages, rules, subscribers or the job queue are full | Close resources or retry later |
+| `429 quota_exceeded` + `Retry-After` | The daily or monthly operation quota is used up (`RateLimit` headers say how much is left) | Stop until `resetAt`; see [Tenants and quotas](/guides/tenants-and-quotas/) |
+| `503 draining` + `Retry-After` | The node is being taken out of rotation; existing sessions still work | Create sessions and jobs on another node (automatic behind `surfmonkey proxy`) |
+| `503 insufficient_resources` + `Retry-After` | A resource guard is tripped (disk, `/dev/shm`, browser memory) | Retry later or elsewhere; the node's `/readyz` says why |
+| `503 host_circuit_open` + `Retry-After` | The target host keeps failing and is short-circuited | Wait for the cooldown or ask an admin to reset the host |
 | `504 timeout` | The operation outran its budget | Larger `timeout`, cheaper wait strategy, block resources |
 | Rising `surfmonkey_browser_slot_wait_seconds` | Saturation before errors appear | Add slots/processes/instances |
 
@@ -84,4 +88,4 @@ gantt
 1. Measure your workload's `durationMs` distribution (headers, logs or the latency histogram).
 2. Little's law: concurrency needed ≈ request rate × average duration. With 2 requests/s averaging 3 s you need ~6 slots busy on average; provision 8–12 and a pool of 2–3 processes.
 3. Watch memory per process; add `browser.maxRssMb` or `browser.recycleAfter` if it creeps.
-4. Scale horizontally behind a load balancer for one-shot workloads; sessions need sticky routing (see [Scaling](/deployment/scaling/)).
+4. Scale horizontally behind a load balancer for one-shot workloads; sessions need sticky routing or `surfmonkey proxy`, and quotas and rate limits should move to Redis so N nodes do not mean N allowances (see [Scaling](/deployment/scaling/)).
