@@ -1,0 +1,42 @@
+{{- if .Values.tests.enabled }}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "surfmonkey.fullname" . }}-test-health
+  labels:
+    {{- include "surfmonkey.testLabels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  {{- with .Values.imagePullSecrets }}
+  imagePullSecrets:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  securityContext:
+    {{- include "surfmonkey.podSecurityContext" . | nindent 4 }}
+  containers:
+    # Asks the Service, so a pass proves the Deployment is ready, the Service
+    # selects it and the network path between pods works. The image is the
+    # same as the Deployment's; `health` is part of the binary.
+    - name: health
+      image: {{ include "surfmonkey.image" . | quote }}
+      imagePullPolicy: {{ .Values.image.pullPolicy }}
+      args:
+        - health
+        - --url
+        - http://{{ include "surfmonkey.fullname" . }}:{{ .Values.service.port }}/health
+        - --timeout
+        - {{ .Values.tests.timeout | quote }}
+      securityContext:
+        {{- include "surfmonkey.containerSecurityContext" . | nindent 8 }}
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          cpu: 200m
+          memory: 128Mi
+{{- end }}

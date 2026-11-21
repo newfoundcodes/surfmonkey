@@ -1,0 +1,31 @@
+apiVersion: v2
+name: surfmonkey
+description: Headless Chromium as an HTTP API. Screenshots, PDFs, scraping, sessions and automation behind a REST API, with the browser embedded in the image.
+type: application
+# The release workflow packages the chart with the version and appVersion of
+# the release (helm package --version X --app-version X); these are the
+# values a checkout carries.
+version: 0.1.0
+appVersion: "1.0.0"
+kubeVersion: ">=1.25.0-0"
+home: https://newfoundcodes.github.io/surfmonkey/deployment/kubernetes/
+icon: https://newfoundcodes.github.io/surfmonkey/favicon.svg
+sources:
+  - https://github.com/newfoundcodes/surfmonkey
+keywords:
+  - chromium
+  - headless
+  - screenshot
+  - pdf
+  - scraping
+  - automation
+maintainers:
+  - name: Nathanne Isip
+    email: nathanne@nthnn.dev
+annotations:
+  artifacthub.io/license: MIT
+  artifacthub.io/images: |
+    - name: surfmonkey
+      image: ghcr.io/newfoundcodes/surfmonkey:1.0.0
+    - name: surfmonkey-distroless
+      image: ghcr.io/newfoundcodes/surfmonkey:1.0.0-distroless

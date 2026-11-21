@@ -1,0 +1,77 @@
+# Everything that makes the chart stricter, on the distroless image: a
+# Localhost seccomp profile with the sandbox required, a runtime class, a
+# network policy and a ServiceMonitor (which needs the Prometheus Operator's
+# CRD, so this set is rendered, not installed, in CI).
+image:
+  variant: distroless
+replicaCount: 3
+slots: 8
+publicUrl: https://render.example.com
+sandbox:
+  mode: required
+podSecurity:
+  seccomp:
+    type: Localhost
+    localhostProfile: surfmonkey/seccomp.json
+runtimeClassName: gvisor
+priorityClassName: render
+keys:
+  existingSecret: surfmonkey-prod
+  secretKeys:
+    apiKeys: keys
+    adminKeys: admin
+    tokenSecret: ""
+config:
+  server:
+    trustedProxies: ["10.0.0.0/8"]
+networkPolicy:
+  enabled: true
+  ingressFrom:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: ingress-nginx
+  egress:
+    ipv6: true
+  extraEgress:
+    - to:
+        - ipBlock:
+            cidr: 169.254.20.10/32
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+serviceMonitor:
+  enabled: true
+  labels:
+    release: prometheus
+podDisruptionBudget:
+  minAvailable: 2
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    nginx.ingress.kubernetes.io/affinity: cookie
+    nginx.ingress.kubernetes.io/session-cookie-name: surfmonkey_node
+  hosts:
+    - host: render.example.com
+      paths:
+        - path: /
+  tls:
+    - secretName: render-tls
+      hosts: [render.example.com]
+service:
+  type: LoadBalancer
+  loadBalancerSourceRanges: [203.0.113.0/24]
+nodeSelector:
+  kubernetes.io/os: linux
+tolerations:
+  - key: dedicated
+    operator: Equal
+    value: render
+    effect: NoSchedule
+podAnnotations:
+  example.com/owner: platform
+extraEnv:
+  - name: TZ
+    value: Europe/Berlin

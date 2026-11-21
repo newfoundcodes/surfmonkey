@@ -1,0 +1,17 @@
+# Keys given in the values instead of generated ones (what a GitOps renderer needs).
+replicaCount: 1
+keys:
+  apiKeys: [ci-api-key-0123456789abcdef]
+  adminKeys: [ci-admin-key-0123456789abcdef]
+  tokenSecret: ci-token-secret-0123456789abcdef0123
+publicUrl: https://render.ci.example.com
+slots: 3
+resources:
+  requests:
+    cpu: 200m
+    memory: 512Mi
+  limits:
+    cpu: "2"
+    memory: 2Gi
+podDisruptionBudget:
+  enabled: false

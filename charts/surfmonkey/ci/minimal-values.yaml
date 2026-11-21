@@ -1,0 +1,12 @@
+# One small replica: fits a CI runner. The other sets in this directory build
+# on it; `ct install` installs each one in turn.
+replicaCount: 1
+resources:
+  requests:
+    cpu: 200m
+    memory: 512Mi
+  limits:
+    cpu: "2"
+    memory: 2Gi
+podDisruptionBudget:
+  enabled: false

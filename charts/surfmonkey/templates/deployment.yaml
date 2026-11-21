@@ -1,0 +1,198 @@
+{{- include "surfmonkey.validate" . }}
+{{- $k := include "surfmonkey.keys" . | fromJson }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "surfmonkey.fullname" . }}
+  labels:
+    {{- include "surfmonkey.labels" . | nindent 4 }}
+spec:
+  {{- if not .Values.autoscaling.enabled }}
+  replicas: {{ .Values.replicaCount }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "surfmonkey.selectorLabels" . | nindent 6 }}
+  # A new pod has to be ready before an old one drains.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        {{- include "surfmonkey.labels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      annotations:
+        {{- if .Values.rolloutOnConfigChange }}
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        {{- /*
+          Only values set explicitly roll the pods: generated ones are created
+          once and kept, and a rendered Secret would differ on every render
+          that cannot look the old one up.
+        */}}
+        {{- if and $k.managed (or .Values.keys.apiKeys .Values.keys.adminKeys .Values.keys.tokenSecret) }}
+        checksum/keys: {{ dict "apiKeys" .Values.keys.apiKeys "adminKeys" .Values.keys.adminKeys "tokenSecret" .Values.keys.tokenSecret | toJson | sha256sum }}
+        {{- end }}
+        {{- end }}
+        {{- if .Values.metrics.scrapeAnnotations }}
+        prometheus.io/scrape: "true"
+        prometheus.io/port: {{ include "surfmonkey.port" . | quote }}
+        prometheus.io/path: {{ dig "metrics" "path" "/metrics" .Values.config | quote }}
+        {{- end }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "surfmonkey.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.runtimeClassName }}
+      runtimeClassName: {{ . }}
+      {{- end }}
+      {{- with .Values.priorityClassName }}
+      priorityClassName: {{ . }}
+      {{- end }}
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      securityContext:
+        {{- include "surfmonkey.podSecurityContext" . | nindent 8 }}
+      containers:
+        - name: surfmonkey
+          image: {{ include "surfmonkey.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ["serve"]
+          ports:
+            - name: http
+              containerPort: {{ include "surfmonkey.port" . }}
+              protocol: TCP
+          env:
+            {{- if $k.apiKeys }}
+            # Secrets are read from mounted files, so they never sit in the pod
+            # spec or in `kubectl describe` output.
+            - name: SURFMONKEY_SECURITY_API_KEYS_FILE
+              value: /run/secrets/surfmonkey/{{ $k.apiKeysEntry }}
+            {{- end }}
+            {{- if $k.adminKeys }}
+            - name: SURFMONKEY_SECURITY_ADMIN_KEYS_FILE
+              value: /run/secrets/surfmonkey/{{ $k.adminKeysEntry }}
+            {{- end }}
+            {{- if $k.tokenSecret }}
+            - name: SURFMONKEY_SECURITY_TOKENS_SECRET_FILE
+              value: /run/secrets/surfmonkey/{{ $k.tokenSecretEntry }}
+            {{- end }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- with .Values.extraEnvFrom }}
+          envFrom:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/surfmonkey
+              readOnly: true
+            {{- if or $k.apiKeys $k.adminKeys $k.tokenSecret }}
+            - name: keys
+              mountPath: /run/secrets/surfmonkey
+              readOnly: true
+            {{- end }}
+            - name: shm
+              mountPath: /dev/shm
+            - name: state
+              mountPath: /var/lib/surfmonkey
+            - name: tmp
+              mountPath: /tmp
+            {{- with .Values.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            {{- include "surfmonkey.containerSecurityContext" . | nindent 12 }}
+          {{- if .Values.probes.startup.enabled }}
+          startupProbe:
+            httpGet:
+              path: {{ .Values.probes.startup.path }}
+              port: http
+            periodSeconds: {{ .Values.probes.startup.periodSeconds }}
+            timeoutSeconds: {{ .Values.probes.startup.timeoutSeconds }}
+            failureThreshold: {{ .Values.probes.startup.failureThreshold }}
+          {{- end }}
+          {{- if .Values.probes.readiness.enabled }}
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.probes.readiness.path }}
+              port: http
+            periodSeconds: {{ .Values.probes.readiness.periodSeconds }}
+            timeoutSeconds: {{ .Values.probes.readiness.timeoutSeconds }}
+            failureThreshold: {{ .Values.probes.readiness.failureThreshold }}
+          {{- end }}
+          {{- if .Values.probes.liveness.enabled }}
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.probes.liveness.path }}
+              port: http
+            periodSeconds: {{ .Values.probes.liveness.periodSeconds }}
+            timeoutSeconds: {{ .Values.probes.liveness.timeoutSeconds }}
+            failureThreshold: {{ .Values.probes.liveness.failureThreshold }}
+          {{- end }}
+          # No preStop sleep: server.drainDelay fails /readyz first and keeps
+          # serving while the endpoints controller catches up.
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "surfmonkey.fullname" . }}-config
+        {{- if or $k.apiKeys $k.adminKeys $k.tokenSecret }}
+        - name: keys
+          secret:
+            secretName: {{ $k.secretName }}
+            defaultMode: 0440
+        {{- end }}
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: {{ .Values.shm.sizeLimit }}
+        - name: state
+          {{- if .Values.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ default (printf "%s-state" (include "surfmonkey.fullname" .)) .Values.persistence.existingClaim }}
+          {{- else }}
+          emptyDir:
+            sizeLimit: {{ .Values.state.sizeLimit }}
+          {{- end }}
+        - name: tmp
+          emptyDir: {}
+        {{- with .Values.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if .Values.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- range .Values.topologySpreadConstraints }}
+        - {{- toYaml (omit . "labelSelector") | nindent 10 }}
+          labelSelector:
+            {{- if .labelSelector }}
+            {{- toYaml .labelSelector | nindent 12 }}
+            {{- else }}
+            matchLabels:
+              {{- include "surfmonkey.selectorLabels" $ | nindent 14 }}
+            {{- end }}
+        {{- end }}
+      {{- end }}

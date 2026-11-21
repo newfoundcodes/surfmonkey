@@ -1,0 +1,14 @@
+# State on a PersistentVolumeClaim: one replica, because the volume is ReadWriteOnce.
+replicaCount: 1
+persistence:
+  enabled: true
+  size: 1Gi
+resources:
+  requests:
+    cpu: 200m
+    memory: 512Mi
+  limits:
+    cpu: "2"
+    memory: 2Gi
+podDisruptionBudget:
+  enabled: false

@@ -1,0 +1,9 @@
+# Scale on busy browser slots as well as CPU (needs a custom metrics adapter).
+slots: 10
+autoscaling:
+  enabled: true
+  minReplicas: 3
+  maxReplicas: 12
+  slots:
+    enabled: true
+    targetAverage: 6

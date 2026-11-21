@@ -1,0 +1,21 @@
+# The HPA and the Ingress objects can be created without a metrics server or a
+# controller; they only have to be accepted by the API server.
+autoscaling:
+  enabled: true
+  minReplicas: 1
+  maxReplicas: 2
+ingress:
+  enabled: true
+  hosts:
+    - host: render.ci.example.com
+      paths:
+        - path: /
+resources:
+  requests:
+    cpu: 200m
+    memory: 512Mi
+  limits:
+    cpu: "2"
+    memory: 2Gi
+podDisruptionBudget:
+  enabled: false

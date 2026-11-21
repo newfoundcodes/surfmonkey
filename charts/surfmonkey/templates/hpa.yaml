@@ -1,0 +1,42 @@
+{{- if .Values.autoscaling.enabled }}
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ include "surfmonkey.fullname" . }}
+  labels:
+    {{- include "surfmonkey.labels" . | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ include "surfmonkey.fullname" . }}
+  minReplicas: {{ .Values.autoscaling.minReplicas }}
+  maxReplicas: {{ .Values.autoscaling.maxReplicas }}
+  metrics:
+    {{- if .Values.autoscaling.cpu.enabled }}
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ .Values.autoscaling.cpu.targetUtilization }}
+    {{- end }}
+    {{- if .Values.autoscaling.slots.enabled }}
+    # One gauge per pod: the browser slots held right now. It needs a custom
+    # metrics adapter (prometheus-adapter, KEDA's metrics API server, ...).
+    - type: Pods
+      pods:
+        metric:
+          name: surfmonkey_browser_slots_in_use
+        target:
+          type: AverageValue
+          averageValue: {{ .Values.autoscaling.slots.targetAverage | quote }}
+    {{- end }}
+    {{- with .Values.autoscaling.metrics }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- with .Values.autoscaling.behavior }}
+  behavior:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+{{- end }}

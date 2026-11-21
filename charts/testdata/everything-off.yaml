@@ -1,0 +1,18 @@
+# Nothing optional: no generated keys, no budget, no probes beyond liveness, no tests.
+keys:
+  generate: false
+podDisruptionBudget:
+  enabled: false
+serviceAccount:
+  create: false
+metrics:
+  scrapeAnnotations: false
+rolloutOnConfigChange: false
+tests:
+  enabled: false
+probes:
+  startup:
+    enabled: false
+  readiness:
+    enabled: false
+topologySpreadConstraints: []

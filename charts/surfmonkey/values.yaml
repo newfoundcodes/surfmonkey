@@ -1,0 +1,336 @@
+# Default values of the Surfmonkey chart.
+#
+# The defaults give a working, authenticated service that passes the Pod
+# Security Standards "restricted" profile: two replicas, a generated API key,
+# a read-only root file system, no capabilities and the runtime's default
+# seccomp profile. Everything below can be overridden; values.schema.json
+# rejects unknown top-level keys and wrong types before anything is rendered.
+# https://newfoundcodes.github.io/surfmonkey/deployment/kubernetes/
+
+nameOverride: ""
+fullnameOverride: ""
+
+# Replicas of the Deployment. Ignored while autoscaling.enabled is true.
+replicaCount: 2
+
+image:
+  repository: ghcr.io/newfoundcodes/surfmonkey
+  # Image tag; empty uses the chart's appVersion.
+  tag: ""
+  # "" for the Debian image (shell, fonts for every script) or "distroless":
+  # the "-distroless" tag, no shell, no package manager, user 65532.
+  variant: ""
+  # Pin the image by digest ("sha256:..."); it replaces the tag.
+  digest: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# Browser slots per pod: how many requests may use a browser page at the same
+# time (security.maxConcurrentRequests). The rest wait in a fair queue for
+# security.queueTimeout and then get 503. Size it with the CPU and memory below:
+# 150-400 MB per open page, about one core per three slots.
+slots: 6
+
+# The URL clients reach the service at (server.publicUrl), used in the links
+# the API returns. Empty leaves it unset.
+publicUrl: ""
+
+# --- API keys ----------------------------------------------------------------
+# Three secrets protect the service, read from files the chart mounts from one
+# Secret (the *_FILE convention, so they never appear in the pod spec):
+#   api-keys      keys that may call the API, one per line
+#   admin-keys    keys for the admin endpoints and `surfmonkey` admin commands
+#   token-secret  signs the short-lived tokens; every replica needs the same one
+keys:
+  # Use a Secret you manage instead of the one the chart creates.
+  existingSecret: ""
+  # Names of the entries inside that Secret. Set one to "" to leave that
+  # secret unconfigured.
+  secretKeys:
+    apiKeys: api-keys
+    adminKeys: admin-keys
+    tokenSecret: token-secret
+  # Values for the Secret the chart creates. Anything left empty is generated
+  # randomly at install time and kept on upgrades (the Secret is looked up);
+  # `helm template` and GitOps tools that render without a cluster cannot
+  # look it up, so set the values or an existingSecret there.
+  apiKeys: []
+  adminKeys: []
+  tokenSecret: ""
+  # false creates nothing that is not set above. With nothing set at all the
+  # service accepts anonymous requests: restrict it with networkPolicy.
+  generate: true
+
+# --- Configuration -------------------------------------------------------------
+# The config.yaml of the server, merged over these defaults (maps merge, lists
+# are replaced). `slots`, `publicUrl` and the sandbox mode below are written
+# into it. Every key is documented at
+# https://newfoundcodes.github.io/surfmonkey/configuration/overview/
+config:
+  server:
+    host: 0.0.0.0
+    port: 9876
+    requestTimeout: 90s
+    # Readiness fails for drainDelay seconds before the listener closes, then
+    # open sessions get sessionHandoff to finish; terminationGracePeriodSeconds
+    # has to exceed drainDelay + sessionHandoff + shutdownTimeout.
+    drainDelay: 10s
+    sessionHandoff: 20s
+    shutdownTimeout: 20s
+    # Name of the cookie that pins a client to the pod that holds its session.
+    affinity:
+      cookie: surfmonkey_node
+    # Set to the CIDRs of your ingress controller so client addresses are read
+    # from X-Forwarded-For: trustedProxies: ["10.0.0.0/8"]
+  browser:
+    # Where the image unpacked its Chromium build (both image variants). The
+    # chart's config replaces the image's /etc/surfmonkey/config.yaml, so this
+    # has to stay: without it the server unpacks the browser again into the
+    # user cache directory at every pod start, which also fails on the
+    # distroless image's read-only root file system.
+    bundleDir: /opt/surfmonkey/browser
+    headless: true
+    disableGpu: true
+    poolSize: 1
+    recycleAfterPages: 500
+    args: ["--disable-dev-shm-usage"]
+  sessions:
+    max: 24
+    defaultTtl: 5m
+  security:
+    queueTimeout: 20s
+    disableRawCdp: true
+    urlPolicy:
+      blockPrivateNetworks: true
+    rateLimit:
+      enabled: true
+      requestsPerSecond: 20
+      burst: 40
+      perApiKey: true
+  logging:
+    level: info
+    format: json
+# Roll the pods when the configuration or the generated Secret changes.
+# Without it `kubectl rollout restart`, or POST /api/v1/admin/reload on each
+# pod, applies a change (the reload covers the URL policy, limits, guards,
+# log level and keys).
+rolloutOnConfigChange: true
+
+# --- Browser sandbox and pod security ----------------------------------------------
+# Chromium's own sandbox needs user namespaces, which the runtimes' default
+# seccomp profile blocks. How the chart deals with that:
+#   fallback  keep the sandbox when the pod may create the namespaces and run
+#             without it otherwise, logged and reported as sandbox: false by
+#             /api/v1/system/info and `surfmonkey doctor` (works everywhere)
+#   required  fail to start rather than run without it; needs
+#             podSecurity.seccomp.type Localhost (or Unconfined)
+#   disabled  always run with --no-sandbox, relying on the pod's isolation
+sandbox:
+  mode: fallback
+
+# Security context. The defaults meet the "restricted" Pod Security Standard.
+podSecurity:
+  # The image's user: 10001 (Debian image) or 65532 (distroless) when unset.
+  runAsUser: null
+  runAsGroup: null
+  fsGroup: null
+  readOnlyRootFilesystem: true
+  seccomp:
+    # RuntimeDefault (restricted-compatible, sandbox falls back), Localhost
+    # (the profile below: keeps the sandbox and a syscall filter) or
+    # Unconfined (keeps the sandbox, removes the filter, not allowed by the
+    # baseline and restricted standards).
+    type: RuntimeDefault
+    # packaging/docker/seccomp.json, installed on every node under
+    # /var/lib/kubelet/seccomp/. Used when type is Localhost.
+    localhostProfile: surfmonkey/seccomp.json
+# A RuntimeClass for extra isolation (gVisor, Kata Containers).
+runtimeClassName: ""
+
+# --- Resources and storage -----------------------------------------------------------
+resources:
+  requests:
+    cpu: "1"
+    memory: 1.5Gi
+  limits:
+    cpu: "3"
+    memory: 3Gi
+# /dev/shm for Chromium: a memory-backed emptyDir replaces docker's --shm-size.
+# Keep it above limits.guards.minFreeShmBytes.
+shm:
+  sizeLimit: 1Gi
+# /var/lib/surfmonkey: the job database, session snapshots and downloads.
+state:
+  sizeLimit: 2Gi
+# Keep that state across pod restarts with a PersistentVolumeClaim. A
+# ReadWriteOnce volume can only serve one replica: replicaCount has to be 1,
+# autoscaling off. Several replicas that must share jobs use
+# config.jobs.queue.backend: redis instead.
+persistence:
+  enabled: false
+  existingClaim: ""
+  storageClass: ""
+  accessModes: [ReadWriteOnce]
+  size: 5Gi
+  annotations: {}
+# Seconds the kubelet waits after SIGTERM. Must exceed
+# server.drainDelay + server.sessionHandoff + server.shutdownTimeout.
+terminationGracePeriodSeconds: 60
+
+# --- Probes --------------------------------------------------------------------------
+# /readyz needs a healthy browser and no tripped resource guard; /livez only
+# checks the process, so a browser relaunch never restarts the pod.
+probes:
+  startup:
+    enabled: true
+    path: /readyz
+    periodSeconds: 5
+    timeoutSeconds: 3
+    failureThreshold: 24
+  readiness:
+    enabled: true
+    path: /readyz
+    periodSeconds: 5
+    timeoutSeconds: 3
+    failureThreshold: 2
+  liveness:
+    enabled: true
+    path: /livez
+    periodSeconds: 20
+    timeoutSeconds: 5
+    failureThreshold: 3
+
+# --- Service and ingress -------------------------------------------------------------
+service:
+  type: ClusterIP
+  port: 80
+  annotations: {}
+  # ClientIP pins clients by address; for sessions behind an ingress, use the
+  # affinity cookie (server.affinity.cookie) at the ingress instead.
+  sessionAffinity: None
+  sessionAffinityTimeoutSeconds: 10800
+  loadBalancerIP: ""
+  loadBalancerSourceRanges: []
+ingress:
+  enabled: false
+  className: ""
+  # Example for ingress-nginx: sticky sessions on the node cookie and timeouts
+  # above limits.maxOperationTimeout, with buffering off for the SSE streams.
+  #   nginx.ingress.kubernetes.io/affinity: "cookie"
+  #   nginx.ingress.kubernetes.io/session-cookie-name: "surfmonkey_node"
+  #   nginx.ingress.kubernetes.io/proxy-read-timeout: "330"
+  #   nginx.ingress.kubernetes.io/proxy-send-timeout: "330"
+  #   nginx.ingress.kubernetes.io/proxy-buffering: "off"
+  annotations: {}
+  hosts:
+    - host: render.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+# --- Availability and scaling --------------------------------------------------------
+# Eviction budget. minAvailable, when set, replaces maxUnavailable.
+podDisruptionBudget:
+  enabled: true
+  maxUnavailable: 1
+  minAvailable: null
+
+# Horizontal Pod Autoscaler. CPU needs only the metrics server. The slot
+# metric surfmonkey_browser_slots_in_use reacts before CPU does, but needs a
+# custom metrics adapter that serves it as a per-pod metric, for example the
+# prometheus-adapter rule shown in the documentation:
+# https://newfoundcodes.github.io/surfmonkey/deployment/kubernetes/#autoscaling
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 10
+  cpu:
+    enabled: true
+    targetUtilization: 65
+  slots:
+    enabled: false
+    # Average slots in use per pod that triggers a scale-up (of `slots`).
+    targetAverage: 4
+  # Further metric specs, copied as they are.
+  metrics: []
+  # Scale down slowly: open sessions live in one pod.
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 60
+
+# `helm test` pod: asks the Service for /health from inside the cluster.
+tests:
+  enabled: true
+  timeout: 10s
+
+# --- Observability ---------------------------------------------------------------------
+# prometheus.io/* annotations on the pods, for scrape configurations that use them.
+metrics:
+  scrapeAnnotations: true
+# A ServiceMonitor for the Prometheus Operator (the CRD has to exist).
+serviceMonitor:
+  enabled: false
+  interval: 30s
+  scrapeTimeout: 10s
+  labels: {}
+  # Add a bearer token Secret when config.metrics.requireAuth is on.
+  bearerTokenSecret: {}
+
+# --- Network ---------------------------------------------------------------------------
+# A NetworkPolicy for the pods (the CNI plugin has to enforce them). Egress is
+# where an SSRF would land: the policy allows DNS and the internet and denies
+# the private ranges, the link-local range and the cloud metadata endpoint,
+# next to the URL policy inside the server.
+networkPolicy:
+  enabled: false
+  # Peers allowed to reach the pods; empty allows every source. The chart adds
+  # its `helm test` pod when this is set. Kubelet probes come from the node and
+  # are admitted by most network plugins whatever the policy says; check yours.
+  # Example: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: ingress-nginx } } }]
+  ingressFrom: []
+  egress:
+    dns:
+      namespaceSelector: {}
+      podSelector:
+        matchLabels:
+          k8s-app: kube-dns
+    # Destinations that are not allowed even though they are on the internet's side.
+    blockedCIDRs:
+      - 10.0.0.0/8
+      - 172.16.0.0/12
+      - 192.168.0.0/16
+      - 100.64.0.0/10
+      - 169.254.0.0/16
+    # Also allow IPv6 internet traffic, except unique-local and link-local.
+    ipv6: false
+  # Further egress rules, appended as they are: Redis or an S3 endpoint inside
+  # the cluster, or NodeLocal DNSCache (the link-local range above is blocked,
+  # so allow it): [{ to: [{ ipBlock: { cidr: 169.254.20.10/32 } }], ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }] }]
+  extraEgress: []
+
+# --- Pod placement and metadata ------------------------------------------------------------
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+podAnnotations: {}
+podLabels: {}
+priorityClassName: ""
+nodeSelector: {}
+tolerations: []
+affinity: {}
+# Spread the replicas over nodes; replace with [] to disable. An empty
+# labelSelector is filled in with the chart's selector labels.
+topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: kubernetes.io/hostname
+    whenUnsatisfiable: ScheduleAnyway
+extraEnv: []
+extraEnvFrom: []
+extraVolumes: []
+extraVolumeMounts: []

@@ -1,0 +1,13 @@
+# The distroless image: the tag gets the -distroless suffix and the pod runs as 65532.
+replicaCount: 1
+image:
+  variant: distroless
+resources:
+  requests:
+    cpu: 200m
+    memory: 512Mi
+  limits:
+    cpu: "2"
+    memory: 2Gi
+podDisruptionBudget:
+  enabled: false
