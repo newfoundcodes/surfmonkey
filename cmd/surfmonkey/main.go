@@ -135,6 +135,9 @@ func loadConfig(fs *flag.FlagSet, args []string) (*config.Config, string, error)
 	if err := fs.Parse(args); err != nil {
 		return nil, usedPath, err
 	}
+	if err := config.ResolveSecrets(cfg); err != nil {
+		return nil, usedPath, err
+	}
 	return cfg, usedPath, nil
 }
 

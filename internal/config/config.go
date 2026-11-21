@@ -189,7 +189,7 @@ type BrowserConfig struct {
 	Env                     []string       `yaml:"env" json:"env" env:"ENV" flag:"env" doc:"Additional environment variables for the Chromium process (KEY=VALUE)."`
 	UserDataDir             string         `yaml:"userDataDir" json:"userDataDir" env:"USER_DATA_DIR" flag:"user-data-dir" doc:"Profile directory. A temporary directory is used when empty."`
 	DownloadDir             string         `yaml:"downloadDir" json:"downloadDir" env:"DOWNLOAD_DIR" flag:"download-dir" doc:"Directory where page downloads are stored. A temporary directory is used when empty."`
-	Proxy                   string         `yaml:"proxy" json:"proxy" env:"PROXY" flag:"proxy" doc:"Default proxy server (e.g. http://proxy:3128 or socks5://proxy:1080)."`
+	Proxy                   string         `yaml:"proxy" json:"proxy" env:"PROXY" flag:"proxy" secret:"true" doc:"Default proxy server (e.g. http://proxy:3128 or socks5://proxy:1080). Accepts file: and exec: providers because the URL may carry credentials."`
 	ProxyBypass             string         `yaml:"proxyBypass" json:"proxyBypass" env:"PROXY_BYPASS" flag:"proxy-bypass" doc:"Comma separated hosts that bypass the proxy."`
 	Language                string         `yaml:"language" json:"language" env:"LANGUAGE" flag:"language" doc:"Default Accept-Language value."`
 	UserAgent               string         `yaml:"userAgent" json:"userAgent" env:"USER_AGENT" flag:"user-agent" doc:"Default User-Agent override. The browser default is used when empty."`
@@ -253,8 +253,8 @@ type SessionPersistenceConfig struct {
 
 // SecurityConfig configures authentication and abuse protection.
 type SecurityConfig struct {
-	APIKeys                []string        `yaml:"apiKeys" json:"apiKeys" env:"API_KEYS" flag:"api-keys" doc:"API keys accepted for regular endpoints. Anonymous access is allowed when empty."`
-	AdminKeys              []string        `yaml:"adminKeys" json:"adminKeys" env:"ADMIN_KEYS" flag:"admin-keys" doc:"API keys accepted for admin endpoints. Falls back to apiKeys when empty."`
+	APIKeys                []string        `yaml:"apiKeys" json:"apiKeys" env:"API_KEYS" flag:"api-keys" secret:"true" doc:"API keys accepted for regular endpoints. Anonymous access is allowed when empty. Entries may be file:<path> or exec:<command> providers."`
+	AdminKeys              []string        `yaml:"adminKeys" json:"adminKeys" env:"ADMIN_KEYS" flag:"admin-keys" secret:"true" doc:"API keys accepted for admin endpoints. Falls back to apiKeys when empty. Entries may be file:<path> or exec:<command> providers."`
 	APIKeyHeader           string          `yaml:"apiKeyHeader" json:"apiKeyHeader" env:"API_KEY_HEADER" flag:"api-key-header" doc:"Header carrying the API key. Authorization: Bearer is always accepted too."`
 	AllowQueryKey          bool            `yaml:"allowQueryKey" json:"allowQueryKey" env:"ALLOW_QUERY_KEY" flag:"allow-query-key" doc:"Deprecated: also accept long-lived API keys as the api_key query parameter. Mint short-lived tokens (POST /api/v1/auth/tokens) and pass them as ?token= instead; they are always accepted in URLs."`
 	DisableAdminAPI        bool            `yaml:"disableAdminApi" json:"disableAdminApi" env:"DISABLE_ADMIN_API" flag:"disable-admin-api" doc:"Do not register the /api/v1/admin endpoints."`
@@ -290,7 +290,7 @@ type QuotaConfig struct {
 // TenantConfig describes one named API client.
 type TenantConfig struct {
 	Name         string            `yaml:"name" json:"name" doc:"Unique name (letters, digits, dot, dash, underscore); appears in logs, metrics, session and job documents."`
-	Keys         []string          `yaml:"keys" json:"keys" doc:"API keys of the tenant; several keys allow rotation."`
+	Keys         []string          `yaml:"keys" json:"keys" secret:"true" doc:"API keys of the tenant; several keys allow rotation. Entries may be file:<path> or exec:<command> providers."`
 	Admin        bool              `yaml:"admin" json:"admin" doc:"The tenant's keys may call admin endpoints."`
 	Scopes       []string          `yaml:"scopes" json:"scopes" doc:"Scopes of the tenant's own keys (capture, sessions, cdp); empty = capture, sessions and cdp. Named keys that belong to the tenant carry their own scopes."`
 	Defaults     TenantDefaults    `yaml:"defaults" json:"defaults" doc:"Values applied to requests that do not set them."`
@@ -304,7 +304,7 @@ type TenantConfig struct {
 // and never carries the admin scope.
 type TokenConfig struct {
 	Enabled    bool     `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Accept and mint tokens."`
-	Secret     string   `yaml:"secret" json:"secret" env:"SECRET" flag:"secret" doc:"HMAC secret the tokens are signed with (32+ random characters); share it between the nodes of a cluster. Generated at start when empty, so tokens then stop working at a restart or on another node."`
+	Secret     string   `yaml:"secret" json:"secret" env:"SECRET" flag:"secret" secret:"true" doc:"HMAC secret the tokens are signed with (32+ random characters); share it between the nodes of a cluster. Generated at start when empty, so tokens then stop working at a restart or on another node."`
 	MaxTTL     Duration `yaml:"maxTtl" json:"maxTtl" env:"MAX_TTL" flag:"max-ttl" doc:"Longest lifetime a client may ask for."`
 	DefaultTTL Duration `yaml:"defaultTtl" json:"defaultTtl" env:"DEFAULT_TTL" flag:"default-ttl" doc:"Lifetime when the request names none."`
 }
@@ -315,7 +315,7 @@ type TokenConfig struct {
 // A key without scopes gets capture and sessions.
 type KeyConfig struct {
 	Name         string            `yaml:"name" json:"name" doc:"Unique name (letters, digits, dot, dash, underscore, @); appears in the audit log, metrics and listings."`
-	Key          string            `yaml:"key" json:"key" doc:"The secret in the clear (at least 16 characters). Prefer hash in committed files."`
+	Key          string            `yaml:"key" json:"key" secret:"true" doc:"The secret in the clear (at least 16 characters), or a file:/exec: provider. Prefer hash in committed files."`
 	Hash         string            `yaml:"hash" json:"hash" doc:"sha256:<hex> of the secret, as printed by surfmonkey keys hash; the secret itself never has to be on disk." example:"sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"`
 	Scopes       []string          `yaml:"scopes" json:"scopes" doc:"capture, sessions, cdp, admin; empty = capture and sessions." example:"[\"capture\",\"sessions\"]"`
 	ExpiresAt    *time.Time        `yaml:"expiresAt" json:"expiresAt" doc:"The key stops working at this time (RFC 3339)."`
@@ -375,7 +375,7 @@ type RateLimitRedis struct {
 	Enabled   bool     `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Keep token buckets in Redis so the limit applies across all replicas."`
 	Address   string   `yaml:"address" json:"address" env:"ADDRESS" flag:"address" doc:"Redis host:port or a redis:// / rediss:// URL." example:"redis://cache.internal:6379/0"`
 	Username  string   `yaml:"username" json:"username" env:"USERNAME" flag:"username" doc:"Redis ACL user (optional)."`
-	Password  string   `yaml:"password" json:"password" env:"PASSWORD" flag:"password" doc:"Redis password (optional)."`
+	Password  string   `yaml:"password" json:"password" env:"PASSWORD" flag:"password" secret:"true" doc:"Redis password (optional)."`
 	DB        int      `yaml:"db" json:"db" env:"DB" flag:"db" doc:"Logical database."`
 	KeyPrefix string   `yaml:"keyPrefix" json:"keyPrefix" env:"KEY_PREFIX" flag:"key-prefix" doc:"Prefix of the bucket keys." example:"surfmonkey:ratelimit:"`
 	TLS       bool     `yaml:"tls" json:"tls" env:"TLS" flag:"tls" doc:"Connect with TLS (implied by rediss:// URLs)."`
@@ -452,7 +452,7 @@ type JobsConfig struct {
 	CallbackTimeout  Duration          `yaml:"callbackTimeout" json:"callbackTimeout" env:"CALLBACK_TIMEOUT" flag:"callback-timeout" doc:"Timeout for webhook callbacks."`
 	CallbackRetries  int               `yaml:"callbackRetries" json:"callbackRetries" env:"CALLBACK_RETRIES" flag:"callback-retries" doc:"Retries for failed webhook callbacks."`
 	AllowedCallbacks []string          `yaml:"allowedCallbacks" json:"allowedCallbacks" env:"ALLOWED_CALLBACKS" flag:"allowed-callbacks" doc:"Glob patterns of hosts allowed as webhook targets. Falls back to the URL policy when empty."`
-	WebhookSecret    string            `yaml:"webhookSecret" json:"webhookSecret" env:"WEBHOOK_SECRET" flag:"webhook-secret" doc:"Secret used to sign webhook callbacks (Surfmonkey-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<body>\">). Jobs may override it with callbackSecret. Unsigned when empty."`
+	WebhookSecret    string            `yaml:"webhookSecret" json:"webhookSecret" env:"WEBHOOK_SECRET" flag:"webhook-secret" secret:"true" doc:"Secret used to sign webhook callbacks (Surfmonkey-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<body>\">). Jobs may override it with callbackSecret. Unsigned when empty."`
 	MaxDelay         Duration          `yaml:"maxDelay" json:"maxDelay" env:"MAX_DELAY" flag:"max-delay" doc:"How far in the future a job's notBefore may lie."`
 	Results          ResultsConfig     `yaml:"results" json:"results" doc:"Where binary job results (screenshots, PDFs, archives) are kept."`
 	Persistence      PersistenceConfig `yaml:"persistence" json:"persistence" doc:"Where job records and webhook delivery attempts are kept between restarts."`
@@ -479,7 +479,7 @@ type JobQueueConfig struct {
 type RedisConnection struct {
 	Address  string   `yaml:"address" json:"address" env:"ADDRESS" flag:"address" doc:"Redis host:port or a redis:// / rediss:// URL." example:"redis://cache.internal:6379/0"`
 	Username string   `yaml:"username" json:"username" env:"USERNAME" flag:"username" doc:"Redis ACL user (optional)."`
-	Password string   `yaml:"password" json:"password" env:"PASSWORD" flag:"password" doc:"Redis password (optional)."`
+	Password string   `yaml:"password" json:"password" env:"PASSWORD" flag:"password" secret:"true" doc:"Redis password (optional)."`
 	DB       int      `yaml:"db" json:"db" env:"DB" flag:"db" doc:"Logical database."`
 	TLS      bool     `yaml:"tls" json:"tls" env:"TLS" flag:"tls" doc:"Connect with TLS (implied by rediss:// URLs)."`
 	Timeout  Duration `yaml:"timeout" json:"timeout" env:"TIMEOUT" flag:"timeout" doc:"Per command timeout."`
@@ -506,8 +506,8 @@ type ResultsS3Config struct {
 	Region       string `yaml:"region" json:"region" env:"REGION" flag:"region" doc:"Signing region (default us-east-1)."`
 	Bucket       string `yaml:"bucket" json:"bucket" env:"BUCKET" flag:"bucket" doc:"Bucket name."`
 	Prefix       string `yaml:"prefix" json:"prefix" env:"PREFIX" flag:"prefix" doc:"Key prefix inside the bucket." example:"surfmonkey/results"`
-	AccessKey    string `yaml:"accessKey" json:"accessKey" env:"ACCESS_KEY" flag:"access-key" doc:"Access key id."`
-	SecretKey    string `yaml:"secretKey" json:"secretKey" env:"SECRET_KEY" flag:"secret-key" doc:"Secret access key."`
+	AccessKey    string `yaml:"accessKey" json:"accessKey" env:"ACCESS_KEY" flag:"access-key" secret:"true" doc:"Access key id."`
+	SecretKey    string `yaml:"secretKey" json:"secretKey" env:"SECRET_KEY" flag:"secret-key" secret:"true" doc:"Secret access key."`
 	SessionToken string `yaml:"sessionToken" json:"sessionToken" env:"SESSION_TOKEN" flag:"session-token" doc:"Session token for temporary credentials."`
 	PathStyle    bool   `yaml:"pathStyle" json:"pathStyle" env:"PATH_STYLE" flag:"path-style" doc:"Use path-style addressing (bucket in the path), needed by most self-hosted services."`
 	PublicBase   string `yaml:"publicBase" json:"publicBase" env:"PUBLIC_BASE" flag:"public-base" doc:"Scheme and host substituted into pre-signed links when clients reach the storage through a different address than the server does."`

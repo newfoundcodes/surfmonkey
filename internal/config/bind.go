@@ -200,7 +200,8 @@ func splitList(raw string) []string {
 	return out
 }
 
-// ApplyEnv overrides cfg with values from the environment.
+// ApplyEnv overrides cfg with values from the environment. Every variable
+// has a _FILE twin naming a file whose trimmed contents are the value.
 func ApplyEnv(cfg *Config) error {
 	return ApplyEnvFunc(cfg, os.LookupEnv)
 }
@@ -211,7 +212,16 @@ func ApplyEnvFunc(cfg *Config, lookup func(string) (string, bool)) error {
 	for _, f := range Fields(cfg) {
 		raw, ok := lookup(f.Env)
 		if !ok {
-			continue
+			path, hasFile := lookup(f.Env + FileSuffix)
+			if !hasFile || strings.TrimSpace(path) == "" {
+				continue
+			}
+			data, err := os.ReadFile(strings.TrimSpace(path))
+			if err != nil {
+				errs = append(errs, fmt.Sprintf("%s%s: %v", f.Env, FileSuffix, err))
+				continue
+			}
+			raw = strings.TrimSpace(string(data))
 		}
 		if err := setFromString(f.value, raw); err != nil {
 			errs = append(errs, fmt.Sprintf("%s: %v", f.Env, err))
@@ -291,6 +301,9 @@ func Load(path string, discover bool) (*Config, string, error) {
 		}
 	}
 	if err := ApplyEnv(cfg); err != nil {
+		return nil, path, err
+	}
+	if err := ResolveSecrets(cfg); err != nil {
 		return nil, path, err
 	}
 	return cfg, path, nil
