@@ -34,6 +34,9 @@ type PageOptions struct {
 	RecordConsole *bool             `json:"recordConsole,omitempty" doc:"Buffer console messages (default true)."`
 	URL           string            `json:"url,omitempty" doc:"Navigate to this URL right after creating the page."`
 	Navigate      *NavigateOptions  `json:"navigate,omitempty" doc:"Full navigation options used when url is set."`
+
+	// ID reuses a page id (snapshot restore); clients cannot set it.
+	ID string `json:"-"`
 }
 
 // PageInfoSummary is the JSON view of a page.
@@ -161,8 +164,12 @@ func (s *Session) newPage(ctx context.Context, opts PageOptions, tid target.ID, 
 		return nil, NewError(CodeLimitExceeded, "the browser process hosting this session is at its page limit (%d)", max)
 	}
 
+	pageID := opts.ID
+	if pageID == "" {
+		pageID = s.engine.nextID("pg")
+	}
 	p := &Page{
-		ID:              s.engine.nextID("pg"),
+		ID:              pageID,
 		CreatedAt:       time.Now(),
 		session:         s,
 		engine:          s.engine,

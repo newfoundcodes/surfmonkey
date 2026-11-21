@@ -60,6 +60,7 @@ type Server struct {
 	tenantLimiters map[string]ratelimit.Allower
 	quotas         quota.Counter
 	quotaErrors    atomic.Int64
+	snapshots      snapshotState
 
 	metrics         *metrics.Registry
 	mRequests       *metrics.Counter
@@ -228,12 +229,7 @@ func (s *Server) Router() *Router { return s.router }
 // Start begins serving on the configured address. It blocks until the
 // listener fails or Shutdown is called.
 func (s *Server) Start() error {
-	if s.guard != nil {
-		s.guard.Start()
-	}
-	if s.jobs != nil {
-		s.jobs.Start()
-	}
+	s.startBackground()
 	srv := &http.Server{
 		Addr:              s.cfg.Server.Addr(),
 		Handler:           s.Handler(),
@@ -266,6 +262,18 @@ func (s *Server) Start() error {
 	return err
 }
 
+// startBackground starts the guard, restores snapshotted sessions and starts
+// the job workers; Start calls it before the listener opens.
+func (s *Server) startBackground() {
+	if s.guard != nil {
+		s.guard.Start()
+	}
+	s.startSnapshots()
+	if s.jobs != nil {
+		s.jobs.Start()
+	}
+}
+
 // Shutdown stops the HTTP server, the job queue and the browser engine.
 func (s *Server) Shutdown(ctx context.Context) error {
 	var errs []error
@@ -285,6 +293,10 @@ func (s *Server) Shutdown(ctx context.Context) error {
 	}
 	if s.guard != nil {
 		s.guard.Stop()
+	}
+	if err := s.stopSnapshots(ctx); err != nil {
+		s.log.Error("session snapshot at shutdown failed", "error", err)
+		errs = append(errs, err)
 	}
 	if err := s.engine.Stop(ctx); err != nil {
 		errs = append(errs, err)

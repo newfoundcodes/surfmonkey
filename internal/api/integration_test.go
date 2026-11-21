@@ -67,9 +67,7 @@ func startAPIWith(t *testing.T, mutate func(*config.Config)) *apiHarness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if srv.jobs != nil {
-		srv.jobs.Start()
-	}
+	srv.startBackground()
 	ts := httptest.NewServer(srv.Handler())
 	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {

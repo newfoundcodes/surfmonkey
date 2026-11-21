@@ -217,18 +217,36 @@ type ViewportConfig struct {
 
 // SessionsConfig configures stateful sessions.
 type SessionsConfig struct {
-	Max                      int      `yaml:"max" json:"max" env:"MAX" flag:"max" doc:"Maximum number of concurrently alive sessions."`
-	DefaultTTL               Duration `yaml:"defaultTtl" json:"defaultTtl" env:"DEFAULT_TTL" flag:"default-ttl" doc:"Idle time after which a session is reaped unless the client specifies a TTL."`
-	MaxTTL                   Duration `yaml:"maxTtl" json:"maxTtl" env:"MAX_TTL" flag:"max-ttl" doc:"Upper bound for client requested TTLs."`
-	MaxPagesPerSession       int      `yaml:"maxPagesPerSession" json:"maxPagesPerSession" env:"MAX_PAGES_PER_SESSION" flag:"max-pages-per-session" doc:"Maximum pages (tabs) per session."`
-	ReapInterval             Duration `yaml:"reapInterval" json:"reapInterval" env:"REAP_INTERVAL" flag:"reap-interval" doc:"How often expired sessions are collected."`
-	MaxConsoleEntries        int      `yaml:"maxConsoleEntries" json:"maxConsoleEntries" env:"MAX_CONSOLE_ENTRIES" flag:"max-console-entries" doc:"Console messages buffered per page."`
-	MaxNetworkEntries        int      `yaml:"maxNetworkEntries" json:"maxNetworkEntries" env:"MAX_NETWORK_ENTRIES" flag:"max-network-entries" doc:"Network requests buffered per page."`
-	MaxWebSocketFrames       int      `yaml:"maxWebSocketFrames" json:"maxWebSocketFrames" env:"MAX_WEBSOCKET_FRAMES" flag:"max-websocket-frames" doc:"WebSocket frames buffered per connection; older frames are dropped first."`
-	MaxWebSocketPayloadBytes int      `yaml:"maxWebSocketPayloadBytes" json:"maxWebSocketPayloadBytes" env:"MAX_WEBSOCKET_PAYLOAD_BYTES" flag:"max-websocket-payload-bytes" doc:"Bytes kept per WebSocket frame payload; longer payloads are truncated and flagged."`
-	MaxDialogEntries         int      `yaml:"maxDialogEntries" json:"maxDialogEntries" env:"MAX_DIALOG_ENTRIES" flag:"max-dialog-entries" doc:"Dialog records buffered per page."`
-	MaxEventSubscribers      int      `yaml:"maxEventSubscribers" json:"maxEventSubscribers" env:"MAX_EVENT_SUBSCRIBERS" flag:"max-event-subscribers" doc:"Maximum concurrent SSE subscribers per page."`
-	EventBufferSize          int      `yaml:"eventBufferSize" json:"eventBufferSize" env:"EVENT_BUFFER_SIZE" flag:"event-buffer-size" doc:"Buffered events per SSE subscriber before slow clients drop events."`
+	Max                      int                      `yaml:"max" json:"max" env:"MAX" flag:"max" doc:"Maximum number of concurrently alive sessions."`
+	DefaultTTL               Duration                 `yaml:"defaultTtl" json:"defaultTtl" env:"DEFAULT_TTL" flag:"default-ttl" doc:"Idle time after which a session is reaped unless the client specifies a TTL."`
+	MaxTTL                   Duration                 `yaml:"maxTtl" json:"maxTtl" env:"MAX_TTL" flag:"max-ttl" doc:"Upper bound for client requested TTLs."`
+	MaxPagesPerSession       int                      `yaml:"maxPagesPerSession" json:"maxPagesPerSession" env:"MAX_PAGES_PER_SESSION" flag:"max-pages-per-session" doc:"Maximum pages (tabs) per session."`
+	ReapInterval             Duration                 `yaml:"reapInterval" json:"reapInterval" env:"REAP_INTERVAL" flag:"reap-interval" doc:"How often expired sessions are collected."`
+	MaxConsoleEntries        int                      `yaml:"maxConsoleEntries" json:"maxConsoleEntries" env:"MAX_CONSOLE_ENTRIES" flag:"max-console-entries" doc:"Console messages buffered per page."`
+	MaxNetworkEntries        int                      `yaml:"maxNetworkEntries" json:"maxNetworkEntries" env:"MAX_NETWORK_ENTRIES" flag:"max-network-entries" doc:"Network requests buffered per page."`
+	MaxWebSocketFrames       int                      `yaml:"maxWebSocketFrames" json:"maxWebSocketFrames" env:"MAX_WEBSOCKET_FRAMES" flag:"max-websocket-frames" doc:"WebSocket frames buffered per connection; older frames are dropped first."`
+	MaxWebSocketPayloadBytes int                      `yaml:"maxWebSocketPayloadBytes" json:"maxWebSocketPayloadBytes" env:"MAX_WEBSOCKET_PAYLOAD_BYTES" flag:"max-websocket-payload-bytes" doc:"Bytes kept per WebSocket frame payload; longer payloads are truncated and flagged."`
+	MaxDialogEntries         int                      `yaml:"maxDialogEntries" json:"maxDialogEntries" env:"MAX_DIALOG_ENTRIES" flag:"max-dialog-entries" doc:"Dialog records buffered per page."`
+	MaxEventSubscribers      int                      `yaml:"maxEventSubscribers" json:"maxEventSubscribers" env:"MAX_EVENT_SUBSCRIBERS" flag:"max-event-subscribers" doc:"Maximum concurrent SSE subscribers per page."`
+	EventBufferSize          int                      `yaml:"eventBufferSize" json:"eventBufferSize" env:"EVENT_BUFFER_SIZE" flag:"event-buffer-size" doc:"Buffered events per SSE subscriber before slow clients drop events."`
+	Persistence              SessionPersistenceConfig `yaml:"persistence" json:"persistence" doc:"Snapshot sessions at shutdown and restore them at start."`
+}
+
+// SessionPersistenceConfig makes sessions survive a restart, best effort:
+// at shutdown (and optionally on an interval) every session's cookies, web
+// storage, open page URLs and emulation are written to a JSON file in the
+// data directory; at start the sessions come back with the same ids, TTLs
+// and pages. Pages reopen at their last URL but their in-page state
+// (scroll, form input, JavaScript) does not. The file holds credentials in
+// the clear (cookies, proxy passwords), which is why this is opt-in and the
+// file is created with mode 0600.
+type SessionPersistenceConfig struct {
+	Enabled               bool     `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Write a snapshot of every session at shutdown and restore it at start."`
+	Path                  string   `yaml:"path" json:"path" env:"PATH" flag:"path" doc:"Snapshot file (default <dataDir>/sessions.json)."`
+	Interval              Duration `yaml:"interval" json:"interval" env:"INTERVAL" flag:"interval" doc:"Also snapshot periodically so a crash loses at most this much (0 = only at shutdown)."`
+	RestorePages          bool     `yaml:"restorePages" json:"restorePages" env:"RESTORE_PAGES" flag:"restore-pages" doc:"Reopen pages at their last URL; otherwise they come back blank with their ids."`
+	NavigateTimeout       Duration `yaml:"navigateTimeout" json:"navigateTimeout" env:"NAVIGATE_TIMEOUT" flag:"navigate-timeout" doc:"Time budget per page reopened at start and per session's storage export at shutdown."`
+	IncludeSessionStorage bool     `yaml:"includeSessionStorage" json:"includeSessionStorage" env:"INCLUDE_SESSION_STORAGE" flag:"include-session-storage" doc:"Also capture sessionStorage of open pages."`
 }
 
 // SecurityConfig configures authentication and abuse protection.
@@ -522,6 +540,7 @@ func Default() *Config {
 			MaxDialogEntries:         100,
 			MaxEventSubscribers:      8,
 			EventBufferSize:          256,
+			Persistence:              SessionPersistenceConfig{RestorePages: true, NavigateTimeout: Duration(10 * time.Second)},
 		},
 		Security: SecurityConfig{
 			APIKeyHeader:          "X-API-Key",
@@ -773,6 +792,14 @@ func (c *Config) Validate() error {
 	}
 	if c.Sessions.ReapInterval <= 0 {
 		add("sessions.reapInterval must be positive")
+	}
+	if p := c.Sessions.Persistence; p.Enabled {
+		if p.Interval < 0 {
+			add("sessions.persistence.interval must not be negative")
+		}
+		if p.NavigateTimeout <= 0 {
+			add("sessions.persistence.navigateTimeout must be positive")
+		}
 	}
 	if c.Security.MaxConcurrentRequests <= 0 {
 		add("security.maxConcurrentRequests must be positive")
@@ -1142,6 +1169,14 @@ func (c *Config) ResolvedDataDir() string {
 		return DefaultDataDir()
 	}
 	return os.ExpandEnv(c.DataDir)
+}
+
+// SessionSnapshotPath returns the file sessions are snapshotted to.
+func (c *Config) SessionSnapshotPath() string {
+	if p := strings.TrimSpace(c.Sessions.Persistence.Path); p != "" {
+		return os.ExpandEnv(p)
+	}
+	return filepath.Join(c.ResolvedDataDir(), "sessions.json")
 }
 
 // JobDatabasePath returns the sqlite file for job persistence.

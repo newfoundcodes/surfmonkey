@@ -20956,6 +20956,125 @@
         ]
       }
     },
+    "/api/v1/admin/sessions/snapshot": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Session snapshot status",
+        "description": "Whether sessions are persisted across restarts (sessions.persistence), when the snapshot was last written and how the restore at start went.",
+        "operationId": "adminSnapshotStatus",
+        "responses": {
+          "200": {
+            "description": "Status.",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Unique id of the request."
+              },
+              "X-Surfmonkey-Duration": {
+                "description": "Server side processing time in milliseconds.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapshotStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          }
+        },
+        "security": [
+          {
+            "adminKey": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Snapshot sessions now",
+        "description": "Writes the snapshot file at once, for example before a planned restart.",
+        "operationId": "adminSnapshotNow",
+        "responses": {
+          "200": {
+            "description": "Status after the write.",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Unique id of the request."
+              },
+              "X-Surfmonkey-Duration": {
+                "description": "Server side processing time in milliseconds.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapshotStatus"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Persistence is disabled.",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Unique id of the request."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          }
+        },
+        "security": [
+          {
+            "adminKey": []
+          }
+        ]
+      }
+    },
     "/api/v1/admin/metrics": {
       "get": {
         "tags": [
@@ -39438,6 +39557,14 @@
           "eventBufferSize": {
             "type": "integer",
             "description": "Buffered events per SSE subscriber before slow clients drop events."
+          },
+          "persistence": {
+            "description": "Snapshot sessions at shutdown and restore them at start.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SessionPersistenceConfig"
+              }
+            ]
           }
         },
         "required": [
@@ -39452,7 +39579,47 @@
           "maxWebSocketPayloadBytes",
           "maxDialogEntries",
           "maxEventSubscribers",
-          "eventBufferSize"
+          "eventBufferSize",
+          "persistence"
+        ]
+      },
+      "SessionPersistenceConfig": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Write a snapshot of every session at shutdown and restore it at start."
+          },
+          "path": {
+            "type": "string",
+            "description": "Snapshot file (default \u003cdataDir\u003e/sessions.json)."
+          },
+          "interval": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Also snapshot periodically so a crash loses at most this much (0 = only at shutdown)."
+          },
+          "restorePages": {
+            "type": "boolean",
+            "description": "Reopen pages at their last URL; otherwise they come back blank with their ids."
+          },
+          "navigateTimeout": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Time budget per page reopened at start and per session's storage export at shutdown."
+          },
+          "includeSessionStorage": {
+            "type": "boolean",
+            "description": "Also capture sessionStorage of open pages."
+          }
+        },
+        "required": [
+          "enabled",
+          "path",
+          "interval",
+          "restorePages",
+          "navigateTimeout",
+          "includeSessionStorage"
         ]
       },
       "SecurityConfig": {
@@ -40659,6 +40826,107 @@
             "example": "10m"
           }
         }
+      },
+      "SnapshotStatus": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "sessions.persistence.enabled."
+          },
+          "path": {
+            "type": "string",
+            "description": "Snapshot file."
+          },
+          "interval": {
+            "type": "string",
+            "description": "Periodic snapshot interval, when set."
+          },
+          "restorePages": {
+            "type": "boolean",
+            "description": "Pages are reopened at their last URL."
+          },
+          "lastSavedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the file was last written by this process."
+          },
+          "lastSessions": {
+            "type": "integer",
+            "description": "Sessions in the last snapshot."
+          },
+          "lastTookMs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How long the last snapshot took."
+          },
+          "lastError": {
+            "type": "string",
+            "description": "Error of the last snapshot attempt."
+          },
+          "restoredAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When sessions were restored at start."
+          },
+          "restore": {
+            "description": "Outcome of the restore at start.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RestoreReport"
+              }
+            ]
+          }
+        },
+        "required": [
+          "enabled",
+          "restorePages",
+          "lastSessions"
+        ]
+      },
+      "RestoreReport": {
+        "type": "object",
+        "properties": {
+          "restored": {
+            "type": "integer",
+            "description": "Sessions recreated with their ids."
+          },
+          "expired": {
+            "type": "integer",
+            "description": "Sessions whose idle TTL had run out while the server was down."
+          },
+          "failed": {
+            "type": "integer",
+            "description": "Sessions that could not be recreated."
+          },
+          "pages": {
+            "type": "integer",
+            "description": "Pages reopened."
+          },
+          "pagesFailed": {
+            "type": "integer",
+            "description": "Pages that could not be reopened or navigated (they are open and blank)."
+          },
+          "errors": {
+            "type": "array",
+            "description": "What went wrong, at most 20 entries.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "storageErrors": {
+            "type": "integer",
+            "description": "Sessions whose cookies or storage did not import completely."
+          }
+        },
+        "required": [
+          "restored",
+          "expired",
+          "failed",
+          "pages",
+          "pagesFailed",
+          "storageErrors"
+        ]
       },
       "StepAccessibilityParams": {
         "type": "object",

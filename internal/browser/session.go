@@ -185,7 +185,22 @@ func (m *SessionManager) Count() int {
 
 // Create opens a new session.
 func (m *SessionManager) Create(ctx context.Context, opts SessionOptions, ephemeral bool) (*Session, error) {
+	return m.create(ctx, opts, ephemeral, "")
+}
+
+// create builds a session; id is reused when set (snapshot restore).
+func (m *SessionManager) create(ctx context.Context, opts SessionOptions, ephemeral bool, id string) (*Session, error) {
 	cfg := m.engine.sessions
+	if id != "" {
+		m.mu.RLock()
+		_, dup := m.sessions[id]
+		m.mu.RUnlock()
+		if dup {
+			return nil, NewError(CodeConflict, "session %q already exists", id)
+		}
+	} else {
+		id = m.engine.nextID("ses")
+	}
 	m.mu.RLock()
 	count := len(m.sessions)
 	m.mu.RUnlock()
@@ -229,7 +244,7 @@ func (m *SessionManager) Create(ctx context.Context, opts SessionOptions, epheme
 		return nil, WrapError(CodeBrowserUnavailable, err, "create browser context")
 	}
 	s := &Session{
-		ID:           m.engine.nextID("ses"),
+		ID:           id,
 		Name:         opts.Name,
 		Owner:        opts.Owner,
 		CreatedAt:    time.Now(),

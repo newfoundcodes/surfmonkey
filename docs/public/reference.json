@@ -3770,6 +3770,54 @@
       "default": "256"
     },
     {
+      "path": "sessions.persistence.enabled",
+      "env": "SURFMONKEY_SESSIONS_PERSISTENCE_ENABLED",
+      "flag": "sessions.persistence.enabled",
+      "doc": "Write a snapshot of every session at shutdown and restore it at start.",
+      "type": "bool",
+      "default": "false"
+    },
+    {
+      "path": "sessions.persistence.path",
+      "env": "SURFMONKEY_SESSIONS_PERSISTENCE_PATH",
+      "flag": "sessions.persistence.path",
+      "doc": "Snapshot file (default \u003cdataDir\u003e/sessions.json).",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "sessions.persistence.interval",
+      "env": "SURFMONKEY_SESSIONS_PERSISTENCE_INTERVAL",
+      "flag": "sessions.persistence.interval",
+      "doc": "Also snapshot periodically so a crash loses at most this much (0 = only at shutdown).",
+      "type": "duration",
+      "default": "0s"
+    },
+    {
+      "path": "sessions.persistence.restorePages",
+      "env": "SURFMONKEY_SESSIONS_PERSISTENCE_RESTORE_PAGES",
+      "flag": "sessions.persistence.restore-pages",
+      "doc": "Reopen pages at their last URL; otherwise they come back blank with their ids.",
+      "type": "bool",
+      "default": "true"
+    },
+    {
+      "path": "sessions.persistence.navigateTimeout",
+      "env": "SURFMONKEY_SESSIONS_PERSISTENCE_NAVIGATE_TIMEOUT",
+      "flag": "sessions.persistence.navigate-timeout",
+      "doc": "Time budget per page reopened at start and per session's storage export at shutdown.",
+      "type": "duration",
+      "default": "10s"
+    },
+    {
+      "path": "sessions.persistence.includeSessionStorage",
+      "env": "SURFMONKEY_SESSIONS_PERSISTENCE_INCLUDE_SESSION_STORAGE",
+      "flag": "sessions.persistence.include-session-storage",
+      "doc": "Also capture sessionStorage of open pages.",
+      "type": "bool",
+      "default": "false"
+    },
+    {
       "path": "security.apiKeys",
       "env": "SURFMONKEY_SECURITY_API_KEYS",
       "flag": "security.api-keys",
