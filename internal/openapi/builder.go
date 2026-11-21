@@ -71,6 +71,9 @@ type Op struct {
 	// CodeSamples adds x-codeSamples for documentation renderers.
 	CodeSamples []CodeSample
 	Extensions  map[string]any
+	// Internal keeps an operation out of the document (diagnostic routes
+	// such as /debug/pprof) while it still goes through the router.
+	Internal bool
 }
 
 // CodeSample is a documentation code sample.
@@ -186,6 +189,9 @@ func (b *Builder) Add(method, path string, op Op) error {
 		return fmt.Errorf("duplicate operation id %q", op.ID)
 	}
 	b.opIDs[op.ID] = true
+	if op.Internal {
+		return nil
+	}
 	item, ok := b.Spec.Paths.Get(path)
 	if !ok {
 		item = &PathItem{}
