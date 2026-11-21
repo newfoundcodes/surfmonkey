@@ -20,7 +20,13 @@ func (s *Server) newGuard(cfg *config.Config) *guards.Guard {
 	if !g.Enabled {
 		return nil
 	}
-	downloads := cfg.Browser.DownloadDir
+	// The engine creates its own temporary directory when none is
+	// configured; that one is ours to measure. The temporary directory of
+	// the system is only watched for free space.
+	downloads, ownDownloads := s.engine.DownloadDir(), true
+	if strings.TrimSpace(downloads) == "" {
+		downloads, ownDownloads = cfg.Browser.DownloadDir, cfg.Browser.DownloadDir != ""
+	}
 	if strings.TrimSpace(downloads) == "" {
 		downloads = os.TempDir()
 	}
@@ -30,6 +36,7 @@ func (s *Server) newGuard(cfg *config.Config) *guards.Guard {
 	}
 	paths := guards.DefaultPaths(downloads, cfg.ResolvedDataDir(), browserDir)
 	for i := range paths {
+		paths[i].Usage = paths[i].Name == "data" || (paths[i].Name == "downloads" && ownDownloads)
 		if paths[i].Name == "shm" {
 			// Shared memory has its own byte threshold and no percentage one.
 			paths[i].MinFreeBytes = g.MinFreeShmBytes

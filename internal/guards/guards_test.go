@@ -3,6 +3,7 @@ package guards
 import (
 	"io"
 	"log/slog"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -47,6 +48,28 @@ func TestGuardSamplesAndTrips(t *testing.T) {
 	}
 	g.Start()
 	g.Stop()
+}
+
+// TestDirectoryUsage measures only the paths marked as owned.
+func TestDirectoryUsage(t *testing.T) {
+	owned, shared := t.TempDir(), t.TempDir()
+	for _, d := range []string{owned, shared} {
+		if err := os.WriteFile(filepath.Join(d, "a.bin"), make([]byte, 1500), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	g := New(Options{
+		Interval: time.Hour,
+		Paths:    []Path{{Name: "downloads", Path: owned, Usage: true}, {Name: "data", Path: shared}},
+		Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
+	})
+	st := g.Status()
+	if st.Disks[0].UsedBytes != 1500 || st.Disks[0].Files != 1 {
+		t.Fatalf("owned directory: %+v", st.Disks[0])
+	}
+	if st.Disks[1].UsedBytes != 0 || st.Disks[1].Files != 0 {
+		t.Fatalf("a directory that is not marked is walked: %+v", st.Disks[1])
+	}
 }
 
 func TestDefaultPathsAndHumanBytes(t *testing.T) {

@@ -21,6 +21,10 @@ import (
 type Path struct {
 	Name string // short label (downloads, data, browser, shm)
 	Path string
+	// Usage reports the bytes and files the directory holds. Set it only
+	// for directories Surfmonkey owns: the walk would otherwise count
+	// whatever else lives on the same path (a shared temporary directory).
+	Usage bool
 	// MinFreeBytes and MinFreePercent override the global thresholds for
 	// this path when non-zero; a negative value disables that threshold.
 	MinFreeBytes   int64
@@ -199,7 +203,7 @@ func (g *Guard) Sample() Status {
 			ds.Tripped = true
 			st.Reasons = append(st.Reasons, fmt.Sprintf("%s: %.1f%% free on %s, minimum %.1f%%", p.Name, ds.FreePercent, clean, ds.MinPercent))
 		}
-		if p.Name == "downloads" || p.Name == "data" {
+		if p.Usage {
 			ds.UsedBytes, ds.Files = dirUsage(clean)
 		}
 		st.Disks = append(st.Disks, ds)
