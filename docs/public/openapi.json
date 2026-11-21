@@ -23053,6 +23053,14 @@
             "format": "int64",
             "description": "Maximum request body."
           },
+          "maxHeaderBytes": {
+            "type": "integer",
+            "description": "Maximum request line and headers together."
+          },
+          "maxHeaderCount": {
+            "type": "integer",
+            "description": "Maximum header fields per request."
+          },
           "maxSessions": {
             "type": "integer",
             "description": "Maximum sessions."
@@ -23088,6 +23096,8 @@
           "limits",
           "requestTimeoutMs",
           "maxBodyBytes",
+          "maxHeaderBytes",
+          "maxHeaderCount",
           "maxSessions",
           "maxPagesPerSession",
           "defaultSessionTtlMs",
@@ -23160,6 +23170,10 @@
             "format": "int64",
             "description": "Maximum size of files uploaded into file inputs."
           },
+          "maxUploadFiles": {
+            "type": "integer",
+            "description": "Maximum number of files in one upload request."
+          },
           "maxPdfPages": {
             "type": "integer",
             "description": "Informational cap communicated to clients for PDF generation."
@@ -23231,6 +23245,7 @@
           "maxResponseBodyBytes",
           "maxDownloadBytes",
           "maxUploadBytes",
+          "maxUploadFiles",
           "maxPdfPages",
           "maxInterceptRules",
           "maxCookies",
@@ -39845,6 +39860,19 @@
             "format": "int64",
             "description": "Maximum accepted request body size in bytes."
           },
+          "maxHeaderBytes": {
+            "type": "integer",
+            "description": "Maximum size of a request's line and headers together; larger requests are refused with 431 before a handler runs."
+          },
+          "maxHeaderCount": {
+            "type": "integer",
+            "description": "Maximum number of header fields in a request (431 beyond it)."
+          },
+          "streamWriteTimeout": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Deadline for each write of a streaming response (events, screencasts, NDJSON batches): a client that stops reading is disconnected after this long instead of holding the connection and its page open. Zero disables it."
+          },
           "trustedProxies": {
             "type": "array",
             "description": "CIDR ranges of reverse proxies whose X-Forwarded-For header is trusted.",
@@ -39911,6 +39939,9 @@
           "drainGracePeriod",
           "requestTimeout",
           "maxBodyBytes",
+          "maxHeaderBytes",
+          "maxHeaderCount",
+          "streamWriteTimeout",
           "nodeName",
           "affinity",
           "tls",
@@ -43635,6 +43666,11 @@
       "code": "payload_too_large",
       "status": 413,
       "description": "The request body exceeds server.maxBodyBytes."
+    },
+    {
+      "code": "headers_too_large",
+      "status": 431,
+      "description": "The request carries more header fields than server.maxHeaderCount allows; Go's HTTP server answers 431 itself when the request line and headers exceed server.maxHeaderBytes."
     },
     {
       "code": "javascript_exception",

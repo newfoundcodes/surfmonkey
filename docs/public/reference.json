@@ -2956,6 +2956,11 @@
       "description": "The request body exceeds server.maxBodyBytes."
     },
     {
+      "code": "headers_too_large",
+      "status": 431,
+      "description": "The request carries more header fields than server.maxHeaderCount allows; Go's HTTP server answers 431 itself when the request line and headers exceed server.maxHeaderBytes."
+    },
+    {
       "code": "javascript_exception",
       "status": 422,
       "description": "Client supplied JavaScript threw."
@@ -3233,6 +3238,30 @@
       "doc": "Maximum accepted request body size in bytes.",
       "type": "int",
       "default": "33554432"
+    },
+    {
+      "path": "server.maxHeaderBytes",
+      "env": "SURFMONKEY_SERVER_MAX_HEADER_BYTES",
+      "flag": "server.max-header-bytes",
+      "doc": "Maximum size of a request's line and headers together; larger requests are refused with 431 before a handler runs.",
+      "type": "int",
+      "default": "262144"
+    },
+    {
+      "path": "server.maxHeaderCount",
+      "env": "SURFMONKEY_SERVER_MAX_HEADER_COUNT",
+      "flag": "server.max-header-count",
+      "doc": "Maximum number of header fields in a request (431 beyond it).",
+      "type": "int",
+      "default": "100"
+    },
+    {
+      "path": "server.streamWriteTimeout",
+      "env": "SURFMONKEY_SERVER_STREAM_WRITE_TIMEOUT",
+      "flag": "server.stream-write-timeout",
+      "doc": "Deadline for each write of a streaming response (events, screencasts, NDJSON batches): a client that stops reading is disconnected after this long instead of holding the connection and its page open. Zero disables it.",
+      "type": "duration",
+      "default": "30s"
     },
     {
       "path": "server.trustedProxies",
@@ -4393,6 +4422,14 @@
       "doc": "Maximum size of files uploaded into file inputs.",
       "type": "int",
       "default": "33554432"
+    },
+    {
+      "path": "limits.maxUploadFiles",
+      "env": "SURFMONKEY_LIMITS_MAX_UPLOAD_FILES",
+      "flag": "limits.max-upload-files",
+      "doc": "Maximum number of files in one upload request.",
+      "type": "int",
+      "default": "50"
     },
     {
       "path": "limits.maxPdfPages",

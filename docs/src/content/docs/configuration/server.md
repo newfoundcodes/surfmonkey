@@ -26,9 +26,12 @@ server:
   idleTimeout: 2m       # keep-alive idle time
   shutdownTimeout: 20s  # grace period for in-flight requests on stop
   requestTimeout: 60s   # default browser time budget when a request sends no timeout
+  streamWriteTimeout: 30s  # per-write deadline on event streams, screencasts and NDJSON batches
 ```
 
 `requestTimeout` is the one clients notice: it is the default `timeout` of every browser operation. Raise it for slow sites, lower it to fail fast. The hard cap a client can request is `limits.maxOperationTimeout`. Keep `writeTimeout` at zero unless you also keep every request shorter than it — a write timeout cuts SSE streams and large PDFs.
+
+Slow clients are handled without a global write timeout: request headers must arrive within 15 s (a fixed `ReadHeaderTimeout`), the whole request within `readTimeout`, and every write of a streaming response (`/events`, `/screencast`, `/jobs/{id}/events`, NDJSON batches) gets its own `streamWriteTimeout` — a consumer that opens a stream and stops reading is disconnected after that long, releasing the connection and the goroutine, instead of holding them for as long as it keeps the socket open. WebSocket writes carry a fixed 15 s deadline.
 
 ## Stopping and draining
 
@@ -57,14 +60,16 @@ server:
 
 Every response carries `Surfmonkey-Node: <nodeName>`, and session, job and health documents repeat it in a `node` field, so a client, a balancer or [`surfmonkey proxy`](/deployment/scaling/#surfmonkey-proxy) can tell which instance holds a session. `affinity.cookie` additionally sets a cookie with the node name on session creation and on every session-scoped response, for balancers that route by cookie value (nginx `sticky route`, HAProxy `cookie`, Traefik `sticky.cookie`, ingress session-cookie annotations). API clients that do not keep cookies use the header instead. Node names are 1–63 characters of letters, digits, dots, underscores and hyphens.
 
-## Body limit
+## Body and header limits
 
 ```yaml
 server:
   maxBodyBytes: 33554432   # 32 MiB
+  maxHeaderBytes: 262144   # request line and headers together, 256 KiB
+  maxHeaderCount: 100      # header fields per request
 ```
 
-Applies to every request body (JSON, uploaded file content as base64, inline HTML). Requests above it get `413 payload_too_large` before any parsing.
+`maxBodyBytes` applies to every request body (JSON, uploaded file content as base64, inline HTML). Requests above it get `413 payload_too_large` before any parsing. `maxHeaderBytes` bounds the request line and all headers together (`431` from the HTTP server before a handler runs; long URLs count here too), `maxHeaderCount` the number of header fields (`431 headers_too_large`). Both leave ample room for cookies and bearer tokens while keeping a hostile client from spending the server's memory on headers. Request smuggling is not a concern of configuration: Go's HTTP server rejects requests that carry both `Content-Length` and `Transfer-Encoding`, conflicting lengths or malformed chunk sizes, and normalises nothing a proxy might interpret differently.
 
 ## Trusted proxies
 
@@ -177,6 +182,9 @@ Stores the responses of `POST /api/v1/sessions`, `POST …/pages`, `POST /api/v1
 | `server.affinity.sameSite` | `lax` |
 | `server.affinity.maxAge` | `0s` |
 | `server.maxBodyBytes` | `33554432` |
+| `server.maxHeaderBytes` | `262144` |
+| `server.maxHeaderCount` | `100` |
+| `server.streamWriteTimeout` | `30s` |
 | `server.trustedProxies` | — |
 | `server.tls.enabled` / `certFile` / `keyFile` | `false` / — / — |
 | `server.tls.minVersion` | `1.2` |

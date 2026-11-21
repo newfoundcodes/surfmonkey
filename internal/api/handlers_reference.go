@@ -87,6 +87,7 @@ var errorCodes = []ErrorCodeInfo{
 	{browser.CodeConflict, 409, "The resource is in a conflicting state."},
 	{browser.CodeSessionClosed, 409, "The page or session was closed."},
 	{"payload_too_large", 413, "The request body exceeds server.maxBodyBytes."},
+	{"headers_too_large", 431, "The request carries more header fields than server.maxHeaderCount allows; Go's HTTP server answers 431 itself when the request line and headers exceed server.maxHeaderBytes."},
 	{browser.CodeJSException, 422, "Client supplied JavaScript threw."},
 	{"assertion_failed", 422, "An assert step evaluated to false."},
 	{"step_failed", 422, "An automation step failed."},

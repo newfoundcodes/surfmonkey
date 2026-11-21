@@ -180,6 +180,8 @@ type LimitsResponse struct {
 	Limits                config.LimitsConfig    `json:"limits" doc:"Operation limits."`
 	RequestTimeoutMs      int64                  `json:"requestTimeoutMs" doc:"Default operation timeout."`
 	MaxBodyBytes          int64                  `json:"maxBodyBytes" doc:"Maximum request body."`
+	MaxHeaderBytes        int                    `json:"maxHeaderBytes" doc:"Maximum request line and headers together."`
+	MaxHeaderCount        int                    `json:"maxHeaderCount" doc:"Maximum header fields per request."`
 	MaxSessions           int                    `json:"maxSessions" doc:"Maximum sessions."`
 	MaxPagesPerSession    int                    `json:"maxPagesPerSession" doc:"Maximum pages per session."`
 	DefaultSessionTTLMs   int64                  `json:"defaultSessionTtlMs" doc:"Default session TTL."`
@@ -442,6 +444,8 @@ func (s *Server) handleLimits(c *Ctx) error {
 		Limits:                s.cfg.Limits,
 		RequestTimeoutMs:      s.cfg.Server.RequestTimeout.Std().Milliseconds(),
 		MaxBodyBytes:          s.cfg.Server.MaxBodyBytes,
+		MaxHeaderBytes:        s.cfg.Server.MaxHeaderBytes,
+		MaxHeaderCount:        s.cfg.Server.MaxHeaderCount,
 		MaxSessions:           s.cfg.Sessions.Max,
 		MaxPagesPerSession:    s.cfg.Sessions.MaxPagesPerSession,
 		DefaultSessionTTLMs:   s.cfg.Sessions.DefaultTTL.Std().Milliseconds(),

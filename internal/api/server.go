@@ -284,7 +284,7 @@ func (s *Server) Start() error {
 		ReadHeaderTimeout: 15 * time.Second,
 		WriteTimeout:      s.cfg.Server.WriteTimeout.Std(),
 		IdleTimeout:       s.cfg.Server.IdleTimeout.Std(),
-		MaxHeaderBytes:    1 << 20,
+		MaxHeaderBytes:    s.cfg.Server.MaxHeaderBytes,
 		ErrorLog:          slog.NewLogLogger(s.log.Handler(), slog.LevelWarn),
 	}
 	s.http = srv

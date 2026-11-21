@@ -694,6 +694,9 @@ func (p *Page) Upload(ctx context.Context, o UploadOptions) (*ActionResult, erro
 	if len(o.Files) == 0 {
 		return nil, NewError(CodeInvalidArgument, "at least one file is required")
 	}
+	if max := p.engine.limits.MaxUploadFiles; max > 0 && len(o.Files) > max {
+		return nil, NewError(CodeInvalidArgument, "at most %d files per upload (limits.maxUploadFiles)", max)
+	}
 	dir, err := os.MkdirTemp(p.engine.downloadDir, "upload-")
 	if err != nil {
 		return nil, WrapError(CodeInternal, err, "create upload directory")

@@ -56,6 +56,7 @@ func (s *Server) handleEvents(c *Ctx) error {
 		if types != nil && !types[ev.Type] {
 			return true
 		}
+		s.armWrite(c.W)
 		if _, err := fmt.Fprintf(c.W, "id: %d\nevent: %s\ndata: %s\n\n", ev.Seq, ev.Type, ev.Data); err != nil {
 			return false
 		}
@@ -65,6 +66,7 @@ func (s *Server) handleEvents(c *Ctx) error {
 
 	// Hello event with the page summary.
 	summary, _ := json.Marshal(pg.Summary())
+	s.armWrite(c.W)
 	fmt.Fprintf(c.W, "event: hello\ndata: %s\n\n", summary)
 	flusher.Flush()
 
@@ -91,12 +93,14 @@ func (s *Server) handleEvents(c *Ctx) error {
 		case <-c.R.Context().Done():
 			return nil
 		case <-heartbeat.C:
+			s.armWrite(c.W)
 			if _, err := fmt.Fprint(c.W, ": keep-alive\n\n"); err != nil {
 				return nil
 			}
 			flusher.Flush()
 		case ev, ok := <-ch:
 			if !ok {
+				s.armWrite(c.W)
 				_, _ = fmt.Fprint(c.W, "event: closed\ndata: {\"reason\":\"page closed\"}\n\n")
 				flusher.Flush()
 				return nil
@@ -198,6 +202,7 @@ func (s *Server) handleScreencast(c *Ctx) error {
 				return nil
 			}
 			if mode == "mjpeg" {
+				s.armWrite(c.W)
 				if _, err := fmt.Fprintf(c.W, "--%s\r\nContent-Type: image/jpeg\r\nContent-Length: %d\r\nX-Frame-Seq: %d\r\n\r\n", boundary, len(frame.Data), frame.Seq); err != nil {
 					return nil
 				}
@@ -210,6 +215,7 @@ func (s *Server) handleScreencast(c *Ctx) error {
 			} else {
 				frame.DataBase64 = base64.StdEncoding.EncodeToString(frame.Data)
 				data, _ := json.Marshal(frame)
+				s.armWrite(c.W)
 				if _, err := fmt.Fprintf(c.W, "id: %d\nevent: frame\ndata: %s\n\n", frame.Seq, data); err != nil {
 					return nil
 				}

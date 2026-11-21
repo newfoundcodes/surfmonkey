@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"runtime/debug"
@@ -108,11 +109,35 @@ func (s *Server) wrap(next http.Handler) http.Handler {
 			writeProblem(sw, toProblem(&http.MaxBytesError{Limit: s.cfg.Server.MaxBodyBytes}, r.URL.Path, reqID))
 			return
 		}
+		// Go bounds header bytes (server.maxHeaderBytes, enforced by the HTTP
+		// server before this runs) but not the number of fields.
+		if n := headerFieldCount(r.Header); n > s.cfg.Server.MaxHeaderCount {
+			writeProblem(sw, &Problem{Type: problemTypeBase + "headers_too_large", Title: "Request Header Fields Too Large", Status: http.StatusRequestHeaderFieldsTooLarge, Detail: fmt.Sprintf("the request carries %d header fields; at most %d are accepted (server.maxHeaderCount)", n, s.cfg.Server.MaxHeaderCount), Code: "headers_too_large", RequestID: reqID, Instance: r.URL.Path})
+			return
+		}
 		if r.Body != nil {
 			r.Body = http.MaxBytesReader(sw, r.Body, s.cfg.Server.MaxBodyBytes)
 		}
 		next.ServeHTTP(sw, r)
 	})
+}
+
+// headerFieldCount counts header fields including repeated names.
+func headerFieldCount(h http.Header) int {
+	n := 0
+	for _, v := range h {
+		n += len(v)
+	}
+	return n
+}
+
+// armWrite gives the next write of a streaming response a deadline
+// (server.streamWriteTimeout), so a client that stops reading is dropped
+// instead of pinning the connection, the goroutine and the page it watches.
+func (s *Server) armWrite(w http.ResponseWriter) {
+	if d := s.cfg.Server.StreamWriteTimeout.Std(); d > 0 {
+		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(d))
+	}
 }
 
 func (s *Server) logRequest(r *http.Request, sw *statusWriter, start time.Time, reqID string) {

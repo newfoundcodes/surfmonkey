@@ -103,25 +103,28 @@ type Config struct {
 
 // ServerConfig configures the HTTP listener.
 type ServerConfig struct {
-	Host             string            `yaml:"host" json:"host" env:"HOST" flag:"host" doc:"Interface to bind. Use 0.0.0.0 to listen on all interfaces."`
-	Port             int               `yaml:"port" json:"port" env:"PORT" flag:"port" doc:"TCP port to listen on."`
-	PublicURL        string            `yaml:"publicUrl" json:"publicUrl" env:"PUBLIC_URL" flag:"public-url" doc:"Externally reachable base URL, used in the OpenAPI document and job callbacks."`
-	ReadTimeout      Duration          `yaml:"readTimeout" json:"readTimeout" env:"READ_TIMEOUT" flag:"read-timeout" doc:"Maximum duration for reading the entire request."`
-	WriteTimeout     Duration          `yaml:"writeTimeout" json:"writeTimeout" env:"WRITE_TIMEOUT" flag:"write-timeout" doc:"Maximum duration before timing out writes of the response. Zero disables it (recommended for long-running operations and SSE)."`
-	IdleTimeout      Duration          `yaml:"idleTimeout" json:"idleTimeout" env:"IDLE_TIMEOUT" flag:"idle-timeout" doc:"Maximum time to wait for the next request on a keep-alive connection."`
-	ShutdownTimeout  Duration          `yaml:"shutdownTimeout" json:"shutdownTimeout" env:"SHUTDOWN_TIMEOUT" flag:"shutdown-timeout" doc:"Grace period for in-flight requests during shutdown."`
-	DrainDelay       Duration          `yaml:"drainDelay" json:"drainDelay" env:"DRAIN_DELAY" flag:"drain-delay" doc:"On SIGTERM, how long to keep serving after the readiness probe starts failing before the listener closes, so load balancers notice the instance is leaving. New sessions are refused during the delay."`
-	SessionHandoff   Duration          `yaml:"sessionHandoff" json:"sessionHandoff" env:"SESSION_HANDOFF" flag:"session-handoff" doc:"On SIGTERM, after the drain delay, how long to wait for open sessions to end before they are closed. Zero closes them right away."`
-	DrainGracePeriod Duration          `yaml:"drainGracePeriod" json:"drainGracePeriod" env:"DRAIN_GRACE_PERIOD" flag:"drain-grace-period" doc:"Default grace period of POST /api/v1/admin/drain when the request names none."`
-	RequestTimeout   Duration          `yaml:"requestTimeout" json:"requestTimeout" env:"REQUEST_TIMEOUT" flag:"request-timeout" doc:"Default time budget for a browser operation when the request does not specify one."`
-	MaxBodyBytes     int64             `yaml:"maxBodyBytes" json:"maxBodyBytes" env:"MAX_BODY_BYTES" flag:"max-body-bytes" doc:"Maximum accepted request body size in bytes."`
-	TrustedProxies   []string          `yaml:"trustedProxies" json:"trustedProxies" env:"TRUSTED_PROXIES" flag:"trusted-proxies" doc:"CIDR ranges of reverse proxies whose X-Forwarded-For header is trusted."`
-	NodeName         string            `yaml:"nodeName" json:"nodeName" env:"NODE_NAME" flag:"node-name" doc:"Name of this instance, sent as the Surfmonkey-Node header on every response and reported in session, job and health documents, so load balancers and surfmonkey proxy can route session requests to the node that holds the session. Defaults to the host name." example:"render-2"`
-	Affinity         AffinityConfig    `yaml:"affinity" json:"affinity" doc:"Session affinity cookie for cookie-aware load balancers."`
-	TLS              TLSConfig         `yaml:"tls" json:"tls" doc:"TLS termination settings."`
-	CORS             CORSConfig        `yaml:"cors" json:"cors" doc:"Cross-Origin Resource Sharing settings."`
-	Compression      CompressionConfig `yaml:"compression" json:"compression" doc:"Response compression for text and JSON bodies."`
-	Idempotency      IdempotencyConfig `yaml:"idempotency" json:"idempotency" doc:"Replay protection for POST requests carrying an Idempotency-Key header."`
+	Host               string            `yaml:"host" json:"host" env:"HOST" flag:"host" doc:"Interface to bind. Use 0.0.0.0 to listen on all interfaces."`
+	Port               int               `yaml:"port" json:"port" env:"PORT" flag:"port" doc:"TCP port to listen on."`
+	PublicURL          string            `yaml:"publicUrl" json:"publicUrl" env:"PUBLIC_URL" flag:"public-url" doc:"Externally reachable base URL, used in the OpenAPI document and job callbacks."`
+	ReadTimeout        Duration          `yaml:"readTimeout" json:"readTimeout" env:"READ_TIMEOUT" flag:"read-timeout" doc:"Maximum duration for reading the entire request."`
+	WriteTimeout       Duration          `yaml:"writeTimeout" json:"writeTimeout" env:"WRITE_TIMEOUT" flag:"write-timeout" doc:"Maximum duration before timing out writes of the response. Zero disables it (recommended for long-running operations and SSE)."`
+	IdleTimeout        Duration          `yaml:"idleTimeout" json:"idleTimeout" env:"IDLE_TIMEOUT" flag:"idle-timeout" doc:"Maximum time to wait for the next request on a keep-alive connection."`
+	ShutdownTimeout    Duration          `yaml:"shutdownTimeout" json:"shutdownTimeout" env:"SHUTDOWN_TIMEOUT" flag:"shutdown-timeout" doc:"Grace period for in-flight requests during shutdown."`
+	DrainDelay         Duration          `yaml:"drainDelay" json:"drainDelay" env:"DRAIN_DELAY" flag:"drain-delay" doc:"On SIGTERM, how long to keep serving after the readiness probe starts failing before the listener closes, so load balancers notice the instance is leaving. New sessions are refused during the delay."`
+	SessionHandoff     Duration          `yaml:"sessionHandoff" json:"sessionHandoff" env:"SESSION_HANDOFF" flag:"session-handoff" doc:"On SIGTERM, after the drain delay, how long to wait for open sessions to end before they are closed. Zero closes them right away."`
+	DrainGracePeriod   Duration          `yaml:"drainGracePeriod" json:"drainGracePeriod" env:"DRAIN_GRACE_PERIOD" flag:"drain-grace-period" doc:"Default grace period of POST /api/v1/admin/drain when the request names none."`
+	RequestTimeout     Duration          `yaml:"requestTimeout" json:"requestTimeout" env:"REQUEST_TIMEOUT" flag:"request-timeout" doc:"Default time budget for a browser operation when the request does not specify one."`
+	MaxBodyBytes       int64             `yaml:"maxBodyBytes" json:"maxBodyBytes" env:"MAX_BODY_BYTES" flag:"max-body-bytes" doc:"Maximum accepted request body size in bytes."`
+	MaxHeaderBytes     int               `yaml:"maxHeaderBytes" json:"maxHeaderBytes" env:"MAX_HEADER_BYTES" flag:"max-header-bytes" doc:"Maximum size of a request's line and headers together; larger requests are refused with 431 before a handler runs."`
+	MaxHeaderCount     int               `yaml:"maxHeaderCount" json:"maxHeaderCount" env:"MAX_HEADER_COUNT" flag:"max-header-count" doc:"Maximum number of header fields in a request (431 beyond it)."`
+	StreamWriteTimeout Duration          `yaml:"streamWriteTimeout" json:"streamWriteTimeout" env:"STREAM_WRITE_TIMEOUT" flag:"stream-write-timeout" doc:"Deadline for each write of a streaming response (events, screencasts, NDJSON batches): a client that stops reading is disconnected after this long instead of holding the connection and its page open. Zero disables it."`
+	TrustedProxies     []string          `yaml:"trustedProxies" json:"trustedProxies" env:"TRUSTED_PROXIES" flag:"trusted-proxies" doc:"CIDR ranges of reverse proxies whose X-Forwarded-For header is trusted."`
+	NodeName           string            `yaml:"nodeName" json:"nodeName" env:"NODE_NAME" flag:"node-name" doc:"Name of this instance, sent as the Surfmonkey-Node header on every response and reported in session, job and health documents, so load balancers and surfmonkey proxy can route session requests to the node that holds the session. Defaults to the host name." example:"render-2"`
+	Affinity           AffinityConfig    `yaml:"affinity" json:"affinity" doc:"Session affinity cookie for cookie-aware load balancers."`
+	TLS                TLSConfig         `yaml:"tls" json:"tls" doc:"TLS termination settings."`
+	CORS               CORSConfig        `yaml:"cors" json:"cors" doc:"Cross-Origin Resource Sharing settings."`
+	Compression        CompressionConfig `yaml:"compression" json:"compression" doc:"Response compression for text and JSON bodies."`
+	Idempotency        IdempotencyConfig `yaml:"idempotency" json:"idempotency" doc:"Replay protection for POST requests carrying an Idempotency-Key header."`
 }
 
 // AffinityConfig emits a cookie naming the node that holds a session, so
@@ -442,6 +445,7 @@ type LimitsConfig struct {
 	MaxResponseBodyBytes  int64         `yaml:"maxResponseBodyBytes" json:"maxResponseBodyBytes" env:"MAX_RESPONSE_BODY_BYTES" flag:"max-response-body-bytes" doc:"Maximum size of captured resource bodies returned to clients."`
 	MaxDownloadBytes      int64         `yaml:"maxDownloadBytes" json:"maxDownloadBytes" env:"MAX_DOWNLOAD_BYTES" flag:"max-download-bytes" doc:"Maximum size of a page download kept on disk."`
 	MaxUploadBytes        int64         `yaml:"maxUploadBytes" json:"maxUploadBytes" env:"MAX_UPLOAD_BYTES" flag:"max-upload-bytes" doc:"Maximum size of files uploaded into file inputs."`
+	MaxUploadFiles        int           `yaml:"maxUploadFiles" json:"maxUploadFiles" env:"MAX_UPLOAD_FILES" flag:"max-upload-files" doc:"Maximum number of files in one upload request."`
 	MaxPDFPages           int           `yaml:"maxPdfPages" json:"maxPdfPages" env:"MAX_PDF_PAGES" flag:"max-pdf-pages" doc:"Informational cap communicated to clients for PDF generation."`
 	MaxInterceptRules     int           `yaml:"maxInterceptRules" json:"maxInterceptRules" env:"MAX_INTERCEPT_RULES" flag:"max-intercept-rules" doc:"Maximum network interception rules per page."`
 	MaxCookies            int           `yaml:"maxCookies" json:"maxCookies" env:"MAX_COOKIES" flag:"max-cookies" doc:"Maximum cookies accepted in one request."`
@@ -589,16 +593,19 @@ type DocsConfig struct {
 func Default() *Config {
 	return &Config{
 		Server: ServerConfig{
-			Host:             "127.0.0.1",
-			Port:             9876,
-			ReadTimeout:      Duration(30 * time.Second),
-			WriteTimeout:     0,
-			IdleTimeout:      Duration(120 * time.Second),
-			ShutdownTimeout:  Duration(20 * time.Second),
-			DrainGracePeriod: Duration(30 * time.Second),
-			RequestTimeout:   Duration(60 * time.Second),
-			MaxBodyBytes:     32 << 20,
-			Affinity:         AffinityConfig{Path: "/", SameSite: "lax"},
+			Host:               "127.0.0.1",
+			Port:               9876,
+			ReadTimeout:        Duration(30 * time.Second),
+			WriteTimeout:       0,
+			MaxHeaderBytes:     256 << 10,
+			MaxHeaderCount:     100,
+			StreamWriteTimeout: Duration(30 * time.Second),
+			IdleTimeout:        Duration(120 * time.Second),
+			ShutdownTimeout:    Duration(20 * time.Second),
+			DrainGracePeriod:   Duration(30 * time.Second),
+			RequestTimeout:     Duration(60 * time.Second),
+			MaxBodyBytes:       32 << 20,
+			Affinity:           AffinityConfig{Path: "/", SameSite: "lax"},
 			CORS: CORSConfig{
 				Enabled:        false,
 				AllowedOrigins: []string{"*"},
@@ -690,6 +697,7 @@ func Default() *Config {
 			MaxConcurrentBatchOps: 4,
 			MaxRedirects:          0,
 			MaxResourceBytes:      0,
+			MaxUploadFiles:        50,
 			Guards: GuardsConfig{
 				Enabled:          true,
 				Interval:         Duration(5 * time.Second),
@@ -778,6 +786,18 @@ func (c *Config) Validate() error {
 	}
 	if c.Server.MaxBodyBytes <= 0 {
 		add("server.maxBodyBytes must be positive")
+	}
+	if c.Server.MaxHeaderBytes < 4096 {
+		add("server.maxHeaderBytes must be at least 4096")
+	}
+	if c.Server.MaxHeaderCount < 8 {
+		add("server.maxHeaderCount must be at least 8")
+	}
+	if c.Server.StreamWriteTimeout < 0 {
+		add("server.streamWriteTimeout must not be negative")
+	}
+	if c.Limits.MaxUploadFiles <= 0 {
+		add("limits.maxUploadFiles must be positive")
 	}
 	if c.Server.RequestTimeout <= 0 {
 		add("server.requestTimeout must be positive")

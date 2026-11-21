@@ -1183,6 +1183,7 @@ func (s *Server) handleBatch(c *Ctx) error {
 			return
 		}
 		streamMu.Lock()
+		s.armWrite(c.W)
 		_, _ = c.W.Write(append(line, '\n'))
 		if flusher != nil {
 			flusher.Flush()

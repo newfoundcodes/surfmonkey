@@ -20,6 +20,7 @@ limits:
   maxResponseBodyBytes: 16777216 # 16 MiB
   maxDownloadBytes: 268435456    # 256 MiB
   maxUploadBytes: 33554432       # 32 MiB
+  maxUploadFiles: 50
   maxPdfPages: 500
   maxInterceptRules: 100
   maxCookies: 200
@@ -65,7 +66,7 @@ Limits are validated **before** any browser work, so a violation costs nothing a
 | `maxHtmlLength` | Inline `html` | Within `server.maxBodyBytes` |
 | `maxResponseBodyBytes` | Response bodies fetched from the network log and HAR bodies | Memory in Surfmonkey |
 | `maxDownloadBytes` | Downloaded files served through the API | Disk under `browser.downloadDir` |
-| `maxUploadBytes` | Files uploaded into inputs | Temporary disk |
+| `maxUploadBytes`, `maxUploadFiles` | Files uploaded into inputs | Temporary disk; count per request |
 | `maxPdfPages` | Informational; reported to clients | Chromium does not enforce it |
 | `maxInterceptRules` | Rules per page | Linear evaluation |
 | `maxCookies`, `maxHeaders` | Items per request | |
