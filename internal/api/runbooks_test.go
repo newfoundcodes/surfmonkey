@@ -14,6 +14,33 @@ import (
 	"github.com/newfoundcodes/surfmonkey/internal/config"
 )
 
+var headingRE = regexp.MustCompile(`(?m)^#{1,6}\s+(.+?)\s*$`)
+
+// headingSlug turns a heading into the anchor Starlight gives it.
+func headingSlug(h string) string {
+	h = strings.ToLower(strings.TrimSpace(h))
+	h = regexp.MustCompile("`([^`]*)`").ReplaceAllString(h, "$1")
+	h = regexp.MustCompile(`[^\p{L}\p{N}\s-]`).ReplaceAllString(h, "")
+	return strings.Join(strings.Fields(h), "-")
+}
+
+// docsPage reads a documentation page by its URL path (guides/jobs) and
+// returns its heading anchors; ok is false when the page does not exist.
+func docsPage(docs, path string) (anchors map[string]bool, ok bool) {
+	path = strings.Trim(path, "/")
+	data, err := os.ReadFile(filepath.Join(docs, path+".md"))
+	if err != nil {
+		if data, err = os.ReadFile(filepath.Join(docs, path, "index.md")); err != nil {
+			return nil, false
+		}
+	}
+	anchors = map[string]bool{}
+	for _, m := range headingRE.FindAllStringSubmatch(string(data), -1) {
+		anchors[headingSlug(m[1])] = true
+	}
+	return anchors, true
+}
+
 // TestErrorRunbooksResolve checks that every error code has retry advice
 // and a runbook, and that each runbook link points at a page and heading
 // that exist in the documentation sources.
@@ -21,14 +48,6 @@ func TestErrorRunbooksResolve(t *testing.T) {
 	docs := filepath.Join("..", "..", "docs", "src", "content", "docs")
 	if _, err := os.Stat(docs); err != nil {
 		t.Skip("documentation sources not available")
-	}
-	heading := regexp.MustCompile(`(?m)^#{1,6}\s+(.+?)\s*$`)
-	slug := func(h string) string {
-		h = strings.ToLower(strings.TrimSpace(h))
-		h = regexp.MustCompile("`([^`]*)`").ReplaceAllString(h, "$1")
-		h = regexp.MustCompile(`[^\p{L}\p{N}\s-]`).ReplaceAllString(h, "")
-		h = strings.Join(strings.Fields(h), "-")
-		return h
 	}
 	seen := map[string]bool{}
 	for _, c := range decorateErrorCodes(errorCodes) {
@@ -46,28 +65,12 @@ func TestErrorRunbooksResolve(t *testing.T) {
 		seen[c.Code] = true
 		rel := strings.TrimPrefix(c.Runbook, docsSite)
 		path, anchor, _ := strings.Cut(rel, "#")
-		path = strings.Trim(path, "/")
-		file := filepath.Join(docs, path+".md")
-		data, err := os.ReadFile(file)
-		if err != nil {
-			if alt, err2 := os.ReadFile(filepath.Join(docs, path, "index.md")); err2 == nil {
-				data = alt
-			} else {
-				t.Errorf("%s: runbook page %s does not exist", c.Code, path)
-				continue
-			}
-		}
-		if anchor == "" {
+		anchors, ok := docsPage(docs, path)
+		if !ok {
+			t.Errorf("%s: runbook page %s does not exist", c.Code, path)
 			continue
 		}
-		found := false
-		for _, m := range heading.FindAllStringSubmatch(string(data), -1) {
-			if slug(m[1]) == anchor {
-				found = true
-				break
-			}
-		}
-		if !found {
+		if anchor != "" && !anchors[anchor] {
 			t.Errorf("%s: anchor #%s not found in %s", c.Code, anchor, path)
 		}
 	}
