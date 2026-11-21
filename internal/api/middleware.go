@@ -397,6 +397,9 @@ func (s *Server) writeError(c *Ctx, err error) {
 		s.mBreakerRefused.Inc()
 		breakerRetryAfter(c.W.Header(), p)
 	}
+	if p.Code == "queue_unavailable" && c.W.Header().Get("Retry-After") == "" {
+		c.W.Header().Set("Retry-After", "2")
+	}
 	switch {
 	case p.Status == http.StatusBadGateway || p.Status == http.StatusGatewayTimeout:
 		// Upstream pages failing or timing out is routine, not a server fault.

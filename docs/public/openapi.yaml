@@ -29049,6 +29049,9 @@ x-surfmonkey-error-codes:
     - code: quota_unavailable
       status: 503
       description: The quota counter (Redis) is unreachable and the server is configured to fail closed.
+    - code: queue_unavailable
+      status: 503
+      description: The shared job queue (jobs.queue.backend redis) is unreachable; retry shortly.
     - code: internal_error
       status: 500
       description: Unexpected failure.

@@ -79,6 +79,7 @@ func toProblem(err error, instance, requestID string) *Problem {
 	var syntax *json.SyntaxError
 	var typeErr *json.UnmarshalTypeError
 	var maxBytes *http.MaxBytesError
+	var unavailable *jobs.UnavailableError
 	switch {
 	case errors.As(err, &apiErr):
 		p.Status, p.Code, p.Detail, p.Details = apiErr.Status, apiErr.Code, apiErr.Message, apiErr.Details
@@ -96,6 +97,8 @@ func toProblem(err error, instance, requestID string) *Problem {
 		p.Status, p.Code, p.Detail = http.StatusNotFound, browser.CodeNotFound, "job not found"
 	case errors.Is(err, jobs.ErrQueueFull):
 		p.Status, p.Code, p.Detail = http.StatusTooManyRequests, browser.CodeLimitExceeded, "job queue is full"
+	case errors.As(err, &unavailable):
+		p.Status, p.Code, p.Detail = http.StatusServiceUnavailable, "queue_unavailable", unavailable.Error()
 	case errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF):
 		p.Status, p.Code, p.Detail = http.StatusBadRequest, browser.CodeInvalidArgument, "request body is empty or truncated"
 	case errors.Is(err, context.DeadlineExceeded):

@@ -125,7 +125,8 @@ func (s *Server) handleCreateJob(c *Ctx) error {
 		if strings.Contains(err.Error(), "callback url rejected") {
 			return Errorf(http.StatusForbidden, "url_denied", "%s", err.Error())
 		}
-		if errors.Is(err, jobs.ErrQueueFull) {
+		var unavailable *jobs.UnavailableError
+		if errors.Is(err, jobs.ErrQueueFull) || errors.As(err, &unavailable) {
 			return err
 		}
 		return BadRequest("%s", err.Error())

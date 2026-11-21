@@ -3,6 +3,7 @@ package browser
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"runtime/debug"
 	"strings"
@@ -251,6 +252,9 @@ func (s *Session) newPage(ctx context.Context, opts PageOptions, tid target.ID, 
 
 	if err := p.init(attachCtx, opts); err != nil {
 		pcancel()
+		if s.inst.ctx.Err() != nil || !s.inst.healthy.Load() || ctx.Err() == nil && errors.Is(err, context.Canceled) {
+			return nil, WrapError(CodeBrowserUnavailable, err, "browser process exited while the page was being opened")
+		}
 		return nil, err
 	}
 	if tid != "" {
@@ -558,9 +562,32 @@ func (p *Page) Do(ctx context.Context, timeout time.Duration, fn func(ctx contex
 	err := fn(opCtx)
 	if err != nil {
 		p.engine.Stats.Errors.Add(1)
-		if ctx.Err() != nil && opCtx.Err() != nil {
-			return WrapError(CodeTimeout, err, "operation aborted")
+		return p.classify(ctx, opCtx, timeout, err)
+	}
+	return err
+}
+
+// classify maps the error of a failed operation to what really happened:
+// the client gave up, the browser process died, or the budget ran out.
+func (p *Page) classify(ctx, opCtx context.Context, timeout time.Duration, err error) error {
+	if ctx != nil && ctx.Err() != nil && opCtx.Err() != nil {
+		return WrapError(CodeTimeout, err, "operation aborted")
+	}
+	if p.dead.Load() || p.ctx.Err() != nil || !p.inst.healthy.Load() {
+		var typed *Error
+		if errors.As(err, &typed) && typed.Code == CodeSessionClosed {
+			return err
 		}
+		return WrapError(CodeBrowserUnavailable, err, "the browser process hosting the page exited during the operation")
+	}
+	var typed *Error
+	if errors.As(err, &typed) && (typed.Code == CodeTimeout || typed.Code == CodeCanceled) {
+		return err
+	}
+	if errors.Is(opCtx.Err(), context.DeadlineExceeded) {
+		// The operation's own budget ran out while the tab is alive: a
+		// timeout, whatever the underlying call reported.
+		return WrapError(CodeTimeout, err, "operation timed out after %s", timeout)
 	}
 	return err
 }

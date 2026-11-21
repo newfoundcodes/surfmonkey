@@ -68,6 +68,14 @@ test-bundled: bundle
 test-short:
 	SURFMONKEY_SKIP_BROWSER_TESTS=1 go test -count=1 -short ./...
 
+## soak: Hours of mixed traffic against a real browser with leak detection (SURFMONKEY_SOAK_DURATION, default 10m).
+soak: bundle
+	go test -tags 'bundled soak' -run '^TestSoak$$' -count=1 -timeout $(or $(SOAK_TIMEOUT),12h) -v ./internal/api/
+
+## chaos: Fault injection (browser kills, hanging upstreams, Redis outages, randomised runs; SURFMONKEY_CHAOS_DURATION).
+chaos: bundle
+	go test -tags 'bundled chaos' -run '^TestChaos' -count=1 -timeout $(or $(CHAOS_TIMEOUT),2h) -v ./internal/api/
+
 ## cover: Run tests with coverage and write coverage.html.
 cover:
 	go test -race -count=1 -timeout 15m -coverprofile=coverage.txt -covermode=atomic ./...
@@ -157,4 +165,4 @@ docs-dev:
 clean:
 	rm -rf bin dist coverage.txt coverage.html docs/dist docs/.astro
 
-.PHONY: help bundle bundle-all bundle-lock build build-slim install run cross test test-bundled test-short cover fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docs docs-dev clean
+.PHONY: help bundle bundle-all bundle-lock build build-slim install run cross test test-bundled test-short soak chaos cover fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docs docs-dev clean

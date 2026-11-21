@@ -247,13 +247,34 @@ func (c *Cluster) noteError(err error) {
 	c.mu.Unlock()
 }
 
+// UnavailableError reports that the shared queue (Redis) cannot be reached;
+// the API answers 503 so clients retry instead of treating it as their
+// mistake.
+type UnavailableError struct{ Err error }
+
+func (e *UnavailableError) Error() string { return "job queue unavailable: " + e.Err.Error() }
+func (e *UnavailableError) Unwrap() error { return e.Err }
+
+// wrap classifies a store error: not-found passes through, everything else
+// is the queue being unavailable.
+func (c *Cluster) wrap(err error) error {
+	if err == nil || errors.Is(err, ErrNotFound) || errors.Is(err, ErrResultMissing) {
+		return err
+	}
+	c.noteError(err)
+	return &UnavailableError{Err: err}
+}
+
 // --- submission and reads --------------------------------------------------
 
 // Submit validates the job, stores its record and publishes it to the
 // shared queue.
 func (c *Cluster) Submit(ctx context.Context, o SubmitOptions) (*Job, error) {
 	if c.cfg.QueueSize > 0 {
-		queued, _ := c.queuedCount(ctx)
+		queued, err := c.queuedCount(ctx)
+		if err != nil {
+			return nil, c.wrap(err)
+		}
 		if queued >= int64(c.cfg.QueueSize) {
 			return nil, ErrQueueFull
 		}
@@ -265,11 +286,11 @@ func (c *Cluster) Submit(ctx context.Context, o SubmitOptions) (*Job, error) {
 	rec := c.record(job)
 	if err := c.store.Save(ctx, rec); err != nil {
 		c.persistErrors.Add(1)
-		return nil, fmt.Errorf("store job: %w", err)
+		return nil, c.wrap(err)
 	}
 	if err := c.publish(ctx, job); err != nil {
 		_ = c.store.Delete(context.Background(), job.ID)
-		return nil, fmt.Errorf("enqueue job: %w", err)
+		return nil, c.wrap(err)
 	}
 	c.Queue.mu.Lock()
 	c.Queue.stats.Submitted++
@@ -319,7 +340,7 @@ func (c *Cluster) Get(id string) (*Job, error) {
 	defer cancel()
 	rec, err := c.store.Get(ctx, id)
 	if err != nil {
-		return nil, err
+		return nil, c.wrap(err)
 	}
 	return rec.Job, nil
 }
@@ -328,7 +349,7 @@ func (c *Cluster) Get(id string) (*Job, error) {
 func (c *Cluster) Result(ctx context.Context, id string) ([]byte, string, string, error) {
 	rec, err := c.store.Get(ctx, id)
 	if err != nil {
-		return nil, "", "", err
+		return nil, "", "", c.wrap(err)
 	}
 	j := rec.Job
 	if j.Status != StatusSucceeded {
@@ -407,9 +428,10 @@ func (c *Cluster) List(status Status, typ string, limit int) []*Job {
 // Attempts returns the webhook delivery log of a job.
 func (c *Cluster) Attempts(ctx context.Context, id string) ([]*Attempt, error) {
 	if _, err := c.store.Get(ctx, id); err != nil {
-		return nil, err
+		return nil, c.wrap(err)
 	}
-	return c.store.Attempts(ctx, id)
+	atts, err := c.store.Attempts(ctx, id)
+	return atts, c.wrap(err)
 }
 
 // Cancel stops a queued job (anywhere) or asks the node running it to stop.
@@ -429,7 +451,7 @@ func (c *Cluster) Cancel(id string) (*Job, error) {
 	}
 	rec, err := c.store.Get(ctx, id)
 	if err != nil {
-		return nil, err
+		return nil, c.wrap(err)
 	}
 	j := rec.Job
 	switch j.Status {
@@ -441,7 +463,7 @@ func (c *Cluster) Cancel(id string) (*Job, error) {
 		out := c.record(j)
 		c.Queue.mu.Unlock()
 		if err := c.store.Save(ctx, out); err != nil {
-			return nil, fmt.Errorf("cancel: %w", err)
+			return nil, c.wrap(err)
 		}
 		_ = c.rdb.ZRem(ctx, c.keys.scheduled, bandName(bandOf(j.Priority))+"|"+j.ID).Err()
 		if j.CallbackURL != "" {
@@ -456,7 +478,7 @@ func (c *Cluster) Cancel(id string) (*Job, error) {
 	case StatusRunning:
 		// Another node runs it: ask over pub/sub.
 		if err := c.rdb.Publish(ctx, c.keys.cancel, id).Err(); err != nil {
-			return nil, fmt.Errorf("cancel: %w", err)
+			return nil, c.wrap(err)
 		}
 		return j, nil
 	default:
@@ -470,7 +492,7 @@ func (c *Cluster) Delete(id string) error {
 	defer cancel()
 	rec, err := c.store.Get(ctx, id)
 	if err != nil {
-		return err
+		return c.wrap(err)
 	}
 	if rec.Job.Status == StatusRunning {
 		return errors.New("cannot delete a running job; cancel it first")
@@ -479,7 +501,7 @@ func (c *Cluster) Delete(id string) error {
 	if rec.ResultRef != "" {
 		go c.dropResult(rec.ResultRef)
 	}
-	return c.store.Delete(ctx, id)
+	return c.wrap(c.store.Delete(ctx, id))
 }
 
 // Stats merges the local counters with the shared queue's state.

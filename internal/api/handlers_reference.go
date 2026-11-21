@@ -101,6 +101,7 @@ var errorCodes = []ErrorCodeInfo{
 	{"interrupted", 500, "A server restart interrupted the job while it was running and it was not put back on the queue (reported in the job document)."},
 	{"quota_exceeded", 429, "The caller's daily or monthly operation quota is exhausted; details name the window and resetAt, Retry-After the seconds until it resets."},
 	{"quota_unavailable", 503, "The quota counter (Redis) is unreachable and the server is configured to fail closed."},
+	{"queue_unavailable", 503, "The shared job queue (jobs.queue.backend redis) is unreachable; retry shortly."},
 	{browser.CodeInternal, 500, "Unexpected failure."},
 	{browser.CodeUnsupported, 501, "The feature is disabled or unsupported by the browser."},
 	{"evaluate_disabled", 501, "security.disableEvaluate is set."},
