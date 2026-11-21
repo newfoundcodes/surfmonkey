@@ -91,7 +91,6 @@ func TestClusterSharesWorkAndDocuments(t *testing.T) {
 	a, b := env.nodes[0], env.nodes[1]
 	var ranOn [2]atomic.Int64
 	for i, c := range env.nodes {
-		i := i
 		c.Register("echo", func(ctx context.Context, job *Job) (*Result, error) {
 			ranOn[i].Add(1)
 			time.Sleep(30 * time.Millisecond)

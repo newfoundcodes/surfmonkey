@@ -412,7 +412,7 @@ type GuardsConfig struct {
 // JobsConfig configures the asynchronous job queue.
 type JobsConfig struct {
 	Enabled          bool              `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Enable the asynchronous jobs API."`
-	Workers          int               `yaml:"workers" json:"workers" env:"WORKERS" flag:"workers" doc:"Number of concurrent job workers."`
+	Workers          int               `yaml:"workers" json:"workers" env:"WORKERS" flag:"workers" doc:"Number of concurrent job workers. With jobs.queue.backend redis, 0 makes a node that accepts and serves jobs but runs none."`
 	QueueSize        int               `yaml:"queueSize" json:"queueSize" env:"QUEUE_SIZE" flag:"queue-size" doc:"Maximum queued jobs before 429."`
 	Retention        Duration          `yaml:"retention" json:"retention" env:"RETENTION" flag:"retention" doc:"How long finished jobs and their results are kept."`
 	MaxResultBytes   int64             `yaml:"maxResultBytes" json:"maxResultBytes" env:"MAX_RESULT_BYTES" flag:"max-result-bytes" doc:"Maximum stored result size per job."`
@@ -796,7 +796,7 @@ func (c *Config) Validate() error {
 			if strings.EqualFold(c.Jobs.Results.Backend, "memory") || c.Jobs.Results.Backend == "" {
 				add("jobs.queue.backend redis needs a shared result store: set jobs.results.backend to dir (on a shared mount) or s3")
 			}
-			if strings.TrimSpace(c.Jobs.Queue.Redis.Address) == "" && !(c.Security.RateLimit.Redis.Enabled && strings.TrimSpace(c.Security.RateLimit.Redis.Address) != "") {
+			if strings.TrimSpace(c.Jobs.Queue.Redis.Address) == "" && (!c.Security.RateLimit.Redis.Enabled || strings.TrimSpace(c.Security.RateLimit.Redis.Address) == "") {
 				add("jobs.queue.redis.address is required (or enable security.rateLimit.redis to share its connection)")
 			}
 			if c.Jobs.Queue.Lease <= 0 {
@@ -941,8 +941,8 @@ func (c *Config) Validate() error {
 		add("limits.maxActionsPerRequest must be positive")
 	}
 	if c.Jobs.Enabled {
-		if c.Jobs.Workers <= 0 {
-			add("jobs.workers must be positive when jobs are enabled")
+		if c.Jobs.Workers < 0 || c.Jobs.Workers == 0 && !strings.EqualFold(c.Jobs.Queue.Backend, "redis") {
+			add("jobs.workers must be positive when jobs are enabled (0 is allowed only with jobs.queue.backend redis, for a node that accepts jobs without running them)")
 		}
 		if c.Jobs.QueueSize <= 0 {
 			add("jobs.queueSize must be positive when jobs are enabled")

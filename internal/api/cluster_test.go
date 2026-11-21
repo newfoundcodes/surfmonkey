@@ -1,7 +1,6 @@
 package api
 
 import (
-	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -25,7 +24,6 @@ func TestAPIJobsSharedQueue(t *testing.T) {
 		}
 	}
 	front := startAPIWith(t, shared("front", 0)) // accepts jobs, runs none
-	front.srv.jobs.SetGate(func() error { return errors.New("front door only") })
 	worker := startAPIWith(t, shared("worker", 2))
 
 	job := front.json("POST", "/api/v1/jobs", map[string]any{"type": "screenshot", "request": map[string]any{"url": front.site, "format": "png"}}, 202)

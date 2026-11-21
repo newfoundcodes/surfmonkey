@@ -232,6 +232,11 @@ var responseHeaders = []HeaderInfo{
 	{"Surfmonkey-Webhook-Id", "Sent with webhook callbacks: <job id>-<attempt>, stable per delivery attempt for deduplication."},
 	{"X-Surfmonkey-Job", "Sent with webhook callbacks: the job id."},
 	{"X-Surfmonkey-Event", "Sent with webhook callbacks: job.succeeded, job.failed or job.canceled."},
+	{"Surfmonkey-Node", "Name of the instance that answered (server.nodeName), on every response; sessions and jobs must be addressed to the node that holds them."},
+	{"Set-Cookie", "With server.affinity.cookie, a cookie carrying the node name on session creation and session-scoped responses, for cookie-sticky load balancers."},
+	{"RateLimit-Policy", "Quota windows in force (security.quotas): \"daily\";q=<limit>;w=86400, \"monthly\";q=<limit>;w=<seconds>, on every counted response."},
+	{"RateLimit", "The tightest quota window: \"<window>\";r=<remaining operations>;t=<seconds until reset>, on every counted response."},
+	{"Surfmonkey-Proxy-Node", "Request header understood by surfmonkey proxy: pins the request to the named node."},
 }
 
 // Reference returns every catalogue.

@@ -277,7 +277,7 @@ func (p *Proxy) check(ctx context.Context, n *Node) {
 		p.markDown(n, err)
 		return
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
 	n.setName(resp.Header.Get(NodeHeader))
 	wasUp, wasReady := n.up.Load(), n.ready.Load()
@@ -400,10 +400,10 @@ func (p *Proxy) nodeNamed(name string) *Node {
 // round-robin, then merely reachable ones, then any (so the client receives
 // the node's own error rather than a synthetic one).
 func (p *Proxy) pick(exclude map[*Node]bool, needReady bool) *Node {
-	start := p.rr.Add(1)
+	start := int(p.rr.Add(1) % uint64(len(p.nodes))) //nolint:gosec // reduced modulo len(nodes) first
 	try := func(ok func(*Node) bool) *Node {
 		for i := range p.nodes {
-			n := p.nodes[(int(start)+i)%len(p.nodes)]
+			n := p.nodes[(start+i)%len(p.nodes)]
 			if exclude[n] || !ok(n) {
 				continue
 			}
@@ -481,7 +481,7 @@ func (p *Proxy) reverseProxy(n *Node) *httputil.ReverseProxy {
 			}
 			if resp.StatusCode == http.StatusServiceUnavailable && a.canRetry {
 				body, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
-				resp.Body.Close()
+				_ = resp.Body.Close()
 				resp.Body = io.NopCloser(bytes.NewReader(body))
 				if refusedNewWork(body) {
 					a.retry = true
@@ -552,7 +552,7 @@ func (p *Proxy) learnFromBody(resp *http.Response, n *Node, a *attempt) {
 		return
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	resp.Body = io.NopCloser(bytes.NewReader(body))
 	if err != nil || int64(len(body)) > limit {
 		return
@@ -693,7 +693,7 @@ func (p *Proxy) bufferBody(r *http.Request, a *attempt) bool {
 		r.Body = io.NopCloser(io.MultiReader(bytes.NewReader(buf), r.Body))
 		return false
 	}
-	r.Body.Close()
+	_ = r.Body.Close()
 	a.body, a.buffered = buf, true
 	r.Body = io.NopCloser(bytes.NewReader(buf))
 	r.ContentLength = int64(len(buf))
@@ -740,7 +740,9 @@ func (p *Proxy) probe(r *http.Request, key, kind string) *Node {
 		wg.Add(1)
 		go func(n *Node) {
 			defer wg.Done()
-			req, err := http.NewRequestWithContext(ctx, http.MethodGet, n.URL.String()+path, nil)
+			// The node URLs come from the operator's command line; only the
+			// path-escaped id comes from the request.
+			req, err := http.NewRequestWithContext(ctx, http.MethodGet, n.URL.String()+path, nil) //nolint:gosec // see above
 			if err != nil {
 				return
 			}
@@ -751,12 +753,12 @@ func (p *Proxy) probe(r *http.Request, key, kind string) *Node {
 			}
 			req.Header.Set("User-Agent", "surfmonkey-proxy")
 			req.Header.Set("Surfmonkey-Proxy-Probe", "1")
-			resp, err := p.client.Do(req)
+			resp, err := p.client.Do(req) //nolint:gosec // operator-configured node, see above
 			if err != nil {
 				return
 			}
 			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
-			resp.Body.Close()
+			_ = resp.Body.Close()
 			n.setName(resp.Header.Get(NodeHeader))
 			results <- result{n, resp.StatusCode}
 		}(n)

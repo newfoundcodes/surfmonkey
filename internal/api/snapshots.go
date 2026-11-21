@@ -57,7 +57,7 @@ type SnapshotStatus struct {
 func (s *Server) snapshotsEnabled() bool { return s.cfg.Sessions.Persistence.Enabled }
 
 // writeSnapshot captures every session and writes the file atomically.
-func (s *Server) writeSnapshot(ctx context.Context) (int, error) {
+func (s *Server) writeSnapshot(ctx context.Context) error {
 	cfg := s.cfg.Sessions.Persistence
 	start := time.Now()
 	snaps := s.engine.Sessions.Snapshot(ctx, browser.SnapshotOptions{PerSession: cfg.NavigateTimeout.Std(), IncludeSessionStorage: cfg.IncludeSessionStorage})
@@ -78,10 +78,10 @@ func (s *Server) writeSnapshot(ctx context.Context) (int, error) {
 	}
 	s.snapshots.mu.Unlock()
 	if err != nil {
-		return 0, err
+		return err
 	}
 	s.log.Info("session snapshot written", "path", path, "sessions", len(snaps), "took", time.Since(start).Round(time.Millisecond))
-	return len(snaps), nil
+	return nil
 }
 
 func writeFileAtomic(path string, v any) error {
@@ -98,20 +98,19 @@ func writeFileAtomic(path string, v any) error {
 	}
 	tmpName := tmp.Name()
 	cleanup := func() { _ = os.Remove(tmpName) }
-	if err := tmp.Chmod(0o600); err != nil {
-		tmp.Close()
+	fail := func(err error) error {
+		_ = tmp.Close()
 		cleanup()
 		return err
+	}
+	if err := tmp.Chmod(0o600); err != nil {
+		return fail(err)
 	}
 	if _, err := tmp.Write(data); err != nil {
-		tmp.Close()
-		cleanup()
-		return err
+		return fail(err)
 	}
 	if err := tmp.Sync(); err != nil {
-		tmp.Close()
-		cleanup()
-		return err
+		return fail(err)
 	}
 	if err := tmp.Close(); err != nil {
 		cleanup()
@@ -184,7 +183,7 @@ func (s *Server) startSnapshots() {
 				return
 			case <-t.C:
 				ctx, cancel := context.WithTimeout(context.Background(), interval)
-				if _, err := s.writeSnapshot(ctx); err != nil {
+				if err := s.writeSnapshot(ctx); err != nil {
 					s.log.Warn("periodic session snapshot failed", "error", err)
 				}
 				cancel()
@@ -205,8 +204,7 @@ func (s *Server) stopSnapshots(ctx context.Context) error {
 	}
 	sctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	_, err := s.writeSnapshot(sctx)
-	if err != nil {
+	if err := s.writeSnapshot(sctx); err != nil {
 		return fmt.Errorf("session snapshot: %w", err)
 	}
 	return nil
@@ -250,7 +248,7 @@ func (s *Server) registerSnapshotRoutes(r *Router) {
 		}
 		ctx, cancel := context.WithTimeout(c.R.Context(), 60*time.Second)
 		defer cancel()
-		if _, err := s.writeSnapshot(ctx); err != nil {
+		if err := s.writeSnapshot(ctx); err != nil {
 			return Errorf(http.StatusInternalServerError, "internal_error", "snapshot failed: %v", err)
 		}
 		return c.OK(s.snapshotStatus())

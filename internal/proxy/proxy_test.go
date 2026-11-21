@@ -23,7 +23,6 @@ type fakeNode struct {
 	sessions map[string]bool
 	jobs     map[string]bool
 	draining atomic.Bool
-	down     atomic.Bool
 	created  atomic.Int64
 	hits     atomic.Int64
 	seq      int

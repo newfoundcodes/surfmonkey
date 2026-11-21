@@ -186,14 +186,15 @@ func (r *Report) Compare() {
 		r.Leaks = append(r.Leaks, fmt.Sprintf("browser processes grew from %d to %d (allowed +%d)", b.Browsers, f.Browsers, t.Browsers))
 	}
 	if b.HeapBytes > 0 && float64(f.HeapBytes) > float64(b.HeapBytes)*t.HeapRatio && f.HeapBytes-b.HeapBytes > 32<<20 {
-		r.Leaks = append(r.Leaks, fmt.Sprintf("heap in use grew from %s to %s (allowed ×%.1f)", mb(int64(b.HeapBytes)), mb(int64(f.HeapBytes)), t.HeapRatio))
+		r.Leaks = append(r.Leaks, fmt.Sprintf("heap in use grew from %s to %s (allowed ×%.1f)", mbU(b.HeapBytes), mbU(f.HeapBytes), t.HeapRatio))
 	}
 	if b.RSSBytes > 0 && f.RSSBytes > 0 && float64(f.RSSBytes) > float64(b.RSSBytes)*t.RSSRatio && f.RSSBytes-b.RSSBytes > 64<<20 {
 		r.Leaks = append(r.Leaks, fmt.Sprintf("resident memory grew from %s to %s (allowed ×%.1f)", mb(b.RSSBytes), mb(f.RSSBytes), t.RSSRatio))
 	}
 }
 
-func mb(n int64) string { return fmt.Sprintf("%.1f MiB", float64(n)/(1<<20)) }
+func mb(n int64) string   { return fmt.Sprintf("%.1f MiB", float64(n)/(1<<20)) }
+func mbU(n uint64) string { return fmt.Sprintf("%.1f MiB", float64(n)/(1<<20)) }
 
 // Write prints the report as text.
 func (r *Report) Write(w io.Writer) {
@@ -211,23 +212,23 @@ func (r *Report) Write(w io.Writer) {
 		if st.Count > 0 {
 			avg = st.Total / time.Duration(st.Count)
 		}
-		var codes []string
+		codes := make([]string, 0, len(st.Statuses))
 		for code, n := range st.Statuses {
 			codes = append(codes, fmt.Sprintf("%d×%d", code, n))
 		}
 		sort.Strings(codes)
 		fmt.Fprintf(tw, "%s\t%d\t%d\t%s\t%s\t%s\n", k, st.Count, st.Errors, avg.Round(time.Millisecond), st.Max.Round(time.Millisecond), strings.Join(codes, " "))
 	}
-	tw.Flush()
+	_ = tw.Flush()
 	fmt.Fprintln(w, "samples:")
 	tw = tabwriter.NewWriter(w, 0, 4, 2, ' ', 0)
 	fmt.Fprintln(tw, "time\tgoroutines\tfds\tbrowsers\theap\trss\tsessions\trequests\terrors")
 	for _, s := range r.Samples {
-		fmt.Fprintf(tw, "%s\t%d\t%d\t%d\t%s\t%s\t%d\t%d\t%d\n", s.At.Format("15:04:05"), s.Goroutines, s.FDs, s.Browsers, mb(int64(s.HeapBytes)), mb(s.RSSBytes), s.Sessions, s.Requests, s.Errors)
+		fmt.Fprintf(tw, "%s\t%d\t%d\t%d\t%s\t%s\t%d\t%d\t%d\n", s.At.Format("15:04:05"), s.Goroutines, s.FDs, s.Browsers, mbU(s.HeapBytes), mb(s.RSSBytes), s.Sessions, s.Requests, s.Errors)
 	}
-	tw.Flush()
-	fmt.Fprintf(w, "baseline: goroutines=%d fds=%d browsers=%d heap=%s rss=%s\n", r.Baseline.Goroutines, r.Baseline.FDs, r.Baseline.Browsers, mb(int64(r.Baseline.HeapBytes)), mb(r.Baseline.RSSBytes))
-	fmt.Fprintf(w, "final:    goroutines=%d fds=%d browsers=%d heap=%s rss=%s\n", r.Final.Goroutines, r.Final.FDs, r.Final.Browsers, mb(int64(r.Final.HeapBytes)), mb(r.Final.RSSBytes))
+	_ = tw.Flush()
+	fmt.Fprintf(w, "baseline: goroutines=%d fds=%d browsers=%d heap=%s rss=%s\n", r.Baseline.Goroutines, r.Baseline.FDs, r.Baseline.Browsers, mbU(r.Baseline.HeapBytes), mb(r.Baseline.RSSBytes))
+	fmt.Fprintf(w, "final:    goroutines=%d fds=%d browsers=%d heap=%s rss=%s\n", r.Final.Goroutines, r.Final.FDs, r.Final.Browsers, mbU(r.Final.HeapBytes), mb(r.Final.RSSBytes))
 	if len(r.Leaks) == 0 {
 		fmt.Fprintln(w, "no leaks detected")
 	}
@@ -272,7 +273,7 @@ func (c *Client) Do(ctx context.Context, method, path string, body any) (int, []
 	if err != nil {
 		return 0, nil, err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
 	return resp.StatusCode, data, err
 }
@@ -569,7 +570,7 @@ func Run(ctx context.Context, opts Options) (*Report, error) {
 	}
 	rep.Baseline = rest()
 	rep.Samples = append(rep.Samples, rep.Baseline)
-	logf("baseline: goroutines=%d fds=%d browsers=%d heap=%s rss=%s", rep.Baseline.Goroutines, rep.Baseline.FDs, rep.Baseline.Browsers, mb(int64(rep.Baseline.HeapBytes)), mb(rep.Baseline.RSSBytes))
+	logf("baseline: goroutines=%d fds=%d browsers=%d heap=%s rss=%s", rep.Baseline.Goroutines, rep.Baseline.FDs, rep.Baseline.Browsers, mbU(rep.Baseline.HeapBytes), mb(rep.Baseline.RSSBytes))
 	ticker := time.NewTicker(opts.Sample)
 	defer ticker.Stop()
 loop:
@@ -580,7 +581,7 @@ loop:
 		case <-ticker.C:
 			s := sample()
 			rep.Samples = append(rep.Samples, s)
-			logf("sample: goroutines=%d fds=%d browsers=%d heap=%s rss=%s sessions=%d requests=%d errors=%d", s.Goroutines, s.FDs, s.Browsers, mb(int64(s.HeapBytes)), mb(s.RSSBytes), s.Sessions, s.Requests, s.Errors)
+			logf("sample: goroutines=%d fds=%d browsers=%d heap=%s rss=%s sessions=%d requests=%d errors=%d", s.Goroutines, s.FDs, s.Browsers, mbU(s.HeapBytes), mb(s.RSSBytes), s.Sessions, s.Requests, s.Errors)
 		}
 	}
 	wg.Wait()

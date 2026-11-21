@@ -4,6 +4,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net"
 	"net/http"
@@ -209,8 +210,11 @@ func TestChaosRedisOutage(t *testing.T) {
 	for deadline := time.Now().Add(15 * time.Second); time.Now().Before(deadline); time.Sleep(200 * time.Millisecond) {
 		st, body := submit()
 		if st == 202 {
-			id = body[strings.Index(body, `"id":"`)+6:]
-			id = id[:strings.Index(id, `"`)]
+			var doc struct {
+				ID string `json:"id"`
+			}
+			_ = json.Unmarshal([]byte(body), &doc)
+			id = doc.ID
 			break
 		}
 	}

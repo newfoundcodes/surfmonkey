@@ -241,7 +241,7 @@ func (q *Queue) recover(ctx context.Context) (Recovered, error) {
 		q.forget(id)
 	}
 	for _, ref := range dropRefs {
-		go q.dropResult(ref)
+		go q.dropResult(ref) //nolint:gosec // deletes outlive the recovery context on purpose
 	}
 	for i, j := range replays {
 		q.wg.Add(1)

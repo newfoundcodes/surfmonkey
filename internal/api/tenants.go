@@ -10,7 +10,6 @@ import (
 	"github.com/newfoundcodes/surfmonkey/internal/jobs"
 	"github.com/newfoundcodes/surfmonkey/internal/openapi"
 	"github.com/newfoundcodes/surfmonkey/internal/ratelimit"
-	"github.com/newfoundcodes/surfmonkey/internal/urlpolicy"
 )
 
 // Tenants are named API keys with their own defaults, host restrictions and
@@ -64,19 +63,6 @@ func (s *Server) tenantLimit(c *Ctx) error {
 		secs := int(wait.Seconds()) + 1
 		c.W.Header().Set("Retry-After", strconv.Itoa(secs))
 		return Errorf(http.StatusTooManyRequests, "rate_limited", "rate limit of tenant %s exceeded; retry in %d second(s)", c.Tenant.Name, secs)
-	}
-	return nil
-}
-
-// checkTenantURL enforces the tenant's allowed hosts on a URL the request
-// names directly (navigation targets, base URLs, page and session URLs).
-// Redirects and frames are covered by the session-level filter.
-func (s *Server) checkTenantURL(c *Ctx, raw string) error {
-	if c.Tenant == nil || raw == "" {
-		return nil
-	}
-	if err := urlpolicy.CheckHosts(raw, c.Tenant.AllowedHosts); err != nil {
-		return Errorf(http.StatusForbidden, browser.CodeURLDenied, "%v", err)
 	}
 	return nil
 }

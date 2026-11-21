@@ -7,7 +7,6 @@ import (
 	"sort"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -38,7 +37,6 @@ type Cluster struct {
 	wg      sync.WaitGroup
 	stopCh  chan struct{}
 	sub     *redis.PubSub
-	gateOn  atomic.Bool
 }
 
 type clusterRun struct {
@@ -158,10 +156,7 @@ func (c *Cluster) Start() {
 	c.Queue.mu.Lock()
 	c.Queue.started = true
 	c.Queue.mu.Unlock()
-	workers := c.cfg.Workers
-	if workers <= 0 {
-		workers = 1
-	}
+	workers := max(c.cfg.Workers, 0) // 0: a front door that runs nothing
 	c.sub = c.rdb.Subscribe(context.Background(), c.keys.cancel)
 	c.wg.Add(1)
 	go c.cancelListener()
@@ -169,11 +164,14 @@ func (c *Cluster) Start() {
 		c.wg.Add(1)
 		go c.worker()
 	}
-	c.wg.Add(4)
+	c.wg.Add(3)
 	go c.scheduler()
-	go c.reclaimer()
 	go c.heartbeat()
 	go c.janitor()
+	if workers > 0 {
+		c.wg.Add(1)
+		go c.reclaimer()
+	}
 }
 
 // Stop hands running jobs back to the queue, stops reading and waits.
@@ -199,9 +197,9 @@ func (c *Cluster) Stop(ctx context.Context) {
 	// The embedded queue's stop channel ends webhook retries in flight.
 	c.Queue.mu.Lock()
 	select {
-	case <-c.Queue.stop:
+	case <-c.stop:
 	default:
-		close(c.Queue.stop)
+		close(c.stop)
 	}
 	c.Queue.mu.Unlock()
 	if c.sub != nil {
@@ -293,7 +291,7 @@ func (c *Cluster) Submit(ctx context.Context, o SubmitOptions) (*Job, error) {
 		return nil, c.wrap(err)
 	}
 	c.Queue.mu.Lock()
-	c.Queue.stats.Submitted++
+	c.stats.Submitted++
 	c.Queue.mu.Unlock()
 	return job.snapshot(), nil
 }
@@ -382,7 +380,7 @@ func (c *Cluster) ResultURL(ctx context.Context, id string) (string, bool) {
 		return "", false
 	}
 	c.Queue.mu.RLock()
-	store, ttl := c.Queue.store, c.Queue.presign
+	store, ttl := c.Queue.store, c.presign // the result store, not the record store
 	c.Queue.mu.RUnlock()
 	return store.URL(ctx, rec.ResultRef, ttl)
 }
@@ -459,7 +457,7 @@ func (c *Cluster) Cancel(id string) (*Job, error) {
 		c.hydrate(j, rec)
 		j.finish(StatusCanceled, nil, &ErrorInfo{Code: "canceled", Message: "job canceled before it started"}, c.cfg.Retention.Std())
 		c.Queue.mu.Lock()
-		c.Queue.stats.Canceled++
+		c.stats.Canceled++
 		out := c.record(j)
 		c.Queue.mu.Unlock()
 		if err := c.store.Save(ctx, out); err != nil {
@@ -723,7 +721,7 @@ func (c *Cluster) process(e *entry, reclaimed bool) {
 		if job.Deadline != nil && !job.Deadline.After(now) {
 			job.finish(StatusFailed, nil, &ErrorInfo{Code: "deadline_exceeded", Message: "deadline passed before the job started"}, c.cfg.Retention.Std())
 			c.Queue.mu.Lock()
-			c.Queue.stats.Failed++
+			c.stats.Failed++
 			out := c.record(job)
 			c.Queue.mu.Unlock()
 			c.save(out)
@@ -739,7 +737,7 @@ func (c *Cluster) process(e *entry, reclaimed bool) {
 		if !c.cfg.Persistence.RequeueInterrupted || job.Interruptions > maxInterruptions {
 			job.finish(StatusFailed, nil, &ErrorInfo{Code: "interrupted", Message: fmt.Sprintf("the node running the job (%s) stopped responding", job.Node)}, c.cfg.Retention.Std())
 			c.Queue.mu.Lock()
-			c.Queue.stats.Failed++
+			c.stats.Failed++
 			out := c.record(job)
 			c.Queue.mu.Unlock()
 			c.save(out)

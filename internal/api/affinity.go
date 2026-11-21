@@ -38,7 +38,7 @@ func (s *Server) setAffinityCookie(c *Ctx, op openapi.Op) {
 	if existing, err := c.R.Cookie(a.Cookie); err == nil && existing.Value == s.node && a.MaxAge == 0 {
 		return
 	}
-	ck := &http.Cookie{Name: a.Cookie, Value: s.node, Path: a.Path, HttpOnly: true, Secure: a.Secure}
+	ck := &http.Cookie{Name: a.Cookie, Value: s.node, Path: a.Path, HttpOnly: true, Secure: a.Secure} //nolint:gosec // Secure follows server.affinity.secure: plain HTTP deployments exist
 	if ck.Path == "" {
 		ck.Path = "/"
 	}
