@@ -20,8 +20,9 @@ kind: Secret
 metadata: { name: surfmonkey-keys, namespace: surfmonkey }
 type: Opaque
 stringData:
-  api-keys: "REPLACE_WITH_RANDOM_KEY"
+  api-keys: "REPLACE_WITH_RANDOM_KEY"            # one key per line for several
   admin-keys: "REPLACE_WITH_RANDOM_ADMIN_KEY"
+  token-secret: "REPLACE_WITH_16_PLUS_RANDOM_CHARACTERS"   # security.tokens.secret, shared by every replica
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -75,14 +76,19 @@ spec:
           image: ghcr.io/newfoundcodes/surfmonkey:1.0.0
           ports: [{ name: http, containerPort: 9876 }]
           env:
-            - name: SURFMONKEY_SECURITY_API_KEYS
-              valueFrom: { secretKeyRef: { name: surfmonkey-keys, key: api-keys } }
-            - name: SURFMONKEY_SECURITY_ADMIN_KEYS
-              valueFrom: { secretKeyRef: { name: surfmonkey-keys, key: admin-keys } }
+            # Secrets as mounted files (the _FILE convention), so they never
+            # sit in the pod spec or in `kubectl describe` output.
+            - name: SURFMONKEY_SECURITY_API_KEYS_FILE
+              value: /run/secrets/surfmonkey/api-keys
+            - name: SURFMONKEY_SECURITY_ADMIN_KEYS_FILE
+              value: /run/secrets/surfmonkey/admin-keys
+            - name: SURFMONKEY_SECURITY_TOKENS_SECRET_FILE
+              value: /run/secrets/surfmonkey/token-secret
             - name: SURFMONKEY_SERVER_PUBLIC_URL
               value: https://render.example.com
           volumeMounts:
             - { name: config, mountPath: /etc/surfmonkey, readOnly: true }
+            - { name: secrets, mountPath: /run/secrets/surfmonkey, readOnly: true }
             - { name: shm, mountPath: /dev/shm }
             - { name: state, mountPath: /var/lib/surfmonkey }
             - { name: tmp, mountPath: /tmp }
@@ -110,6 +116,8 @@ spec:
       volumes:
         - name: config
           configMap: { name: surfmonkey-config }
+        - name: secrets
+          secret: { secretName: surfmonkey-keys, defaultMode: 0400 }
         - name: shm
           emptyDir: { medium: Memory, sizeLimit: 1Gi }
         - name: state

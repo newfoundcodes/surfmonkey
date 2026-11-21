@@ -1,9 +1,9 @@
 ---
 title: Logging, metrics and docs
-description: Log level, format and destination, request and browser logging, Prometheus metrics exposure and the OpenAPI and interactive documentation endpoints.
+description: Log level, format and destination, request and browser logging, the audit log of authenticated actions, Prometheus metrics exposure and the OpenAPI and interactive documentation endpoints.
 sidebar:
   order: 8
-keywords: [logging, json logs, log file, prometheus, metrics, docs endpoint, openapi settings]
+keywords: [logging, json logs, log file, audit log, prometheus, metrics, docs endpoint, openapi settings]
 ---
 
 ## Logging
@@ -21,6 +21,21 @@ logging:
 Logs use Go's structured `slog`. `text` is readable in a terminal and journald; `json` is for log pipelines. Every request produces one line at `info` (`warn` for 4xx, `error` for 5xx) with method, path, status, bytes, duration, client IP, request id and user agent — except health and metrics probes, which are logged only when they fail. `debug` adds browser launch details, interception decisions and protocol errors; `browserLogging` forwards Chromium's own stderr (noisy, but invaluable when the browser will not start).
 
 `file` appends to a path; the directory is created when missing. Rotation is left to `logrotate`/`newsyslog` (send no signal — the file is reopened on restart only), or keep logging to stderr and let the service manager handle it. The Windows package sets `file` because services have no console.
+
+### Audit log
+
+```yaml
+logging:
+  audit:
+    enabled: true
+    path: /var/log/surfmonkey/audit.log   # JSON lines; rotated by size
+    stdout: false                         # also (or only, with no path) to stdout
+    maxSizeMb: 64
+    maxFiles: 5
+    includeReads: false
+```
+
+A second, append-only log answers *who did what to which site*: one JSON line per authenticated action with the actor (key name and kind, tenant, scopes, whether a token was used), the client address, the operation, method, path, status, error code, the target URLs, session, page and job ids, bytes in and out and the duration — never a secret. Admin actions (`key.create`, `key.rotate`, `key.revoke`, `reload`, …), browser operations and every non-GET request are recorded; plain reads are not unless `includeReads` is on. Files are rotated at `maxSizeMb` into `path.1 … path.N` and created with mode 0600. Shipping, retention and queries are described in [Audit log](/operations/audit-log/).
 
 ## Metrics
 
@@ -72,6 +87,10 @@ Air-gapped deployments set `docs.scriptUrl` to a copy of `@scalar/api-reference/
 | `logging.browserLogging` | `false` |
 | `logging.addSource` | `false` |
 | `logging.file` | — |
+| `logging.audit.enabled` | `false` |
+| `logging.audit.path` / `stdout` | — / `false` |
+| `logging.audit.maxSizeMb` / `maxFiles` | `64` / `5` |
+| `logging.audit.includeReads` | `false` |
 | `metrics.enabled` | `true` |
 | `metrics.path` | `/metrics` |
 | `metrics.requireAuth` | `false` |

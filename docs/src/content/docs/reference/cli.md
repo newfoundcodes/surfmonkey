@@ -1,9 +1,9 @@
 ---
 title: CLI
-description: Every command and flag of the surfmonkey binary — serve, version, openapi, reference, config, devices, doctor, browser, health, proxy, shot and pdf.
+description: Every command and flag of the surfmonkey binary — serve, version, openapi, reference, config, devices, doctor, browser, keys, health, proxy, shot and pdf.
 sidebar:
   order: 2
-keywords: [cli, command line, serve, doctor, browser, health, proxy, shot, pdf, config]
+keywords: [cli, command line, serve, doctor, browser, keys, health, proxy, shot, pdf, config]
 ---
 
 ```text
@@ -18,6 +18,7 @@ surfmonkey config env                   List environment variables and flags
 surfmonkey devices [query]              List device presets
 surfmonkey doctor                       Check the environment (browser, configuration, job store, test render)
 surfmonkey browser <subcommand>         Inspect or unpack the Chromium build embedded in the binary
+surfmonkey keys generate|hash           Generate a named API key with its hash, or hash an existing one
 surfmonkey health [--url URL]           Probe a running server (exit code 0 when healthy)
 surfmonkey proxy --node URL ...         Front several nodes, routing sessions and jobs to the node that holds them
 surfmonkey shot <url> [-o file]         Take a screenshot without starting the server
@@ -94,7 +95,7 @@ surfmonkey doctor
 surfmonkey doctor --config /etc/surfmonkey/config.yaml --browser.no-sandbox=true
 ```
 
-Prints the version, the configuration source, validation result, the job store (the SQLite database and how many jobs it holds, or the Redis connection and consumer group of a shared queue), the embedded browser (version and unpack directory) or a warning for slim builds, the browser executable that will run and whether it is `bundled` or `system`, the launched browser version, a sandbox warning when the browser runs without it, a test render and a test screenshot. When the launch fails it adds a hint for the common causes (missing shared libraries with the packages to install, sandbox restrictions, permissions). Exit code 1 when any check fails. Run it as the service user to reproduce the service's environment.
+Prints the version, the configuration source, validation result, the job store (the SQLite database and how many jobs it holds, or the Redis connection and consumer group of a shared queue), the embedded browser (version and unpack directory) or a warning for slim builds, the browser executable that will run and whether it is `bundled` or `system`, the launched browser version, the sandbox state (`[ OK ] sandbox on`, or a warning when the browser runs without it or when the process runs as root), whether the hardening profile is on, a test render and a test screenshot. When the launch fails it adds a hint for the common causes (missing shared libraries with the packages to install, sandbox restrictions, permissions). Exit code 1 when any check fails. Run it as the service user to reproduce the service's environment.
 
 ## browser
 
@@ -132,6 +133,27 @@ surfmonkey health --url https://render.example.com  # any base URL
 ```
 
 Used by the container `HEALTHCHECK`; prints the status line and exits 0 when healthy.
+
+## keys
+
+```sh
+surfmonkey keys generate                              # a new secret and the security.keys entry carrying its hash
+surfmonkey keys generate --name ci --scopes capture   # with a name and scopes filled in
+surfmonkey keys generate --json                       # {"key": "sm_…", "hash": "sha256:…", "entry": {...}}
+surfmonkey keys hash sm_…                             # hash a secret you already have (or `-` to read it from stdin)
+```
+
+```text title="surfmonkey keys generate --name ci --scopes capture"
+# API key (shown once; give it to the client, do not store it):
+sm_Ls0V-_FmySiot1zx0zz723AgCM4gtlfbRskbR0rwrlI
+
+# security.keys entry for the configuration file:
+  - name: ci
+    hash: sha256:b66ae0ab999cd765ee86750593dd8e922e6f0edfba6be22e549a54adfc96fafe
+    scopes: [capture]
+```
+
+Secrets are 32 random bytes with the `sm_` prefix; the configuration keeps only the SHA-256 hash. Keys created this way are read-only in the file and reload on `SIGHUP` or `POST /api/v1/admin/reload`; keys that should be rotated or revoked at run time are better created through `POST /api/v1/admin/keys`. See [Authentication](/api/authentication/#named-keys).
 
 ## proxy
 

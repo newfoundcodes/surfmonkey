@@ -77,7 +77,7 @@ services:
     restart: unless-stopped
     ports: ["9876:9876"]
     environment:
-      SURFMONKEY_SECURITY_API_KEYS: ${SURFMONKEY_API_KEY:?set SURFMONKEY_API_KEY}
+      SURFMONKEY_SECURITY_API_KEYS_FILE: /run/secrets/surfmonkey_api_key   # Compose secret, never in `docker inspect`
       SURFMONKEY_SECURITY_MAX_CONCURRENT_REQUESTS: "8"
       SURFMONKEY_SESSIONS_MAX: "32"
       SURFMONKEY_LOGGING_FORMAT: json
@@ -98,12 +98,20 @@ services:
     deploy:
       resources:
         limits: { memory: 2g, cpus: "2" }
+    secrets: [surfmonkey_api_key]
+secrets:
+  surfmonkey_api_key:
+    file: ./surfmonkey_api_key.txt   # or `external: true` for a swarm/compose managed secret
 ```
+
+Every `SURFMONKEY_*` variable has a `_FILE` twin that reads the value from a file, which is how Compose and Kubernetes secrets reach the process without appearing in the container's environment ([Secrets](/configuration/security/#secrets)).
 
 The guards keep an eye on the `tmpfs` sizes: a `/dev/shm` or state mount below `limits.guards.minFreeShmBytes`/`minFreeDiskBytes` fails `/readyz` with the reason instead of crashing tabs mid-render.
 
 ```sh
-SURFMONKEY_API_KEY=$(openssl rand -hex 24) docker compose up -d
+openssl rand -hex 24 > surfmonkey_api_key.txt && chmod 600 surfmonkey_api_key.txt
+curl -fsSLO https://raw.githubusercontent.com/newfoundcodes/surfmonkey/main/packaging/docker/seccomp.json
+docker compose up -d
 docker compose logs -f surfmonkey
 ```
 

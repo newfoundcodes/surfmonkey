@@ -1,20 +1,31 @@
 ---
 title: Security
-description: API and admin keys, header and query key options, feature switches, browser slots and queue timeout, the URL policy, rate limiting, daily and monthly quotas, and tenants with their own keys, defaults, allowed hosts and limits.
+description: Named keys with scopes, expiry and rotation, flat API and admin keys, short-lived tokens, client-certificate identities, secrets from files and commands, feature switches and registered scripts, browser slots and queue timeout, the URL policy and egress controls, rate limiting, daily and monthly quotas, and tenants with their own keys, defaults, allowed hosts and limits.
 sidebar:
   order: 5
-keywords: [security config, api keys, admin keys, url policy, rate limit, quotas, tenants, multi-tenancy, disable evaluate, disable cdp]
+keywords: [security config, api keys, scopes, key rotation, tokens, client certificates, secrets, url policy, egress, rate limit, quotas, tenants, multi-tenancy, disable evaluate, registered scripts, disable cdp]
 ---
 
 ```yaml
 security:
+  keys: []                  # named keys with scopes, see below
+  keysFile: ""              # admin-created keys; default <dataDir>/keys.json
+  keyRotationGrace: 10m
   apiKeys: []
   adminKeys: []
   apiKeyHeader: X-API-Key
-  allowQueryKey: false
+  allowQueryKey: false      # deprecated; use tokens
+  tokens:
+    enabled: true
+    secret: ""              # set it: 16+ characters, shared by every node
+    maxTtl: 1h
+    defaultTtl: 10m
+  clientCertificates: []    # identities for mutual TLS, see server.tls
   disableAdminApi: false
   disableRawCdp: false
   disableEvaluate: false
+  scripts:
+    dir: ""                 # pre-registered scripts, see below
   secureHeaders: true
   maxConcurrentRequests: 8
   maxConcurrentPerClient: 0
@@ -48,12 +59,44 @@ security:
     enabled: false
     daily: 0        # operations per subject per UTC day (0 = unlimited)
     monthly: 0      # operations per subject per calendar month
+  egress:
+    thirdPartyCredentials: true
   tenants: []       # see below
 ```
 
 ## Keys
 
-`apiKeys` protect everything under `/api/v1`; `adminKeys` protect `/api/v1/admin` (falling back to `apiKeys` when empty, and to loopback-only access when both are empty). Keys must be at least 8 characters; use 32+ random bytes. `apiKeyHeader` renames the header; `Authorization: Bearer` always works; `allowQueryKey` additionally accepts `?api_key=` for clients that cannot set headers. Details in [Authentication](/api/authentication/).
+Three ways to hand out access, usable together:
+
+- **Named keys** (`keys`): a name, scopes, an optional expiry, allowed hosts, a tenant and metadata, with the secret stored as a hash. Keys in the file reload on `SIGHUP`/`POST /api/v1/admin/reload`; keys created through `POST /api/v1/admin/keys` are kept in `keysFile` and can be rotated in place (`keyRotationGrace` keeps the old secret valid meanwhile), disabled and revoked. `surfmonkey keys generate` prints a secret with its configuration entry.
+- **Flat keys** (`apiKeys`, `adminKeys`): the original lists. `apiKeys` protect everything under `/api/v1` with the scopes `capture`, `sessions` and `cdp`; `adminKeys` protect `/api/v1/admin` (falling back to `apiKeys` when empty, and to loopback-only access when nothing is configured). Keys must be at least 8 characters; use 32+ random bytes.
+- **Tenants** (`tenants`): keys grouped under a name with their own defaults, limits, quotas and `scopes`.
+
+`apiKeyHeader` renames the header; `Authorization: Bearer` always works. Keys in URLs are refused: `tokens` lets an authenticated caller mint short-lived, scope- and session-bound `?token=` values for `<img>` and `EventSource` clients instead (`allowQueryKey` still accepts `?api_key=` for a transition, and is deprecated). `clientCertificates` maps verified client certificates to identities when `server.tls.clientCAs` is set. Scopes, tokens, certificates and the lifecycle of a key are described in [Authentication](/api/authentication/).
+
+### Scopes
+
+`capture` (one-shot renders and jobs), `sessions` (everything under `/api/v1/sessions`), `cdp` (raw DevTools access) and `admin` (the admin API; implies the rest). Named keys default to `capture` and `sessions`; flat keys carry `capture`, `sessions` and `cdp`; a tenant's `scopes` apply to its keys. A request outside the caller's scopes answers `403 insufficient_scope` naming the scope it needed.
+
+### Secrets
+
+Any secret in the configuration — keys, tenant keys, `tokens.secret`, Redis passwords, `jobs.webhookSecret`, S3 credentials, the browser proxy URL — can be read from somewhere else than the file:
+
+```yaml
+security:
+  apiKeys: ["file:/run/secrets/surfmonkey-keys"]            # one secret per line (or comma separated)
+  tokens:
+    secret: "exec:vault kv get -field=token secret/surfmonkey"
+  keys:
+    - name: acme
+      key: file:/run/secrets/acme-key
+```
+
+```sh
+SURFMONKEY_SECURITY_API_KEYS_FILE=/run/secrets/surfmonkey-keys surfmonkey serve    # every SURFMONKEY_* variable has a _FILE twin
+```
+
+`file:<path>` reads the file (environment variables in the path are expanded, the content trimmed; a list field takes one value per line), `exec:<command args>` runs the command with a 10-second timeout and uses its standard output. Providers are resolved once at start, after environment variables and flags, and a provider that fails stops the server with the field name in the error. The `_FILE` convention is what Docker and Kubernetes secrets mount: point the variable at the mounted file and the key never appears in `docker inspect`, a pod spec or a shell history.
 
 ## Feature switches
 
@@ -176,9 +219,16 @@ Tenants share browser processes; isolation is at the browser-context, policy and
 
 | Key | Default |
 | --- | --- |
+| `security.keys` | — |
+| `security.keysFile` | `<dataDir>/keys.json` |
+| `security.keyRotationGrace` | `10m` |
 | `security.apiKeys`, `security.adminKeys` | — |
 | `security.apiKeyHeader` | `X-API-Key` |
-| `security.allowQueryKey` | `false` |
+| `security.allowQueryKey` | `false` (deprecated) |
+| `security.tokens.enabled` | `true` |
+| `security.tokens.secret` | — (per-process secret with a warning) |
+| `security.tokens.maxTtl` / `defaultTtl` | `1h` / `10m` |
+| `security.clientCertificates` | — |
 | `security.disableAdminApi` / `disableRawCdp` / `disableEvaluate` | `false` |
 | `security.scripts.dir` | — |
 | `security.secureHeaders` | `true` |

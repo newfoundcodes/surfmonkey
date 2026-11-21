@@ -16,11 +16,13 @@ A browser automation server is an attractive target: it fetches arbitrary URLs f
 | A caller reads another caller's data | Every request and session runs in its own browser context; ids are random; downloads are per session; one-shot contexts are disposed |
 | A page attacks the server | Chromium's sandbox stays on unless disabled; pages never see the DevTools connection; helper scripts are self-contained; results are data |
 | Resource exhaustion | Browser slots, session/page caps, body/script/HTML limits, timeouts with maxima, ring buffers, bounded queue, rate limiting, DNS cache bounds |
-| Abuse of powerful features | Admin keys for operational endpoints, switches to disable JavaScript evaluation and raw protocol access, denylist of destructive CDP methods |
-| Credential leakage | Keys compared in constant time, redacted in config output and logs; URLs with embedded credentials rejected (use `credentials`) |
-| Clickjacking / sniffing of API responses in browsers | `X-Frame-Options: DENY`, `nosniff`, restrictive CSP, `no-store` on every response |
+| Abuse of powerful features | Scoped keys (`capture`, `sessions`, `cdp`, `admin`), switches to disable JavaScript evaluation (with vetted registered scripts as the alternative) and raw protocol access, denylist of destructive CDP methods |
+| Credential leakage | Keys hashed at rest, compared in constant time, redacted in config output and logs; long-lived keys refused in URLs in favour of short-lived bound tokens; URLs with embedded credentials rejected (use `credentials`); optional stripping of client credentials from third-party requests |
+| Hostile target sites | Redirect and response-size limits, per-host circuit breaker, Chromium hardening profile |
+| Clickjacking / sniffing of API responses in browsers | `X-Frame-Options: DENY`, `nosniff`, restrictive CSP, `Permissions-Policy`, `no-store` on every response |
+| Tampered releases | Signed checksums and images, SLSA provenance, SBOMs, pinned and verified browser builds |
 
-Out of scope: a compromised host, a malicious administrator, and vulnerabilities in Chromium itself (keep Surfmonkey updated — each release embeds a current Chrome for Testing build, and a system browser configured through `browser.path` is yours to update).
+Out of scope: a compromised host, a malicious administrator, and vulnerabilities in Chromium itself (keep Surfmonkey updated — each release embeds a current Chrome for Testing build, and a system browser configured through `browser.path` is yours to update). The [threat model](/concepts/threat-model/) spells out assets, trust boundaries, attackers, every mitigation and the residual risks.
 
 ## URL policy
 
@@ -53,7 +55,7 @@ Denials are `403 url_denied` with the reason in `detail` (`host resolves to link
 
 ## Authentication and authorisation
 
-See [Authentication](/api/authentication/). In short: API keys for everything under `/api/v1`, admin keys for `/api/v1/admin`, loopback-only admin access when no keys exist, constant-time comparison, optional rate limiting per key or IP.
+See [Authentication](/api/authentication/). In short: named keys with scopes, expiry, allowed hosts and rotation (hashed at rest, managed through the admin API or the configuration), flat API and admin keys, tenants, short-lived tokens for URLs, client-certificate identities under mutual TLS, loopback-only admin access when no keys exist, constant-time comparison, optional rate limiting per identity or IP, and an [audit log](/operations/audit-log/) of who did what.
 
 ## Resource limits
 
@@ -71,21 +73,23 @@ Every limit is configurable and reported by `GET /api/v1/limits`:
 
 | Feature | Risk | Switch |
 | --- | --- | --- |
-| `evaluate`, `assert`, `waitForFunction`, `function` waits, `injectScripts`, init scripts | Arbitrary JavaScript in the page (not on the server) — can read anything the page can, including private pages reachable with the caller's cookies | `security.disableEvaluate` |
+| `evaluate`, `assert`, `waitForFunction`, `function` waits, `injectScripts`, init scripts | Arbitrary JavaScript in the page (not on the server) — can read anything the page can, including private pages reachable with the caller's cookies | `security.disableEvaluate`; vetted code stays runnable by id from `security.scripts.dir` |
 | Raw CDP (`…/cdp`) | Full protocol access to the page/browser; a denylist blocks methods that break isolation, but the surface is large | `security.disableRawCdp` |
 | Admin API | Configuration dump (redacted), session listing, restarts | `security.disableAdminApi`, admin keys |
 | `file:` / `data:` URLs | Reading local files through the browser | `security.urlPolicy.allowFileUrls`, `allowDataUrls` (off) |
 | `allowLocalhost`, `blockPrivateNetworks: false` | SSRF into your network | Keep defaults; use `allowedHosts` for allow-lists |
 | `browser.noSandbox` | Renderer exploits reach the host user | Run as an unprivileged user with user namespaces instead (the container image does) |
-| `browser.sandboxFallback` (default on) | The service keeps running without the sandbox when it cannot be set up, instead of failing | Alert on `sandboxFallback: true` in `/api/v1/system/info`; set it to `false` where the sandbox is mandatory |
+| `browser.sandboxFallback` | The service keeps running without the sandbox when it cannot be set up, instead of failing | `false` in the packaged configurations (the host must sandbox), `true` only in the container image; alert on `sandbox: false` in `/api/v1/system/info` |
 | `ignoreHttpsErrors` / `browser.ignoreCertificateErrors` | MITM of the pages you render | Per request only when needed |
-| `?api_key=` (`allowQueryKey`) | Keys in logs and referrers | Off by default |
+| `?api_key=` (`allowQueryKey`, deprecated) | Keys in logs and referrers | Off by default; mint short-lived tokens instead |
+| Client credentials reaching third parties | A page's trackers, CDNs and redirect targets receive the headers and HTTP credentials the client meant for one site | `security.egress.thirdPartyCredentials: false` |
 
 ## Hardened defaults in the packages
 
 - systemd unit: dedicated user, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `NoNewPrivileges`, kernel protections, writable only `/var/lib/surfmonkey` and the browser cache `/var/cache/surfmonkey`; an AppArmor profile keeps the sandbox available on Ubuntu 24.04+.
 - Embedded browser: downloaded only at build time from Google's Chrome for Testing bucket, pinned by SHA-256, verified again before every unpack, never fetched at run time — see [Embedded browser](/concepts/embedded-browser/#supply-chain).
-- Container: non-root UID 10001, `tini` init, health check, read-only root filesystem friendly, Chromium sandbox on (needs user namespaces; `security_opt: seccomp=unconfined` or a Chromium seccomp profile in Compose/Kubernetes).
+- Container: non-root (UID 10001, or 65532 in the distroless variant with no shell at all), `tini` init, health check, read-only root filesystem friendly, Chromium sandbox on with the shipped seccomp profile (`packaging/docker/seccomp.json`) and every capability dropped; images signed and attested.
+- Releases: signed checksums, SLSA provenance and SBOMs for every asset — [Verifying releases](/deployment/verifying-releases/).
 - Windows service: automatic (delayed) start with restart-on-failure; configuration and logs under `ProgramData\Surfmonkey`.
 - macOS launch daemon: `KeepAlive`, dedicated log file, configuration under `/usr/local/etc`.
 
