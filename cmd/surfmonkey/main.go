@@ -15,6 +15,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"text/tabwriter"
 	"time"
@@ -24,6 +25,7 @@ import (
 	"github.com/newfoundcodes/surfmonkey/internal/bundled"
 	"github.com/newfoundcodes/surfmonkey/internal/config"
 	"github.com/newfoundcodes/surfmonkey/internal/devices"
+	"github.com/newfoundcodes/surfmonkey/internal/nativelog"
 	"github.com/newfoundcodes/surfmonkey/internal/telemetry"
 	"github.com/newfoundcodes/surfmonkey/internal/urlpolicy"
 	"github.com/newfoundcodes/surfmonkey/internal/version"
@@ -157,9 +159,20 @@ func scanFlag(args []string, name string) string {
 	return value
 }
 
+// openNativeLog opens the log of the platform; the tests replace it.
+var openNativeLog = nativelog.Open
+
 // newLogger builds the logger and the level variable behind it, so a
 // configuration reload can change logging.level without a new handler.
 func newLogger(cfg config.LoggingConfig, w io.Writer) (*slog.Logger, *slog.LevelVar) {
+	level := new(slog.LevelVar)
+	level.Set(cfg.SlogLevel())
+	opts := &slog.HandlerOptions{Level: level, AddSource: cfg.AddSource}
+	if strings.EqualFold(cfg.Format, "native") {
+		if log := nativeLogger(opts, w); log != nil {
+			return log, level
+		}
+	}
 	if cfg.File != "" {
 		if err := os.MkdirAll(filepath.Dir(cfg.File), 0o755); err == nil {
 			if f, err := os.OpenFile(cfg.File, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644); err == nil {
@@ -169,13 +182,31 @@ func newLogger(cfg config.LoggingConfig, w io.Writer) (*slog.Logger, *slog.Level
 			}
 		}
 	}
-	level := new(slog.LevelVar)
-	level.Set(cfg.SlogLevel())
-	opts := &slog.HandlerOptions{Level: level, AddSource: cfg.AddSource}
-	if strings.ToLower(cfg.Format) == "json" {
+	if strings.EqualFold(cfg.Format, "json") {
 		return slog.New(slog.NewJSONHandler(w, opts)), level
 	}
 	return slog.New(slog.NewTextHandler(w, opts)), level
+}
+
+// nativeLogger logs to the facility of the platform (logging.format native).
+// It returns nil, after saying why on w, when the facility cannot be reached,
+// and the caller logs text instead; a facility that goes away later makes the
+// records appear on w as text.
+func nativeLogger(opts *slog.HandlerOptions, w io.Writer) *slog.Logger {
+	sink, err := openNativeLog(nativelog.Options{Register: true})
+	if err != nil {
+		fmt.Fprintf(w, "logging.format native: %v; logging text to standard error instead\n", err)
+		return nil
+	}
+	var mu sync.Mutex
+	handler := nativelog.NewHandler(sink, opts, func(rec nativelog.Record, _ error) {
+		mu.Lock()
+		defer mu.Unlock()
+		fmt.Fprintf(w, "%s %s %s\n", rec.Time.Format(time.RFC3339), rec.Level, nativelog.Line(rec))
+	})
+	log := slog.New(handler)
+	log.Info("logging to the platform log", "sink", sink.Name())
+	return log
 }
 
 // serveEnv is what the server needs besides its configuration: the log level

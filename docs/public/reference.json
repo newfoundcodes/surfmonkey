@@ -5049,7 +5049,7 @@
       "path": "logging.format",
       "env": "SURFMONKEY_LOGGING_FORMAT",
       "flag": "logging.format",
-      "doc": "Output format: text or json.",
+      "doc": "Output format: text or json on standard error (or logging.file), or native to hand records to the platform's own log: journald on Linux, the Windows Event Log, the macOS unified log. Native falls back to text on standard error when the facility cannot be reached.",
       "type": "string",
       "default": "text"
     },
@@ -5081,7 +5081,7 @@
       "path": "logging.file",
       "env": "SURFMONKEY_LOGGING_FILE",
       "flag": "logging.file",
-      "doc": "Append logs to this file instead of standard error. Rotation is left to the platform (logrotate, newsyslog). Used by the Windows service.",
+      "doc": "Append logs to this file instead of standard error. Rotation is left to the platform (logrotate, newsyslog). Used by the Windows service. Cannot be combined with the native format.",
       "type": "string",
       "default": ""
     },

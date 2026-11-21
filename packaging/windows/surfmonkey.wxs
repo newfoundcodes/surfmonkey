@@ -36,6 +36,7 @@
       <ComponentRef Id="BrowserFolderComponent" />
       <ComponentRef Id="StartService" />
       <ComponentRef Id="Docs" />
+      <ComponentRef Id="EventLogSource" />
     </Feature>
 
     <StandardDirectory Id="ProgramFiles64Folder">
@@ -79,6 +80,20 @@
         <Component Id="PathEnvironment" Guid="9d1e2f30-4a5b-4c6d-8e7f-a0b1c2d3e4f5" Bitness="always64">
           <RegistryValue Root="HKLM" Key="Software\Surfmonkey" Name="InstallFolder" Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
           <Environment Id="PathEntry" Name="PATH" Value="[INSTALLFOLDER]" Permanent="no" Part="last" Action="set" System="yes" />
+        </Component>
+        <!--
+          The event source of logging.format: native (surfmonkey writes to the
+          Application log as "Surfmonkey"). EventCreate.exe supplies the
+          message table for the event ids 1 to 1000, with the text of the
+          record as the first string, so Event Viewer shows the records without
+          a "description cannot be found" note. TypesSupported 7 is
+          error + warning + information.
+        -->
+        <Component Id="EventLogSource" Guid="c5e8c5da-ceae-46a6-82c3-cb19861e05d2" Bitness="always64">
+          <RegistryKey Root="HKLM" Key="SYSTEM\CurrentControlSet\Services\EventLog\Application\Surfmonkey" ForceDeleteOnUninstall="yes">
+            <RegistryValue Name="EventMessageFile" Type="expandable" Value="%SystemRoot%\System32\EventCreate.exe" KeyPath="yes" />
+            <RegistryValue Name="TypesSupported" Type="integer" Value="7" />
+          </RegistryKey>
         </Component>
         <Component Id="Docs" Guid="5e6f7a8b-9c0d-4e1f-a2b3-c4d5e6f7a8b9" Bitness="always64">
           <File Id="LicenseTxt" Name="LICENSE.txt" Source="$(var.ConfigDir)\..\..\LICENSE" KeyPath="yes" />

@@ -2437,12 +2437,13 @@
           "x-reload": "live"
         },
         "format": {
-          "description": "Output format: text or json.",
-          "markdownDescription": "Output format: text or json.\n\n`SURFMONKEY_LOGGING_FORMAT` · `--logging.format`",
+          "description": "Output format: text or json on standard error (or logging.file), or native to hand records to the platform's own log: journald on Linux, the Windows Event Log, the macOS unified log. Native falls back to text on standard error when the facility cannot be reached.",
+          "markdownDescription": "Output format: text or json on standard error (or logging.file), or native to hand records to the platform's own log: journald on Linux, the Windows Event Log, the macOS unified log. Native falls back to text on standard error when the facility cannot be reached.\n\n`SURFMONKEY_LOGGING_FORMAT` · `--logging.format`",
           "type": "string",
           "enum": [
             "text",
-            "json"
+            "json",
+            "native"
           ],
           "default": "text"
         },
@@ -2465,8 +2466,8 @@
           "default": false
         },
         "file": {
-          "description": "Append logs to this file instead of standard error. Rotation is left to the platform (logrotate, newsyslog). Used by the Windows service.",
-          "markdownDescription": "Append logs to this file instead of standard error. Rotation is left to the platform (logrotate, newsyslog). Used by the Windows service.\n\n`SURFMONKEY_LOGGING_FILE` · `--logging.file`",
+          "description": "Append logs to this file instead of standard error. Rotation is left to the platform (logrotate, newsyslog). Used by the Windows service. Cannot be combined with the native format.",
+          "markdownDescription": "Append logs to this file instead of standard error. Rotation is left to the platform (logrotate, newsyslog). Used by the Windows service. Cannot be combined with the native format.\n\n`SURFMONKEY_LOGGING_FILE` · `--logging.file`",
           "type": "string"
         },
         "audit": {

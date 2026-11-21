@@ -41760,10 +41760,11 @@
           },
           "format": {
             "type": "string",
-            "description": "Output format: text or json.",
+            "description": "Output format: text or json on standard error (or logging.file), or native to hand records to the platform's own log: journald on Linux, the Windows Event Log, the macOS unified log. Native falls back to text on standard error when the facility cannot be reached.",
             "enum": [
               "text",
-              "json"
+              "json",
+              "native"
             ]
           },
           "requestLogging": {
@@ -41780,7 +41781,7 @@
           },
           "file": {
             "type": "string",
-            "description": "Append logs to this file instead of standard error. Rotation is left to the platform (logrotate, newsyslog). Used by the Windows service."
+            "description": "Append logs to this file instead of standard error. Rotation is left to the platform (logrotate, newsyslog). Used by the Windows service. Cannot be combined with the native format."
           },
           "audit": {
             "description": "Append-only log of authenticated actions, separate from the request log.",

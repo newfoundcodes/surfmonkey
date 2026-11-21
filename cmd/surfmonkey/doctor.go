@@ -21,6 +21,7 @@ import (
 	"github.com/newfoundcodes/surfmonkey/internal/hostcheck"
 	"github.com/newfoundcodes/surfmonkey/internal/jobs"
 	"github.com/newfoundcodes/surfmonkey/internal/keys"
+	"github.com/newfoundcodes/surfmonkey/internal/nativelog"
 	"github.com/newfoundcodes/surfmonkey/internal/redisx"
 	"github.com/newfoundcodes/surfmonkey/internal/version"
 )
@@ -115,6 +116,7 @@ func cmdDoctor(args []string, stdout, stderr io.Writer) int {
 	}
 
 	checkProfile(d, cfg)
+	checkLogSink(d, cfg)
 
 	// The browser is resolved before the host checks, which name its path
 	// in the AppArmor profile they suggest; its own lines come later.
@@ -248,6 +250,26 @@ func checkProfile(d *doctorReport, cfg *config.Config) {
 		return
 	}
 	d.ok("profile", p.Name+": "+p.Summary)
+}
+
+// checkLogSink reports where logging.format native sends the records and
+// warns when that facility cannot be reached, since the server then logs
+// text to standard error instead.
+func checkLogSink(d *doctorReport, cfg *config.Config) {
+	if !strings.EqualFold(cfg.Logging.Format, "native") {
+		return
+	}
+	sink, err := openNativeLog(nativelog.Options{Identifier: "surfmonkey-doctor"})
+	if err != nil {
+		fix := "set logging.format to text or json where this facility is missing (a container usually has no journald)"
+		if t := nativelog.Target(); t != "" {
+			fix = "run Surfmonkey where the " + t + " is available, or set logging.format to text or json (a container usually has no journald)"
+		}
+		d.warn("logging", "logging.format is native but "+err.Error()+"; the server logs text to standard error instead", fix)
+		return
+	}
+	_ = sink.Close()
+	d.ok("logging", "native: "+sink.Name())
 }
 
 func checkJobStore(d *doctorReport, cfg *config.Config) {

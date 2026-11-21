@@ -227,7 +227,7 @@ _surfmonkey() {
         '--jobs.queue.group=[Consumer group name; nodes in the same group share the work]:string: '
         '--jobs.queue.lease=[How long a running job may go without a heartbeat from its node before...]:duration: '
         '--logging.level=[Minimum level: debug, info, warn or error]:string:(debug info warn error)'
-        '--logging.format=[Output format: text or json]:string:(text json)'
+        '--logging.format=[Output format: text or json on standard error (or logging.file), or native...]:string:(text json native)'
         '--logging.request-logging[Log one line per HTTP request]'
         '--logging.browser-logging[Forward Chromium process output to the log]'
         '--logging.add-source[Include source file and line in log records]'
@@ -532,7 +532,7 @@ _surfmonkey() {
                 '--tls-cert=[Serve TLS with this certificate (together with --tls-key)]:file:_files' \
                 '--tls-key=[Private key of --tls-cert]:file:_files' \
                 '--log-level=[Log level]:level:(debug info warn error)' \
-                '--log-format=[Log format]:format:(text json)' \
+                '--log-format=[Log format; native hands records to the platform'\''s own log]:format:(text json native)' \
                 '*:argument: ' && ret=0
             ;;
         keys)

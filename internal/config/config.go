@@ -554,11 +554,11 @@ type ResultsS3Config struct {
 // LoggingConfig configures logging.
 type LoggingConfig struct {
 	Level          string         `yaml:"level" json:"level" env:"LEVEL" flag:"level" enum:"debug,info,warn,error" doc:"Minimum level: debug, info, warn or error."`
-	Format         string         `yaml:"format" json:"format" env:"FORMAT" flag:"format" enum:"text,json" doc:"Output format: text or json."`
+	Format         string         `yaml:"format" json:"format" env:"FORMAT" flag:"format" enum:"text,json,native" doc:"Output format: text or json on standard error (or logging.file), or native to hand records to the platform's own log: journald on Linux, the Windows Event Log, the macOS unified log. Native falls back to text on standard error when the facility cannot be reached."`
 	RequestLogging bool           `yaml:"requestLogging" json:"requestLogging" env:"REQUEST_LOGGING" flag:"request-logging" doc:"Log one line per HTTP request."`
 	BrowserLogging bool           `yaml:"browserLogging" json:"browserLogging" env:"BROWSER_LOGGING" flag:"browser-logging" doc:"Forward Chromium process output to the log."`
 	AddSource      bool           `yaml:"addSource" json:"addSource" env:"ADD_SOURCE" flag:"add-source" doc:"Include source file and line in log records."`
-	File           string         `yaml:"file" json:"file" env:"FILE" flag:"file" fspath:"file" doc:"Append logs to this file instead of standard error. Rotation is left to the platform (logrotate, newsyslog). Used by the Windows service."`
+	File           string         `yaml:"file" json:"file" env:"FILE" flag:"file" fspath:"file" doc:"Append logs to this file instead of standard error. Rotation is left to the platform (logrotate, newsyslog). Used by the Windows service. Cannot be combined with the native format."`
 	Audit          AuditConfig    `yaml:"audit" json:"audit" doc:"Append-only log of authenticated actions, separate from the request log."`
 	Sampling       SamplingConfig `yaml:"sampling" json:"sampling" doc:"Log the (redacted) request body of slow and failing requests, at a sampled rate."`
 }
@@ -1218,8 +1218,12 @@ func (c *Config) Validate() error {
 	}
 	switch strings.ToLower(c.Logging.Format) {
 	case "text", "json":
+	case "native":
+		if strings.TrimSpace(c.Logging.File) != "" {
+			add("logging.file cannot be combined with logging.format native: native records go to the platform's log, not to a file (clear logging.file or use text or json)")
+		}
 	default:
-		add("logging.format must be text or json; got %q", c.Logging.Format)
+		add("logging.format must be text, json or native; got %q", c.Logging.Format)
 	}
 	if sm := c.Logging.Sampling; sm.Enabled {
 		if sm.SlowRate < 0 || sm.SlowRate > 1 || sm.FailureRate < 0 || sm.FailureRate > 1 {

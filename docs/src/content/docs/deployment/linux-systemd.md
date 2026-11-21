@@ -90,7 +90,15 @@ journalctl -u surfmonkey -f
 journalctl -u surfmonkey --since "1 hour ago" -o json | jq 'select(.MESSAGE|contains("status=5"))'
 ```
 
-Switch to `logging.format: json` for structured fields in journald/Loki. `logging.file` is unnecessary under systemd.
+The packaged configuration logs text to standard error, which systemd files in the journal as plain lines. Set `logging.format: native` to write to journald directly instead: each record keeps its priority (`journalctl -p warning`) and every attribute becomes a journal field, so no text parsing is needed:
+
+```sh
+journalctl -t surfmonkey -p warning --since today
+journalctl -t surfmonkey STATUS=502 -o json-pretty
+journalctl -t surfmonkey REQUEST_ID=0f3c9a… -o cat
+```
+
+See [Native logs](/configuration/logging-metrics-docs/#native-logs). Use `logging.format: json` when a log shipper reads standard output or a file. `logging.file` is unnecessary under systemd.
 
 ## Browser
 

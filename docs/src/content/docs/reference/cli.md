@@ -218,7 +218,7 @@ A small reverse proxy for clusters of a few nodes. Sessions and jobs are routed 
 | `--affinity-cookie NAME` | Route requests carrying this cookie (the nodes' `server.affinity.cookie`) to the node it names |
 | `--retry-body-limit BYTES` | Largest request body kept for a replay on another node (`4194304`) |
 | `--tls-cert FILE`, `--tls-key FILE` | Serve TLS |
-| `--log-level`, `--log-format` | `info`/`debug`/`warn`/`error`, `text`/`json` |
+| `--log-level`, `--log-format` | `info`/`debug`/`warn`/`error`, `text`/`json`/`native` (the platform's own log, see [Native logs](/configuration/logging-metrics-docs/#native-logs)) |
 
 The proxy answers `/_proxy/status` (JSON: nodes, readiness, tracked ids, probes, retries), `/_proxy/healthz` (`200` while any node is reachable) and `/_proxy/readyz` (`200` while any node is ready); `Surfmonkey-Proxy-Node: <name>` on a request pins it to one node. It stops gracefully on `SIGINT`/`SIGTERM`. See [Scaling](/deployment/scaling/#surfmonkey-proxy).
 

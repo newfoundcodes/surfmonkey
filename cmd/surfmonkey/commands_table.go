@@ -206,7 +206,7 @@ The proxy serves /_proxy/status (JSON), /_proxy/healthz (200 while any node is r
 				opt("tls-cert", "FILE", "Serve TLS with this certificate (together with --tls-key)").file(),
 				opt("tls-key", "FILE", "Private key of --tls-cert").file(),
 				opt("log-level", "LEVEL", "Log level").def("info").oneOf("debug", "info", "warn", "error"),
-				opt("log-format", "FORMAT", "Log format").def("text").oneOf("text", "json"),
+				opt("log-format", "FORMAT", "Log format; native hands records to the platform's own log").def("text").oneOf("text", "json", "native"),
 			},
 			Examples: []example{
 				{"surfmonkey proxy --listen 0.0.0.0:8080 --node render-1=http://10.0.0.11:9876 --node render-2=http://10.0.0.12:9876", "Two nodes behind one address"},

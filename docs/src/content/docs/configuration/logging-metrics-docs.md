@@ -1,9 +1,9 @@
 ---
 title: Logging, metrics and docs
-description: Log level, format and destination, request and browser logging, sampled request bodies, the audit log of authenticated actions, Prometheus metrics, OpenTelemetry tracing, the profiling endpoints and the OpenAPI and interactive documentation endpoints.
+description: Log level, format (text, JSON or the platform's native log) and destination, request and browser logging, sampled request bodies, the audit log of authenticated actions, Prometheus metrics, OpenTelemetry tracing, the profiling endpoints and the OpenAPI and interactive documentation endpoints.
 sidebar:
   order: 8
-keywords: [logging, json logs, log file, audit log, request sampling, prometheus, metrics, opentelemetry, tracing, otlp, pprof, docs endpoint, openapi settings]
+keywords: [logging, json logs, native logs, journald, event log, unified log, log file, audit log, request sampling, prometheus, metrics, opentelemetry, tracing, otlp, pprof, docs endpoint, openapi settings]
 ---
 
 ## Logging
@@ -11,16 +11,30 @@ keywords: [logging, json logs, log file, audit log, request sampling, prometheus
 ```yaml
 logging:
   level: info          # debug, info, warn, error
-  format: text         # or json
+  format: text         # text, json or native
   requestLogging: true
   browserLogging: false
   addSource: false
   file: ""             # append to a file instead of stderr
 ```
 
-Logs use Go's structured `slog`. `text` is readable in a terminal and journald; `json` is for log pipelines. Every request produces one line at `info` (`warn` for 4xx, `error` for 5xx) with method, path, status, bytes, duration, client IP, request id and user agent — except health and metrics probes, which are logged only when they fail. `debug` adds browser launch details, interception decisions and protocol errors; `browserLogging` forwards Chromium's own stderr (noisy, but invaluable when the browser will not start).
+Logs use Go's structured `slog`. `text` is readable in a terminal; `json` is for log pipelines; `native` hands the records to the log of the platform ([below](#native-logs)). Every request produces one line at `info` (`warn` for 4xx, `error` for 5xx) with method, path, status, bytes, duration, client IP, request id and user agent — except health and metrics probes, which are logged only when they fail. `debug` adds browser launch details, interception decisions and protocol errors; `browserLogging` forwards Chromium's own stderr (noisy, but invaluable when the browser will not start).
 
 `file` appends to a path; the directory is created when missing. Rotation is left to `logrotate`/`newsyslog` (send no signal — the file is reopened on restart only), or keep logging to stderr and let the service manager handle it. The Windows package sets `file` because services have no console.
+
+### Native logs
+
+`logging.format: native` hands each record to the log of the platform instead of writing text or JSON to a stream, so the system's own tools filter, forward and age the records and see their severity:
+
+| Platform | Where the records go | Severity | Read them with |
+| --- | --- | --- | --- |
+| Linux | journald, over its native socket (`/run/systemd/journal/socket`), as `surfmonkey` | `PRIORITY` 7, 6, 4 and 3 for debug, info, warn and error | `journalctl -t surfmonkey -f` |
+| Windows | the *Application* event log, source `Surfmonkey` | event type Information, Warning or Error; event ID 100, 200, 300 or 400 for debug, info, warn and error | Event Viewer, or `Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Surfmonkey'}` |
+| macOS | the unified log, filed with `/usr/bin/logger` at `daemon.debug`, `info`, `warning` or `err` | debug, info, default or error | `log stream --level debug --predicate 'process == "logger" AND eventMessage BEGINSWITH "surfmonkey: "'` |
+
+journald keeps every attribute as a field of its own: `requestId` becomes `REQUEST_ID`, `durationMs` becomes `DURATION_MS`, and a group such as `http.status` becomes `HTTP_STATUS`, so queries need no text parsing: `journalctl -t surfmonkey STATUS=502`, `journalctl -t surfmonkey REQUEST_ID=…`, `journalctl -t surfmonkey -p warning -o json`. `addSource` adds `CODE_FILE`, `CODE_LINE` and `CODE_FUNC`. The Windows and macOS logs have no fields, so there a record is one line: the message followed by `key=value` pairs, values with a space or a quote in double quotes and line breaks removed; the macOS line starts with the word `surfmonkey` and a colon and is cut at 1,000 bytes, the Windows one at 30,000 characters.
+
+Native logging does not need a file, so `logging.file` cannot be combined with it. The MSI registers the Windows event source; on other installs the server tries to register it when it starts, which needs administrator rights (without them the events are still written, and Event Viewer notes that the source has no message file). When the facility cannot be reached at start, a container without journald for example, the server says why on standard error and logs text there instead; if it goes away later, the records that could not be delivered appear on standard error until it is back (journald is reconnected by itself). `surfmonkey doctor` reports which facility `native` selects and whether it can be reached. The audit log is separate and unaffected.
 
 ### Audit log
 

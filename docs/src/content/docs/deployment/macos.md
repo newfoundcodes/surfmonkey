@@ -40,6 +40,8 @@ sudo launchctl print system/io.github.newfoundcodes.surfmonkey | head -20       
 tail -f /usr/local/var/log/surfmonkey.log
 ```
 
+To send the records to the unified log instead of the file, set `logging.format: native` in `config.yaml`. They then show in Console and `log stream --level debug --predicate 'process == "logger" AND eventMessage BEGINSWITH "surfmonkey: "'`, and the plist's log file only receives what the server prints to standard output and standard error, which is the fallback to text when the unified log cannot be reached. See [Native logs](/configuration/logging-metrics-docs/#native-logs).
+
 `KeepAlive` with `SuccessfulExit: false` restarts the daemon after crashes but not after a clean stop. The daemon runs as root by default; to run it as a dedicated user add `UserName`/`GroupName` keys and `chown` the state directories.
 
 ## Browser

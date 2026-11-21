@@ -63,6 +63,8 @@ To run the service under a dedicated account: `sc.exe config Surfmonkey obj= ".\
 
 Logs are appended to `C:\ProgramData\Surfmonkey\logs\surfmonkey.log` (`logging.file`). There is no built-in rotation; schedule a task that stops the service, rotates the file and starts it again, or ship the file with your log agent. Set `logging.format: json` for structured ingestion.
 
+To use the Windows event log instead, clear `logging.file` and set `logging.format: native`: every record is written to the *Application* log as source `Surfmonkey` (event IDs 100, 200, 300 and 400 for debug, info, warning and error), which Event Viewer, Windows Event Forwarding and most agents already collect, and which Windows ages by its own size limit. The MSI registers the source. Query it with `Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Surfmonkey'} -MaxEvents 50`. See [Native logs](/configuration/logging-metrics-docs/#native-logs).
+
 ## Firewall
 
 The installer does not open ports. If other machines must reach the API, bind to `0.0.0.0`, set API keys and add a rule:

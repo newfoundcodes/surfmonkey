@@ -152,7 +152,7 @@ _surfmonkey() {
     browser:--profile) COMPREPLY=($(compgen -W 'development production' -- "$cur")); return 0 ;;
     health:--profile) COMPREPLY=($(compgen -W 'development production' -- "$cur")); return 0 ;;
     proxy:--log-level) COMPREPLY=($(compgen -W 'debug info warn error' -- "$cur")); return 0 ;;
-    proxy:--log-format) COMPREPLY=($(compgen -W 'text json' -- "$cur")); return 0 ;;
+    proxy:--log-format) COMPREPLY=($(compgen -W 'text json native' -- "$cur")); return 0 ;;
     keys:--profile) COMPREPLY=($(compgen -W 'development production' -- "$cur")); return 0 ;;
     sessions:--profile) COMPREPLY=($(compgen -W 'development production' -- "$cur")); return 0 ;;
     jobs:--profile) COMPREPLY=($(compgen -W 'development production' -- "$cur")); return 0 ;;
@@ -177,7 +177,7 @@ _surfmonkey() {
     --jobs.persistence.backend) COMPREPLY=($(compgen -W 'memory sqlite' -- "$cur")); return 0 ;;
     --telemetry.tracing.exporter) COMPREPLY=($(compgen -W 'otlp otlp-grpc stdout none' -- "$cur")); return 0 ;;
     --server.tls.client-auth) COMPREPLY=($(compgen -W 'require optional' -- "$cur")); return 0 ;;
-    --logging.format) COMPREPLY=($(compgen -W 'text json' -- "$cur")); return 0 ;;
+    --logging.format) COMPREPLY=($(compgen -W 'text json native' -- "$cur")); return 0 ;;
     esac
     if [[ $prev == -* && " $_surfmonkey_valued " == *" $prev "* ]]; then
         return 0 # a value nothing can be suggested for
