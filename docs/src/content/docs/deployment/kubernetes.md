@@ -69,7 +69,7 @@ spec:
         runAsUser: 10001
         runAsGroup: 10001
         fsGroup: 10001
-        seccompProfile: { type: Unconfined }   # allows Chromium's own sandbox (user namespaces)
+        seccompProfile: { type: Localhost, localhostProfile: surfmonkey/seccomp.json }   # packaging/docker/seccomp.json, installed under /var/lib/kubelet/seccomp/ on the nodes; Unconfined also works
       containers:
         - name: surfmonkey
           image: ghcr.io/newfoundcodes/surfmonkey:1.0.0
@@ -154,7 +154,7 @@ curl -s localhost:9876/health | jq .
 
 - **Probes.** `/livez` only checks the process; `/readyz` requires a healthy browser. Using `/readyz` for liveness would restart pods during a browser relaunch for no reason.
 - **Shared memory.** The `/dev/shm` `emptyDir` with `medium: Memory` replaces `--shm-size`; keep `--disable-dev-shm-usage` as a belt-and-braces measure.
-- **Sandbox.** `seccompProfile: Unconfined` lets Chromium create user namespaces for its own sandbox. If cluster policy forbids it, set `SURFMONKEY_BROWSER_NO_SANDBOX=true` explicitly and rely on the pod security boundary (without it, `browser.sandboxFallback` does the same thing after the first failed launch and reports `sandbox: false`).
+- **Sandbox.** The runtime's default seccomp profile blocks the user namespaces Chromium's sandbox is built from. Install [`packaging/docker/seccomp.json`](https://github.com/newfoundcodes/surfmonkey/blob/main/packaging/docker/seccomp.json) on the nodes (for example with the [security-profiles-operator](https://github.com/kubernetes-sigs/security-profiles-operator), or a DaemonSet that writes it under `/var/lib/kubelet/seccomp/surfmonkey/`) and reference it as a `Localhost` profile: the sandbox stays on and the container keeps a syscall filter with all capabilities dropped. `seccompProfile: Unconfined` also lets the sandbox work but removes the filter. If cluster policy forbids both, set `SURFMONKEY_BROWSER_NO_SANDBOX=true` explicitly and rely on the pod security boundary (without it, `browser.sandboxFallback` does the same thing after the first failed launch and reports `sandbox: false`). The `-distroless` image tags fit restricted-profile clusters best: non-root UID 65532, no shell, read-only root filesystem.
 - **Browser.** The image carries the browser already unpacked in `/opt/surfmonkey/browser`; pods need no init container, no download and no image rebuild to update Chromium other than moving to the next Surfmonkey tag.
 - **Read-only root.** The image needs writable `/tmp` and `/var/lib/surfmonkey`; both are provided as `emptyDir`s, so `readOnlyRootFilesystem: true` works.
 - **Graceful termination.** On `SIGTERM` the pod fails `/readyz` for `server.drainDelay`, refuses new sessions and jobs with `503 draining`, waits `server.sessionHandoff` for open sessions, then stops with `server.shutdownTimeout` for in-flight requests; `terminationGracePeriodSeconds` must exceed the sum. Queued jobs survive in the job database under `/var/lib/surfmonkey` (mount a persistent volume there if that matters), running jobs are requeued, and sessions come back after the restart when `sessions.persistence` is on. With `jobs.queue.backend: redis` a stopping pod hands its running jobs to the other pods at once.

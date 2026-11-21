@@ -3,9 +3,9 @@ name: Docker
 on:
   push:
     branches: [main]
-    paths: ["Dockerfile", "packaging/docker/**", "cmd/**", "internal/**", "go.mod", "go.sum", ".github/workflows/docker.yml"]
+    paths: ["Dockerfile", "Dockerfile.distroless", "packaging/docker/**", "cmd/**", "internal/**", "go.mod", "go.sum", ".github/workflows/docker.yml"]
   pull_request:
-    paths: ["Dockerfile", "packaging/docker/**", ".github/workflows/docker.yml"]
+    paths: ["Dockerfile", "Dockerfile.distroless", "packaging/docker/**", ".github/workflows/docker.yml"]
   workflow_call:
     inputs:
       version:
@@ -63,6 +63,37 @@ jobs:
           sbom: true
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - name: Metadata (distroless)
+        id: meta-distroless
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          flavor: |
+            suffix=-distroless,onlatest=true
+          tags: |
+            type=raw,value=latest,enable=${{ inputs.version != '' }}
+            type=raw,value=${{ inputs.version }},enable=${{ inputs.version != '' }}
+            type=semver,pattern={{major}}.{{minor}},value=v${{ inputs.version }},enable=${{ inputs.version != '' }}
+            type=edge,branch=main
+            type=sha
+      - name: Build (and push) the distroless variant
+        id: build-distroless
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.distroless
+          platforms: linux/amd64,linux/arm64
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta-distroless.outputs.tags }}
+          labels: ${{ steps.meta-distroless.outputs.labels }}
+          build-args: |
+            VERSION=${{ inputs.version || format('0.0.0-dev+{0}', github.sha) }}
+            COMMIT=${{ github.sha }}
+            DATE=${{ github.event.head_commit.timestamp || github.event.repository.updated_at }}
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
       - name: Install cosign
         if: github.event_name != 'pull_request'
         uses: sigstore/cosign-installer@v3
@@ -74,8 +105,9 @@ jobs:
         env:
           IMAGE: ghcr.io/${{ github.repository }}
           DIGEST: ${{ steps.build.outputs.digest }}
+          DIGEST_DISTROLESS: ${{ steps.build-distroless.outputs.digest }}
         run: |
-          for d in "$DIGEST"; do
+          for d in "$DIGEST" "$DIGEST_DISTROLESS"; do
             ref="${IMAGE}@${d}"
             cosign sign --yes --recursive "$ref"
             syft scan "registry:${ref}" -o cyclonedx-json=sbom.cdx.json
@@ -88,12 +120,22 @@ jobs:
           subject-name: ghcr.io/${{ github.repository }}
           subject-digest: ${{ steps.build.outputs.digest }}
           push-to-registry: true
-      - name: Smoke test image
+      - name: Build provenance for the distroless variant
+        if: github.event_name != 'pull_request'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ghcr.io/${{ github.repository }}
+          subject-digest: ${{ steps.build-distroless.outputs.digest }}
+          push-to-registry: true
+      - name: Smoke test images
         if: github.event_name == 'pull_request'
         run: |
-          docker build -t surfmonkey:test .
-          docker run -d --name sm -p 9876:9876 -e SURFMONKEY_BROWSER_NO_SANDBOX=true surfmonkey:test
-          for i in $(seq 1 30); do curl -sf localhost:9876/health && break || sleep 1; done
-          curl -sf -o /tmp/shot.png "localhost:9876/api/v1/screenshot?url=https://example.com"
-          docker logs sm | tail -20
-          docker rm -f sm
+          for variant in "Dockerfile surfmonkey:test" "Dockerfile.distroless surfmonkey:test-distroless"; do
+            set -- $variant
+            docker build -f "$1" -t "$2" .
+            docker run -d --name sm -p 9876:9876 --security-opt seccomp=packaging/docker/seccomp.json "$2"
+            for i in $(seq 1 30); do curl -sf localhost:9876/health && break || sleep 1; done
+            curl -sf -o /tmp/shot.png "localhost:9876/api/v1/screenshot?url=https://example.com"
+            docker logs sm | tail -20
+            docker rm -f sm
+          done

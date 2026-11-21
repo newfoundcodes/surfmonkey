@@ -17,7 +17,19 @@ docker run -d --name surfmonkey \
 curl -s localhost:9876/health | jq .status
 ```
 
-Tags: `latest` (latest release), `1`, `1.0`, `1.0.0` (immutable), `edge` (main branch), `sha-<commit>`. Images are published for `linux/amd64` and `linux/arm64` and signed through GitHub's OIDC provenance.
+Tags: `latest` (latest release), `1`, `1.0`, `1.0.0` (immutable), `edge` (main branch), `sha-<commit>`; each also exists with a `-distroless` suffix (`1.0.0-distroless`, `latest-distroless`, …). Images are published for `linux/amd64` and `linux/arm64`, signed with cosign and carry SBOM and build-provenance attestations — see [Verifying releases](/deployment/verifying-releases/).
+
+### Two variants
+
+| | `ghcr.io/newfoundcodes/surfmonkey:<tag>` | `…:<tag>-distroless` |
+| --- | --- | --- |
+| Base | Debian bookworm-slim | `gcr.io/distroless/cc-debian12:nonroot` |
+| Inside | Chromium's shared libraries, fonts, `tini`, `tzdata`, CA certificates, a shell and coreutils | glibc, exactly the shared libraries the embedded browser links against, fonts, a static `tini`, CA certificates and time zones; **no shell, no package manager** |
+| User | `surfmonkey` (UID 10001) | `nonroot` (UID 65532) |
+| Debugging | `docker exec … surfmonkey doctor` and a shell | `docker exec … /usr/local/bin/surfmonkey doctor` only; use `kubectl debug` / an ephemeral container for anything else |
+| Size | larger | roughly 100 MB smaller, far fewer packages for scanners to flag |
+
+Both embed the same browser, read the same configuration and behave identically over the API. Prefer the distroless variant when your images are scanned or when the pages you render are untrusted; prefer the Debian variant when operators expect to shell into containers.
 
 ## What is inside
 
@@ -31,12 +43,16 @@ Tags: `latest` (latest release), `1`, `1.0`, `1.0.0` (immutable), `edge` (main b
 
 Chromium uses `/dev/shm` for rendering buffers; Docker's default 64 MB is too small for large pages and leads to crashes (`session_closed`, "browser process exited"). Either pass `--shm-size=1g` or set `browser.args: ["--disable-dev-shm-usage"]` (the packaged `docker-compose.yml` does both).
 
-The sandbox needs user namespaces. On Docker with the default seccomp profile, `clone` with `CLONE_NEWUSER` is blocked, so either:
+The sandbox needs user namespaces. Docker's default seccomp profile blocks `clone` with `CLONE_NEWUSER` and `unshare`, so the browser cannot build its sandbox under it. The repository ships a profile written for this image, [`packaging/docker/seccomp.json`](https://github.com/newfoundcodes/surfmonkey/blob/main/packaging/docker/seccomp.json): Docker's allow-list minus the administrative syscalls (`mount`, `bpf`, `ptrace`, module loading, …) plus the four the sandbox needs (`clone`/`clone3` with namespace flags, `unshare`, `chroot`). Use it:
 
-- run with a Chromium-aware seccomp profile or `--security-opt seccomp=unconfined` (keeps the sandbox, drops Docker's syscall filter), or
-- set `SURFMONKEY_BROWSER_NO_SANDBOX=true` (drops Chromium's sandbox, keeps Docker's filter).
+```sh
+curl -fsSLO https://raw.githubusercontent.com/newfoundcodes/surfmonkey/main/packaging/docker/seccomp.json
+docker run -d -p 9876:9876 --shm-size=1g \
+  --security-opt seccomp=seccomp.json --cap-drop ALL \
+  ghcr.io/newfoundcodes/surfmonkey:latest
+```
 
-Both are common; the first is preferable when the pages you render are untrusted. When neither is configured, the browser fails to sandbox on the first launch and Surfmonkey's `browser.sandboxFallback` relaunches it without the sandbox, logging a warning and reporting `sandbox: false` in `/api/v1/system/info` — so the container works out of the box, but check that field before relying on the sandbox. Set `SURFMONKEY_BROWSER_SANDBOX_FALLBACK=false` to fail instead.
+That keeps Chromium's sandbox *and* a syscall filter around the whole container, with no capabilities at all. The alternatives are weaker: `--security-opt seccomp=unconfined` keeps the sandbox but drops Docker's filter; `SURFMONKEY_BROWSER_NO_SANDBOX=true` keeps Docker's filter but drops the sandbox. When nothing is configured, the browser fails to sandbox on the first launch and the image's `browser.sandboxFallback: true` relaunches it without the sandbox, logging a warning and reporting `sandbox: false` in `/api/v1/system/info` and `[WARN] sandbox off` in `doctor` — the container works out of the box, but check before relying on the sandbox. Set `SURFMONKEY_BROWSER_SANDBOX_FALLBACK=false` once the profile is in place so a regression fails loudly instead. `doctor` also warns when the process runs as root: neither image does, and a custom image should not either.
 
 ## Configuration
 
@@ -70,9 +86,8 @@ services:
     tmpfs:
       - /tmp:size=1g
       - /var/lib/surfmonkey:uid=10001,gid=10001,size=1g
-    security_opt: ["seccomp=unconfined"]
+    security_opt: ["seccomp=./seccomp.json"]   # packaging/docker/seccomp.json: Docker's filter plus the sandbox's namespaces
     cap_drop: [ALL]
-    cap_add: [SYS_ADMIN]       # only needed by the Chromium sandbox on some runtimes; drop it with noSandbox
     healthcheck:
       test: ["CMD", "/usr/local/bin/surfmonkey", "health"]
       interval: 30s
@@ -105,12 +120,15 @@ docker exec -it surfmonkey surfmonkey browser info
 docker logs surfmonkey 2>&1 | jq -r 'select(.level=="ERROR")'
 ```
 
+The distroless variant has no shell, so `docker exec` only runs the binary itself (`docker exec surfmonkey /usr/local/bin/surfmonkey doctor`); for a shell, attach a debugging container to its namespaces (`docker run --rm -it --pid container:surfmonkey --network container:surfmonkey busybox`, or `kubectl debug` on Kubernetes).
+
 ## Building your own image
 
-The repository `Dockerfile` is a two-stage build (Go builder → Debian runtime). Build args `VERSION`, `COMMIT` and `DATE` stamp the binary:
+The repository `Dockerfile` is a two-stage build (Go builder → Debian runtime); `Dockerfile.distroless` adds a staging step that collects Chromium's dependencies and copies them onto the distroless base. Build args `VERSION`, `COMMIT` and `DATE` stamp the binary:
 
 ```sh
 docker build -t surfmonkey:dev --build-arg VERSION=dev .
+docker build -t surfmonkey:dev-distroless -f Dockerfile.distroless .
 ```
 
 The build stage runs `go run ./tools/bundle fetch` for the target architecture and compiles with `-tags bundled`, so the image never depends on a distribution browser; the runtime stage then runs `surfmonkey browser install --browser.bundle-dir /opt/surfmonkey/browser` to unpack it into the image. Multi-arch builds cross-compile Go on the build platform and only run the unpack step under emulation.
