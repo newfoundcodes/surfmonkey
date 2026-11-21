@@ -78,8 +78,18 @@ func TestAPIMetricsCoverage(t *testing.T) {
 	if t.Failed() {
 		fmt.Println(regexp.MustCompile(`(?m)^(surfmonkey_(jobs|webhook|url_policy|navigation|browser_instance|directory)|process_|go_)[^\n]*`).FindAllString(text, 60))
 	}
-	// Browser memory is a positive number on Linux.
-	if m := regexp.MustCompile(`surfmonkey_browser_instance_rss_bytes\{browser="0"\} (\d+)`).FindStringSubmatch(text); m == nil || m[1] == "0" {
+	// Browser memory is a positive number on Linux. The housekeeping loop
+	// samples it every five seconds from the start of the engine, so wait for
+	// the first sample instead of assuming how long this test took to get here.
+	rssLine := regexp.MustCompile(`surfmonkey_browser_instance_rss_bytes\{browser="0"\} (\d+)`)
+	var m []string
+	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(250 * time.Millisecond) {
+		_, body := h.do("GET", "/metrics", nil)
+		if m = rssLine.FindStringSubmatch(string(body)); m != nil && m[1] != "0" {
+			break
+		}
+	}
+	if m == nil || m[1] == "0" {
 		t.Errorf("instance rss not sampled: %v", m)
 	}
 }
