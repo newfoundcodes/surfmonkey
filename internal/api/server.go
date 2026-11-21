@@ -24,6 +24,7 @@ import (
 	"github.com/newfoundcodes/surfmonkey/internal/openapi"
 	"github.com/newfoundcodes/surfmonkey/internal/quota"
 	"github.com/newfoundcodes/surfmonkey/internal/ratelimit"
+	"github.com/newfoundcodes/surfmonkey/internal/redisx"
 	"github.com/newfoundcodes/surfmonkey/internal/urlpolicy"
 	"github.com/newfoundcodes/surfmonkey/internal/version"
 )
@@ -34,7 +35,7 @@ type Server struct {
 	engine  *browser.Engine
 	log     *slog.Logger
 	policy  *urlpolicy.Policy
-	jobs    *jobs.Queue
+	jobs    jobs.Service
 	limiter ratelimit.Allower
 	idem    *idempotencyStore
 	closers []func() error
@@ -156,9 +157,10 @@ func New(opts Options) (*Server, error) {
 	s.quotas = counter
 	s.setupMetrics()
 	if opts.Config.Jobs.Enabled {
-		s.jobs = jobs.New(opts.Config.Jobs, opts.Logger, func(ctx context.Context, u string) error {
+		queue := jobs.New(opts.Config.Jobs, opts.Logger, func(ctx context.Context, u string) error {
 			return s.policy.CheckCallback(ctx, u, opts.Config.Jobs.AllowedCallbacks)
 		}, version.UserAgent())
+		s.jobs = queue
 		s.jobs.SetNode(s.node)
 		store, err := newResultStore(opts.Config.Jobs.Results)
 		if err != nil {
@@ -167,7 +169,21 @@ func New(opts Options) (*Server, error) {
 		if store != nil {
 			s.jobs.SetResultStore(store, opts.Config.Jobs.Results.PresignTTL.Std())
 		}
-		if strings.EqualFold(opts.Config.Jobs.Persistence.Backend, "sqlite") {
+		switch {
+		case strings.EqualFold(opts.Config.Jobs.Queue.Backend, "redis"):
+			conn := opts.Config.JobQueueRedis()
+			client, err := redisx.Connect(context.Background(), redisx.Options{Address: conn.Address, Username: conn.Username, Password: conn.Password, DB: conn.DB, TLS: conn.TLS, Timeout: conn.Timeout.Std()})
+			if err != nil {
+				return nil, fmt.Errorf("job queue: %w", err)
+			}
+			s.closers = append(s.closers, client.Close)
+			cluster, err := jobs.NewCluster(queue, jobs.ClusterOptions{Client: client, KeyPrefix: opts.Config.Jobs.Queue.KeyPrefix, Group: opts.Config.Jobs.Queue.Group, Lease: opts.Config.Jobs.Queue.Lease.Std(), Node: s.node})
+			if err != nil {
+				return nil, fmt.Errorf("job queue: %w", err)
+			}
+			s.jobs = cluster
+			s.log.Info("job queue shared through redis", "address", redisx.Redact(conn.Address), "group", opts.Config.Jobs.Queue.Group, "consumer", cluster.Consumer(), "lease", opts.Config.Jobs.Queue.Lease.Std())
+		case strings.EqualFold(opts.Config.Jobs.Persistence.Backend, "sqlite"):
 			path := opts.Config.JobDatabasePath()
 			db, err := jobs.NewSQLiteStore(path)
 			switch {

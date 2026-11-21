@@ -4610,6 +4610,86 @@
       "default": "true"
     },
     {
+      "path": "jobs.queue.backend",
+      "env": "SURFMONKEY_JOBS_QUEUE_BACKEND",
+      "flag": "jobs.queue.backend",
+      "doc": "memory runs jobs on the node that accepted them; redis shares the queue between every node pointed at the same Redis.",
+      "type": "string",
+      "default": "memory"
+    },
+    {
+      "path": "jobs.queue.redis.address",
+      "env": "SURFMONKEY_JOBS_QUEUE_REDIS_ADDRESS",
+      "flag": "jobs.queue.redis.address",
+      "doc": "Redis host:port or a redis:// / rediss:// URL.",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "jobs.queue.redis.username",
+      "env": "SURFMONKEY_JOBS_QUEUE_REDIS_USERNAME",
+      "flag": "jobs.queue.redis.username",
+      "doc": "Redis ACL user (optional).",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "jobs.queue.redis.password",
+      "env": "SURFMONKEY_JOBS_QUEUE_REDIS_PASSWORD",
+      "flag": "jobs.queue.redis.password",
+      "doc": "Redis password (optional).",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "path": "jobs.queue.redis.db",
+      "env": "SURFMONKEY_JOBS_QUEUE_REDIS_DB",
+      "flag": "jobs.queue.redis.db",
+      "doc": "Logical database.",
+      "type": "int",
+      "default": "0"
+    },
+    {
+      "path": "jobs.queue.redis.tls",
+      "env": "SURFMONKEY_JOBS_QUEUE_REDIS_TLS",
+      "flag": "jobs.queue.redis.tls",
+      "doc": "Connect with TLS (implied by rediss:// URLs).",
+      "type": "bool",
+      "default": "false"
+    },
+    {
+      "path": "jobs.queue.redis.timeout",
+      "env": "SURFMONKEY_JOBS_QUEUE_REDIS_TIMEOUT",
+      "flag": "jobs.queue.redis.timeout",
+      "doc": "Per command timeout.",
+      "type": "duration",
+      "default": "2s"
+    },
+    {
+      "path": "jobs.queue.keyPrefix",
+      "env": "SURFMONKEY_JOBS_QUEUE_KEY_PREFIX",
+      "flag": "jobs.queue.key-prefix",
+      "doc": "Prefix of the queue keys.",
+      "type": "string",
+      "default": "surfmonkey:jobs:"
+    },
+    {
+      "path": "jobs.queue.group",
+      "env": "SURFMONKEY_JOBS_QUEUE_GROUP",
+      "flag": "jobs.queue.group",
+      "doc": "Consumer group name; nodes in the same group share the work.",
+      "type": "string",
+      "default": "workers"
+    },
+    {
+      "path": "jobs.queue.lease",
+      "env": "SURFMONKEY_JOBS_QUEUE_LEASE",
+      "flag": "jobs.queue.lease",
+      "doc": "How long a running job may go without a heartbeat from its node before another node takes it over. Longer than a GC pause or Redis hiccup, shorter than the time you accept losing on a crash.",
+      "type": "duration",
+      "default": "1m0s"
+    },
+    {
       "path": "logging.level",
       "env": "SURFMONKEY_LOGGING_LEVEL",
       "flag": "logging.level",

@@ -26,6 +26,7 @@ import (
 	"github.com/newfoundcodes/surfmonkey/internal/config"
 	"github.com/newfoundcodes/surfmonkey/internal/devices"
 	"github.com/newfoundcodes/surfmonkey/internal/jobs"
+	"github.com/newfoundcodes/surfmonkey/internal/redisx"
 	"github.com/newfoundcodes/surfmonkey/internal/urlpolicy"
 	"github.com/newfoundcodes/surfmonkey/internal/version"
 )
@@ -515,7 +516,19 @@ func cmdDoctor(args []string, stdout, stderr io.Writer) int {
 		report("config", nil, "defaults (no file found)")
 	}
 	report("validate", cfg.Validate(), "configuration is valid")
-	if cfg.Jobs.Enabled && strings.EqualFold(cfg.Jobs.Persistence.Backend, "sqlite") {
+	if cfg.Jobs.Enabled && strings.EqualFold(cfg.Jobs.Queue.Backend, "redis") {
+		conn := cfg.JobQueueRedis()
+		rctx, rcancel := context.WithTimeout(context.Background(), 5*time.Second)
+		client, err := redisx.Connect(rctx, redisx.Options{Address: conn.Address, Username: conn.Username, Password: conn.Password, DB: conn.DB, TLS: conn.TLS, Timeout: conn.Timeout.Std()})
+		if err != nil {
+			report("job queue", err, "")
+		} else {
+			n, _ := jobs.NewRedisStore(client, cfg.Jobs.Queue.KeyPrefix, cfg.Jobs.Retention.Std()).Count(rctx)
+			_ = client.Close()
+			report("job queue", nil, fmt.Sprintf("redis %s, group %s (%d stored jobs)", redisx.Redact(conn.Address), cfg.Jobs.Queue.Group, n))
+		}
+		rcancel()
+	} else if cfg.Jobs.Enabled && strings.EqualFold(cfg.Jobs.Persistence.Backend, "sqlite") {
 		dbPath := cfg.JobDatabasePath()
 		if st, err := jobs.NewSQLiteStore(dbPath); err != nil {
 			report("job store", err, "")

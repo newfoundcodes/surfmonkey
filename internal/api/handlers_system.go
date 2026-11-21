@@ -344,7 +344,7 @@ func (s *Server) capabilities() Capabilities {
 		tr.Compression = []string{}
 	}
 	caps.Transport = tr
-	caps.Features = []string{"selector-engines", "frames", "popups", "websocket-capture", "storage-state", "proxy-auth", "screenshot-mask", "pdf-metadata", "pdf-merge", "html-templates", "font-upload", "coverage", "heap-snapshot", "clipboard", "ime", "service-workers", "cache-storage", "pool-elasticity", "host-rules", "screencast", "websocket-api", "idempotency-keys", "etags", "compression", "cursor-pagination", "signed-webhooks", "job-scheduling", "result-store", "job-persistence", "session-snapshots", "quotas", "circuit-breaker", "cbor", "msgpack", "ndjson-batch", "fields-projection", "cookie-import", "actions-schema", "asyncapi"}
+	caps.Features = []string{"selector-engines", "frames", "popups", "websocket-capture", "storage-state", "proxy-auth", "screenshot-mask", "pdf-metadata", "pdf-merge", "html-templates", "font-upload", "coverage", "heap-snapshot", "clipboard", "ime", "service-workers", "cache-storage", "pool-elasticity", "host-rules", "screencast", "websocket-api", "idempotency-keys", "etags", "compression", "cursor-pagination", "signed-webhooks", "job-scheduling", "result-store", "job-persistence", "distributed-jobs", "session-snapshots", "quotas", "circuit-breaker", "cbor", "msgpack", "ndjson-batch", "fields-projection", "cookie-import", "actions-schema", "asyncapi"}
 	return caps
 }
 

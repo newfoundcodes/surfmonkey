@@ -22269,6 +22269,14 @@
                 "$ref": "#/components/schemas/Recovered"
               }
             ]
+          },
+          "cluster": {
+            "description": "State of the shared Redis queue (jobs.queue.backend redis).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ClusterStats"
+              }
+            ]
           }
         },
         "required": [
@@ -22317,6 +22325,73 @@
           "replayed",
           "expired",
           "resultsLost"
+        ]
+      },
+      "ClusterStats": {
+        "type": "object",
+        "properties": {
+          "node": {
+            "type": "string",
+            "description": "This node."
+          },
+          "consumer": {
+            "type": "string",
+            "description": "Consumer name in the group."
+          },
+          "group": {
+            "type": "string",
+            "description": "Consumer group."
+          },
+          "scheduled": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Jobs waiting for their notBefore (whole cluster)."
+          },
+          "pending": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Stream entries delivered to a worker and not yet acknowledged (whole cluster)."
+          },
+          "localRunning": {
+            "type": "integer",
+            "description": "Jobs executing on this node."
+          },
+          "reclaimed": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Jobs this node took over from a node whose lease expired."
+          },
+          "replayed": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Webhook deliveries this node replayed for jobs finished elsewhere."
+          },
+          "handedBack": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Running jobs this node handed back to the queue at shutdown."
+          },
+          "leaseMs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Lease length."
+          },
+          "redisError": {
+            "type": "string",
+            "description": "Last Redis error seen by the loops."
+          }
+        },
+        "required": [
+          "node",
+          "consumer",
+          "group",
+          "scheduled",
+          "pending",
+          "localRunning",
+          "reclaimed",
+          "replayed",
+          "handedBack",
+          "leaseMs"
         ]
       },
       "LimitsResponse": {
@@ -40013,6 +40088,14 @@
                 "$ref": "#/components/schemas/PersistenceConfig"
               }
             ]
+          },
+          "queue": {
+            "description": "Where queued jobs wait: in this process, or in Redis shared by several nodes.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/JobQueueConfig"
+              }
+            ]
           }
         },
         "required": [
@@ -40026,7 +40109,8 @@
           "webhookSecret",
           "maxDelay",
           "results",
-          "persistence"
+          "persistence",
+          "queue"
         ]
       },
       "ResultsConfig": {
@@ -40134,6 +40218,83 @@
           "backend",
           "path",
           "requeueInterrupted"
+        ]
+      },
+      "JobQueueConfig": {
+        "type": "object",
+        "properties": {
+          "backend": {
+            "type": "string",
+            "description": "memory runs jobs on the node that accepted them; redis shares the queue between every node pointed at the same Redis."
+          },
+          "redis": {
+            "description": "Redis connection for the shared queue. When address is empty, security.rateLimit.redis is used.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RedisConnection"
+              }
+            ]
+          },
+          "keyPrefix": {
+            "type": "string",
+            "description": "Prefix of the queue keys.",
+            "example": "surfmonkey:jobs:"
+          },
+          "group": {
+            "type": "string",
+            "description": "Consumer group name; nodes in the same group share the work."
+          },
+          "lease": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How long a running job may go without a heartbeat from its node before another node takes it over. Longer than a GC pause or Redis hiccup, shorter than the time you accept losing on a crash."
+          }
+        },
+        "required": [
+          "backend",
+          "redis",
+          "keyPrefix",
+          "group",
+          "lease"
+        ]
+      },
+      "RedisConnection": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "Redis host:port or a redis:// / rediss:// URL.",
+            "example": "redis://cache.internal:6379/0"
+          },
+          "username": {
+            "type": "string",
+            "description": "Redis ACL user (optional)."
+          },
+          "password": {
+            "type": "string",
+            "description": "Redis password (optional)."
+          },
+          "db": {
+            "type": "integer",
+            "description": "Logical database."
+          },
+          "tls": {
+            "type": "boolean",
+            "description": "Connect with TLS (implied by rediss:// URLs)."
+          },
+          "timeout": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Per command timeout."
+          }
+        },
+        "required": [
+          "address",
+          "username",
+          "password",
+          "db",
+          "tls",
+          "timeout"
         ]
       },
       "LoggingConfig": {

@@ -90,11 +90,16 @@ type Job struct {
 	Node string `json:"node,omitempty" doc:"Instance that accepted the job (server.nodeName); the Surfmonkey-Node header carries the same value."`
 
 	cancel         context.CancelFunc
+	interrupt      context.CancelFunc // stops the run and puts the job back on the queue
 	extension      string
 	callbackSecret string
 	resultRef      string
 	version        int64
 }
+
+// errInterrupted is the cancellation cause of a run that must be handed back
+// to the queue (node shutdown in a cluster) rather than reported as canceled.
+var errInterrupted = errors.New("job interrupted; requeued")
 
 // CallbackState records webhook delivery.
 type CallbackState struct {
@@ -155,6 +160,8 @@ type Stats struct {
 	Store         string     `json:"store,omitempty" doc:"Persistence backend of the job records (memory, sqlite)."`
 	PersistErrors int64      `json:"persistErrors,omitempty" doc:"Writes to the persistence backend that failed since start."`
 	Recovered     *Recovered `json:"recovered,omitempty" doc:"What was rebuilt from the persistence backend at start."`
+	// Cluster describes the shared queue when jobs.queue.backend is redis.
+	Cluster *ClusterStats `json:"cluster,omitempty" doc:"State of the shared Redis queue (jobs.queue.backend redis)."`
 }
 
 // New creates a queue.
@@ -306,14 +313,42 @@ type SubmitOptions struct {
 // Submit enqueues a job.
 func (q *Queue) Submit(ctx context.Context, o SubmitOptions) (*Job, error) {
 	q.mu.RLock()
-	_, ok := q.runners[o.Type]
 	queued := len(q.pending)
+	q.mu.RUnlock()
+	if q.cfg.QueueSize > 0 && queued >= q.cfg.QueueSize {
+		return nil, ErrQueueFull
+	}
+	job, err := q.prepare(ctx, o)
+	if err != nil {
+		return nil, err
+	}
+	q.mu.Lock()
+	q.jobs[job.ID] = job
+	q.pending = append(q.pending, job)
+	sort.SliceStable(q.pending, func(i, j int) bool { return q.pending[i].Priority > q.pending[j].Priority })
+	q.stats.Submitted++
+	// Snapshot while holding the lock: a worker may pick the job up as soon as
+	// it is woken, and callers must never observe the live record.
+	out := job.snapshot()
+	rec := q.record(job)
+	q.mu.Unlock()
+	// Persist before waking a worker so a job that was acknowledged exists
+	// after a restart even if the process dies right away.
+	q.save(rec)
+	select {
+	case q.wake <- struct{}{}:
+	default:
+	}
+	return out, nil
+}
+
+// prepare validates a submission and builds the queued job document.
+func (q *Queue) prepare(ctx context.Context, o SubmitOptions) (*Job, error) {
+	q.mu.RLock()
+	_, ok := q.runners[o.Type]
 	q.mu.RUnlock()
 	if !ok {
 		return nil, fmt.Errorf("unknown job type %q", o.Type)
-	}
-	if q.cfg.QueueSize > 0 && queued >= q.cfg.QueueSize {
-		return nil, ErrQueueFull
 	}
 	if o.CallbackURL != "" && q.check != nil {
 		if err := q.check(ctx, o.CallbackURL); err != nil {
@@ -337,25 +372,7 @@ func (q *Queue) Submit(ctx context.Context, o SubmitOptions) (*Job, error) {
 			return nil, errors.New("deadline must be after notBefore")
 		}
 	}
-	job := &Job{ID: "job_" + randomID(12), Type: o.Type, Status: StatusQueued, Request: o.Request, CallbackURL: o.CallbackURL, Metadata: o.Metadata, Priority: o.Priority, NotBefore: o.NotBefore, Deadline: o.Deadline, CreatedAt: now, Owner: o.Owner, Node: q.node, callbackSecret: o.CallbackSecret}
-	q.mu.Lock()
-	q.jobs[job.ID] = job
-	q.pending = append(q.pending, job)
-	sort.SliceStable(q.pending, func(i, j int) bool { return q.pending[i].Priority > q.pending[j].Priority })
-	q.stats.Submitted++
-	// Snapshot while holding the lock: a worker may pick the job up as soon as
-	// it is woken, and callers must never observe the live record.
-	out := job.snapshot()
-	rec := q.record(job)
-	q.mu.Unlock()
-	// Persist before waking a worker so a job that was acknowledged exists
-	// after a restart even if the process dies right away.
-	q.save(rec)
-	select {
-	case q.wake <- struct{}{}:
-	default:
-	}
-	return out, nil
+	return &Job{ID: "job_" + randomID(12), Type: o.Type, Status: StatusQueued, Request: o.Request, CallbackURL: o.CallbackURL, Metadata: o.Metadata, Priority: o.Priority, NotBefore: o.NotBefore, Deadline: o.Deadline, CreatedAt: now, Owner: o.Owner, Node: q.node, callbackSecret: o.CallbackSecret}, nil
 }
 
 // ErrQueueFull is returned when the queue is at capacity.
@@ -649,17 +666,19 @@ func (q *Queue) next() *Job {
 }
 
 func (q *Queue) run(job *Job) {
-	ctx, cancel := context.WithCancel(context.Background())
+	base, cancelCause := context.WithCancelCause(context.Background())
+	ctx := base
 	if job.Deadline != nil {
 		var dcancel context.CancelFunc
 		ctx, dcancel = context.WithDeadline(ctx, *job.Deadline)
 		defer dcancel()
 	}
 	q.mu.Lock()
-	job.cancel = cancel
+	job.cancel = func() { cancelCause(nil) }
+	job.interrupt = func() { cancelCause(errInterrupted) }
 	runner := q.runners[job.Type]
 	q.mu.Unlock()
-	defer cancel()
+	defer cancelCause(nil)
 
 	var res *Result
 	var err error
@@ -697,6 +716,20 @@ func (q *Queue) run(job *Job) {
 	q.mu.Lock()
 	q.running--
 	retention := q.cfg.Retention.Std()
+	if err != nil && errors.Is(context.Cause(ctx), errInterrupted) {
+		// Handed back to the queue (node shutdown): not an outcome.
+		job.Status = StatusQueued
+		job.StartedAt = nil
+		job.Interruptions++
+		job.cancel, job.interrupt = nil, nil
+		if resultRef != "" {
+			go q.dropResult(resultRef)
+		}
+		rec := q.record(job)
+		q.mu.Unlock()
+		q.save(rec)
+		return
+	}
 	switch {
 	case ctx.Err() != nil && errors.Is(ctx.Err(), context.Canceled) && err != nil:
 		job.finish(StatusCanceled, nil, &ErrorInfo{Code: "canceled", Message: "job canceled"}, retention)
@@ -767,6 +800,7 @@ func (j *Job) finish(status Status, res *Result, errInfo *ErrorInfo, retention t
 		j.DurationMs = now.Sub(*j.StartedAt).Milliseconds()
 	}
 	j.Error = errInfo
+	j.interrupt = nil
 	if res != nil {
 		j.Result = res.JSON
 		j.extension = res.Extension
@@ -787,6 +821,7 @@ func (j *Job) finish(status Status, res *Result, errInfo *ErrorInfo, retention t
 func (j *Job) snapshot() *Job {
 	cp := *j
 	cp.cancel = nil
+	cp.interrupt = nil
 	if j.Callback != nil {
 		cb := *j.Callback
 		cp.Callback = &cb

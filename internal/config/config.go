@@ -423,6 +423,33 @@ type JobsConfig struct {
 	MaxDelay         Duration          `yaml:"maxDelay" json:"maxDelay" env:"MAX_DELAY" flag:"max-delay" doc:"How far in the future a job's notBefore may lie."`
 	Results          ResultsConfig     `yaml:"results" json:"results" doc:"Where binary job results (screenshots, PDFs, archives) are kept."`
 	Persistence      PersistenceConfig `yaml:"persistence" json:"persistence" doc:"Where job records and webhook delivery attempts are kept between restarts."`
+	Queue            JobQueueConfig    `yaml:"queue" json:"queue" doc:"Where queued jobs wait: in this process, or in Redis shared by several nodes."`
+}
+
+// JobQueueConfig selects the queue backend. With redis, every node of a
+// cluster reads the same job records and pulls work from shared Redis
+// Streams (one per priority band) through a consumer group: a running job
+// is a pending stream entry its node keeps claiming, and a node that stops
+// heartbeating loses it to another after the lease. Results must then live
+// in a shared result store (jobs.results.backend dir on a shared mount, or
+// s3), because any node may run a job and any node may serve its result.
+// Job records live in Redis in this mode; jobs.persistence is not used.
+type JobQueueConfig struct {
+	Backend   string          `yaml:"backend" json:"backend" env:"BACKEND" flag:"backend" doc:"memory runs jobs on the node that accepted them; redis shares the queue between every node pointed at the same Redis."`
+	Redis     RedisConnection `yaml:"redis" json:"redis" doc:"Redis connection for the shared queue. When address is empty, security.rateLimit.redis is used."`
+	KeyPrefix string          `yaml:"keyPrefix" json:"keyPrefix" env:"KEY_PREFIX" flag:"key-prefix" doc:"Prefix of the queue keys." example:"surfmonkey:jobs:"`
+	Group     string          `yaml:"group" json:"group" env:"GROUP" flag:"group" doc:"Consumer group name; nodes in the same group share the work."`
+	Lease     Duration        `yaml:"lease" json:"lease" env:"LEASE" flag:"lease" doc:"How long a running job may go without a heartbeat from its node before another node takes it over. Longer than a GC pause or Redis hiccup, shorter than the time you accept losing on a crash."`
+}
+
+// RedisConnection names a Redis server.
+type RedisConnection struct {
+	Address  string   `yaml:"address" json:"address" env:"ADDRESS" flag:"address" doc:"Redis host:port or a redis:// / rediss:// URL." example:"redis://cache.internal:6379/0"`
+	Username string   `yaml:"username" json:"username" env:"USERNAME" flag:"username" doc:"Redis ACL user (optional)."`
+	Password string   `yaml:"password" json:"password" env:"PASSWORD" flag:"password" doc:"Redis password (optional)."`
+	DB       int      `yaml:"db" json:"db" env:"DB" flag:"db" doc:"Logical database."`
+	TLS      bool     `yaml:"tls" json:"tls" env:"TLS" flag:"tls" doc:"Connect with TLS (implied by rediss:// URLs)."`
+	Timeout  Duration `yaml:"timeout" json:"timeout" env:"TIMEOUT" flag:"timeout" doc:"Per command timeout."`
 }
 
 // PersistenceConfig selects the job record store.
@@ -612,6 +639,7 @@ func Default() *Config {
 			MaxDelay:        Duration(24 * time.Hour),
 			Results:         ResultsConfig{Backend: "memory", PresignTTL: Duration(time.Hour)},
 			Persistence:     PersistenceConfig{Backend: "sqlite", RequeueInterrupted: true},
+			Queue:           JobQueueConfig{Backend: "memory", KeyPrefix: "surfmonkey:jobs:", Group: "workers", Lease: Duration(time.Minute), Redis: RedisConnection{Timeout: Duration(2 * time.Second)}},
 		},
 		Logging: LoggingConfig{
 			Level:          "info",
@@ -760,6 +788,26 @@ func (c *Config) Validate() error {
 	case "", "memory", "sqlite":
 	default:
 		add("jobs.persistence.backend must be memory or sqlite")
+	}
+	switch strings.ToLower(c.Jobs.Queue.Backend) {
+	case "", "memory":
+	case "redis":
+		if c.Jobs.Enabled {
+			if strings.EqualFold(c.Jobs.Results.Backend, "memory") || c.Jobs.Results.Backend == "" {
+				add("jobs.queue.backend redis needs a shared result store: set jobs.results.backend to dir (on a shared mount) or s3")
+			}
+			if strings.TrimSpace(c.Jobs.Queue.Redis.Address) == "" && !(c.Security.RateLimit.Redis.Enabled && strings.TrimSpace(c.Security.RateLimit.Redis.Address) != "") {
+				add("jobs.queue.redis.address is required (or enable security.rateLimit.redis to share its connection)")
+			}
+			if c.Jobs.Queue.Lease <= 0 {
+				add("jobs.queue.lease must be positive")
+			}
+			if c.Jobs.Queue.Group == "" {
+				add("jobs.queue.group must not be empty")
+			}
+		}
+	default:
+		add("jobs.queue.backend must be memory or redis")
 	}
 	for i, rule := range c.Browser.HostRules {
 		if !hostRuleRe.MatchString(strings.TrimSpace(rule)) {
@@ -948,6 +996,12 @@ func (c *Config) Redacted() *Config {
 	}
 	if out.Security.RateLimit.Redis.Password != "" {
 		out.Security.RateLimit.Redis.Password = "****"
+	}
+	if out.Jobs.Queue.Redis.Password != "" {
+		out.Jobs.Queue.Redis.Password = "****"
+	}
+	if out.Jobs.Queue.Redis.Address != "" {
+		out.Jobs.Queue.Redis.Address = redactURLUserInfo(out.Jobs.Queue.Redis.Address)
 	}
 	if out.Jobs.WebhookSecret != "" {
 		out.Jobs.WebhookSecret = "****"
@@ -1169,6 +1223,17 @@ func (c *Config) ResolvedDataDir() string {
 		return DefaultDataDir()
 	}
 	return os.ExpandEnv(c.DataDir)
+}
+
+// JobQueueRedis returns the Redis connection of the shared job queue:
+// jobs.queue.redis, or the rate limiter's Redis when no address is set.
+func (c *Config) JobQueueRedis() RedisConnection {
+	r := c.Jobs.Queue.Redis
+	if strings.TrimSpace(r.Address) != "" {
+		return r
+	}
+	rl := c.Security.RateLimit.Redis
+	return RedisConnection{Address: rl.Address, Username: rl.Username, Password: rl.Password, DB: rl.DB, TLS: rl.TLS, Timeout: r.Timeout}
 }
 
 // SessionSnapshotPath returns the file sessions are snapshotted to.
