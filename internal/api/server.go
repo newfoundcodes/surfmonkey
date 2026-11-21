@@ -166,6 +166,9 @@ func New(opts Options) (*Server, error) {
 		return nil, fmt.Errorf("api keys: %w", err)
 	}
 	s.keys = keyStore
+	if err := CheckProfile(opts.Config, keyStore); err != nil {
+		return nil, err
+	}
 	scriptStore, err := scripts.New(opts.Config.Security.Scripts.Dir, opts.Config.Limits.MaxScriptLength)
 	if err != nil {
 		return nil, fmt.Errorf("registered scripts: %w", err)

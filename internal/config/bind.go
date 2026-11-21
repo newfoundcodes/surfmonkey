@@ -308,16 +308,37 @@ func docFor(path string) string {
 	return ""
 }
 
-// Load builds the effective configuration: defaults, then the file at path (or
-// a discovered file when path is empty and discover is true), then the
-// environment. Flags are applied by the caller because they need a FlagSet.
+// Load builds the effective configuration: defaults, then the profile, then
+// the file at path (or a discovered file when path is empty and discover is
+// true), then the environment. Flags are applied by the caller because they
+// need a FlagSet.
 func Load(path string, discover bool) (*Config, string, error) {
-	cfg := Default()
+	return LoadWith(path, discover, "")
+}
+
+// LoadWith is Load with a profile named by the caller, which is the --profile
+// flag: it wins over SURFMONKEY_PROFILE, which wins over the profile key of
+// the file. The profile's values sit between the defaults and the file, so
+// the file, the environment and flags override them.
+func LoadWith(path string, discover bool, profile string) (*Config, string, error) {
 	if path == "" {
 		if env := os.Getenv(EnvPrefix + "_CONFIG"); env != "" {
 			path = env
 		} else if discover {
 			path = DiscoverFile()
+		}
+	}
+	name := strings.TrimSpace(profile)
+	if name == "" {
+		name = profileInEnv()
+	}
+	if name == "" && path != "" {
+		name = profileInFile(path)
+	}
+	cfg := Default()
+	if name != "" {
+		if err := ApplyProfile(cfg, name); err != nil {
+			return nil, path, err
 		}
 	}
 	if path != "" {
@@ -328,6 +349,9 @@ func Load(path string, discover bool) (*Config, string, error) {
 	if err := ApplyEnv(cfg); err != nil {
 		return nil, path, err
 	}
+	// The file and the environment may name a profile too; the one that was
+	// applied is the one that counts.
+	cfg.Profile = name
 	if err := ResolveSecrets(cfg); err != nil {
 		return nil, path, err
 	}

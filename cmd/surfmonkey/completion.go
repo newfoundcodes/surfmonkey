@@ -99,9 +99,18 @@ func compFlags(defs []flagDef) []compFlag {
 
 // configCompFlags are the --<section>.<key> overrides.
 func configCompFlags() []compFlag {
+	// The flags the table declares for every command (--config, --profile)
+	// are offered as flags of the command, not again as overrides.
+	declared := map[string]bool{}
+	for _, d := range configFlagDefs {
+		declared[d.Name] = true
+	}
 	fields := config.Fields(config.Default())
 	out := make([]compFlag, 0, len(fields))
 	for _, f := range fields {
+		if declared[f.Flag] {
+			continue
+		}
 		cf := compFlag{Name: f.Flag, Arg: valueWord(f.Type), Doc: shortDoc(f.Doc), Valued: f.Type != "bool", Values: f.Choices}
 		switch {
 		case len(f.Choices) > 0:

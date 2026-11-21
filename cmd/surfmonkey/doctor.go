@@ -14,11 +14,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/newfoundcodes/surfmonkey/internal/api"
 	"github.com/newfoundcodes/surfmonkey/internal/browser"
 	"github.com/newfoundcodes/surfmonkey/internal/bundled"
 	"github.com/newfoundcodes/surfmonkey/internal/config"
 	"github.com/newfoundcodes/surfmonkey/internal/hostcheck"
 	"github.com/newfoundcodes/surfmonkey/internal/jobs"
+	"github.com/newfoundcodes/surfmonkey/internal/keys"
 	"github.com/newfoundcodes/surfmonkey/internal/redisx"
 	"github.com/newfoundcodes/surfmonkey/internal/version"
 )
@@ -111,6 +113,8 @@ func cmdDoctor(args []string, stdout, stderr io.Writer) int {
 	} else {
 		d.ok("validate", "configuration is valid")
 	}
+
+	checkProfile(d, cfg)
 
 	// The browser is resolved before the host checks, which name its path
 	// in the AppArmor profile they suggest; its own lines come later.
@@ -226,6 +230,26 @@ func userCheck() (hostcheck.Result, bool) {
 }
 
 // checkJobStore opens the queue or the job database the configuration names.
+// checkProfile reports the profile in use and, for production, whether the
+// server would start: it refuses to without a key or required client
+// certificates.
+func checkProfile(d *doctorReport, cfg *config.Config) {
+	p, ok := config.LookupProfile(cfg.Profile)
+	if !ok {
+		return // none, or one validate has already named as unknown
+	}
+	store, err := keys.New(cfg.KeysFilePath(), nil)
+	if err != nil {
+		d.fail("profile", fmt.Errorf("%s: cannot read the keys file %s: %w", p.Name, cfg.KeysFilePath(), err), "repair or remove the file, or point security.keysFile at another one")
+		return
+	}
+	if err := api.CheckProfile(cfg, store); err != nil {
+		d.fail("profile", fmt.Errorf("%s: no API key and no required client certificate, so serve would refuse to start", p.Name), "create a key with `surfmonkey keys create NAME` (it is stored in "+cfg.KeysFilePath()+"), name keys in security.keys, or run with another profile")
+		return
+	}
+	d.ok("profile", p.Name+": "+p.Summary)
+}
+
 func checkJobStore(d *doctorReport, cfg *config.Config) {
 	switch {
 	case cfg.Jobs.Enabled && strings.EqualFold(cfg.Jobs.Queue.Backend, "redis"):

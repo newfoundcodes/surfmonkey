@@ -50,7 +50,7 @@ install: $(if $(SLIM),,bundle)
 
 ## run: Build and start the server with a developer friendly configuration.
 run: build
-	SURFMONKEY_LOGGING_LEVEL=debug SURFMONKEY_SECURITY_URL_POLICY_ALLOW_LOCALHOST=true ./bin/$(BINARY) serve
+	./bin/$(BINARY) serve --profile development
 
 ## cross: Cross-compile every supported platform (with embedded browsers) into dist/.
 cross:

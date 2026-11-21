@@ -90,6 +90,7 @@ var hostRuleRe = regexp.MustCompile(`(?i)^(MAP\s+\S+\s+\S+|EXCLUDE\s+\S+)$`)
 
 // Config is the root configuration document.
 type Config struct {
+	Profile   string          `yaml:"profile" json:"profile" env:"PROFILE" flag:"profile" enum:"development,production" doc:"Preset of settings: development (pages on localhost can be opened, debug logging, no key needed) or production (the hardening checklist, JSON logs, an audit trail, no anonymous access). It sits under the configuration file, the environment and flags, so each of them overrides what it sets; surfmonkey config profiles lists the values."`
 	DataDir   string          `yaml:"dataDir" json:"dataDir" env:"DATA_DIR" flag:"data-dir" fspath:"dir" doc:"Directory for state that outlives a process: the job database and session snapshots. Defaults to the per-user state directory (~/.local/state/surfmonkey on Linux, ~/Library/Application Support/surfmonkey on macOS, %LocalAppData%\\surfmonkey\\state on Windows)."`
 	Server    ServerConfig    `yaml:"server" json:"server" doc:"HTTP server settings."`
 	Browser   BrowserConfig   `yaml:"browser" json:"browser" doc:"Chromium process and pool settings."`
@@ -827,6 +828,11 @@ func (c *Config) Validate() error {
 		}
 		if a.MaxAge < 0 {
 			add("server.affinity.maxAge must not be negative")
+		}
+	}
+	if c.Profile != "" {
+		if _, ok := LookupProfile(c.Profile); !ok {
+			add("profile must be one of %s, got %q", strings.Join(ProfileNames(), ", "), c.Profile)
 		}
 	}
 	if c.Server.Host == "" {

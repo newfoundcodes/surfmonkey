@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/newfoundcodes/surfmonkey/internal/config"
 	"github.com/newfoundcodes/surfmonkey/internal/keys"
 	"github.com/newfoundcodes/surfmonkey/internal/openapi"
 )
@@ -226,9 +227,12 @@ func (s *Server) resolveIdentity(c *Ctx, secret string, fromQuery bool) (*Identi
 	return &Identity{Name: "anonymous", Kind: "anonymous", Scopes: legacyScopes, ID: "ip:" + s.clientIP(c.R)}, nil
 }
 
-// authRequired reports whether any key exists (configuration or file).
+// authRequired reports whether a request must carry credentials: when any
+// key exists (configuration or file), and always under the production
+// profile, which never serves anonymous requests, so a server whose last key
+// was revoked answers 401 instead of opening up.
 func (s *Server) authRequired() bool {
-	if s.cfg.AuthRequired() {
+	if s.cfg.Profile == config.ProfileProduction || s.cfg.AuthRequired() {
 		return true
 	}
 	return s.keys != nil && s.keys.Count() > 0

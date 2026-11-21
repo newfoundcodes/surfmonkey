@@ -58,6 +58,12 @@ func TestCommandTableIsConsistent(t *testing.T) {
 				subNames[n] = s.Name
 			}
 		}
+		// --config and --profile are declared for every command that reads
+		// the configuration; any other configuration flag is a collision.
+		shared := map[string]bool{}
+		for _, d := range configFlagDefs {
+			shared[d.Name] = true
+		}
 		nodes := []*subcommand{nil}
 		nodes = append(nodes, c.Subs...)
 		for _, s := range nodes {
@@ -72,7 +78,7 @@ func TestCommandTableIsConsistent(t *testing.T) {
 					t.Errorf("%s: a flag without a name or documentation: %+v", where, f)
 				case seen[f.Name]:
 					t.Errorf("%s: --%s is declared twice", where, f.Name)
-				case cfgFlags[f.Name] && f.Name != "config":
+				case cfgFlags[f.Name] && !shared[f.Name]:
 					t.Errorf("%s: --%s collides with a configuration flag", where, f.Name)
 				case f.Kind == argEnum && len(f.Values) == 0:
 					t.Errorf("%s: --%s lists no values", where, f.Name)
@@ -154,7 +160,7 @@ func TestEveryCommandRegistersTheFlagsTheTableDeclares(t *testing.T) {
 			c, s := resolve(g.name)
 			want := map[string]bool{}
 			for _, f := range c.everyFlag(s) {
-				if f.Name != "config" {
+				if !cfgFlags[f.Name] {
 					want[f.Name] = true
 				}
 			}
@@ -167,8 +173,10 @@ func TestEveryCommandRegistersTheFlagsTheTableDeclares(t *testing.T) {
 			if missing, extra := diffSets(want, have); len(missing)+len(extra) > 0 {
 				t.Errorf("%q: declared but not registered %v; registered but not declared %v", g.name, missing, extra)
 			}
-			if has := g.fs.Lookup("config") != nil; has != c.configOf(s) {
-				t.Errorf("%q: --config registered = %v, declared = %v", g.name, has, c.configOf(s))
+			for _, name := range []string{"config", "profile"} {
+				if has := g.fs.Lookup(name) != nil; has != c.configOf(s) {
+					t.Errorf("%q: --%s registered = %v, declared = %v", g.name, name, has, c.configOf(s))
+				}
 			}
 		}
 	}

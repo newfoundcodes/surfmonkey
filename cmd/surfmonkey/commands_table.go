@@ -70,7 +70,7 @@ Where signals exist, SIGHUP re-reads the configuration and applies what can chan
 		{
 			Name:    "config",
 			Summary: "Write, show, validate and describe the configuration",
-			Long: `Work with the configuration: write a commented default file, show the effective configuration after the file, the environment and the flags have been applied, validate it, list every setting with its flag and environment variable, or print the JSON Schema that editors use to validate and complete the file.
+			Long: `Work with the configuration: write a commented default file, show the effective configuration after the file, the environment and the flags have been applied, validate it, list every setting with its flag and environment variable, list the profiles (--profile development or production) with the values each sets, or print the JSON Schema that editors use to validate and complete the file.
 
 Without a subcommand, "show" is assumed.`,
 			Subs: []*subcommand{
@@ -79,6 +79,8 @@ Without a subcommand, "show" is assumed.`,
 				{Name: "show", Summary: "Print the effective configuration (secrets masked)", Config: true},
 				{Name: "validate", Summary: "Validate the configuration and exit", Config: true},
 				{Name: "env", Aliases: []string{"vars", "flags"}, Summary: "List every setting with its flag, environment variable, type and default"},
+				{Name: "profiles", Aliases: []string{"profile"}, Args: "[NAME]", Summary: "List the profiles and the values each one sets",
+					Flags: []flagDef{sw("json", "Print the profiles as JSON")}},
 				{Name: "schema", Args: "[-o FILE]", Summary: "Print the JSON Schema of the configuration file",
 					Flags: []flagDef{opt("o", "FILE", "Write the schema here instead of standard output").file()}},
 			},
@@ -86,6 +88,7 @@ Without a subcommand, "show" is assumed.`,
 				{"surfmonkey config init -o surfmonkey.yaml", "Start from the defaults"},
 				{"surfmonkey config validate --config surfmonkey.yaml", "Check a file before deploying it"},
 				{"surfmonkey config env | column -t -s $'\\t'", "Browse the settings"},
+				{"surfmonkey config profiles production", "See what the production profile sets"},
 			},
 			Run: cmdConfig,
 		},

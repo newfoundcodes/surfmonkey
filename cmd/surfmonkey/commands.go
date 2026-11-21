@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/newfoundcodes/surfmonkey/internal/config"
 )
 
 // This file holds the command table: every command, subcommand and flag of
@@ -97,6 +99,7 @@ var remoteJSON = sw("json", "Print the server's JSON instead of a table")
 // accepts besides the --<section>.<key> overrides.
 var configFlagDefs = []flagDef{
 	opt("config", "FILE", "Configuration file (YAML or JSON)").file(),
+	opt("profile", "NAME", "Preset of settings, "+strings.Join(config.ProfileNames(), " or ")+", that the file, the environment and the flags override (surfmonkey config profiles lists the values)").oneOf(config.ProfileNames()...),
 }
 
 // connectionNote closes the connection flags in the help text.
@@ -515,6 +518,7 @@ func topHelp() string {
 	h.line("Configuration flags (serve and every command that reads the configuration):")
 	h.rows([][2]string{
 		{"--config FILE", "Configuration file (YAML or JSON)"},
+		{"--profile NAME", "Preset of settings: " + strings.Join(config.ProfileNames(), " or ")},
 		{"--<section>.<key> VALUE", "Override any configuration value, e.g. --server.port 8080"},
 	})
 	h.blank()

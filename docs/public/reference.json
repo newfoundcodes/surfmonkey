@@ -3264,6 +3264,14 @@
   ],
   "config": [
     {
+      "path": "profile",
+      "env": "SURFMONKEY_PROFILE",
+      "flag": "profile",
+      "doc": "Preset of settings: development (pages on localhost can be opened, debug logging, no key needed) or production (the hardening checklist, JSON logs, an audit trail, no anonymous access). It sits under the configuration file, the environment and flags, so each of them overrides what it sets; surfmonkey config profiles lists the values.",
+      "type": "string",
+      "default": ""
+    },
+    {
       "path": "dataDir",
       "env": "SURFMONKEY_DATA_DIR",
       "flag": "data-dir",

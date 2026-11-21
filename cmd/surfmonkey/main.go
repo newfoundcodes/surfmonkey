@@ -71,11 +71,14 @@ func loadConfigInterspersed(fs *flag.FlagSet, args []string) (*config.Config, []
 }
 
 func loadConfigArgs(fs *flag.FlagSet, args []string, interspersed bool) (*config.Config, string, []string, error) {
-	path := scanConfigFlag(args)
-	cfg, usedPath, err := config.Load(path, true)
+	// The file and the profile come first because they are the layers under
+	// the flags: the profile is applied before the file is read.
+	path := scanFlag(args, "config")
+	cfg, usedPath, err := config.LoadWith(path, true, scanFlag(args, "profile"))
 	if err != nil {
 		return nil, usedPath, nil, err
 	}
+	applied := cfg.Profile
 	var ignore string
 	fs.StringVar(&ignore, "config", "", configFlagDefs[0].Doc)
 	config.RegisterFlags(cfg, fs)
@@ -86,6 +89,9 @@ func loadConfigArgs(fs *flag.FlagSet, args []string, interspersed bool) (*config
 		err = fs.Parse(args)
 	}
 	if err != nil {
+		return nil, usedPath, nil, err
+	}
+	if err := profileAfterFlags(applied, cfg.Profile); err != nil {
 		return nil, usedPath, nil, err
 	}
 	if err := config.ResolveSecrets(cfg); err != nil {
@@ -115,21 +121,40 @@ func parseInterspersed(fs *flag.FlagSet, args []string) ([]string, error) {
 	}
 }
 
-// scanConfigFlag extracts the value of --config from the raw arguments.
-func scanConfigFlag(args []string) string {
-	for i, a := range args {
+// profileAfterFlags checks that the profile the flags left is the one that
+// was applied under the file and the environment. A flag the scan did not see
+// would otherwise change the name without the values that go with it.
+func profileAfterFlags(applied, final string) error {
+	if applied == final {
+		return nil
+	}
+	return fmt.Errorf("--profile %s was not seen before the configuration was read, so its values would sit above the file and the environment instead of under them; write it as --profile=%s", final, final)
+}
+
+// scanFlag extracts the value of a flag with a value from the raw arguments
+// before they are parsed: --name VALUE, --name=VALUE and the single dash
+// forms. As in the flag package the last one wins, and nothing after a "--"
+// counts.
+func scanFlag(args []string, name string) string {
+	value := ""
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		if a == "--" {
+			break
+		}
 		switch {
-		case a == "--config" || a == "-config":
+		case a == "--"+name || a == "-"+name:
 			if i+1 < len(args) {
-				return args[i+1]
+				value = args[i+1]
+				i++
 			}
-		case strings.HasPrefix(a, "--config="):
-			return strings.TrimPrefix(a, "--config=")
-		case strings.HasPrefix(a, "-config="):
-			return strings.TrimPrefix(a, "-config=")
+		case strings.HasPrefix(a, "--"+name+"="):
+			value = strings.TrimPrefix(a, "--"+name+"=")
+		case strings.HasPrefix(a, "-"+name+"="):
+			value = strings.TrimPrefix(a, "-"+name+"=")
 		}
 	}
-	return ""
+	return value
 }
 
 // newLogger builds the logger and the level variable behind it, so a
@@ -426,6 +451,8 @@ func cmdConfig(args []string, stdout, stderr io.Writer) int {
 		}
 		fmt.Fprintf(stdout, "wrote %s\n", out)
 		return 0
+	case "profiles", "profile":
+		return cmdConfigProfiles(fs, bind, args, stdout, stderr)
 	case "env", "vars", "flags":
 		tw := tabwriter.NewWriter(stdout, 0, 4, 2, ' ', 0)
 		fmt.Fprintln(tw, "FLAG\tENVIRONMENT VARIABLE\tTYPE\tDEFAULT\tDESCRIPTION")

@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+
+	"github.com/newfoundcodes/surfmonkey/internal/config"
 )
 
 // Manual pages in roff (man macros), generated from the command table: the
@@ -224,6 +226,9 @@ func manMain() string {
 	w.raw(".TP")
 	w.raw("%s", roffBold("--config")+" "+roffItalic("FILE"))
 	w.text("Configuration file (YAML or JSON). Without it, the file named by SURFMONKEY_CONFIG, then config.yaml in the current directory and in the user and system configuration directories are tried.")
+	w.raw(".TP")
+	w.raw("%s", roffBold("--profile")+" "+roffItalic("NAME"))
+	w.text("A preset of settings: " + strings.Join(config.ProfileNames(), " or ") + ". It sits under the file, the environment and the flags, which override what it sets; surfmonkey config profiles lists the values. SURFMONKEY_PROFILE and the profile key of the file name it too.")
 	w.raw(".TP")
 	w.raw(`\fB\-\-\fR\fIsection\fR\fB.\fR\fIkey\fR \fIvalue\fR`)
 	w.text("Override one setting, for example --server.port 8080 or --browser.pool-size 2. A boolean setting needs no value (--browser.hardened).")

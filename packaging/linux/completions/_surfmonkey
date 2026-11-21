@@ -316,6 +316,7 @@ _surfmonkey() {
         case ${words[1]} in
         serve|server|run|start)
             _arguments \
+                '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                 '--config=[Configuration file (YAML or JSON)]:file:_files' \
                 "${config_flags[@]}" \
                 '*:argument: ' && ret=0
@@ -328,6 +329,7 @@ _surfmonkey() {
             _arguments \
                 '-o=[Write the document to FILE instead of standard output (a .yaml or .yml...]:file:_files' \
                 '--yaml[Render YAML instead of JSON]' \
+                '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                 '--config=[Configuration file (YAML or JSON)]:file:_files' \
                 "${config_flags[@]}" \
                 '*:argument: ' && ret=0
@@ -336,6 +338,7 @@ _surfmonkey() {
             _arguments \
                 '-o=[Write the catalogue to FILE instead of standard output]:file:_files' \
                 '--json[Print JSON instead of a summary]' \
+                '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                 '--config=[Configuration file (YAML or JSON)]:file:_files' \
                 "${config_flags[@]}" \
                 '*:argument: ' && ret=0
@@ -347,9 +350,11 @@ _surfmonkey() {
                 'show:Print the effective configuration (secrets masked)'
                 'validate:Validate the configuration and exit'
                 'env:List every setting with its flag, environment variable, type and default'
+                'profiles:List the profiles and the values each one sets'
                 'schema:Print the JSON Schema of the configuration file'
             )
             _arguments -C \
+                '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                 '--config=[Configuration file (YAML or JSON)]:file:_files' \
                 "${config_flags[@]}" \
                 '1: :->sub' \
@@ -367,18 +372,25 @@ _surfmonkey() {
                     ;;
                 show)
                     _arguments \
+                        '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                         '--config=[Configuration file (YAML or JSON)]:file:_files' \
                         "${config_flags[@]}" \
                         '*:argument: ' && ret=0
                     ;;
                 validate)
                     _arguments \
+                        '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                         '--config=[Configuration file (YAML or JSON)]:file:_files' \
                         "${config_flags[@]}" \
                         '*:argument: ' && ret=0
                     ;;
                 env|vars|flags)
                     _arguments \
+                        '*:argument: ' && ret=0
+                    ;;
+                profiles|profile)
+                    _arguments \
+                        '--json[Print the profiles as JSON]' \
                         '*:argument: ' && ret=0
                     ;;
                 schema)
@@ -399,6 +411,7 @@ _surfmonkey() {
                 '--json[Print the checks as JSON, for scripts and CI]' \
                 '--strict[Exit with status 1 on warnings too]' \
                 '--skip-browser[Check the host and the configuration only; do not unpack or start the browser]' \
+                '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                 '--config=[Configuration file (YAML or JSON)]:file:_files' \
                 "${config_flags[@]}" \
                 '*:argument: ' && ret=0
@@ -416,6 +429,7 @@ _surfmonkey() {
             )
             _arguments -C \
                 '--json[Machine readable output (info, verify, path, lock, flags)]' \
+                '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                 '--config=[Configuration file (YAML or JSON)]:file:_files' \
                 "${config_flags[@]}" \
                 '1: :->sub' \
@@ -429,6 +443,7 @@ _surfmonkey() {
                 info|status)
                     _arguments \
                         '--json[Machine readable output (info, verify, path, lock, flags)]' \
+                        '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                         '--config=[Configuration file (YAML or JSON)]:file:_files' \
                         "${config_flags[@]}" \
                         '*:argument: ' && ret=0
@@ -438,6 +453,7 @@ _surfmonkey() {
                         '--json[Machine readable output (info, verify, path, lock, flags)]' \
                         '--force[Unpack again even when the installation is valid]' \
                         '--warm[Start the browser once afterwards so font and shader caches are built now...]' \
+                        '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                         '--config=[Configuration file (YAML or JSON)]:file:_files' \
                         "${config_flags[@]}" \
                         '*:argument: ' && ret=0
@@ -445,6 +461,7 @@ _surfmonkey() {
                 path|which)
                     _arguments \
                         '--json[Machine readable output (info, verify, path, lock, flags)]' \
+                        '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                         '--config=[Configuration file (YAML or JSON)]:file:_files' \
                         "${config_flags[@]}" \
                         '*:argument: ' && ret=0
@@ -452,6 +469,7 @@ _surfmonkey() {
                 verify|check)
                     _arguments \
                         '--json[Machine readable output (info, verify, path, lock, flags)]' \
+                        '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                         '--config=[Configuration file (YAML or JSON)]:file:_files' \
                         "${config_flags[@]}" \
                         '*:argument: ' && ret=0
@@ -459,6 +477,7 @@ _surfmonkey() {
                 clean|prune)
                     _arguments \
                         '--json[Machine readable output (info, verify, path, lock, flags)]' \
+                        '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                         '--config=[Configuration file (YAML or JSON)]:file:_files' \
                         "${config_flags[@]}" \
                         '*:argument: ' && ret=0
@@ -466,6 +485,7 @@ _surfmonkey() {
                 lock|versions)
                     _arguments \
                         '--json[Machine readable output (info, verify, path, lock, flags)]' \
+                        '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                         '--config=[Configuration file (YAML or JSON)]:file:_files' \
                         "${config_flags[@]}" \
                         '*:argument: ' && ret=0
@@ -473,6 +493,7 @@ _surfmonkey() {
                 flags|hardened)
                     _arguments \
                         '--json[Machine readable output (info, verify, path, lock, flags)]' \
+                        '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                         '--config=[Configuration file (YAML or JSON)]:file:_files' \
                         "${config_flags[@]}" \
                         '*:argument: ' && ret=0
@@ -485,6 +506,7 @@ _surfmonkey() {
             _arguments \
                 '--url=[Health endpoint URL (default: the configured server address)]:url: ' \
                 '--timeout=[Request timeout]:duration: ' \
+                '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                 '--config=[Configuration file (YAML or JSON)]:file:_files' \
                 "${config_flags[@]}" \
                 '*:argument: ' && ret=0
@@ -523,6 +545,7 @@ _surfmonkey() {
                 '--timeout=[Request timeout]:duration: ' \
                 '--insecure[Skip TLS certificate verification]' \
                 '--json[Print the server'\''s JSON instead of a table]' \
+                '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                 '--config=[Configuration file (YAML or JSON)]:file:_files' \
                 "${config_flags[@]}" \
                 '1: :->sub' \
@@ -551,6 +574,7 @@ _surfmonkey() {
                         '--timeout=[Request timeout]:duration: ' \
                         '--insecure[Skip TLS certificate verification]' \
                         '--json[Print the server'\''s JSON instead of a table]' \
+                        '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                         '--config=[Configuration file (YAML or JSON)]:file:_files' \
                         "${config_flags[@]}" \
                         '*:argument: ' && ret=0
@@ -562,6 +586,7 @@ _surfmonkey() {
                         '--timeout=[Request timeout]:duration: ' \
                         '--insecure[Skip TLS certificate verification]' \
                         '--json[Print the server'\''s JSON instead of a table]' \
+                        '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                         '--config=[Configuration file (YAML or JSON)]:file:_files' \
                         "${config_flags[@]}" \
                         '*:argument: ' && ret=0
@@ -580,6 +605,7 @@ _surfmonkey() {
                         '--timeout=[Request timeout]:duration: ' \
                         '--insecure[Skip TLS certificate verification]' \
                         '--json[Print the server'\''s JSON instead of a table]' \
+                        '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                         '--config=[Configuration file (YAML or JSON)]:file:_files' \
                         "${config_flags[@]}" \
                         '*:argument: ' && ret=0
@@ -597,6 +623,7 @@ _surfmonkey() {
                         '--timeout=[Request timeout]:duration: ' \
                         '--insecure[Skip TLS certificate verification]' \
                         '--json[Print the server'\''s JSON instead of a table]' \
+                        '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                         '--config=[Configuration file (YAML or JSON)]:file:_files' \
                         "${config_flags[@]}" \
                         '*:argument: ' && ret=0
@@ -608,6 +635,7 @@ _surfmonkey() {
                         '--timeout=[Request timeout]:duration: ' \
                         '--insecure[Skip TLS certificate verification]' \
                         '--json[Print the server'\''s JSON instead of a table]' \
+                        '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                         '--config=[Configuration file (YAML or JSON)]:file:_files' \
                         "${config_flags[@]}" \
                         '*:argument: ' && ret=0
@@ -619,6 +647,7 @@ _surfmonkey() {
                         '--timeout=[Request timeout]:duration: ' \
                         '--insecure[Skip TLS certificate verification]' \
                         '--json[Print the server'\''s JSON instead of a table]' \
+                        '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                         '--config=[Configuration file (YAML or JSON)]:file:_files' \
                         "${config_flags[@]}" \
                         '*:argument: ' && ret=0
@@ -632,6 +661,7 @@ _surfmonkey() {
                         '--timeout=[Request timeout]:duration: ' \
                         '--insecure[Skip TLS certificate verification]' \
                         '--json[Print the server'\''s JSON instead of a table]' \
+                        '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                         '--config=[Configuration file (YAML or JSON)]:file:_files' \
                         "${config_flags[@]}" \
                         '*:argument: ' && ret=0
@@ -643,6 +673,7 @@ _surfmonkey() {
                         '--timeout=[Request timeout]:duration: ' \
                         '--insecure[Skip TLS certificate verification]' \
                         '--json[Print the server'\''s JSON instead of a table]' \
+                        '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                         '--config=[Configuration file (YAML or JSON)]:file:_files' \
                         "${config_flags[@]}" \
                         '*:argument: ' && ret=0
@@ -663,6 +694,7 @@ _surfmonkey() {
                 '--timeout=[Request timeout]:duration: ' \
                 '--insecure[Skip TLS certificate verification]' \
                 '--json[Print the server'\''s JSON instead of a table]' \
+                '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                 '--config=[Configuration file (YAML or JSON)]:file:_files' \
                 "${config_flags[@]}" \
                 '1: :->sub' \
@@ -681,6 +713,7 @@ _surfmonkey() {
                         '--timeout=[Request timeout]:duration: ' \
                         '--insecure[Skip TLS certificate verification]' \
                         '--json[Print the server'\''s JSON instead of a table]' \
+                        '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                         '--config=[Configuration file (YAML or JSON)]:file:_files' \
                         "${config_flags[@]}" \
                         '*:argument: ' && ret=0
@@ -694,6 +727,7 @@ _surfmonkey() {
                         '--timeout=[Request timeout]:duration: ' \
                         '--insecure[Skip TLS certificate verification]' \
                         '--json[Print the server'\''s JSON instead of a table]' \
+                        '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                         '--config=[Configuration file (YAML or JSON)]:file:_files' \
                         "${config_flags[@]}" \
                         '*:argument: ' && ret=0
@@ -717,6 +751,7 @@ _surfmonkey() {
                 '--timeout=[Request timeout]:duration: ' \
                 '--insecure[Skip TLS certificate verification]' \
                 '--json[Print the server'\''s JSON instead of a table]' \
+                '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                 '--config=[Configuration file (YAML or JSON)]:file:_files' \
                 "${config_flags[@]}" \
                 '1: :->sub' \
@@ -738,6 +773,7 @@ _surfmonkey() {
                         '--timeout=[Request timeout]:duration: ' \
                         '--insecure[Skip TLS certificate verification]' \
                         '--json[Print the server'\''s JSON instead of a table]' \
+                        '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                         '--config=[Configuration file (YAML or JSON)]:file:_files' \
                         "${config_flags[@]}" \
                         '*:argument: ' && ret=0
@@ -749,6 +785,7 @@ _surfmonkey() {
                         '--timeout=[Request timeout]:duration: ' \
                         '--insecure[Skip TLS certificate verification]' \
                         '--json[Print the server'\''s JSON instead of a table]' \
+                        '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                         '--config=[Configuration file (YAML or JSON)]:file:_files' \
                         "${config_flags[@]}" \
                         '*:argument: ' && ret=0
@@ -760,6 +797,7 @@ _surfmonkey() {
                         '--timeout=[Request timeout]:duration: ' \
                         '--insecure[Skip TLS certificate verification]' \
                         '--json[Print the server'\''s JSON instead of a table]' \
+                        '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                         '--config=[Configuration file (YAML or JSON)]:file:_files' \
                         "${config_flags[@]}" \
                         '*:argument: ' && ret=0
@@ -771,6 +809,7 @@ _surfmonkey() {
                         '--timeout=[Request timeout]:duration: ' \
                         '--insecure[Skip TLS certificate verification]' \
                         '--json[Print the server'\''s JSON instead of a table]' \
+                        '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                         '--config=[Configuration file (YAML or JSON)]:file:_files' \
                         "${config_flags[@]}" \
                         '*:argument: ' && ret=0
@@ -782,6 +821,7 @@ _surfmonkey() {
                         '--timeout=[Request timeout]:duration: ' \
                         '--insecure[Skip TLS certificate verification]' \
                         '--json[Print the server'\''s JSON instead of a table]' \
+                        '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                         '--config=[Configuration file (YAML or JSON)]:file:_files' \
                         "${config_flags[@]}" \
                         '*:argument: ' && ret=0
@@ -798,6 +838,7 @@ _surfmonkey() {
                 '--timeout=[Request timeout]:duration: ' \
                 '--insecure[Skip TLS certificate verification]' \
                 '--json[Print the server'\''s JSON instead of a table]' \
+                '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                 '--config=[Configuration file (YAML or JSON)]:file:_files' \
                 "${config_flags[@]}" \
                 '*:argument: ' && ret=0
@@ -822,6 +863,7 @@ _surfmonkey() {
                 '--key=[Admin API key (default SURFMONKEY_ADMIN_KEY, SURFMONKEY_API_KEY, then the...]:key: ' \
                 '--timeout=[Request timeout]:duration: ' \
                 '--insecure[Skip TLS certificate verification]' \
+                '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                 '--config=[Configuration file (YAML or JSON)]:file:_files' \
                 "${config_flags[@]}" \
                 '1: :->sub' \
@@ -841,6 +883,7 @@ _surfmonkey() {
                         '--key=[Admin API key (default SURFMONKEY_ADMIN_KEY, SURFMONKEY_API_KEY, then the...]:key: ' \
                         '--timeout=[Request timeout]:duration: ' \
                         '--insecure[Skip TLS certificate verification]' \
+                        '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                         '--config=[Configuration file (YAML or JSON)]:file:_files' \
                         "${config_flags[@]}" \
                         '*:argument: ' && ret=0
@@ -854,6 +897,7 @@ _surfmonkey() {
                         '--key=[Admin API key (default SURFMONKEY_ADMIN_KEY, SURFMONKEY_API_KEY, then the...]:key: ' \
                         '--timeout=[Request timeout]:duration: ' \
                         '--insecure[Skip TLS certificate verification]' \
+                        '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                         '--config=[Configuration file (YAML or JSON)]:file:_files' \
                         "${config_flags[@]}" \
                         '*:argument: ' && ret=0
@@ -867,6 +911,7 @@ _surfmonkey() {
                         '--key=[Admin API key (default SURFMONKEY_ADMIN_KEY, SURFMONKEY_API_KEY, then the...]:key: ' \
                         '--timeout=[Request timeout]:duration: ' \
                         '--insecure[Skip TLS certificate verification]' \
+                        '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                         '--config=[Configuration file (YAML or JSON)]:file:_files' \
                         "${config_flags[@]}" \
                         '*:argument: ' && ret=0
@@ -880,6 +925,7 @@ _surfmonkey() {
                         '--key=[Admin API key (default SURFMONKEY_ADMIN_KEY, SURFMONKEY_API_KEY, then the...]:key: ' \
                         '--timeout=[Request timeout]:duration: ' \
                         '--insecure[Skip TLS certificate verification]' \
+                        '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                         '--config=[Configuration file (YAML or JSON)]:file:_files' \
                         "${config_flags[@]}" \
                         '*:argument: ' && ret=0
@@ -893,6 +939,7 @@ _surfmonkey() {
                         '--key=[Admin API key (default SURFMONKEY_ADMIN_KEY, SURFMONKEY_API_KEY, then the...]:key: ' \
                         '--timeout=[Request timeout]:duration: ' \
                         '--insecure[Skip TLS certificate verification]' \
+                        '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                         '--config=[Configuration file (YAML or JSON)]:file:_files' \
                         "${config_flags[@]}" \
                         '*:argument: ' && ret=0
@@ -906,6 +953,7 @@ _surfmonkey() {
                         '--key=[Admin API key (default SURFMONKEY_ADMIN_KEY, SURFMONKEY_API_KEY, then the...]:key: ' \
                         '--timeout=[Request timeout]:duration: ' \
                         '--insecure[Skip TLS certificate verification]' \
+                        '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                         '--config=[Configuration file (YAML or JSON)]:file:_files' \
                         "${config_flags[@]}" \
                         '*:argument: ' && ret=0
@@ -919,6 +967,7 @@ _surfmonkey() {
                         '--key=[Admin API key (default SURFMONKEY_ADMIN_KEY, SURFMONKEY_API_KEY, then the...]:key: ' \
                         '--timeout=[Request timeout]:duration: ' \
                         '--insecure[Skip TLS certificate verification]' \
+                        '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                         '--config=[Configuration file (YAML or JSON)]:file:_files' \
                         "${config_flags[@]}" \
                         '*:argument: ' && ret=0
@@ -932,6 +981,7 @@ _surfmonkey() {
                         '--key=[Admin API key (default SURFMONKEY_ADMIN_KEY, SURFMONKEY_API_KEY, then the...]:key: ' \
                         '--timeout=[Request timeout]:duration: ' \
                         '--insecure[Skip TLS certificate verification]' \
+                        '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                         '--config=[Configuration file (YAML or JSON)]:file:_files' \
                         "${config_flags[@]}" \
                         '*:argument: ' && ret=0
@@ -951,6 +1001,7 @@ _surfmonkey() {
                 '--width=[Viewport width (with --height)]:pixels: ' \
                 '--height=[Viewport height (with --width)]:pixels: ' \
                 '--quality=[Image quality for jpeg and webp]:n: ' \
+                '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                 '--config=[Configuration file (YAML or JSON)]:file:_files' \
                 "${config_flags[@]}" \
                 '*:argument: ' && ret=0
@@ -963,6 +1014,7 @@ _surfmonkey() {
                 '--format=[Paper format]:format:(A3 A4 A5 Letter Legal Tabloid)' \
                 '--width=[Viewport width (with --height)]:pixels: ' \
                 '--height=[Viewport height (with --width)]:pixels: ' \
+                '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                 '--config=[Configuration file (YAML or JSON)]:file:_files' \
                 "${config_flags[@]}" \
                 '*:argument: ' && ret=0

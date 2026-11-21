@@ -27349,6 +27349,12 @@ components:
         Config:
             type: object
             properties:
+                profile:
+                    type: string
+                    description: 'Preset of settings: development (pages on localhost can be opened, debug logging, no key needed) or production (the hardening checklist, JSON logs, an audit trail, no anonymous access). It sits under the configuration file, the environment and flags, so each of them overrides what it sets; surfmonkey config profiles lists the values.'
+                    enum:
+                        - development
+                        - production
                 dataDir:
                     type: string
                     description: 'Directory for state that outlives a process: the job database and session snapshots. Defaults to the per-user state directory (~/.local/state/surfmonkey on Linux, ~/Library/Application Support/surfmonkey on macOS, %LocalAppData%\surfmonkey\state on Windows).'
@@ -27393,6 +27399,7 @@ components:
                     allOf:
                         - $ref: '#/components/schemas/DocsConfig'
             required:
+                - profile
                 - dataDir
                 - server
                 - browser
