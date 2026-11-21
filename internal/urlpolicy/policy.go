@@ -244,6 +244,42 @@ func privateReason(ip net.IP) string {
 	return ""
 }
 
+// HostAllowed reports whether host matches one of the glob patterns (see
+// hostMatch); an empty pattern list allows every host.
+func HostAllowed(patterns []string, host string) bool {
+	if len(patterns) == 0 {
+		return true
+	}
+	host = strings.ToLower(strings.TrimSpace(host))
+	for _, pat := range patterns {
+		if hostMatch(pat, host) {
+			return true
+		}
+	}
+	return false
+}
+
+// CheckHosts denies raw when its host matches none of the patterns. It is
+// the per-tenant host restriction, applied on top of the policy.
+func CheckHosts(raw string, patterns []string) error {
+	if len(patterns) == 0 {
+		return nil
+	}
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil {
+		return &DeniedError{URL: truncate(raw), Reason: "malformed url"}
+	}
+	host := strings.ToLower(u.Hostname())
+	if host == "" {
+		// Schemes without a host (data:, about:) carry no host to restrict.
+		return nil
+	}
+	if !HostAllowed(patterns, host) {
+		return &DeniedError{URL: truncate(raw), Reason: "host is not allowed for this API key"}
+	}
+	return nil
+}
+
 // hostMatch matches a host against a glob such as *.example.com. The
 // pattern *.example.com also matches example.com itself.
 func hostMatch(pattern, host string) bool {

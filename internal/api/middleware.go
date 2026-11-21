@@ -232,6 +232,13 @@ func (s *Server) routeHandler(h HandlerFunc, op openapi.Op) http.Handler {
 					return
 				}
 			}
+			if err := s.tenantLimit(c); err != nil {
+				s.writeError(c, err)
+				return
+			}
+			if c.Tenant != nil {
+				s.mTenantRequests.Inc(c.Tenant.Name)
+			}
 		}
 		run := func(c *Ctx) error {
 			if isNewWork(op, c.R.URL.Path) {
@@ -264,6 +271,7 @@ func (s *Server) routeHandler(h HandlerFunc, op openapi.Op) http.Handler {
 func (s *Server) authenticate(c *Ctx, admin bool) error {
 	key := s.extractKey(c.R)
 	c.Key = key
+	c.Tenant = s.cfg.Tenant(key)
 	if admin {
 		adminKeys := s.cfg.EffectiveAdminKeys()
 		if len(adminKeys) == 0 {
@@ -290,7 +298,7 @@ func (s *Server) authenticate(c *Ctx, admin bool) error {
 		c.W.Header().Set("WWW-Authenticate", `Bearer realm="surfmonkey"`)
 		return Errorf(http.StatusUnauthorized, "unauthorized", "API key required; send it in the %s header or as a Bearer token", s.cfg.Security.APIKeyHeader)
 	}
-	if !matchesKey(key, s.cfg.Security.APIKeys) && !matchesKey(key, s.cfg.Security.AdminKeys) {
+	if c.Tenant == nil && !matchesKey(key, s.cfg.Security.APIKeys) && !matchesKey(key, s.cfg.Security.AdminKeys) {
 		return Errorf(http.StatusUnauthorized, "unauthorized", "invalid API key")
 	}
 	c.Admin = matchesKey(key, s.cfg.EffectiveAdminKeys())

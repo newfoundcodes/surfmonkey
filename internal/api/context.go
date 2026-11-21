@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/newfoundcodes/surfmonkey/internal/config"
 	"io"
 	"mime"
 	"net/http"
@@ -27,6 +28,7 @@ type Ctx struct {
 	RequestID string
 	Key       string // API key used, when any
 	Admin     bool
+	Tenant    *config.TenantConfig // tenant owning the key, when configured
 	op        string
 }
 

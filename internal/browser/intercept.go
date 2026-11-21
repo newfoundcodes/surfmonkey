@@ -268,7 +268,7 @@ func (p *Page) handlePaused(e *fetch.EventRequestPaused) {
 	policy := p.intercept.policy
 	p.intercept.mu.Unlock()
 	if policy && e.ResourceType == network.ResourceTypeDocument {
-		if err := p.engine.policy.Check(ctx, e.Request.URL); err != nil {
+		if err := p.session.CheckURL(ctx, e.Request.URL); err != nil {
 			p.engine.log.Warn("navigation blocked by url policy", "page", p.ID, "url", e.Request.URL, "error", err)
 			p.markIntercepted(e.NetworkID, "policy")
 			_, _ = call(ctx, p, fetch.FailRequest, fetch.FailRequestParams{RequestID: e.RequestID, ErrorReason: network.ErrorReasonBlockedByClient})

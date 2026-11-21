@@ -60,6 +60,11 @@ func walk(v reflect.Value, path, envPath string, visit func(Field)) {
 			walk(fv, p, e, visit)
 			continue
 		}
+		// Lists of objects (security.tenants) have no flat form; they are
+		// configured in YAML only.
+		if fv.Kind() == reflect.Slice && fv.Type().Elem().Kind() == reflect.Struct {
+			continue
+		}
 		flagName := toKebabPath(p)
 		visit(Field{
 			Path:    p,

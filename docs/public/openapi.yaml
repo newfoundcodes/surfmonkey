@@ -13135,6 +13135,39 @@ paths:
                     $ref: '#/components/responses/500'
             security:
                 - adminKey: []
+    /api/v1/admin/tenants:
+        get:
+            tags:
+                - Admin
+            summary: List tenants
+            description: Every tenant of security.tenants with its defaults, limits and current usage (sessions, browser slots, quotas). Keys are never returned.
+            operationId: adminTenants
+            responses:
+                "200":
+                    description: Tenants.
+                    headers:
+                        X-Request-ID:
+                            description: Unique id of the request.
+                        X-Surfmonkey-Duration:
+                            description: Server side processing time in milliseconds.
+                            schema:
+                                type: integer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/TenantsResponse'
+                "400":
+                    $ref: '#/components/responses/400'
+                "401":
+                    $ref: '#/components/responses/401'
+                "403":
+                    $ref: '#/components/responses/403'
+                "429":
+                    $ref: '#/components/responses/429'
+                "500":
+                    $ref: '#/components/responses/500'
+            security:
+                - adminKey: []
     /api/v1/admin/metrics:
         get:
             tags:
@@ -23038,6 +23071,9 @@ components:
                 name:
                     type: string
                     description: Session label.
+                owner:
+                    type: string
+                    description: Tenant that created the session (security.tenants); absent for plain API keys.
                 createdAt:
                     type: string
                     format: date-time
@@ -25503,6 +25539,9 @@ components:
                 interruptions:
                     type: integer
                     description: How many times a server restart interrupted the job while it was running.
+                owner:
+                    type: string
+                    description: Tenant that submitted the job (security.tenants); absent for plain API keys.
             required:
                 - id
                 - type
@@ -26382,6 +26421,15 @@ components:
                     description: Token bucket rate limiting.
                     allOf:
                         - $ref: '#/components/schemas/RateLimitConfig'
+                quotas:
+                    description: Daily and monthly request quotas per API key.
+                    allOf:
+                        - $ref: '#/components/schemas/QuotaConfig'
+                tenants:
+                    type: array
+                    description: Named API keys with their own defaults, allowed hosts and limits (YAML only). Tenant keys are accepted like apiKeys; sessions and jobs are scoped to the tenant that created them.
+                    items:
+                        $ref: '#/components/schemas/TenantConfig'
             required:
                 - apiKeyHeader
                 - allowQueryKey
@@ -26394,6 +26442,7 @@ components:
                 - queueTimeout
                 - urlPolicy
                 - rateLimit
+                - quotas
         URLPolicyConfig:
             type: object
             properties:
@@ -26433,6 +26482,132 @@ components:
                 - allowFileUrls
                 - allowDataUrls
                 - maxUrlLength
+        QuotaConfig:
+            type: object
+            properties:
+                enabled:
+                    type: boolean
+                    description: Count requests per API key per UTC day and calendar month and answer 429 quota_exceeded above the limits.
+                daily:
+                    type: integer
+                    format: int64
+                    description: Requests allowed per key per UTC day (0 = unlimited).
+                monthly:
+                    type: integer
+                    format: int64
+                    description: Requests allowed per key per calendar month (0 = unlimited).
+            required:
+                - enabled
+                - daily
+                - monthly
+        TenantConfig:
+            type: object
+            properties:
+                name:
+                    type: string
+                    description: Unique name (letters, digits, dot, dash, underscore); appears in logs, metrics, session and job documents.
+                keys:
+                    type: array
+                    description: API keys of the tenant; several keys allow rotation.
+                    items:
+                        type: string
+                admin:
+                    type: boolean
+                    description: The tenant's keys may call admin endpoints.
+                defaults:
+                    description: Values applied to requests that do not set them.
+                    allOf:
+                        - $ref: '#/components/schemas/TenantDefaults'
+                allowedHosts:
+                    type: array
+                    description: Glob patterns of hosts the tenant may navigate to, checked on top of security.urlPolicy. Empty allows every host the policy allows.
+                    items:
+                        type: string
+                limits:
+                    description: Caps for this tenant; zero values inherit the global settings.
+                    allOf:
+                        - $ref: '#/components/schemas/TenantLimits'
+                metadata:
+                    type: object
+                    description: Free form labels returned by the admin tenant listing.
+                    additionalProperties:
+                        type: string
+            required:
+                - name
+                - admin
+                - defaults
+                - limits
+        TenantDefaults:
+            type: object
+            properties:
+                viewportWidth:
+                    type: integer
+                    description: Default viewport width.
+                viewportHeight:
+                    type: integer
+                    description: Default viewport height.
+                deviceScaleFactor:
+                    type: number
+                    description: Default device scale factor.
+                userAgent:
+                    type: string
+                    description: Default user agent.
+                locale:
+                    type: string
+                    description: Default locale.
+                timezone:
+                    type: string
+                    description: Default timezone.
+                timeout:
+                    type: integer
+                    format: int64
+                    description: Default operation timeout.
+                waitUntil:
+                    type: string
+                    description: Default navigation wait strategy.
+            required:
+                - viewportWidth
+                - viewportHeight
+                - deviceScaleFactor
+                - userAgent
+                - locale
+                - timezone
+                - timeout
+                - waitUntil
+        TenantLimits:
+            type: object
+            properties:
+                requestsPerSecond:
+                    type: number
+                    description: Token bucket rate for the tenant's keys together (0 = only the global limiter applies).
+                burst:
+                    type: integer
+                    description: Burst of the tenant limiter (defaults to requestsPerSecond).
+                maxConcurrent:
+                    type: integer
+                    description: Browser slots the tenant may hold at once (0 = security.maxConcurrentPerClient).
+                maxSessions:
+                    type: integer
+                    description: Open sessions the tenant may have (0 = no tenant cap).
+                maxPagesPerSession:
+                    type: integer
+                    description: Pages per session for the tenant (0 = sessions.maxPagesPerSession).
+                daily:
+                    type: integer
+                    format: int64
+                    description: Requests per UTC day (0 = security.quotas.daily, -1 = unlimited).
+                monthly:
+                    type: integer
+                    format: int64
+                    description: Requests per calendar month (0 = security.quotas.monthly, -1 = unlimited).
+            required:
+                - requestsPerSecond
+                - burst
+                - maxConcurrent
+                - maxSessions
+                - maxPagesPerSession
+                - daily
+                - monthly
         JobsConfig:
             type: object
             properties:
@@ -26904,6 +27079,63 @@ components:
                 - totalBytes
                 - freePercent
                 - tripped
+        TenantsResponse:
+            type: object
+            properties:
+                tenants:
+                    type: array
+                    description: Configured tenants.
+                    items:
+                        $ref: '#/components/schemas/TenantSummary'
+                count:
+                    type: integer
+                    description: Number of tenants.
+            required:
+                - count
+        TenantSummary:
+            type: object
+            properties:
+                name:
+                    type: string
+                    description: Tenant name.
+                keys:
+                    type: integer
+                    description: Number of keys configured.
+                admin:
+                    type: boolean
+                    description: Keys may call admin endpoints.
+                allowedHosts:
+                    type: array
+                    description: Host globs the tenant may navigate to.
+                    items:
+                        type: string
+                defaults:
+                    description: Request defaults.
+                    allOf:
+                        - $ref: '#/components/schemas/TenantDefaults'
+                limits:
+                    description: Configured caps.
+                    allOf:
+                        - $ref: '#/components/schemas/TenantLimits'
+                metadata:
+                    type: object
+                    description: Labels.
+                    additionalProperties:
+                        type: string
+                sessions:
+                    type: integer
+                    description: Open sessions owned by the tenant.
+                slotsHeld:
+                    type: integer
+                    description: Browser slots currently held.
+            required:
+                - name
+                - keys
+                - admin
+                - defaults
+                - limits
+                - sessions
+                - slotsHeld
         StepAccessibilityParams:
             type: object
             properties:

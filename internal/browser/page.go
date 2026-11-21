@@ -147,8 +147,12 @@ func (s *Session) newPage(ctx context.Context, opts PageOptions, tid target.ID, 
 	if closed {
 		return nil, NewError(CodeSessionClosed, "session %q is closed", s.ID)
 	}
-	if count >= s.engine.sessions.MaxPagesPerSession {
-		return nil, NewError(CodeLimitExceeded, "page limit reached for session (%d)", s.engine.sessions.MaxPagesPerSession)
+	limit := s.engine.sessions.MaxPagesPerSession
+	if s.Options.MaxPages > 0 && s.Options.MaxPages < limit {
+		limit = s.Options.MaxPages
+	}
+	if count >= limit {
+		return nil, NewError(CodeLimitExceeded, "page limit reached for session (%d)", limit)
 	}
 	if !s.inst.healthy.Load() {
 		return nil, NewError(CodeBrowserUnavailable, "browser process hosting the session is not available")
@@ -416,7 +420,7 @@ func (p *Page) init(ctx context.Context, opts PageOptions) error {
 	}
 	// Enforce the URL policy on documents (navigations, redirects, frames)
 	// and answer proxy authentication challenges for the session.
-	if _, ok := p.engine.policy.(allowAll); !ok {
+	if _, ok := p.engine.policy.(allowAll); !ok || len(p.session.Options.AllowedHosts) > 0 {
 		p.intercept.policy = true
 	}
 	if creds := p.session.proxyCreds; creds != nil {

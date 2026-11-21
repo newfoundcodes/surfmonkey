@@ -81,9 +81,9 @@ func (s *Server) registerSessionRoutes(r *Router) {
 	r.Handle("POST", pagePath+"/bring-to-front", s.handleBringToFront, openapi.Op{ID: "bringToFront", Summary: "Activate a page", Description: "Makes the tab the active one in its window (matters for visible browsers and some timers).", Tags: []string{"Pages"}, Responses: []openapi.Resp{{Status: 200, Description: "Activated.", Body: OKResult{}}}})
 }
 
-// session resolves the session of the request.
+// session resolves the session of the request; tenants only see their own.
 func (c *Ctx) session() (*browser.Session, error) {
-	return c.Server.engine.Sessions.Get(c.Param("sessionId"))
+	return c.scopedSession()
 }
 
 // page resolves the page of the request.
@@ -107,6 +107,9 @@ func (s *Server) handleCreateSession(c *Ctx) error {
 		if err := s.checkClientJS(len(opts.Emulation.InjectScripts) > 0); err != nil {
 			return err
 		}
+	}
+	if err := s.tenantSessionOptions(c, &opts); err != nil {
+		return err
 	}
 	if opts.Proxy != "" {
 		if err := s.policy.Check(c.R.Context(), opts.Proxy); err != nil && !s.cfg.Security.URLPolicy.AllowLocalhost {
@@ -179,6 +182,9 @@ func (s *Server) handleListSessions(c *Ctx) error {
 	}
 	var matched []browser.SessionInfo
 	for _, sess := range s.engine.Sessions.List(false) {
+		if !c.visibleSession(sess) {
+			continue
+		}
 		info := sess.Info()
 		if name != "" && !containsFold(name, info.Name) {
 			continue

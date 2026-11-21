@@ -111,7 +111,7 @@ func (p *Page) navigate(ctx context.Context, o NavigateOptions) (*NavigateResult
 		base := o.BaseURL
 		if base == "" {
 			base = defaultHTMLBase
-		} else if err := p.engine.policy.Check(ctx, base); err != nil {
+		} else if err := p.session.CheckURL(ctx, base); err != nil {
 			// The document itself is served locally, but sub-resources and
 			// scripts of the rendered page run with the origin of baseUrl, so it
 			// must pass the same policy as a navigation target.
@@ -119,7 +119,7 @@ func (p *Page) navigate(ctx context.Context, o NavigateOptions) (*NavigateResult
 		}
 		target = base
 		p.setHTMLFulfill(&htmlFulfill{url: base, html: o.HTML})
-	} else if err := p.engine.policy.Check(ctx, target); err != nil {
+	} else if err := p.session.CheckURL(ctx, target); err != nil {
 		return nil, err
 	}
 

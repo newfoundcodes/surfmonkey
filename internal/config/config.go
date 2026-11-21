@@ -4,6 +4,7 @@
 package config
 
 import (
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -75,6 +76,8 @@ func (d *Duration) UnmarshalJSON(b []byte) error {
 }
 
 // hostRuleRe validates Chromium --host-resolver-rules entries.
+var tenantNameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
+
 var hostRuleRe = regexp.MustCompile(`(?i)^(MAP\s+\S+\s+\S+|EXCLUDE\s+\S+)$`)
 
 // Config is the root configuration document.
@@ -222,6 +225,50 @@ type SecurityConfig struct {
 	QueueTimeout           Duration        `yaml:"queueTimeout" json:"queueTimeout" env:"QUEUE_TIMEOUT" flag:"queue-timeout" doc:"How long a request may wait for a free browser slot before 503."`
 	URLPolicy              URLPolicyConfig `yaml:"urlPolicy" json:"urlPolicy" doc:"Rules deciding which URLs pages may open."`
 	RateLimit              RateLimitConfig `yaml:"rateLimit" json:"rateLimit" doc:"Token bucket rate limiting."`
+	Quotas                 QuotaConfig     `yaml:"quotas" json:"quotas" doc:"Daily and monthly request quotas per API key."`
+	Tenants                []TenantConfig  `yaml:"tenants" json:"tenants" doc:"Named API keys with their own defaults, allowed hosts and limits (YAML only). Tenant keys are accepted like apiKeys; sessions and jobs are scoped to the tenant that created them."`
+}
+
+// QuotaConfig sets request quotas that apply to every API key unless a
+// tenant overrides them.
+type QuotaConfig struct {
+	Enabled bool  `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Count requests per API key per UTC day and calendar month and answer 429 quota_exceeded above the limits."`
+	Daily   int64 `yaml:"daily" json:"daily" env:"DAILY" flag:"daily" doc:"Requests allowed per key per UTC day (0 = unlimited)."`
+	Monthly int64 `yaml:"monthly" json:"monthly" env:"MONTHLY" flag:"monthly" doc:"Requests allowed per key per calendar month (0 = unlimited)."`
+}
+
+// TenantConfig describes one named API client.
+type TenantConfig struct {
+	Name         string            `yaml:"name" json:"name" doc:"Unique name (letters, digits, dot, dash, underscore); appears in logs, metrics, session and job documents."`
+	Keys         []string          `yaml:"keys" json:"keys" doc:"API keys of the tenant; several keys allow rotation."`
+	Admin        bool              `yaml:"admin" json:"admin" doc:"The tenant's keys may call admin endpoints."`
+	Defaults     TenantDefaults    `yaml:"defaults" json:"defaults" doc:"Values applied to requests that do not set them."`
+	AllowedHosts []string          `yaml:"allowedHosts" json:"allowedHosts" doc:"Glob patterns of hosts the tenant may navigate to, checked on top of security.urlPolicy. Empty allows every host the policy allows."`
+	Limits       TenantLimits      `yaml:"limits" json:"limits" doc:"Caps for this tenant; zero values inherit the global settings."`
+	Metadata     map[string]string `yaml:"metadata" json:"metadata" doc:"Free form labels returned by the admin tenant listing."`
+}
+
+// TenantDefaults are request defaults for a tenant.
+type TenantDefaults struct {
+	ViewportWidth     int      `yaml:"viewportWidth" json:"viewportWidth" doc:"Default viewport width."`
+	ViewportHeight    int      `yaml:"viewportHeight" json:"viewportHeight" doc:"Default viewport height."`
+	DeviceScaleFactor float64  `yaml:"deviceScaleFactor" json:"deviceScaleFactor" doc:"Default device scale factor."`
+	UserAgent         string   `yaml:"userAgent" json:"userAgent" doc:"Default user agent."`
+	Locale            string   `yaml:"locale" json:"locale" doc:"Default locale."`
+	Timezone          string   `yaml:"timezone" json:"timezone" doc:"Default timezone."`
+	Timeout           Duration `yaml:"timeout" json:"timeout" doc:"Default operation timeout."`
+	WaitUntil         string   `yaml:"waitUntil" json:"waitUntil" doc:"Default navigation wait strategy."`
+}
+
+// TenantLimits cap a tenant.
+type TenantLimits struct {
+	RequestsPerSecond  float64 `yaml:"requestsPerSecond" json:"requestsPerSecond" doc:"Token bucket rate for the tenant's keys together (0 = only the global limiter applies)."`
+	Burst              int     `yaml:"burst" json:"burst" doc:"Burst of the tenant limiter (defaults to requestsPerSecond)."`
+	MaxConcurrent      int     `yaml:"maxConcurrent" json:"maxConcurrent" doc:"Browser slots the tenant may hold at once (0 = security.maxConcurrentPerClient)."`
+	MaxSessions        int     `yaml:"maxSessions" json:"maxSessions" doc:"Open sessions the tenant may have (0 = no tenant cap)."`
+	MaxPagesPerSession int     `yaml:"maxPagesPerSession" json:"maxPagesPerSession" doc:"Pages per session for the tenant (0 = sessions.maxPagesPerSession)."`
+	Daily              int64   `yaml:"daily" json:"daily" doc:"Requests per UTC day (0 = security.quotas.daily, -1 = unlimited)."`
+	Monthly            int64   `yaml:"monthly" json:"monthly" doc:"Requests per calendar month (0 = security.quotas.monthly, -1 = unlimited)."`
 }
 
 // URLPolicyConfig restricts navigable URLs (SSRF protection).
@@ -636,6 +683,53 @@ func (c *Config) Validate() error {
 			break
 		}
 	}
+	seenTenants := map[string]bool{}
+	seenKeys := map[string]string{}
+	for _, k := range c.Security.APIKeys {
+		seenKeys[k] = "security.apiKeys"
+	}
+	for i, t := range c.Security.Tenants {
+		switch {
+		case strings.TrimSpace(t.Name) == "":
+			add("security.tenants[%d].name is required", i)
+		case !tenantNameRe.MatchString(t.Name):
+			add("security.tenants[%d].name %q may only contain letters, digits, dot, dash and underscore", i, t.Name)
+		case seenTenants[t.Name]:
+			add("security.tenants[%d].name %q is used twice", i, t.Name)
+		}
+		seenTenants[t.Name] = true
+		if len(t.Keys) == 0 {
+			add("security.tenants[%d] (%s) needs at least one key", i, t.Name)
+		}
+		for _, k := range t.Keys {
+			if len(k) < 8 {
+				add("security.tenants[%d] (%s): keys must be at least 8 characters long", i, t.Name)
+			}
+			if owner, dup := seenKeys[k]; dup {
+				add("security.tenants[%d] (%s): a key is already used by %s", i, t.Name, owner)
+			}
+			seenKeys[k] = "tenant " + t.Name
+		}
+		if t.Limits.RequestsPerSecond < 0 || t.Limits.Burst < 0 || t.Limits.MaxConcurrent < 0 || t.Limits.MaxSessions < 0 || t.Limits.MaxPagesPerSession < 0 {
+			add("security.tenants[%d] (%s): limits must not be negative", i, t.Name)
+		}
+		if t.Limits.Daily < -1 || t.Limits.Monthly < -1 {
+			add("security.tenants[%d] (%s): quotas must be -1, 0 or positive", i, t.Name)
+		}
+		if d := t.Defaults; d.ViewportWidth < 0 || d.ViewportHeight < 0 || d.DeviceScaleFactor < 0 || d.Timeout < 0 {
+			add("security.tenants[%d] (%s): defaults must not be negative", i, t.Name)
+		}
+		if w := t.Defaults.WaitUntil; w != "" {
+			switch w {
+			case "load", "domcontentloaded", "networkidle", "networkalmostidle", "commit", "none":
+			default:
+				add("security.tenants[%d] (%s): defaults.waitUntil %q is not a wait strategy", i, t.Name, w)
+			}
+		}
+	}
+	if c.Security.Quotas.Daily < 0 || c.Security.Quotas.Monthly < 0 {
+		add("security.quotas.daily and monthly must not be negative")
+	}
 	if len(c.Security.URLPolicy.AllowedSchemes) == 0 {
 		add("security.urlPolicy.allowedSchemes must not be empty")
 	}
@@ -716,6 +810,9 @@ func (c *Config) Redacted() *Config {
 	}
 	out.Security.APIKeys = mask(out.Security.APIKeys)
 	out.Security.AdminKeys = mask(out.Security.AdminKeys)
+	for i := range out.Security.Tenants {
+		out.Security.Tenants[i].Keys = mask(out.Security.Tenants[i].Keys)
+	}
 	if out.Browser.Proxy != "" {
 		out.Browser.Proxy = redactURLUserInfo(out.Browser.Proxy)
 	}
@@ -750,14 +847,51 @@ func redactURLUserInfo(raw string) string {
 }
 
 // AuthRequired reports whether regular endpoints need an API key.
-func (c *Config) AuthRequired() bool { return len(c.Security.APIKeys) > 0 }
+func (c *Config) AuthRequired() bool {
+	return len(c.Security.APIKeys) > 0 || len(c.Security.Tenants) > 0
+}
 
-// AdminKeys returns the keys accepted for admin endpoints.
-func (c *Config) EffectiveAdminKeys() []string {
-	if len(c.Security.AdminKeys) > 0 {
-		return c.Security.AdminKeys
+// Tenant returns the tenant owning key, or nil.
+func (c *Config) Tenant(key string) *TenantConfig {
+	if key == "" {
+		return nil
 	}
-	return c.Security.APIKeys
+	for i := range c.Security.Tenants {
+		for _, k := range c.Security.Tenants[i].Keys {
+			if subtle.ConstantTimeCompare([]byte(k), []byte(key)) == 1 {
+				return &c.Security.Tenants[i]
+			}
+		}
+	}
+	return nil
+}
+
+// TenantByName returns the tenant with the given name, or nil.
+func (c *Config) TenantByName(name string) *TenantConfig {
+	for i := range c.Security.Tenants {
+		if c.Security.Tenants[i].Name == name {
+			return &c.Security.Tenants[i]
+		}
+	}
+	return nil
+}
+
+// EffectiveAdminKeys returns the keys accepted for admin endpoints: the
+// configured admin keys (falling back to the plain API keys) plus the keys
+// of admin tenants.
+func (c *Config) EffectiveAdminKeys() []string {
+	var keys []string
+	if len(c.Security.AdminKeys) > 0 {
+		keys = append(keys, c.Security.AdminKeys...)
+	} else {
+		keys = append(keys, c.Security.APIKeys...)
+	}
+	for _, t := range c.Security.Tenants {
+		if t.Admin {
+			keys = append(keys, t.Keys...)
+		}
+	}
+	return keys
 }
 
 // LoadFile reads a YAML or JSON configuration file into cfg (merging over the

@@ -83,6 +83,8 @@ type Job struct {
 	// Interruptions counts how often a restart caught the job running; such
 	// jobs are put back on the queue up to a small limit.
 	Interruptions int `json:"interruptions,omitempty" doc:"How many times a server restart interrupted the job while it was running."`
+	// Owner is the tenant that submitted the job; tenants only see their own.
+	Owner string `json:"owner,omitempty" doc:"Tenant that submitted the job (security.tenants); absent for plain API keys."`
 
 	cancel         context.CancelFunc
 	extension      string
@@ -287,6 +289,7 @@ type SubmitOptions struct {
 	Priority       int
 	NotBefore      *time.Time
 	Deadline       *time.Time
+	Owner          string
 }
 
 // Submit enqueues a job.
@@ -323,7 +326,7 @@ func (q *Queue) Submit(ctx context.Context, o SubmitOptions) (*Job, error) {
 			return nil, errors.New("deadline must be after notBefore")
 		}
 	}
-	job := &Job{ID: "job_" + randomID(12), Type: o.Type, Status: StatusQueued, Request: o.Request, CallbackURL: o.CallbackURL, Metadata: o.Metadata, Priority: o.Priority, NotBefore: o.NotBefore, Deadline: o.Deadline, CreatedAt: now, callbackSecret: o.CallbackSecret}
+	job := &Job{ID: "job_" + randomID(12), Type: o.Type, Status: StatusQueued, Request: o.Request, CallbackURL: o.CallbackURL, Metadata: o.Metadata, Priority: o.Priority, NotBefore: o.NotBefore, Deadline: o.Deadline, CreatedAt: now, Owner: o.Owner, callbackSecret: o.CallbackSecret}
 	q.mu.Lock()
 	q.jobs[job.ID] = job
 	q.pending = append(q.pending, job)

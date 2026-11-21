@@ -16,6 +16,8 @@ import (
 	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/cdproto/target"
 	"github.com/chromedp/chromedp"
+
+	"github.com/newfoundcodes/surfmonkey/internal/urlpolicy"
 )
 
 // SessionOptions configure a new session.
@@ -33,13 +35,20 @@ type SessionOptions struct {
 	Metadata         map[string]string `json:"metadata,omitempty" doc:"Arbitrary client supplied key/value pairs returned with the session."`
 	StorageState     *StorageState     `json:"storageState,omitempty" doc:"Cookies and localStorage to seed the session with (the format GET …/storage-state and Playwright's storageState files use)."`
 	OpenPage         bool              `json:"openPage,omitempty" doc:"Create a first page immediately and return it."`
-	URL              string            `json:"url,omitempty" doc:"Navigate the first page to this URL (implies openPage)."`
+
+	// Owner, AllowedHosts and MaxPages are set by the API layer from the
+	// tenant of the request; clients cannot set them.
+	Owner        string   `json:"-"`
+	AllowedHosts []string `json:"-"`
+	MaxPages     int      `json:"-"`
+	URL          string   `json:"url,omitempty" doc:"Navigate the first page to this URL (implies openPage)."`
 }
 
 // SessionInfo is the JSON view of a session.
 type SessionInfo struct {
 	ID           string            `json:"id" doc:"Session id." example:"ses_3f9a2c1b7d4e"`
 	Name         string            `json:"name,omitempty" doc:"Session label."`
+	Owner        string            `json:"owner,omitempty" doc:"Tenant that created the session (security.tenants); absent for plain API keys."`
 	CreatedAt    time.Time         `json:"createdAt" doc:"Creation time."`
 	LastActivity time.Time         `json:"lastActivity" doc:"Last request that touched the session."`
 	ExpiresAt    time.Time         `json:"expiresAt" doc:"When the session will be reaped if idle."`
@@ -58,6 +67,7 @@ type SessionInfo struct {
 type Session struct {
 	ID        string
 	Name      string
+	Owner     string
 	CreatedAt time.Time
 	Options   SessionOptions
 	Ephemeral bool
@@ -215,6 +225,7 @@ func (m *SessionManager) Create(ctx context.Context, opts SessionOptions, epheme
 	s := &Session{
 		ID:           m.engine.nextID("ses"),
 		Name:         opts.Name,
+		Owner:        opts.Owner,
 		CreatedAt:    time.Now(),
 		Options:      opts,
 		Ephemeral:    ephemeral,
@@ -227,6 +238,10 @@ func (m *SessionManager) Create(ctx context.Context, opts SessionOptions, epheme
 		lastActivity: time.Now(),
 	}
 	s.downloadDir = filepath.Join(m.engine.downloadDir, s.ID)
+	if opts.Owner != "" {
+		// Tenants get their own download tree so files never mix.
+		s.downloadDir = filepath.Join(m.engine.downloadDir, "tenants", safePathSegment(opts.Owner), s.ID)
+	}
 	if opts.AcceptDownloads == nil || *opts.AcceptDownloads {
 		if err := os.MkdirAll(s.downloadDir, 0o750); err == nil {
 			_, err := chromedp.CallBrowser(inst.ctx, browser.SetDownloadBehavior, browser.SetDownloadBehaviorParams{
@@ -303,6 +318,50 @@ func (m *SessionManager) Get(id string) (*Session, error) {
 	}
 	s.Touch()
 	return s, nil
+}
+
+// CountOwned returns the number of non-ephemeral sessions owned by owner.
+func (m *SessionManager) CountOwned(owner string) int {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	n := 0
+	for _, s := range m.sessions {
+		if s.Owner == owner && !s.Ephemeral {
+			n++
+		}
+	}
+	return n
+}
+
+// CheckURL applies the engine's URL policy and the session's host
+// restriction (tenants) to a navigation target.
+func (s *Session) CheckURL(ctx context.Context, raw string) error {
+	if err := s.engine.policy.Check(ctx, raw); err != nil {
+		return err
+	}
+	if len(s.Options.AllowedHosts) > 0 {
+		if err := urlpolicy.CheckHosts(raw, s.Options.AllowedHosts); err != nil {
+			return WrapError(CodeURLDenied, err, "url denied")
+		}
+	}
+	return nil
+}
+
+// safePathSegment reduces a name to characters safe in a directory name.
+func safePathSegment(name string) string {
+	var b strings.Builder
+	for _, r := range name {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '-', r == '_', r == '.':
+			b.WriteRune(r)
+		default:
+			b.WriteRune('_')
+		}
+	}
+	if b.Len() == 0 {
+		return "tenant"
+	}
+	return b.String()
 }
 
 // List returns all sessions sorted by creation time.
@@ -405,6 +464,7 @@ func (s *Session) Info() SessionInfo {
 	return SessionInfo{
 		ID:           s.ID,
 		Name:         s.Name,
+		Owner:        s.Owner,
 		CreatedAt:    s.CreatedAt,
 		LastActivity: s.lastActivity,
 		ExpiresAt:    s.lastActivity.Add(s.ttl),

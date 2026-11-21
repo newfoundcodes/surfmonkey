@@ -25,6 +25,7 @@ type Queue struct {
 	mu           sync.Mutex
 	capacity     int
 	maxPerClient int
+	caps         map[string]int // per-client overrides of maxPerClient
 	inUse        int
 	held         map[string]int
 	waiters      map[string]*list.List
@@ -48,7 +49,34 @@ func New(capacity, maxPerClient int) *Queue {
 	if maxPerClient < 0 {
 		maxPerClient = 0
 	}
-	return &Queue{capacity: capacity, maxPerClient: maxPerClient, held: map[string]int{}, waiters: map[string]*list.List{}}
+	return &Queue{capacity: capacity, maxPerClient: maxPerClient, caps: map[string]int{}, held: map[string]int{}, waiters: map[string]*list.List{}}
+}
+
+// SetCap overrides the per-client cap for one client (0 removes the
+// override, so the queue-wide maxPerClient applies again).
+func (q *Queue) SetCap(client string, max int) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if max <= 0 {
+		delete(q.caps, client)
+	} else {
+		q.caps[client] = max
+	}
+	q.dispatch()
+}
+
+// CapFor returns the cap that applies to client (0 = none).
+func (q *Queue) CapFor(client string) int {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return q.capFor(client)
+}
+
+func (q *Queue) capFor(client string) int {
+	if c, ok := q.caps[client]; ok {
+		return c
+	}
+	return q.maxPerClient
 }
 
 // Capacity returns the number of slots.
@@ -157,7 +185,8 @@ func (q *Queue) canGrant(client string) bool {
 	if q.inUse >= q.capacity {
 		return false
 	}
-	return q.maxPerClient == 0 || q.held[client] < q.maxPerClient
+	cap := q.capFor(client)
+	return cap == 0 || q.held[client] < cap
 }
 
 func (q *Queue) grant(client string) {

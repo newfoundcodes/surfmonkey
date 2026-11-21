@@ -3971,6 +3971,30 @@
       "default": "true"
     },
     {
+      "path": "security.quotas.enabled",
+      "env": "SURFMONKEY_SECURITY_QUOTAS_ENABLED",
+      "flag": "security.quotas.enabled",
+      "doc": "Count requests per API key per UTC day and calendar month and answer 429 quota_exceeded above the limits.",
+      "type": "bool",
+      "default": "false"
+    },
+    {
+      "path": "security.quotas.daily",
+      "env": "SURFMONKEY_SECURITY_QUOTAS_DAILY",
+      "flag": "security.quotas.daily",
+      "doc": "Requests allowed per key per UTC day (0 = unlimited).",
+      "type": "int",
+      "default": "0"
+    },
+    {
+      "path": "security.quotas.monthly",
+      "env": "SURFMONKEY_SECURITY_QUOTAS_MONTHLY",
+      "flag": "security.quotas.monthly",
+      "doc": "Requests allowed per key per calendar month (0 = unlimited).",
+      "type": "int",
+      "default": "0"
+    },
+    {
       "path": "limits.maxViewportWidth",
       "env": "SURFMONKEY_LIMITS_MAX_VIEWPORT_WIDTH",
       "flag": "limits.max-viewport-width",
@@ -4673,6 +4697,14 @@
       "help": "Browser operations by kind.",
       "labels": [
         "kind"
+      ]
+    },
+    {
+      "name": "surfmonkey_tenant_requests_total",
+      "type": "counter",
+      "help": "Authenticated requests by tenant (security.tenants).",
+      "labels": [
+        "tenant"
       ]
     },
     {

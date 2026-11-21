@@ -63,7 +63,7 @@ type JobCallbacksResponse struct {
 }
 
 func (s *Server) handleJobCallbacks(c *Ctx) error {
-	job, err := s.jobs.Get(c.Param("jobId"))
+	job, err := c.scopedJob(c.Param("jobId"))
 	if err != nil {
 		return err
 	}
@@ -119,6 +119,7 @@ func (s *Server) handleCreateJob(c *Ctx) error {
 	if req.CallbackSecret != "" && req.CallbackURL == "" {
 		return BadRequest("callbackSecret requires callbackUrl")
 	}
+	opts.Owner = c.owner()
 	job, err := s.jobs.Submit(c.R.Context(), opts)
 	if err != nil {
 		if strings.Contains(err.Error(), "callback url rejected") {
@@ -156,6 +157,9 @@ func (s *Server) handleListJobs(c *Ctx) error {
 	types := c.Query("type")
 	var matched []*jobs.Job
 	for _, j := range s.jobs.List("", "", 0) {
+		if !c.visibleJob(j) {
+			continue
+		}
 		if !inList(statuses, string(j.Status)) || !inList(types, j.Type) {
 			continue
 		}
@@ -208,7 +212,7 @@ func (s *Server) handleListJobs(c *Ctx) error {
 }
 
 func (s *Server) handleGetJob(c *Ctx) error {
-	job, err := s.jobs.Get(c.Param("jobId"))
+	job, err := c.scopedJob(c.Param("jobId"))
 	if err != nil {
 		return err
 	}
@@ -216,7 +220,7 @@ func (s *Server) handleGetJob(c *Ctx) error {
 }
 
 func (s *Server) handleJobResult(c *Ctx) error {
-	job, err := s.jobs.Get(c.Param("jobId"))
+	job, err := c.scopedJob(c.Param("jobId"))
 	if err != nil {
 		return err
 	}
@@ -250,7 +254,7 @@ func (s *Server) handleJobResult(c *Ctx) error {
 
 func (s *Server) handleDeleteJob(c *Ctx) error {
 	id := c.Param("jobId")
-	job, err := s.jobs.Get(id)
+	job, err := c.scopedJob(id)
 	if err != nil {
 		return err
 	}
@@ -267,4 +271,16 @@ func (s *Server) handleDeleteJob(c *Ctx) error {
 		}
 		return c.Deleted("job", id)
 	}
+}
+
+// scopedJob resolves a job and hides other tenants' jobs.
+func (c *Ctx) scopedJob(id string) (*jobs.Job, error) {
+	job, err := c.Server.jobs.Get(id)
+	if err != nil {
+		return nil, err
+	}
+	if !c.visibleJob(job) {
+		return nil, jobs.ErrNotFound
+	}
+	return job, nil
 }

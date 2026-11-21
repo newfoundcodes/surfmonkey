@@ -60,6 +60,7 @@ func (s *Server) withPage(c *Ctx, req *RenderRequest, fn func(rc *renderContext)
 		}
 		req.HTML = rendered
 	}
+	s.applyTenantDefaults(c, req)
 	needsNavigation := req.URL != "" || req.HTML != ""
 	if needsNavigation {
 		if err := browser.ValidateNavigateOptions(s.cfg.Limits, &req.NavigateOptions); err != nil {
@@ -90,6 +91,9 @@ func (s *Server) withPage(c *Ctx, req *RenderRequest, fn func(rc *renderContext)
 		if err != nil {
 			return err
 		}
+		if !c.visibleSession(sess) {
+			return browser.NewError(browser.CodeNotFound, "session %q not found", req.SessionID)
+		}
 		rc.session = sess
 		if req.PageID != "" {
 			pg, err := sess.Page(req.PageID)
@@ -100,7 +104,11 @@ func (s *Server) withPage(c *Ctx, req *RenderRequest, fn func(rc *renderContext)
 			rc.kept = true
 		}
 	} else {
-		sess, err := s.engine.Sessions.Create(ctx, browser.SessionOptions{Proxy: req.Proxy, DialogPolicy: req.DialogPolicy}, true)
+		sopts := browser.SessionOptions{Proxy: req.Proxy, DialogPolicy: req.DialogPolicy, Owner: c.owner()}
+		if c.Tenant != nil {
+			sopts.AllowedHosts = append([]string(nil), c.Tenant.AllowedHosts...)
+		}
+		sess, err := s.engine.Sessions.Create(ctx, sopts, true)
 		if err != nil {
 			return err
 		}

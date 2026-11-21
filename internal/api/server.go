@@ -54,16 +54,19 @@ type Server struct {
 	shutdownOnce sync.Once
 	guard        *guards.Guard
 
-	metrics      *metrics.Registry
-	mRequests    *metrics.Counter
-	mDuration    *metrics.Histogram
-	mInflight    *metrics.Gauge
-	mRateLimited *metrics.Counter
-	mAuthFail    *metrics.Counter
-	mSlotWait    *metrics.Histogram
-	mOps         *metrics.Counter
-	mDiskFree    *metrics.Gauge
-	mDiskTotal   *metrics.Gauge
+	tenantLimiters map[string]ratelimit.Allower
+
+	metrics         *metrics.Registry
+	mRequests       *metrics.Counter
+	mDuration       *metrics.Histogram
+	mInflight       *metrics.Gauge
+	mRateLimited    *metrics.Counter
+	mAuthFail       *metrics.Counter
+	mSlotWait       *metrics.Histogram
+	mOps            *metrics.Counter
+	mDiskFree       *metrics.Gauge
+	mDiskTotal      *metrics.Gauge
+	mTenantRequests *metrics.Counter
 }
 
 // Options configure a Server.
@@ -103,6 +106,7 @@ func New(opts Options) (*Server, error) {
 		slots = 4
 	}
 	s.slots = fairqueue.New(slots, opts.Config.Security.MaxConcurrentPerClient)
+	s.setupTenants()
 	if ic := opts.Config.Server.Idempotency; ic.Enabled {
 		s.idem = newIdempotencyStore(ic.TTL.Std(), ic.MaxEntries, ic.MaxBodyBytes)
 	}
@@ -315,6 +319,7 @@ func (s *Server) setupMetrics() {
 	s.mAuthFail = r.Counter("surfmonkey_auth_failures_total", "Requests rejected for missing or invalid API keys.")
 	s.mSlotWait = r.Histogram("surfmonkey_browser_slot_wait_seconds", "Time requests waited for a browser slot.", metrics.DefaultDurationBuckets)
 	s.mOps = r.Counter("surfmonkey_browser_operations_total", "Browser operations by kind.", "kind")
+	s.mTenantRequests = r.Counter("surfmonkey_tenant_requests_total", "Authenticated requests by tenant (security.tenants).", "tenant")
 	r.GaugeFunc("surfmonkey_sessions_active", "Live browser sessions.", func() float64 { return float64(s.engine.Sessions.Count()) })
 	r.GaugeFunc("surfmonkey_browser_instances_healthy", "Healthy browser processes.", func() float64 {
 		n := 0
@@ -391,8 +396,8 @@ func (s *Server) acquireSlot(ctx context.Context, client string) (func(), error)
 		s.mSlotWait.Observe(time.Since(start).Seconds())
 		return release, nil
 	case errors.Is(err, fairqueue.ErrTimeout):
-		if s.cfg.Security.MaxConcurrentPerClient > 0 && s.slots.Held(client) >= s.cfg.Security.MaxConcurrentPerClient {
-			return nil, Errorf(http.StatusTooManyRequests, "too_many_concurrent", "this client already holds %d of its %d browser slots; wait for a request to finish", s.slots.Held(client), s.cfg.Security.MaxConcurrentPerClient)
+		if cap := s.slots.CapFor(client); cap > 0 && s.slots.Held(client) >= cap {
+			return nil, Errorf(http.StatusTooManyRequests, "too_many_concurrent", "this client already holds %d of its %d browser slots; wait for a request to finish", s.slots.Held(client), cap)
 		}
 		return nil, Errorf(http.StatusServiceUnavailable, browser.CodeBrowserUnavailable, "all %d browser slots are busy; retry later", s.slots.Capacity())
 	default:
@@ -403,6 +408,9 @@ func (s *Server) acquireSlot(ctx context.Context, client string) (func(), error)
 // slotClient identifies the caller for fair queuing: the API key when there
 // is one, the client IP otherwise.
 func (s *Server) slotClient(c *Ctx) string {
+	if c.Tenant != nil {
+		return tenantClient(c.Tenant.Name)
+	}
 	if c.Key != "" {
 		return "key:" + c.Key
 	}
