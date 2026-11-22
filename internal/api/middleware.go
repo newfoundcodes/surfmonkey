@@ -240,6 +240,12 @@ func (s *Server) cors(w http.ResponseWriter, r *http.Request) bool {
 		if cfg.MaxAge > 0 {
 			h.Set("Access-Control-Max-Age", strconv.Itoa(int(cfg.MaxAge.Std().Seconds())))
 		}
+		// A page served from a public address that calls a server on a private one
+		// (the documentation's playground calling localhost) asks first; an origin
+		// that is allowed to call the API at all may do that.
+		if r.Header.Get("Access-Control-Request-Private-Network") == "true" {
+			h.Set("Access-Control-Allow-Private-Network", "true")
+		}
 		w.WriteHeader(http.StatusNoContent)
 		return false
 	}

@@ -327,13 +327,26 @@ func TestCORS(t *testing.T) {
 	if rec.Code != 204 || rec.Header().Get("Access-Control-Allow-Origin") != "https://app.example.com" || rec.Header().Get("Access-Control-Allow-Methods") == "" {
 		t.Fatalf("preflight %d %v", rec.Code, rec.Header())
 	}
+	if rec.Header().Get("Access-Control-Allow-Private-Network") != "" {
+		t.Fatalf("private network access granted without being asked: %v", rec.Header())
+	}
+	req = httptest.NewRequest("OPTIONS", "/api/v1/ping", nil)
+	req.Header.Set("Origin", "https://app.example.com")
+	req.Header.Set("Access-Control-Request-Method", "POST")
+	req.Header.Set("Access-Control-Request-Private-Network", "true")
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != 204 || rec.Header().Get("Access-Control-Allow-Private-Network") != "true" {
+		t.Fatalf("private network preflight of an allowed origin %d %v", rec.Code, rec.Header())
+	}
 	req = httptest.NewRequest("OPTIONS", "/api/v1/ping", nil)
 	req.Header.Set("Origin", "https://evil.example.com")
 	req.Header.Set("Access-Control-Request-Method", "POST")
+	req.Header.Set("Access-Control-Request-Private-Network", "true")
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
-	if rec.Code != 403 {
-		t.Fatalf("disallowed origin preflight %d", rec.Code)
+	if rec.Code != 403 || rec.Header().Get("Access-Control-Allow-Private-Network") != "" {
+		t.Fatalf("disallowed origin preflight %d %v", rec.Code, rec.Header())
 	}
 	rec = do(t, h, "GET", "/api/v1/ping", "", map[string]string{"Origin": "https://app.example.com"})
 	if rec.Header().Get("Access-Control-Allow-Origin") != "https://app.example.com" || !strings.Contains(rec.Header().Get("Access-Control-Expose-Headers"), "X-Request-ID") {
