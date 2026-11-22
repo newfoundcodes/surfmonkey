@@ -7,16 +7,35 @@ Thanks for taking the time to contribute. This document explains how the project
 - Go 1.26 or newer (`go version`).
 - A browser for the integration tests: `make build` / `make test-bundled` download the pinned Chrome for Testing build (about 100 MB, cached under your user cache directory) and embed it, so nothing has to be installed. `make test` and `make build-slim` use an installed Chromium/Chrome/Brave/Edge instead; set `SURFMONKEY_BROWSER_PATH` if it is not on `PATH`.
 - Node.js 22 for the documentation site in `docs/`.
-- Optional: [`golangci-lint`](https://golangci-lint.run), [`nfpm`](https://nfpm.goreleaser.com) for Linux packages, WiX 5 for the Windows installer.
+- Optional: [`golangci-lint`](https://golangci-lint.run), [`nfpm`](https://nfpm.goreleaser.com) for Linux packages, [`actionlint`](https://github.com/rhysd/actionlint) for the workflows, [`shellcheck`](https://www.shellcheck.net) for the scripts, [`markdownlint-cli2`](https://github.com/DavidAnson/markdownlint-cli2) for the Markdown, WiX 5 for the Windows installer. `make setup` installs the first three.
 
 ```sh
 git clone https://github.com/newfoundcodes/surfmonkey.git
 cd surfmonkey
+make setup                              # the tools above, the git hooks and the documentation toolchain
 make build && ./bin/surfmonkey doctor   # downloads and embeds the browser on first run
 make test-bundled                       # whole suite against the embedded browser
 ```
 
 `make help` lists every target. Builds without the `bundled` tag (plain `go build ./cmd/surfmonkey`) are "slim" and look for an installed browser; `surfmonkey browser info` tells you which kind of binary you have.
+
+### Setup, git hooks and editors
+
+`make setup` installs `golangci-lint`, `nfpm` and `actionlint` with `go install` (the latest of each: `make setup GOLANGCI_LINT_VERSION=v2.15.0` pins one), the git hooks below and the documentation toolchain (`npm ci` in `docs/`; `make setup WITH_DOCS=0` leaves out Node.js). Run it again to upgrade the tools. It needs Go and git, and Node.js 22 for the documentation. Two tools it cannot install for you, because neither comes from `go install`: `shellcheck` (`apt install shellcheck`, `brew install shellcheck`) and `markdownlint-cli2` (`npm install --global markdownlint-cli2`); the hooks say so when they skip what they would have checked.
+
+The git hooks run what CI runs, on your machine, before CI has to say it:
+
+| Hook | What it checks |
+| --- | --- |
+| `pre-commit` | the staged files: `gofmt`, `go vet` and `golangci-lint` for the packages of Go files, `shellcheck` for shell scripts, `actionlint` for workflows, `markdownlint` for Markdown, and git's own check for conflict markers and whitespace errors |
+| `commit-msg` | the rules of [Commit messages](#commit-messages): one line, Conventional Commits, lower case, 100 characters at most, no trailing period |
+| `pre-push` | the subjects of the commits that are about to leave, and, when they change Go code, `go.mod` or the generated documents, `make lint cli-docs-check schema-check openapi-check` |
+
+A tool that is not installed is skipped with a note, and `git commit --no-verify` or `git push --no-verify` skips the hooks and leaves CI to say it. `scripts/hooks/install.sh --remove` takes them out. They run through the [pre-commit framework](https://pre-commit.com) when it is installed (`.pre-commit-config.yaml`) and as plain git hooks (`core.hooksPath`) when it is not; both call `scripts/hooks/hooks.sh`, and `make hooks-test` tests them. `SURFMONKEY_PREPUSH_TARGETS` names the make targets of the `pre-push` hook, and an empty value runs none.
+
+The dev container is the other way to get all of this. In VS Code run *Dev Containers: Reopen in Container*, or start a codespace on GitHub. `.devcontainer/` gives it Go at the version of `go.mod`, Node.js 22, Debian's Chromium and `shellcheck`, sets `SLIM=1` so that `make build` and `make run` use that Chromium instead of downloading the pinned one, and runs `make setup` when the container is created. The ports of the server (9876) and of the documentation (4321) are forwarded.
+
+`.vscode/` has the settings and the extensions that go with the project (the linters of `.golangci.yml` on save, `gofmt` and import ordering, `shellcheck`, `markdownlint`), launch configurations for `serve`, `mcp`, `doctor` and the tests of the open file, and tasks. Every task is a make target: *Run Build Task* is `make build-slim`, *Run Test Task* is `make test-short`, and *Run Task* lists the rest.
 
 ### Updating the embedded browser
 
@@ -48,7 +67,7 @@ perf: avoid allocation in glob matcher
 lint: satisfy errcheck
 ```
 
-Allowed types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`, `lint`. Keep the subject under 100 characters, lower case, no trailing period. Do not add trailers such as `Co-authored-by`. The `commitlint` workflow checks every commit in a pull request, and `pr-title` checks the title.
+Allowed types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`, `lint`. Keep the subject under 100 characters, lower case, no trailing period. Do not add trailers such as `Co-authored-by`. The `commit-msg` hook ([Setup, git hooks and editors](#setup-git-hooks-and-editors)) checks these rules when you commit, the `commitlint` workflow checks every commit in a pull request, and `pr-title` checks the title.
 
 ## Code guidelines
 

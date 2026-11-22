@@ -26,20 +26,23 @@ internal/ratelimit/     token buckets, in-process or Redis-backed
 internal/devices/       device and network presets
 internal/version/       build information
 packaging/              nfpm (deb/rpm), systemd, WiX (msi), macOS pkg, Homebrew, Docker assets
-tools/                  generators and their checks: API client collections, package manifests, browser bundles, chart schema
+tools/                  generators and their checks: API client collections, package manifests, browser bundles, chart schema; devenv, the tests of the files below
 examples/               the cookbook: twenty shell recipes, the fixture site they work on and the script that tests them
-scripts/                cross compilation
+scripts/                cross compilation, the git hooks (scripts/hooks), the scripts that workflows and make targets run
+.devcontainer/         the dev container: Dockerfile and devcontainer.json
+.vscode/               shared editor files: tasks, launch configurations, settings, recommended extensions
 docs/                   this site (Astro + Starlight)
 .github/workflows/      CI, builds, releases, fuzzing, security, docs
 ```
 
 ## Prerequisites
 
-Go 1.26+, a Chromium based browser for integration tests, Node.js 22 for the docs, optionally `golangci-lint`, `nfpm`, WiX 5 and Docker.
+Go 1.26+, a Chromium based browser for integration tests, Node.js 22 for the docs, optionally `golangci-lint`, `nfpm`, `actionlint`, `shellcheck`, WiX 5 and Docker. `make setup` installs the Go tools, the git hooks and the documentation toolchain ([below](#developer-environment)); the dev container has all of it.
 
 ## Make targets
 
 ```sh
+make setup            # golangci-lint, nfpm and actionlint, the git hooks, the documentation toolchain (WITH_DOCS=0 skips Node.js)
 make build            # bin/surfmonkey with version info from git
 make run              # debug server that allows localhost URLs
 make test             # go test -race ./... (integration tests skip without a browser)
@@ -59,12 +62,37 @@ make examples-test    # run every recipe of the cookbook against a real server a
 make playground-test  # test the "Try it" panels: the unit tests, then the built site in a browser against a real server
 make action-test      # test the GitHub Action: its unit tests, its steps end to end against a mock release, the script that publishes it
 make mcp-test         # drive surfmonkey mcp with the official MCP Python SDK: both protocol families and --url, against a real browser
+make hooks-test       # test the git hooks in repositories on disk: as git hooks and under the pre-commit framework
 make cross            # dist/ binaries for linux, darwin, windows × amd64, arm64
 make deb rpm          # Linux packages via nfpm
 make docker           # container image
 make docs             # build the documentation site
 make docs-dev         # documentation with live reload
 ```
+
+## Developer environment
+
+`make setup` prepares a checkout, and each of its parts runs alone. `make setup-tools` runs `go install` for `golangci-lint`, `nfpm` and `actionlint` into `GOBIN` (the latest of each, or the version in `GOLANGCI_LINT_VERSION`, `NFPM_VERSION` and `ACTIONLINT_VERSION`) and says so when `GOBIN` is not on the `PATH`, `make setup-hooks` installs the git hooks, and `make setup-docs` runs `npm ci` in `docs/` after checking that Node.js is 22 or newer, with a message that names the problem when it is not. `make setup WITH_DOCS=0` leaves the last one out. Running it again upgrades the tools.
+
+### Git hooks
+
+`scripts/hooks/hooks.sh` is the only implementation, with three entry points: `pre-commit` (what is staged: `gofmt`, `go vet` and `golangci-lint` on the packages of the Go files, `shellcheck`, `actionlint`, `markdownlint-cli2`, and git's own whitespace and conflict-marker check), `commit-msg FILE` (one line, Conventional Commits, the types and the limits of the *Commit messages* workflow) and `pre-push` (the subjects of the commits that are about to leave, no `fixup!` among them, and then `make lint cli-docs-check schema-check openapi-check` when the push changes Go code, `go.mod` or `docs/public/`). A tool that is missing is skipped with a note, never failed on.
+
+There are two ways in, and `scripts/hooks/install.sh` picks one: the files `pre-commit`, `commit-msg` and `pre-push` next to the script are three-line git hooks, used by pointing `core.hooksPath` at the folder, and `.pre-commit-config.yaml` runs the same entry points as local hooks of the [pre-commit framework](https://pre-commit.com), which the installer uses when it finds it (`SURFMONKEY_HOOKS_WITH=git` or `pre-commit` chooses instead). A `core.hooksPath` that somebody else set is left alone, and `install.sh --remove` takes both out. The framework hands a pre-push hook the names of the branches and nothing else on a first push, so `pre_push` reads the commits from the branch itself in that case.
+
+The scripts are written for the bash of macOS, 3.2: no `mapfile`, no associative arrays, and an empty array is never expanded under `set -u` without a guard. `scripts/hooks/test.sh` (`make hooks-test`) runs the hooks in repositories it makes on disk: the subjects that are accepted and refused; the checks of the pre-commit hook on staged files (a file that is not formatted, one that `go vet` refuses, a conflict marker, a shell script that `shellcheck` refuses, and a tool that is missing); the pre-push hook for a push of good commits, of a bad subject, of a fixup, of Go code (`make lint` runs) and of documentation only (it does not), of a failing target, of a new branch and of a deleted one; the installer, twice, both ways, and a `core.hooksPath` that is not ours; and, when `pre-commit` is installed, the framework with a first push, the commits of a later one and the subject check. `tools/devenv` checks that the subject pattern of the hook is the one in `.github/workflows/commitlint.yml`.
+
+### The dev container
+
+`.devcontainer/Dockerfile` starts from `mcr.microsoft.com/devcontainers/go` at the Go version of `go.mod` (`GO_VARIANT`, on Debian trixie) and adds Debian's Chromium, two font packages, `make`, `shellcheck`, `zip` and Python 3. `devcontainer.json` adds the Node.js feature at the version the workflows use, sets `SLIM=1` (so `make build` and `make run` use the Chromium of the image and download nothing) and `SURFMONKEY_BROWSER_NO_SANDBOX`, forwards the ports of the server and of the documentation, installs the extensions of `.vscode/extensions.json`, and runs `make setup` once the container exists. When `go.mod` moves to a new Go version, `GO_VARIANT` moves with it: a test fails until it does.
+
+Nothing in `go test` can build a container, so the *Developer environment* workflow does: it builds the image with `devcontainers/ci`, creates the container (which runs `make setup`, so the install of the tools and of the documentation toolchain is tested on every run), and in it prints the versions, builds, runs `surfmonkey doctor` against Debian's Chromium, runs `make lint`, `make test-short` and `make hooks-test`. It runs weekly as well, because an image, a Chromium and tools installed at their latest change without a commit here.
+
+### Editor files
+
+`.vscode/` is the only part of an editor's folder that is committed (`.gitignore` ignores the rest of it): `tasks.json`, `launch.json`, `settings.json` and `extensions.json`. Every task runs a make target, so the editor and the terminal do the same thing and a task cannot drift from `CONTRIBUTING.md`; the default build task is `make build-slim` and the default test task `make test-short`. The settings run `golangci-lint` on save with `--fast-only`, because the slow linters freeze an editor, and `make lint` and the pre-push hook run all of them.
+
+`tools/devenv` holds the tests of this section, in `go test ./...`: that the files are JSON with comments; that every task, and every `make` in a workflow, names a target the Makefile has; that the launch configurations start a command that exists; that the dev container and `.vscode/extensions.json` list the same extensions, the container's Go is the one of `go.mod`, its Node.js is the one of the workflows, the server's port is forwarded and the `SURFMONKEY_*` variables it sets are settings that exist; that `.pre-commit-config.yaml`, the git hooks and `hooks.sh` agree and are executable; and that the hook and the *Commit messages* workflow share one pattern. What it cannot see, a real container and a real macOS, is what the workflow runs, and the hooks job of that workflow puts the 3.2 bash of the macOS runner first on the `PATH` so that it is the one the hooks run in. Git for Windows is not tested: the hooks are expected to work in its bash, and a contributor on Windows can use the dev container or WSL.
 
 ## Tests
 

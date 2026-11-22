@@ -581,6 +581,7 @@ The commands that talk to a running server (`keys`, `sessions`, `jobs`, `reload`
 ## Development
 
 ```sh
+make setup           # golangci-lint, nfpm, actionlint, the git hooks and the docs toolchain
 make help            # list targets
 make build           # bin/surfmonkey
 make run             # debug server allowing localhost URLs
@@ -591,8 +592,11 @@ make lint            # gofmt, go vet, golangci-lint
 make openapi         # regenerate docs/public/openapi.{json,yaml}
 make soak            # hours of mixed traffic with leak detection (SURFMONKEY_SOAK_DURATION=4h)
 make chaos           # fault injection: browser kills, hanging upstreams, Redis outages
+make hooks-test      # test the git hooks that `make setup` installs
 make docs-dev        # documentation site with live reload
 ```
+
+A dev container (`.devcontainer/`, for VS Code and GitHub Codespaces), shared VS Code tasks and launch configurations (`.vscode/`) and git hooks that run what CI runs (`scripts/hooks/`, installed by `make setup`) are in the repository; [CONTRIBUTING.md](CONTRIBUTING.md) describes them.
 
 Tests cover configuration loading, the OpenAPI generator, URL policy, rate limiting, quotas, metrics, image diffing, the job queue (single node and shared through Redis, against miniredis), the proxy, the circuit breaker, the HTTP layer (with and without a browser) and the browser engine against a real Chromium. Fuzz targets exercise the configuration parsers, URL policy, query decoder, step parser, glob matcher, image header parser and more; CI runs them on every pull request and nightly. The opt-in soak and chaos suites (`-tags soak`, `-tags chaos`) watch goroutines, file descriptors, browser processes and memory while traffic runs and faults are injected.
 
@@ -607,6 +611,7 @@ internal/bundled/      the embedded Chromium build: lock file, go:embed stubs, v
 tools/bundle/          downloads and repacks Chrome for Testing builds into embeddable archives
 tools/chartschema/     generates the Helm chart's values.schema.json from the configuration model
 tools/pkgmanifests/    renders the Homebrew, Scoop, winget and AUR manifests of a release from its SHA256SUMS
+tools/devenv/          tests that keep the dev container, the VS Code tasks, the hooks and the workflows' make targets in step with the repository
 internal/config/       configuration model and layered loading
 internal/devices/      device and network presets
 internal/openapi/      OpenAPI 3.1 builder and reflection based schema generator
@@ -628,8 +633,10 @@ internal/ratelimit/    token buckets, in-process or shared through Redis
 packaging/             nfpm, systemd, WiX, launchd, Docker assets; Homebrew, Scoop, winget, AUR and Nix templates; the APT/YUM repository scripts
 charts/                the Helm chart and its render tests
 deploy/                Terraform, Pulumi, Packer, Fly.io and Railway examples for AWS and Cloud Run, and the tests that compare them with the server
+.devcontainer/         the dev container: Dockerfile and devcontainer.json
+.vscode/               shared editor files: tasks, launch configurations, settings, recommended extensions
 flake.nix              Nix flake
-scripts/               cross compilation, the chart's install test
+scripts/               cross compilation, the chart's install test, the git hooks (scripts/hooks)
 docs/                  Astro/Starlight documentation site (theme measured on linear.app and polar.sh)
 .github/workflows/     CI, builds, releases, fuzzing, security scanning, docs deployment, browser updates
 ```
