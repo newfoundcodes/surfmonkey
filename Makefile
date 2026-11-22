@@ -2,7 +2,14 @@
 SHELL := /bin/bash
 MODULE := github.com/newfoundcodes/surfmonkey
 BINARY := surfmonkey
-VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null | sed 's/^v//' || echo 0.0.0-dev)
+# VERSION comes from git; a source tree without git metadata (a release
+# tarball, a vendored copy, an air-gapped build) gets 0.0.0-dev unless
+# VERSION=1.2.3 is passed. The `|| echo` after `sed` could never run: a
+# pipeline reports the status of its last command, so the version was empty.
+VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null | sed 's/^v//')
+ifeq ($(strip $(VERSION)),)
+VERSION := 0.0.0-dev
+endif
 COMMIT  ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
 DATE    ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 LDFLAGS := -s -w -X $(MODULE)/internal/version.Version=$(VERSION) -X $(MODULE)/internal/version.Commit=$(COMMIT) -X $(MODULE)/internal/version.Date=$(DATE) -X $(MODULE)/internal/version.BuiltBy=make
