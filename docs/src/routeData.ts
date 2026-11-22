@@ -6,8 +6,8 @@ const AUTHOR = { '@type': 'Person', name: 'Nathanne Isip', url: 'https://github.
 const PUBLISHER = {
 	'@type': 'Organization',
 	name: SITE_NAME,
-	url: 'https://newfoundcodes.github.io/surfmonkey',
-	logo: { '@type': 'ImageObject', url: 'https://newfoundcodes.github.io/surfmonkey/apple-touch-icon.png' },
+	url: 'https://surfmonkey.newfoundcodes.com',
+	logo: { '@type': 'ImageObject', url: 'https://surfmonkey.newfoundcodes.com/apple-touch-icon.png' },
 };
 
 /** Section labels used for breadcrumbs, derived from the first path segment. */
@@ -31,7 +31,7 @@ const SECTION_LABELS: Record<string, string> = {
 export const onRequest = defineRouteMiddleware((context) => {
 	const route = context.locals.starlightRoute;
 	const { entry, head, lastUpdated } = route;
-	const site = context.site ?? new URL('https://newfoundcodes.github.io');
+	const site = context.site ?? new URL('https://surfmonkey.newfoundcodes.com');
 	// The site root including the base path, with a trailing slash.
 	const home = `${SITE_URL}/`;
 	const pathname = context.url.pathname.replace(/\/+$/, '');

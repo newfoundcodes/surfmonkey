@@ -2,7 +2,7 @@
 exclude = [
   "^http://localhost",
   "^http://127\\.0\\.0\\.1",
-  "^https://newfoundcodes\\.github\\.io/surfmonkey",
+  "^https://surfmonkey\\.newfoundcodes\\.com",
   "^https://github\\.com/newfoundcodes/surfmonkey",
   "^https://ghcr\\.io",
   "^https://codecov\\.io/gh/newfoundcodes",

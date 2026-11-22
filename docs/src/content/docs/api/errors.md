@@ -10,7 +10,7 @@ Every error is an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem det
 
 ```json
 {
-  "type": "https://newfoundcodes.github.io/surfmonkey/errors/navigation_failed",
+  "type": "https://surfmonkey.newfoundcodes.com/errors/navigation_failed",
   "title": "Bad Gateway",
   "status": 502,
   "detail": "navigation to https://does-not-exist.invalid/ failed: net::ERR_NAME_NOT_RESOLVED",
@@ -18,7 +18,7 @@ Every error is an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem det
   "code": "navigation_failed",
   "requestId": "4d1c8a2f9e7b",
   "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
-  "runbook": "https://newfoundcodes.github.io/surfmonkey/operations/troubleshooting/#captures",
+  "runbook": "https://surfmonkey.newfoundcodes.com/operations/troubleshooting/#captures",
   "details": {
     "url": "https://does-not-exist.invalid/",
     "requestedUrl": "https://does-not-exist.invalid/",
@@ -30,7 +30,7 @@ Every error is an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem det
 
 | Field | Meaning |
 | --- | --- |
-| `type` | URI identifying the error class: `https://newfoundcodes.github.io/surfmonkey/errors/<code>`, which resolves to the code's row in the [error code reference](/reference/error-codes/) |
+| `type` | URI identifying the error class: `https://surfmonkey.newfoundcodes.com/errors/<code>`, which resolves to the code's row in the [error code reference](/reference/error-codes/) |
 | `title` | The HTTP status text |
 | `status` | HTTP status code |
 | `detail` | Human readable explanation of this occurrence — for logs, not for matching |

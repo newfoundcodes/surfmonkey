@@ -590,13 +590,13 @@ function generateReferencePages() {
 			// links the page with the diagnosis steps; problem documents carry
 			// the same link in their `runbook` member.
 			...ref.errorCodes.map((e) => {
-				const runbook = (e.runbook || '').replace(/^https:\/\/newfoundcodes\.github\.io\/surfmonkey/, '');
+				const runbook = (e.runbook || '').replace(/^https:\/\/surfmonkey\.newfoundcodes\.com/, '');
 				const action = cell(md(e.action || ''));
 				const link = runbook ? ` [Runbook](${runbook})` : '';
 				return `| <a id="${e.code}" class="sm-anchor-target"></a>${code(e.code)} | ${e.status} | ${cell(md(e.description))} | ${e.retry || ''} | ${action}${link} |`;
 			}),
 			'',
-			'The `type` member of every problem document is `https://newfoundcodes.github.io/surfmonkey/errors/<code>`, which resolves to the matching row of this table; its `runbook` member is the link in the last column. **Retry?** reads: `no` — fix the request first; `yes` — retry after `Retry-After` or a short wait; `later` — when capacity or a quota frees up; `maybe` — with a change to the request or the environment.',
+			'The `type` member of every problem document is `https://surfmonkey.newfoundcodes.com/errors/<code>`, which resolves to the matching row of this table; its `runbook` member is the link in the last column. **Retry?** reads: `no` — fix the request first; `yes` — retry after `Retry-After` or a short wait; `later` — when capacity or a quota frees up; `maybe` — with a change to the request or the environment.',
 		];
 		pages['error-codes.md'] = page({ title: 'Error codes', description: 'Stable machine readable error codes and the HTTP statuses they map to.', order: 13, keywords: ['errors', 'problem details', 'rfc 9457', 'status codes'], body });
 	}

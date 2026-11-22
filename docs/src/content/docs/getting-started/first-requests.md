@@ -203,7 +203,7 @@ curl -s -X POST localhost:9876/api/v1/screenshot -H 'Content-Type: application/j
 
 ```json
 {
-  "type": "https://newfoundcodes.github.io/surfmonkey/errors/url_denied",
+  "type": "https://surfmonkey.newfoundcodes.com/errors/url_denied",
   "title": "Forbidden",
   "status": 403,
   "detail": "host 169.254.169.254 resolves to a link-local address",

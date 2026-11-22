@@ -119,7 +119,7 @@ docs:
   contactUrl: https://github.com/newfoundcodes/surfmonkey
   licenseName: MIT
   licenseUrl: https://opensource.org/licenses/MIT
-  externalUrl: https://newfoundcodes.github.io/surfmonkey
+  externalUrl: https://surfmonkey.newfoundcodes.com
 ```
 
 The `info` block of the generated document comes from these values; `externalUrl` is linked as `externalDocs`.

@@ -8,12 +8,12 @@ import { baseLinksPlugin } from './src/plugins/base-links.mjs';
 import { seoAssets } from './src/integrations/seo-assets.mjs';
 import reference from './public/reference.json' with { type: 'json' };
 
-// The site is a GitHub Pages project site: the origin belongs to the
-// organisation and the documentation lives under /surfmonkey. SITE_URL and
-// SITE_BASE override both for previews, forks or a custom domain (set
-// SITE_BASE=/ when the site is served from the root of a host).
-const site = process.env.SITE_URL || 'https://newfoundcodes.github.io';
-const base = (process.env.SITE_BASE ?? '/surfmonkey').replace(/\/+$/, '') || '/';
+// The site is served from the root of its own domain, surfmonkey.newfoundcodes.com
+// (GitHub Pages with a custom domain; docs/public/CNAME names it). SITE_URL and
+// SITE_BASE override both for previews and forks: a fork published as a
+// project site needs SITE_URL=https://<user>.github.io SITE_BASE=/<repository>.
+const site = process.env.SITE_URL || 'https://surfmonkey.newfoundcodes.com';
+const base = (process.env.SITE_BASE ?? '/').replace(/\/+$/, '') || '/';
 const siteUrl = `${site.replace(/\/+$/, '')}${base === '/' ? '' : base}`;
 /** @param {string} path */
 const withBase = (path) => (base === '/' ? path : `${base}${path}`);

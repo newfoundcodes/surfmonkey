@@ -43,7 +43,7 @@ When an operation is scheduled for removal it stays functional and gains three t
    ```http
    Deprecation: @1763164800
    Sunset: Sat, 15 May 2027 00:00:00 GMT
-   Link: <https://newfoundcodes.github.io/surfmonkey/api/versioning/>; rel="deprecation"; type="text/html", <https://newfoundcodes.github.io/surfmonkey/openapi.json#/operations/newOperation>; rel="successor-version"
+   Link: <https://surfmonkey.newfoundcodes.com/api/versioning/>; rel="deprecation"; type="text/html", <https://surfmonkey.newfoundcodes.com/openapi.json#/operations/newOperation>; rel="successor-version"
    ```
 
    `Deprecation` is the date the deprecation was announced (as `@` followed by Unix seconds), `Sunset` is the earliest date the operation may stop working and the `successor-version` link names the operation to migrate to.

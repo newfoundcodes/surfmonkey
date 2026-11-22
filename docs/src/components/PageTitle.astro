@@ -15,7 +15,7 @@ const { title, description } = entry.data;
 const generated = (entry.data as { generated?: string }).generated;
 const pathname = Astro.url.pathname.replace(/\/+$/, '');
 const isIndex = entry.id === 'index' || entry.id === '';
-const site = Astro.site ?? new URL('https://newfoundcodes.github.io/surfmonkey');
+const site = Astro.site ?? new URL('https://surfmonkey.newfoundcodes.com');
 const markdownUrl = new URL(isIndex ? withBase('/index.md') : `${pathname}.md`, site).href;
 const pageUrl = new URL(`${pathname}/`, site).href;
 const prompt = encodeURIComponent(

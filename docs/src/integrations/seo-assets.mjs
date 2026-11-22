@@ -8,7 +8,7 @@ import path from 'node:path';
  * build time so previews and forks get correct absolute URLs.
  *
  * `site` is the absolute URL of the site root including any base path
- * (`https://newfoundcodes.github.io/surfmonkey`); the files use it for every
+ * (`https://surfmonkey.newfoundcodes.com`); the files use it for every
  * absolute link and allow crawling of that path.
  *
  * @param {{ site: string }} options

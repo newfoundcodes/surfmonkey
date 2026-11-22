@@ -1,8 +1,9 @@
 /**
- * Where the site lives. The documentation is a GitHub Pages project site, so
- * it is served under a base path (`https://newfoundcodes.github.io/surfmonkey`)
- * rather than at the root of a host; `SITE_URL` / `SITE_BASE` in the
- * environment override both parts for previews and forks (see astro.config).
+ * Where the site lives. The documentation is served from the root of its own
+ * domain (`https://surfmonkey.newfoundcodes.com`), so the base path is empty;
+ * `SITE_URL` / `SITE_BASE` in the environment override both parts for previews
+ * and for forks published as GitHub Pages project sites, which live under a
+ * base path (see astro.config).
  *
  * Every root-relative link the site produces itself goes through `withBase`;
  * links inside Markdown content are rewritten by the base-links mdast plugin.
@@ -13,7 +14,7 @@ const rawBase = import.meta.env.BASE_URL || '/';
 export const BASE = rawBase === '/' ? '' : rawBase.replace(/\/+$/, '');
 
 /** Scheme and host of the deployment. */
-export const SITE_ORIGIN = (import.meta.env.SITE || 'https://newfoundcodes.github.io').replace(/\/+$/, '');
+export const SITE_ORIGIN = (import.meta.env.SITE || 'https://surfmonkey.newfoundcodes.com').replace(/\/+$/, '');
 
 /** Absolute URL of the site root, base path included, without a trailing slash. */
 export const SITE_URL = SITE_ORIGIN + BASE;

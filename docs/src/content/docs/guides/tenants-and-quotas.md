@@ -93,7 +93,7 @@ RateLimit: "daily";r=0;t=31870
 Content-Type: application/problem+json
 
 {
-  "type": "https://newfoundcodes.github.io/surfmonkey/errors/quota_exceeded",
+  "type": "https://surfmonkey.newfoundcodes.com/errors/quota_exceeded",
   "title": "Too Many Requests", "status": 429, "code": "quota_exceeded",
   "detail": "daily quota of 2000 operations exhausted; resets at 2026-11-22T00:00:00Z",
   "details": { "window": "daily", "limit": 2000, "used": 2000, "resetAt": "2026-11-22T00:00:00Z", "retryAfterSeconds": 31870 }

@@ -93,10 +93,10 @@ Unknown keys are rejected so typos surface immediately. `${VAR}` expansion is **
 
 ### Editor support
 
-The configuration has a [JSON Schema](https://newfoundcodes.github.io/surfmonkey/config.schema.json), generated from the same structs as the [reference](/reference/configuration/), so it lists every setting with its type, default, allowed values, range and description, flags unknown keys and wrong types as you type, and completes section and key names. Put this comment on the first line of a YAML file and editors with the YAML language server (VS Code with the YAML extension, IntelliJ, Neovim, Helix) pick it up:
+The configuration has a [JSON Schema](https://surfmonkey.newfoundcodes.com/config.schema.json), generated from the same structs as the [reference](/reference/configuration/), so it lists every setting with its type, default, allowed values, range and description, flags unknown keys and wrong types as you type, and completes section and key names. Put this comment on the first line of a YAML file and editors with the YAML language server (VS Code with the YAML extension, IntelliJ, Neovim, Helix) pick it up:
 
 ```yaml
-# yaml-language-server: $schema=https://newfoundcodes.github.io/surfmonkey/config.schema.json
+# yaml-language-server: $schema=https://surfmonkey.newfoundcodes.com/config.schema.json
 server:
   port: 9876
 ```
