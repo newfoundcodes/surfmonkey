@@ -1,0 +1,61 @@
+# Surfmonkey on Fly.io. Reference: https://docs.fly.io/reference/configuration
+#
+#   fly launch --no-deploy --copy-config --name my-surfmonkey --region ams
+#   fly secrets set SURFMONKEY_SECURITY_API_KEYS="$(openssl rand -hex 24)"
+#   fly deploy
+#
+# The image is the project's own. Pin the tag you run and change it with the
+# release you move to.
+
+# `fly launch` writes your own app name here.
+app = "surfmonkey-example"
+primary_region = "ams"
+
+# SIGINT is Fly's default; Surfmonkey drains on SIGTERM and needs time to stop
+# its browsers.
+kill_signal = "SIGTERM"
+kill_timeout = 30
+
+[build]
+  image = "ghcr.io/newfoundcodes/surfmonkey:1.0.0"
+
+# Settings that are not secret. The API key is a secret: fly secrets set.
+[env]
+  SURFMONKEY_SECURITY_MAX_CONCURRENT_REQUESTS = "4"
+  # The platform decides the size of /dev/shm. Chromium keeps its buffers in
+  # /tmp with this flag, so the guard that watches /dev/shm has nothing to do.
+  SURFMONKEY_BROWSER_ARGS = "--disable-dev-shm-usage"
+  SURFMONKEY_LIMITS_GUARDS_MIN_FREE_SHM_BYTES = "0"
+
+[http_service]
+  internal_port = 9876
+  force_https = true
+  # Sessions and jobs belong to the Machine that created them, and a stopped
+  # Machine loses them, so keep one running. Raise min_machines_running and
+  # read the scaling guide before running several (sessions need affinity).
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  # Requests per Machine: the soft limit is the number of browser slots, so Fly
+  # sends the next request to another Machine before the first one queues.
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 4
+    hard_limit = 8
+
+  # /readyz needs a healthy browser, so a Machine that cannot render gets no
+  # traffic.
+  [[http_service.checks]]
+    grace_period = "30s"
+    interval = "15s"
+    method = "GET"
+    path = "/readyz"
+    timeout = "5s"
+
+# Chromium wants memory more than anything: about 1.5 GiB per slot. Shared CPUs
+# are throttled under sustained load; use cpu_kind = "performance" for steady
+# traffic.
+[[vm]]
+  size = "shared-cpu-2x"
+  memory = "4gb"
