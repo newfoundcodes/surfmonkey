@@ -248,3 +248,15 @@ jobs:
     with:
       version: ${{ needs.version.outputs.version }}
     secrets: inherit
+
+  # The Amazon Machine Image (deploy/packer/aws), built from the signed package
+  # of this release for amd64 and arm64 and copied to the regions the repository
+  # is set up for (variable AMI_ROLE_ARN; see ami.yml). Without it only the
+  # template is validated. Stable releases only.
+  ami:
+    name: Build the AMI
+    needs: [version, release]
+    if: ${{ !contains(needs.version.outputs.version, '-') }}
+    uses: ./.github/workflows/ami.yml
+    with:
+      version: ${{ needs.version.outputs.version }}

@@ -1,0 +1,143 @@
+name: AMI
+
+# Builds the Surfmonkey Amazon Machine Image (deploy/packer/aws) from the signed
+# package of a release, once for each architecture, and copies it to the regions
+# the repository is set up for. The template is validated on every change to it;
+# the image is built when the release workflow calls this one with a version
+# (stable releases only), or when it is run by hand.
+#
+# The build needs an AWS account the repository can use. What is not set up is
+# skipped, so a repository without the variable below only validates:
+#
+#   variable AMI_ROLE_ARN       an IAM role that GitHub's OIDC provider can assume
+#                               (the trust policy names this repository) and that
+#                               may build an image with Packer's Amazon EBS builder
+#   variable AMI_REGION         the region the image is built in; default us-east-1
+#   variable AMI_COPY_REGIONS   regions to copy it to, separated by commas; default none
+#   variable AMI_PUBLIC         true shares the images and their snapshots with every
+#                               AWS account; default private
+#
+# docs/src/content/docs/deployment/cloud-platforms.md has the details.
+on:
+  pull_request:
+    paths:
+      - "deploy/packer/**"
+      - ".github/workflows/ami.yml"
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release to build the image of, X.Y.Z"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    # bash -eo pipefail
+    shell: bash
+
+jobs:
+  validate:
+    name: Validate the template
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-packer@v3
+      - name: Formatting and scripts
+        run: |
+          packer fmt -check -diff deploy/packer/aws
+          shellcheck -x deploy/packer/aws/provision.sh deploy/packer/aws/files/surfmonkey-instance-key
+      - name: Validate, for both architectures
+        working-directory: deploy/packer/aws
+        env:
+          PACKER_GITHUB_API_TOKEN: ${{ github.token }}
+        run: |
+          packer init .
+          packer validate -var surfmonkey_version=1.0.0 .
+          packer validate -var surfmonkey_version=1.0.0 -var architecture=arm64 .
+
+  build:
+    name: Build the image (${{ matrix.architecture }})
+    needs: validate
+    if: ${{ inputs.version != '' && vars.AMI_ROLE_ARN != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        # Packer starts an instance of the architecture in AWS, so an arm64
+        # image needs no arm64 runner.
+        architecture: [amd64, arm64]
+    env:
+      VERSION: ${{ inputs.version }}
+      ARCHITECTURE: ${{ matrix.architecture }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: sigstore/cosign-installer@v3
+      - name: The signed checksum of the package
+        id: sums
+        run: |
+          mkdir release
+          gh release download "v$VERSION" --pattern SHA256SUMS --pattern SHA256SUMS.sigstore.json --dir release
+          # The checksum the image is checked against is one the release workflow signed.
+          cosign verify-blob --bundle release/SHA256SUMS.sigstore.json \
+            --certificate-identity "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/release.yml@refs/tags/v${VERSION}" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com release/SHA256SUMS
+          deb="surfmonkey_${VERSION}-1_${ARCHITECTURE}.deb"
+          sha=$(awk -v f="$deb" '$2 == f { print $1 }' release/SHA256SUMS)
+          if [ -z "$sha" ]; then
+            echo "::error::SHA256SUMS has no entry for $deb"
+            exit 1
+          fi
+          echo "sha256=$sha" >> "$GITHUB_OUTPUT"
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AMI_ROLE_ARN }}
+          aws-region: ${{ vars.AMI_REGION || 'us-east-1' }}
+      - uses: hashicorp/setup-packer@v3
+      - name: Build
+        working-directory: deploy/packer/aws
+        env:
+          PACKER_GITHUB_API_TOKEN: ${{ github.token }}
+          SHA256: ${{ steps.sums.outputs.sha256 }}
+          BUILD_REGION: ${{ vars.AMI_REGION || 'us-east-1' }}
+          COPY_REGIONS: ${{ vars.AMI_COPY_REGIONS }}
+          PUBLIC: ${{ vars.AMI_PUBLIC }}
+        run: |
+          # "a, b" as ["a","b"].
+          regions=$(jq -Rc 'split(",") | map(gsub("^\\s+|\\s+$"; "")) | map(select(length > 0))' <<<"$COPY_REGIONS")
+          public=false
+          if [ "$PUBLIC" = true ]; then public=true; fi
+          packer init .
+          packer build \
+            -var "surfmonkey_version=$VERSION" \
+            -var "architecture=$ARCHITECTURE" \
+            -var "package_sha256=$SHA256" \
+            -var "region=$BUILD_REGION" \
+            -var "ami_regions=$regions" \
+            -var "public=$public" \
+            .
+      - name: The images
+        working-directory: deploy/packer/aws
+        run: |
+          {
+            echo "### Surfmonkey $VERSION, $ARCHITECTURE"
+            jq -r '.builds[-1].artifact_id | split(",")[] | split(":") | "- \(.[0]): `\(.[1])`"' manifest.json
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ami-${{ matrix.architecture }}
+          path: deploy/packer/aws/manifest.json
+          if-no-files-found: error
