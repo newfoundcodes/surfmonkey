@@ -1,0 +1,126 @@
+name: Developer environment
+
+# What a new contributor gets from `make setup`: the git hooks, the dev container and the shared
+# editor files. None of it ships, and each part breaks without anybody noticing until the next
+# person tries it, so this workflow does what that person does. The hooks run in their own
+# repositories on Linux and on macOS, where the bash is 3.2 (it has no mapfile, and it treats an
+# empty array as unset under set -u); the dev container is built from devcontainer.json, created
+# (which runs make setup), and then used to build, lint and test; and tools/devenv checks that
+# the editor files, the container and the workflows still name things that exist. It runs weekly
+# too, because the container is made of things (a Debian image, a Chromium, tools installed at
+# their latest) that change without a commit here.
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".devcontainer/**"
+      - ".vscode/**"
+      - "scripts/hooks/**"
+      - ".pre-commit-config.yaml"
+      - "tools/devenv/**"
+      - "Makefile"
+      - "go.mod"
+      - "docs/package.json"
+      - "docs/package-lock.json"
+      - ".github/workflows/devenv.yml"
+  pull_request:
+    paths:
+      - ".devcontainer/**"
+      - ".vscode/**"
+      - "scripts/hooks/**"
+      - ".pre-commit-config.yaml"
+      - "tools/devenv/**"
+      - "Makefile"
+      - "go.mod"
+      - "docs/package.json"
+      - "docs/package-lock.json"
+      - ".github/workflows/devenv.yml"
+  schedule:
+    - cron: "41 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    # bash -eo pipefail
+    shell: bash
+
+jobs:
+  files:
+    name: Editor files and make targets
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Check the files against what they refer to
+        run: go test -count=1 -v ./tools/devenv/
+
+  hooks:
+    name: Git hooks (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install the pre-commit framework
+        run: python -m pip install pre-commit
+      - name: Install shellcheck
+        if: runner.os == 'macOS'
+        run: brew install shellcheck
+      - name: Run the hooks in the bash that macOS ships
+        if: runner.os == 'macOS'
+        run: |
+          # The hooks start with #!/usr/bin/env bash, which finds the first bash on the PATH,
+          # and Homebrew's (5.x) would hide the 3.2 that a contributor without Homebrew has.
+          mkdir -p "$RUNNER_TEMP/bash32"
+          ln -s /bin/bash "$RUNNER_TEMP/bash32/bash"
+          echo "$RUNNER_TEMP/bash32" >> "$GITHUB_PATH"
+      - name: Show the tools
+        run: |
+          bash --version | head -n 1
+          make --version | head -n 1
+          shellcheck --version | sed -n 2p
+          pre-commit --version
+      - name: Test the hooks, as git hooks and under the pre-commit framework
+        run: make hooks-test
+
+  container:
+    name: Dev container
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the dev container, create it (make setup runs) and use it
+        uses: devcontainers/ci@v0.3
+        with:
+          push: never
+          runCmd: |
+            set -e
+            go version
+            node --version
+            chromium --version
+            shellcheck --version | sed -n 2p
+            golangci-lint version
+            actionlint -version | head -n 1
+            test "$(git config --get core.hooksPath)" = "scripts/hooks"
+            make build-slim
+            bin/surfmonkey doctor
+            make lint
+            make test-short
+            make hooks-test
