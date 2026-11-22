@@ -1,0 +1,188 @@
+name: Chart
+
+# Tests the Helm chart in charts/surfmonkey on every change to it, and, when the
+# release workflow calls it with a version, publishes it as an OCI artifact:
+#   oci://ghcr.io/<owner>/charts/surfmonkey
+on:
+  push:
+    branches: [main]
+    paths:
+      - "charts/**"
+      - "tools/chartschema/**"
+      - "docs/public/config.schema.json"
+      - "internal/config/**"
+      - "scripts/chart-install-test.sh"
+      - "Dockerfile"
+      - "Dockerfile.distroless"
+      - "packaging/docker/**"
+      - ".github/workflows/chart.yml"
+  pull_request:
+    paths:
+      - "charts/**"
+      - "tools/chartschema/**"
+      - "docs/public/config.schema.json"
+      - "internal/config/**"
+      - "scripts/chart-install-test.sh"
+      - "Dockerfile"
+      - "Dockerfile.distroless"
+      - "packaging/docker/**"
+      - ".github/workflows/chart.yml"
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    # bash -eo pipefail: a failing `helm template` must fail a pipe into kubeconform.
+    shell: bash
+
+env:
+  KUBECONFORM_VERSION: v0.7.0
+
+jobs:
+  lint:
+    name: Lint and render (Helm ${{ matrix.helm }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The chart has to work with the current Helm 3 and with Helm 4.
+        helm: [v3.22.1, v4.3.2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: azure/setup-helm@v4
+        with:
+          version: ${{ matrix.helm }}
+      - name: The chart's schema is current
+        run: go run ./tools/chartschema -check
+      - name: Lint every values set
+        run: |
+          helm lint charts/surfmonkey --strict
+          for f in charts/surfmonkey/ci/*.yaml charts/testdata/*.yaml; do
+            echo "::group::helm lint $f"
+            helm lint charts/surfmonkey --strict -f "$f"
+            echo "::endgroup::"
+          done
+      - name: Render tests
+        # Render the chart and load the result with the server's own
+        # configuration loader; check the pods against the restricted Pod
+        # Security profile, the schema, upgrades, notes and the package.
+        env:
+          HELM_BIN: helm
+        run: go test -count=1 ./charts/... ./tools/chartschema/...
+      - name: Install kubeconform
+        run: go install "github.com/yannh/kubeconform/cmd/kubeconform@${KUBECONFORM_VERSION}"
+      - name: Validate the manifests against the Kubernetes schemas
+        run: |
+          crds='https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+          for version in 1.25.0 1.33.0; do
+            for f in charts/surfmonkey/ci/*.yaml charts/testdata/*.yaml; do
+              echo "::group::Kubernetes ${version}, ${f}"
+              helm template check charts/surfmonkey --namespace check -f "$f" \
+                | kubeconform -strict -summary -kubernetes-version "$version" \
+                    -schema-location default -schema-location "$crds"
+              echo "::endgroup::"
+            done
+          done
+
+  install:
+    name: Install on kind
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.22.1
+      - uses: docker/setup-buildx-action@v3
+      # The images the chart runs are built from this checkout, so a change to
+      # the chart and one to the image are tested together.
+      - name: Build the images
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: surfmonkey:ci
+          cache-from: type=gha,scope=chart-debian
+          cache-to: type=gha,scope=chart-debian,mode=max
+      - name: Build the distroless image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.distroless
+          load: true
+          tags: surfmonkey:ci-distroless
+          cache-from: type=gha,scope=chart-distroless
+          cache-to: type=gha,scope=chart-distroless,mode=max
+      - uses: helm/kind-action@v1
+        with:
+          cluster_name: chart-testing
+      - name: Load the images into the cluster
+        run: kind load docker-image surfmonkey:ci surfmonkey:ci-distroless --name chart-testing
+      - name: Install, test, render a page and upgrade with every values file
+        run: scripts/chart-install-test.sh
+
+  publish:
+    name: Publish the chart
+    if: inputs.version != ''
+    needs: [lint, install]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.22.1
+      - uses: sigstore/cosign-installer@v3
+      - name: Package
+        run: |
+          mkdir dist
+          # The chart and the application it deploys are released together.
+          helm package charts/surfmonkey --version "$VERSION" --app-version "$VERSION" --destination dist
+          ls -l dist
+      - name: Push to ghcr.io
+        id: push
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          echo "$GITHUB_TOKEN" | helm registry login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          helm push "dist/surfmonkey-${VERSION}.tgz" "oci://ghcr.io/${owner}/charts" 2>&1 | tee push.log
+          digest="$(awk '/^Digest:/ {print $2}' push.log)"
+          test -n "$digest"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "ref=ghcr.io/${owner}/charts/surfmonkey" >> "$GITHUB_OUTPUT"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Sign (Sigstore keyless)
+        run: |
+          cosign sign --yes "${{ steps.push.outputs.ref }}@${{ steps.push.outputs.digest }}"
+          # Verify what was just signed, the way a user would.
+          cosign verify "${{ steps.push.outputs.ref }}@${{ steps.push.outputs.digest }}" \
+            --certificate-identity-regexp "^https://github.com/${GITHUB_REPOSITORY}/.github/workflows/chart.yml@" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com
+      - name: Build provenance (SLSA, GitHub attestation)
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ${{ steps.push.outputs.ref }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+      - name: Pull it back and compare
+        run: |
+          # What a user installs has to be what was tested.
+          helm pull "oci://${{ steps.push.outputs.ref }}" --version "$VERSION" --destination pulled
+          helm show chart "pulled/surfmonkey-${VERSION}.tgz" | grep -E "^(version|appVersion): \"?${VERSION}\"?$"

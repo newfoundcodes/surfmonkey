@@ -116,9 +116,14 @@ openapi: schema
 	go run ./cmd/$(BINARY) openapi --yaml -o docs/public/openapi.yaml
 	go run ./cmd/$(BINARY) reference -o docs/public/reference.json
 
-## schema: Regenerate the JSON Schema of the configuration file (docs/public/config.schema.json).
+## schema: Regenerate the JSON Schema of the configuration file (docs/public/config.schema.json) and the Helm chart's values schema that embeds it.
 schema:
 	go run ./cmd/$(BINARY) config schema -o docs/public/config.schema.json
+	go run ./tools/chartschema
+
+## chart-schema: Regenerate charts/surfmonkey/values.schema.json from tools/chartschema/values.schema.tmpl.json and the configuration schema.
+chart-schema:
+	go run ./tools/chartschema
 
 ## cli-docs: Regenerate the man pages and shell completions from the command table (packaging/linux).
 cli-docs:
@@ -132,11 +137,26 @@ cli-docs:
 cli-docs-check:
 	@go test ./cmd/$(BINARY) -run TestCommittedCLIDocsAreFresh -count=1
 
-## schema-check: Fail when the committed configuration schema is stale.
+## schema-check: Fail when the committed configuration schema or the chart's values schema is stale.
 schema-check:
 	@go run ./cmd/$(BINARY) config schema > /tmp/config.schema.json
 	@diff -q /tmp/config.schema.json docs/public/config.schema.json >/dev/null || (echo "docs/public/config.schema.json is stale; run make schema" && exit 1)
+	@go run ./tools/chartschema -check
 	@echo "configuration schema is up to date"
+
+## chart-lint: Lint the Helm chart with every values set (needs helm).
+chart-lint:
+	helm lint charts/surfmonkey --strict
+	@for f in charts/surfmonkey/ci/*.yaml charts/testdata/*.yaml; do helm lint charts/surfmonkey --strict -f $$f || exit 1; done
+
+## chart-test: Render the chart and check the manifests with the server's config loader (needs helm; HELM_BIN picks the binary).
+chart-test:
+	go run ./tools/chartschema -check
+	go test -count=1 ./charts/... ./tools/chartschema/...
+
+## chart-install-test: Install the chart with every CI values set into the cluster kubectl points at (images loaded first; see the script).
+chart-install-test:
+	scripts/chart-install-test.sh
 
 ## openapi-check: Fail when the committed OpenAPI document is stale.
 openapi-check: schema-check
@@ -192,4 +212,4 @@ docs-dev:
 clean:
 	rm -rf bin dist coverage.txt coverage.html docs/dist docs/.astro
 
-.PHONY: help cli-docs cli-docs-check schema schema-check bundle bundle-all bundle-lock bundle-reproduce build build-slim install run cross test test-bundled test-short soak chaos cover fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docs docs-dev clean
+.PHONY: help cli-docs cli-docs-check schema schema-check chart-schema chart-lint chart-test chart-install-test bundle bundle-all bundle-lock bundle-reproduce build build-slim install run cross test test-bundled test-short soak chaos cover fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docs docs-dev clean

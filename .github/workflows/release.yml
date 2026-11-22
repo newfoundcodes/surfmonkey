@@ -80,6 +80,17 @@ jobs:
           echo "binary $got"
           test "$got" = "$want"
           rm -rf "$d"
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.22.1
+      - name: Package the Helm chart
+        run: |
+          V="${{ needs.version.outputs.version }}"
+          # The chart is versioned with the release, so the asset is covered by
+          # the signed checksums and the provenance like the others; chart.yml
+          # pushes the same package to ghcr.io.
+          helm package charts/surfmonkey --version "$V" --app-version "$V" --destination release
+          ls -l "release/surfmonkey-${V}.tgz"
       - name: Install syft
         uses: anchore/sbom-action/download-syft@v0
       - name: Software bills of materials (CycloneDX)
@@ -121,6 +132,7 @@ jobs:
             release/*.rpm
             release/*.msi
             release/*.pkg
+            release/*.tgz
             release/*.cdx.json
             release/*.browsers.lock.json
             release/SHA256SUMS
@@ -169,6 +181,8 @@ jobs:
             echo "msiexec /i Surfmonkey-${V}-windows-amd64.msi"
             echo "# Docker"
             echo "docker run -p 9876:9876 ghcr.io/${GITHUB_REPOSITORY,,}:${V}"
+            echo "# Kubernetes (Helm 3.8 or later)"
+            echo "helm install surfmonkey oci://ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/charts/surfmonkey --version ${V}"
             echo '```'
             echo ""
             echo "### Verifying this release"
@@ -189,6 +203,17 @@ jobs:
     name: Publish container image
     needs: version
     uses: ./.github/workflows/docker.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+    secrets: inherit
+
+  # Tests the Helm chart (Helm 3 and 4, kubeconform, a kind install of the
+  # images built from this tag) and pushes it to ghcr.io/<owner>/charts,
+  # signed and attested. The same package is attached to the release below.
+  chart:
+    name: Publish the Helm chart
+    needs: version
+    uses: ./.github/workflows/chart.yml
     with:
       version: ${{ needs.version.outputs.version }}
     secrets: inherit
