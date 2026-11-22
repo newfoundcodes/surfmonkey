@@ -93,7 +93,7 @@ Every release on the [releases page](https://github.com/newfoundcodes/surfmonkey
 | Windows | `Surfmonkey-<version>-windows-{amd64,arm64}.msi` | Installs to `C:\Program Files\Surfmonkey`, adds it to `PATH`, registers the **Surfmonkey** Windows service and `C:\ProgramData\Surfmonkey\config.yaml`; the browser lives in `C:\ProgramData\Surfmonkey\browser`. The arm64 package runs the x64 browser through Windows' emulation layer. |
 | macOS | `Surfmonkey-<version>-macos-{intel,apple-silicon,universal}.pkg` | Installs `/usr/local/bin/surfmonkey`, `/usr/local/etc/surfmonkey/config.yaml` and the `io.github.newfoundcodes.surfmonkey` launch daemon; the browser is unpacked into `/usr/local/var/surfmonkey/browser`. |
 | Any | `surfmonkey-<version>-{linux,darwin,windows}-{amd64,arm64}.{tar.gz,zip}` | Self-contained binaries (about 120 MB, browser included). |
-| Docker | `ghcr.io/newfoundcodes/surfmonkey:<version>` | Debian based image with the embedded browser already unpacked, fonts, runs unprivileged and works with a read-only root filesystem. |
+| Docker | `ghcr.io/newfoundcodes/surfmonkey:<version>` | Debian based image with the embedded browser already unpacked, fonts, runs unprivileged and works with a read-only root filesystem. Variants by tag suffix: `-distroless` (no shell), `-slim` (Debian's Chromium) and `-alpine` (Alpine's Chromium, for musl platforms); the default and `-distroless` images also carry `chromium-<version>` tags. |
 
 ```sh
 # Debian / Ubuntu (apt installs the shared libraries the browser needs)

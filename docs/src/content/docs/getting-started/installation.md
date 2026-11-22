@@ -105,6 +105,8 @@ The image:
 
 Give the container at least 1 GiB of shared memory (`--shm-size`) or Chromium will crash on large pages. A `docker-compose.yml` with sensible limits is in the repository; see [Docker](/deployment/docker/).
 
+Three more variants exist, each a suffix on every tag: `-distroless` (no shell), `-slim` (Debian's Chromium instead of the embedded one) and `-alpine` (Alpine's Chromium; the embedded browser does not run on musl, see [Alpine and musl](/deployment/alpine-musl/)). The default and `-distroless` images are also tagged by Chromium version, `chromium-158.0` for example; [Docker](/deployment/docker/#four-variants) has the comparison.
+
 ## Bare binary
 
 ```sh

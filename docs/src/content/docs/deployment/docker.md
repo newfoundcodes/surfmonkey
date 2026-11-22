@@ -1,9 +1,9 @@
 ---
 title: Docker
-description: Running the official image, shared memory and sandbox considerations, configuration through files and variables, Compose, health checks, resource limits and building your own image.
+description: Running the official image and choosing between its four variants, tags per Chromium version, shared memory and sandbox considerations, configuration through files and variables, Compose, health checks, resource limits and building your own image.
 sidebar:
   order: 3
-keywords: [docker, container, compose, shm size, sandbox, ghcr]
+keywords: [docker, container, compose, shm size, sandbox, ghcr, slim, distroless, alpine, musl, chromium version tags]
 ---
 
 ## Run
@@ -17,21 +17,39 @@ docker run -d --name surfmonkey \
 curl -s localhost:9876/health | jq .status
 ```
 
-Tags: `latest` (latest release), `1`, `1.0`, `1.0.0` (immutable), `edge` (main branch), `sha-<commit>`; each also exists with a `-distroless` suffix (`1.0.0-distroless`, `latest-distroless`, …). Images are published for `linux/amd64` and `linux/arm64`, signed with cosign and carry SBOM and build-provenance attestations — see [Verifying releases](/deployment/verifying-releases/).
+Tags: `latest` (latest release), `1`, `1.0`, `1.0.0` (immutable), `edge` (main branch), `sha-<commit>`. Every variant below has its own suffix on all of them: `1.0.0-distroless`, `latest-slim`, `edge-alpine`, … Images are published for `linux/amd64` and `linux/arm64`, signed with cosign and carry SBOM and build-provenance attestations for every variant — see [Verifying releases](/deployment/verifying-releases/).
 
-### Two variants
+### Four variants
 
-| | `ghcr.io/newfoundcodes/surfmonkey:<tag>` | `…:<tag>-distroless` |
-| --- | --- | --- |
-| Base | Debian bookworm-slim | `gcr.io/distroless/cc-debian12:nonroot` |
-| Inside | Chromium's shared libraries, fonts, `tini`, `tzdata`, CA certificates, a shell and coreutils | glibc, exactly the shared libraries the embedded browser links against, fonts, a static `tini`, CA certificates and time zones; **no shell, no package manager** |
-| User | `surfmonkey` (UID 10001) | `nonroot` (UID 65532) |
-| Debugging | `docker exec … surfmonkey doctor` and a shell | `docker exec … /usr/local/bin/surfmonkey doctor` only; use `kubectl debug` / an ephemeral container for anything else |
-| Size | larger | roughly 100 MB smaller, far fewer packages for scanners to flag |
+| | `<tag>` | `<tag>-distroless` | `<tag>-slim` | `<tag>-alpine` |
+| --- | --- | --- | --- | --- |
+| Base | Debian bookworm-slim | `gcr.io/distroless/cc-debian12:nonroot` | Debian bookworm-slim | Alpine 3.24 |
+| Browser | the [embedded](/concepts/embedded-browser/) Chrome for Testing headless shell, pinned in `browsers.lock.json` | the same | Debian's `chromium` package | Alpine's `chromium` package |
+| Browser updates | with Surfmonkey: a new release | with Surfmonkey: a new release | rebuild, or `apt-get upgrade` in a derived image | rebuild, or `apk upgrade` in a derived image |
+| Shell | yes | **no**, and no package manager | yes | yes (BusyBox) |
+| User | `surfmonkey` (UID 10001) | `nonroot` (UID 65532) | `surfmonkey` (UID 10001) | `surfmonkey` (UID 10001) |
+| Added to the base image | about 0.7 GB | about 100 MB less than the default | about 1.3 GB | about 1.1 GB |
 
-Both embed the same browser, read the same configuration and behave identically over the API. Prefer the distroless variant when your images are scanned or when the pages you render are untrusted; prefer the Debian variant when operators expect to shell into containers.
+All four read the same configuration (`slim` and `alpine` with `browser.source: system`) and behave identically over the API. How to choose:
+
+- **Default** unless you have a reason not to: the browser is the one Surfmonkey is tested against, and it moves with Surfmonkey.
+- **`-distroless`** when your images are scanned or when the pages you render are untrusted: far fewer packages for scanners to flag, no shell for an attacker to use. Prefer the Debian variants when operators expect to shell into containers.
+- **`-slim`** when the distribution should own the browser: security updates arrive through Debian's channel, your policy forbids binaries downloaded from Google's storage, or the browser has to be one your security team has already reviewed. The name describes the Surfmonkey binary (40 MiB instead of 116 MiB, because it carries no browser archive), not the image: Chromium's dependency tree comes with the package, so this is the *largest* variant.
+- **`-alpine`** when your platform standardises on Alpine or musl. The embedded browser is built against glibc and does not start there; see [Alpine and musl](/deployment/alpine-musl/) for what was tried and what the image contains.
+
+The sizes are root-filesystem growth over each base, measured on `linux/amd64` in chroots built from the Dockerfiles' package lists; Docker was not available for the measurement, so `docker images` will differ somewhat. The distroless figure is carried over from this page's earlier text and was not remeasured.
+
+### Tags per Chromium version
+
+The variants that embed the browser (the default and `-distroless`) are also tagged with the Chromium they carry, on every release: `chromium-158.0` and `chromium-158.0.8127.36`, and with the suffix `chromium-158.0-distroless` and `chromium-158.0.8127.36-distroless`. The version comes from `internal/bundled/browsers.lock.json` when the release is built. `158.0` is Chrome's major and minor version; the minor is always `0`, so it identifies the major version.
+
+Both tags move: `chromium-158.0` points to the newest Surfmonkey release that embeds Chromium 158, `chromium-158.0.8127.36` to the newest one that embeds that exact build, and a later Surfmonkey release built with the same Chromium takes them over. Use them to stay on a Chromium major while Surfmonkey updates; pin `1.0.0` (or a digest) to stop everything from moving. The prefix keeps them apart from Surfmonkey's own `1.0` tags.
+
+`-slim` and `-alpine` get no such tag, because their Chromium is whatever the distribution packaged when the image was built. Ask the image: `docker run --rm --entrypoint chromium ghcr.io/newfoundcodes/surfmonkey:latest-slim --version`, or `surfmonkey doctor` in the running container.
 
 ## What is inside
+
+The default image; the others differ as the table above says.
 
 - Debian bookworm-slim with only the shared libraries Chromium needs (no browser package), fonts (Liberation, DejaVu, Noto core/CJK/colour emoji), `tini`, `tzdata`, CA certificates.
 - `/usr/local/bin/surfmonkey` with the [embedded browser](/concepts/embedded-browser/), already unpacked into `/opt/surfmonkey/browser` at image build time so containers start instantly and the root filesystem can be read-only.
@@ -52,7 +70,7 @@ docker run -d -p 9876:9876 --shm-size=1g \
   ghcr.io/newfoundcodes/surfmonkey:latest
 ```
 
-That keeps Chromium's sandbox *and* a syscall filter around the whole container, with no capabilities at all. The alternatives are weaker: `--security-opt seccomp=unconfined` keeps the sandbox but drops Docker's filter; `SURFMONKEY_BROWSER_NO_SANDBOX=true` keeps Docker's filter but drops the sandbox. When nothing is configured, the browser fails to sandbox on the first launch and the image's `browser.sandboxFallback: true` relaunches it without the sandbox, logging a warning and reporting `sandbox: false` in `/api/v1/system/info` and `[WARN] sandbox off` in `doctor` — the container works out of the box, but check before relying on the sandbox. Set `SURFMONKEY_BROWSER_SANDBOX_FALLBACK=false` once the profile is in place so a regression fails loudly instead. `doctor` also warns when the process runs as root: neither image does, and a custom image should not either.
+That keeps Chromium's sandbox *and* a syscall filter around the whole container, with no capabilities at all. The alternatives are weaker: `--security-opt seccomp=unconfined` keeps the sandbox but drops Docker's filter; `SURFMONKEY_BROWSER_NO_SANDBOX=true` keeps Docker's filter but drops the sandbox. When nothing is configured, the browser fails to sandbox on the first launch and the image's `browser.sandboxFallback: true` relaunches it without the sandbox, logging a warning and reporting `sandbox: false` in `/api/v1/system/info` and `[WARN] sandbox off` in `doctor` — the container works out of the box, but check before relying on the sandbox. Set `SURFMONKEY_BROWSER_SANDBOX_FALLBACK=false` once the profile is in place so a regression fails loudly instead. `doctor` also warns when the process runs as root: none of the images does, and a custom image should not either. Where user namespaces are denied, the Debian images' browsers refuse to start and Alpine's starts and then aborts; the fallback covers both ([Alpine and musl](/deployment/alpine-musl/#sandbox-and-user-namespaces)).
 
 ## Configuration
 
@@ -134,16 +152,20 @@ The distroless variant has no shell, so `docker exec` only runs the binary itsel
 
 ## Building your own image
 
-The repository `Dockerfile` is a two-stage build (Go builder → Debian runtime); `Dockerfile.distroless` adds a staging step that collects Chromium's dependencies and copies them onto the distroless base. Build args `VERSION`, `COMMIT` and `DATE` stamp the binary:
+The repository `Dockerfile` is a two-stage build (Go builder → Debian runtime); `Dockerfile.distroless` adds a staging step that collects Chromium's dependencies and copies them onto the distroless base; `Dockerfile.slim` and `Dockerfile.alpine` build the binary without the browser and install the distribution's Chromium. Build args `VERSION`, `COMMIT` and `DATE` stamp the binary:
 
 ```sh
 docker build -t surfmonkey:dev --build-arg VERSION=dev .
 docker build -t surfmonkey:dev-distroless -f Dockerfile.distroless .
+docker build -t surfmonkey:dev-slim -f Dockerfile.slim .
+docker build -t surfmonkey:dev-alpine -f Dockerfile.alpine .
 ```
+
+`make docker`, `make docker-slim` and `make docker-alpine` do the same with the version stamped. The two system-browser Dockerfiles end their build by running `surfmonkey doctor` as the runtime user, so a broken browser package fails the build rather than the first request. After a build, `packaging/docker/smoke-test.sh <image>` starts it with the seccomp profile, waits for `/health` and checks that a screenshot comes back as a PNG; the pull request workflow runs it for every variant.
 
 The build stage runs `go run ./tools/bundle fetch` for the target architecture and compiles with `-tags bundled`, so the image never depends on a distribution browser; the runtime stage then runs `surfmonkey browser install --browser.bundle-dir /opt/surfmonkey/browser` to unpack it into the image. Multi-arch builds cross-compile Go on the build platform and only run the unpack step under emulation.
 
-For a different base, keep three things: glibc (the embedded browser is Google's build; Alpine's musl does not work), the shared libraries listed in the repository `Dockerfile`, and fonts. A minimal custom image is:
+For a different base that keeps the embedded browser, keep three things: glibc (the embedded browser is Google's build and does not start on musl, see [Alpine and musl](/deployment/alpine-musl/)), the shared libraries listed in the repository `Dockerfile`, and fonts. A minimal custom image is:
 
 ```dockerfile
 FROM debian:bookworm-slim

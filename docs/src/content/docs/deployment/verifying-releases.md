@@ -14,7 +14,7 @@ Every asset of a release can be traced back to the tagged commit and the workflo
 | **SLSA build provenance** | GitHub attestations for each archive, package, installer, SBOM and the checksum file; for images, pushed to the registry next to the image | Which commit, workflow and runner built the file, and that nothing touched it afterwards |
 | **CycloneDX SBOM** | `surfmonkey-<version>.source.cdx.json` (the module graph) and `surfmonkey-<version>-<os>-<arch>.cdx.json` (one per binary, read from the executable's build information) | The exact Go modules and embedded browser in each artefact, for vulnerability matching |
 
-Container images carry the same guarantees: the image index is signed with cosign, a CycloneDX SBOM is attached as an attestation, BuildKit's own SBOM and provenance attestations are included, and a GitHub attestation is pushed to the registry.
+Container images carry the same guarantees, for every variant (default, `-distroless`, `-slim` and `-alpine` are built and signed separately, so verify the tag you pull): the image index is signed with cosign, a CycloneDX SBOM is attached as an attestation, BuildKit's own SBOM and provenance attestations are included, and a GitHub attestation is pushed to the registry.
 
 Keyless signing means there is no key to leak or rotate: the signing certificate is bound to the workflow's OIDC identity and recorded in the Rekor transparency log. Verification therefore checks the identity, not a key.
 
