@@ -566,6 +566,9 @@ type reportInput struct {
 	RunURL   string
 	Platform string
 	Results  *results // nil when there is no results file
+	// PullRequest puts the explanation of the weekly pull request in front of
+	// the report.
+	PullRequest bool
 }
 
 func render(in reportInput) (string, error) {
@@ -574,6 +577,15 @@ func render(in reportInput) (string, error) {
 		return "", err
 	}
 	var b strings.Builder
+	if in.PullRequest {
+		fmt.Fprintf(&b, "Pins Chrome for Testing `chrome-headless-shell` **%s**", in.To)
+		if in.From != "" && in.From != in.To {
+			fmt.Fprintf(&b, " (previously `%s`)", in.From)
+		}
+		b.WriteString(" as the browser embedded in every Surfmonkey binary.\n\n")
+		b.WriteString("`internal/bundled/browsers.lock.json` carries the download URLs and SHA-256 checksums for all six release platforms and the SHA-256 of the reproducible archive built from each download; `CHANGELOG.md` gets one line that links the Chromium release notes. ")
+		b.WriteString("The test results below are from the *Embedded browser update* workflow on Linux. The other platforms are covered by the *CI*, *Build installers* and *Reproducible bundles* runs on this branch, which are listed under Checks.\n\n")
+	}
 	fmt.Fprintf(&b, "### Chromium %s %s\n\n", in.Channel, in.To)
 	if in.From != "" && in.From != in.To {
 		fmt.Fprintf(&b, "Pinned now: `%s`. Read: %s.\n\n", in.From, markdownLinks(links))
@@ -657,13 +669,14 @@ func cmdReport(args []string, stdout, stderr io.Writer) error {
 	status := fs.String("status", "", "outcome of the test step: success, failure, cancelled or skipped")
 	runURL := fs.String("run-url", "", "link to the workflow run")
 	platform := fs.String("platform", runtime.GOOS+"/"+runtime.GOARCH, "where the tests ran")
+	pullRequest := fs.Bool("pull-request", false, "put the explanation of the weekly pull request in front of the report")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	if *to == "" {
 		return errors.New("--to is required")
 	}
-	in := reportInput{Channel: *channel, From: *from, To: *to, Status: *status, RunURL: *runURL, Platform: *platform}
+	in := reportInput{Channel: *channel, From: *from, To: *to, Status: *status, RunURL: *runURL, Platform: *platform, PullRequest: *pullRequest}
 	if *resultsFile != "" {
 		data, err := os.ReadFile(*resultsFile)
 		switch {

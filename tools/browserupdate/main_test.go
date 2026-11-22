@@ -480,7 +480,7 @@ func TestRender(t *testing.T) {
 			name:   "passed",
 			in:     reportInput{Channel: "Beta", From: from, To: mid, Status: "success", Platform: "linux/amd64", RunURL: "https://example.test/run/1", Results: passed},
 			want:   []string{"### Chromium Beta 159.0.8200.10", "Pinned now: `158.0.8127.36`", "release-notes/159", "**Result: passed.** 412 tests passed on linux/amd64, 3 skipped in 5 packages.", "[Workflow run](https://example.test/run/1)"},
-			reject: []string{"What failed"},
+			reject: []string{"What failed", "Pins Chrome for Testing"},
 		},
 		{
 			name: "failed, with a fence longer than the backticks in the output and escaped names",
@@ -516,6 +516,11 @@ func TestRender(t *testing.T) {
 			name: "not run",
 			in:   reportInput{Channel: "Beta", From: from, To: mid, Status: "skipped"},
 			want: []string{"**Result: not tested.** The test step was skipped."},
+		},
+		{
+			name: "the pull request text goes in front of the report",
+			in:   reportInput{Channel: "Stable", From: from, To: mid, Status: "success", Results: passed, PullRequest: true},
+			want: []string{"Pins Chrome for Testing `chrome-headless-shell` **159.0.8200.10** (previously `158.0.8127.36`) as the browser embedded in every Surfmonkey binary.", "*Build installers*", "### Chromium Stable 159.0.8200.10"},
 		},
 		{
 			name:   "the pinned version itself",
@@ -580,6 +585,13 @@ func TestReportCommand(t *testing.T) {
 		if !strings.Contains(out.String(), w) {
 			t.Errorf("missing %q in\n%s", w, out.String())
 		}
+	}
+	if strings.Contains(out.String(), "Pins Chrome for Testing") {
+		t.Errorf("the pull request text is only for --pull-request:\n%s", out.String())
+	}
+	out.Reset()
+	if err := cmdReport(append([]string{"--pull-request"}, args...), &out, &errOut); err != nil || !strings.HasPrefix(out.String(), "Pins Chrome for Testing `chrome-headless-shell` **"+mid+"**") {
+		t.Errorf("--pull-request: %v\n%s", err, out.String())
 	}
 	// A results file that was never written is a result of its own.
 	out.Reset()
