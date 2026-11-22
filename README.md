@@ -84,7 +84,7 @@ curl http://localhost:9876/openapi.json  # machine readable
 
 ### Packages
 
-Every release on the [releases page](https://github.com/newfoundcodes/surfmonkey/releases) ships the artefacts below. **All of them embed the browser**; the only external requirements are Chromium's shared libraries on Linux (declared as package dependencies) and fonts.
+Every release on the [releases page](https://github.com/newfoundcodes/surfmonkey/releases) ships the artefacts below. **All of them embed the browser, except the FreeBSD and OpenBSD archives**, for which Chrome for Testing publishes no build and which run the system's `chromium` package instead; the only external requirements are Chromium's shared libraries on Linux (declared as package dependencies) and fonts.
 
 | Platform | Artifact | Notes |
 | --- | --- | --- |
@@ -92,6 +92,7 @@ Every release on the [releases page](https://github.com/newfoundcodes/surfmonkey
 | Fedora / RHEL / openSUSE | `surfmonkey-<version>-1.{x86_64,aarch64}.rpm` | Same layout as the Debian package. |
 | Windows | `Surfmonkey-<version>-windows-{amd64,arm64}.msi` | Installs to `C:\Program Files\Surfmonkey`, adds it to `PATH`, registers the **Surfmonkey** Windows service and `C:\ProgramData\Surfmonkey\config.yaml`; the browser lives in `C:\ProgramData\Surfmonkey\browser`. The arm64 package runs the x64 browser through Windows' emulation layer. |
 | macOS | `Surfmonkey-<version>-macos-{intel,apple-silicon,universal}.pkg` | Installs `/usr/local/bin/surfmonkey`, `/usr/local/etc/surfmonkey/config.yaml` and the `io.github.newfoundcodes.surfmonkey` launch daemon; the browser is unpacked into `/usr/local/var/surfmonkey/browser`. |
+| FreeBSD / OpenBSD | `surfmonkey-<version>-{freebsd,openbsd}-{amd64,arm64}.tar.gz` | Slim binaries (no browser inside: `pkg install chromium` / `pkg_add chromium`) with an `rc.d` script and a sample configuration; see the [FreeBSD and OpenBSD guide](https://newfoundcodes.github.io/surfmonkey/deployment/freebsd-openbsd/). |
 | Any | `surfmonkey-<version>-{linux,darwin,windows}-{amd64,arm64}.{tar.gz,zip}` | Self-contained binaries (about 120 MB, browser included). |
 | Docker | `ghcr.io/newfoundcodes/surfmonkey:<version>` | Debian based image with the embedded browser already unpacked, fonts, runs unprivileged and works with a read-only root filesystem. Variants by tag suffix: `-distroless` (no shell), `-slim` (Debian's Chromium) and `-alpine` (Alpine's Chromium, for musl platforms); the default and `-distroless` images also carry `chromium-<version>` tags. |
 

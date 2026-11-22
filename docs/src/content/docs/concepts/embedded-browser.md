@@ -48,6 +48,8 @@ The lock is embedded in every binary — slim ones included — so `surfmonkey b
 
 Windows on Arm has no native headless shell, so the arm64 Windows build carries the x64 browser; Windows runs it through its x64 emulation layer, and the manifest marks it `emulated` so `surfmonkey browser info` can say so.
 
+FreeBSD and OpenBSD have no entry at all: Chrome for Testing publishes no build for them, and `bundled.Supported` (checked against the lock file by a test) says so. A binary built for them is always slim, and the release archives for those systems are slim builds that run the Chromium from the system's package manager — see [FreeBSD and OpenBSD](/deployment/freebsd-openbsd/).
+
 ## Build time
 
 ```mermaid

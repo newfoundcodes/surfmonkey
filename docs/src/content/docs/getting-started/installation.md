@@ -1,12 +1,12 @@
 ---
 title: Installation
-description: Packages for Linux, macOS and Windows, package managers, the Docker image and building from source. Every artifact embeds its own Chromium build, so there is no browser to install.
+description: Packages for Linux, macOS and Windows, archives for FreeBSD and OpenBSD, package managers, the Docker image and building from source. Apart from the BSD archives, every artifact embeds its own Chromium build, so there is no browser to install.
 sidebar:
   order: 3
-keywords: [installation, deb, rpm, msi, pkg, docker, homebrew, scoop, winget, aur, nix, apt, dnf, build from source, embedded browser, chrome for testing, man page, shell completion, bash, zsh, fish]
+keywords: [installation, deb, rpm, msi, pkg, freebsd, openbsd, docker, homebrew, scoop, winget, aur, nix, apt, dnf, build from source, embedded browser, chrome for testing, man page, shell completion, bash, zsh, fish]
 ---
 
-Surfmonkey is a single self-contained binary: the Chromium build it drives — Chrome for Testing's `chrome-headless-shell` — is compiled into the executable and unpacked on first start. **You do not install Chromium or Google Chrome.** The release pipeline builds the binary for six targets and wraps it in native installers; the container image ships the browser already unpacked.
+Surfmonkey is a single self-contained binary: the Chromium build it drives — Chrome for Testing's `chrome-headless-shell` — is compiled into the executable and unpacked on first start. **You do not install Chromium or Google Chrome.** The release pipeline builds the binary for six targets and wraps it in native installers; the container image ships the browser already unpacked. The one exception is FreeBSD and OpenBSD, where Chrome for Testing has no builds: those archives run the Chromium that `pkg install chromium` or `pkg_add chromium` provides.
 
 :::note[What "embedded" means]
 The executable carries a verified, zstd compressed archive of the browser (about 100 MB). On the first start it is unpacked into a versioned directory — `~/.cache/surfmonkey/browser` by default, a system directory when installed by a package — and reused from then on. [How the embedded browser works](/concepts/embedded-browser/) explains the mechanism, the checksums and the sandbox.
@@ -20,6 +20,7 @@ The executable carries a verified, zstd compressed archive of the browser (about
 | Fedora, RHEL, Rocky, Alma, openSUSE | `surfmonkey-<version>-1.x86_64.rpm`, `…aarch64.rpm` | Same layout as the Debian package |
 | Windows 10/11, Server 2019+ | `Surfmonkey-<version>-windows-amd64.msi`, `…arm64.msi` | `C:\Program Files\Surfmonkey\surfmonkey.exe` (added to `PATH`), the **Surfmonkey** Windows service (automatic, delayed start), `C:\ProgramData\Surfmonkey\config.yaml`, `…\browser` for the unpacked browser |
 | macOS 12+ | `Surfmonkey-<version>-macos-intel.pkg`, `…apple-silicon.pkg`, `…universal.pkg` | `/usr/local/bin/surfmonkey`, `/usr/local/etc/surfmonkey/config.yaml`, `/usr/local/var/surfmonkey/browser`, the `io.github.newfoundcodes.surfmonkey` launch daemon, manual pages and the zsh completion |
+| FreeBSD, OpenBSD | `surfmonkey-<version>-freebsd-amd64.tar.gz`, `…freebsd-arm64.tar.gz`, `…openbsd-amd64.tar.gz`, `…openbsd-arm64.tar.gz` | A slim binary **without** an embedded browser (it runs the system's `chromium` package), `rc.d/surfmonkey`, a sample `config.yaml`, `man/` and `completions/`; see [FreeBSD and OpenBSD](/deployment/freebsd-openbsd/) |
 | Any | `surfmonkey-<version>-<os>-<arch>.tar.gz` / `.zip` | The self-contained binary plus `LICENSE` and `README.md`; the Linux and macOS archives also carry `man/` and `completions/` |
 | Containers | `ghcr.io/newfoundcodes/surfmonkey:<version>`, `:latest`, `:edge` | Debian based image with the browser unpacked, fonts and `tini`; runs as UID 10001 |
 
@@ -84,6 +85,17 @@ Three installers are published: **intel** (x86_64), **apple-silicon** (arm64) an
 
 Homebrew installs the release tarball, whose binary embeds the browser as well, together with the manual pages and the bash, zsh and fish completions: see [Package managers](/deployment/package-managers/#homebrew-macos-and-linux).
 
+## FreeBSD and OpenBSD
+
+```sh
+pkg install chromium         # OpenBSD: pkg_add chromium
+tar xzf surfmonkey-1.0.0-freebsd-amd64.tar.gz
+./surfmonkey doctor          # starts the system's Chromium and renders a page
+./surfmonkey serve
+```
+
+Chrome for Testing has no FreeBSD or OpenBSD builds, so these archives hold a slim binary that uses the Chromium the system's package manager installs (`/usr/local/bin/chrome`), plus an `rc.d` script and a sample configuration. [FreeBSD and OpenBSD](/deployment/freebsd-openbsd/) has the service setup, the pledge and unveil notes for OpenBSD and what differs from Linux.
+
 ## Docker
 
 ```sh
@@ -140,7 +152,7 @@ At start-up Surfmonkey resolves the browser executable according to `browser.sou
 
 1. **`auto`** (default): when `browser.path` is set, that executable is used. Otherwise the embedded browser is unpacked (if needed) and used. A slim binary without an embedded browser falls back to detection (step 3) and logs a warning.
 2. **`bundled`**: the embedded browser or nothing — the server refuses to start with a slim binary. Use it when you want to be sure no unexpected system browser is ever launched.
-3. **`system`**: `browser.path` if set, then the environment variables `SURFMONKEY_BROWSER_PATH`, `CHROME_PATH`, `CHROMIUM_PATH`, `CHROME_BIN` and `PUPPETEER_EXECUTABLE_PATH`, then executables on `PATH` (`chromium`, `chromium-browser`, `chrome`, `google-chrome`, `google-chrome-stable`, `google-chrome-beta`, `google-chrome-unstable`, `headless_shell`, `headless-shell`, `brave-browser`, `brave`, `microsoft-edge`, `microsoft-edge-stable`, `msedge`, `thorium`, `vivaldi`), then the usual install locations of each operating system (`/Applications/*.app` on macOS, `Program Files` on Windows, `/usr/bin`, `/opt/google/chrome`, `/snap/bin` on Linux).
+3. **`system`**: `browser.path` if set, then the environment variables `SURFMONKEY_BROWSER_PATH`, `CHROME_PATH`, `CHROMIUM_PATH`, `CHROME_BIN` and `PUPPETEER_EXECUTABLE_PATH`, then executables on `PATH` (`chromium`, `chromium-browser`, `chrome`, `google-chrome`, `google-chrome-stable`, `google-chrome-beta`, `google-chrome-unstable`, `headless_shell`, `headless-shell`, `brave-browser`, `brave`, `microsoft-edge`, `microsoft-edge-stable`, `msedge`, `thorium`, `vivaldi`), then the usual install locations of each operating system (`/Applications/*.app` on macOS, `Program Files` on Windows, `/usr/bin`, `/usr/local/bin`, `/opt/google/chrome`, `/snap/bin` on Linux and the BSDs).
 
 `surfmonkey browser info` prints which browser `serve` would use; `surfmonkey doctor` launches it and renders a test page; `/api/v1/system/info` reports the source (`bundled` or `system`), the executable and the sandbox state at run time. Surfmonkey works with any Chromium that speaks DevTools Protocol 1.3; the integration suite runs nightly against the current stable, beta and canary channels of Google Chrome in system mode.
 

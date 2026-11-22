@@ -3,10 +3,10 @@ title: Deployment overview
 description: Choosing a deployment model, sizing a host, the production checklist and what each platform package sets up.
 sidebar:
   order: 1
-keywords: [deployment, production, sizing, checklist, systemd, docker, kubernetes, helm]
+keywords: [deployment, production, sizing, checklist, systemd, docker, kubernetes, helm, freebsd, openbsd]
 ---
 
-Surfmonkey is one process plus the Chromium processes it spawns from the browser build embedded in its own binary. It has no external dependencies — no database, no message broker, no browser to install — which keeps deployment simple: run the binary, give it a configuration, and put a reverse proxy in front if the internet can reach it. On Linux the host needs Chromium's shared libraries (the packages and the image declare them); macOS and Windows need nothing.
+Surfmonkey is one process plus the Chromium processes it spawns from the browser build embedded in its own binary. It has no external dependencies — no database, no message broker, and (except on FreeBSD and OpenBSD, which run the system's Chromium) no browser to install — which keeps deployment simple: run the binary, give it a configuration, and put a reverse proxy in front if the internet can reach it. On Linux the host needs Chromium's shared libraries (the packages and the image declare them); macOS and Windows need nothing; FreeBSD and OpenBSD need the `chromium` package.
 
 ## Models
 
@@ -17,6 +17,7 @@ Surfmonkey is one process plus the Chromium processes it spawns from the browser
 | Kubernetes | Autoscaling render fleets, per-tenant isolation with namespaces | [Kubernetes](/deployment/kubernetes/); the official [Helm chart](/deployment/helm/) installs it from values |
 | Windows service | Windows-only environments | [Windows service](/deployment/windows-service/); `winget` and Scoop: [Package managers](/deployment/package-managers/) |
 | macOS launch daemon | Build machines and design tooling on Macs | [macOS](/deployment/macos/); Homebrew: [Package managers](/deployment/package-managers/) |
+| FreeBSD or OpenBSD `rc.d` service | BSD servers; a slim build that runs the system's own Chromium, because Chrome for Testing has no BSD builds | [FreeBSD and OpenBSD](/deployment/freebsd-openbsd/) |
 | Air-gapped host or build | No network at run time (the browser is inside the executable); building from a directory of pre-downloaded browser archives | [Air-gapped and offline builds](/deployment/air-gapped/) |
 
 In every model the recommendations are the same: terminate TLS and authenticate at a [reverse proxy](/deployment/reverse-proxy/) or with API keys, keep the URL policy on, and size by concurrent browser slots.
