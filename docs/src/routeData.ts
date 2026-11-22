@@ -14,6 +14,7 @@ const PUBLISHER = {
 const SECTION_LABELS: Record<string, string> = {
 	'getting-started': 'Getting started',
 	guides: 'Guides',
+	cookbook: 'Cookbook',
 	concepts: 'Concepts',
 	configuration: 'Configuration',
 	deployment: 'Deployment',

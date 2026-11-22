@@ -27,6 +27,7 @@ internal/devices/       device and network presets
 internal/version/       build information
 packaging/              nfpm (deb/rpm), systemd, WiX (msi), macOS pkg, Homebrew, Docker assets
 tools/                  generators and their checks: API client collections, package manifests, browser bundles, chart schema
+examples/               the cookbook: twenty shell recipes, the fixture site they work on and the script that tests them
 scripts/                cross compilation
 docs/                   this site (Astro + Starlight)
 .github/workflows/      CI, builds, releases, fuzzing, security, docs
@@ -54,6 +55,7 @@ make openapi          # regenerate docs/public/openapi.{json,yaml} and reference
 make openapi-check    # fail when the committed documents are stale
 make collections      # dist/collections: Postman, Insomnia and Bruno collections made from the OpenAPI document
 make collections-test # test the exporter, then check the collections with Postman's schema, Bruno's parser, newman and bru
+make examples-test    # run every recipe of the cookbook against a real server and check what each one produced
 make cross            # dist/ binaries for linux, darwin, windows × amd64, arm64
 make deb rpm          # Linux packages via nfpm
 make docker           # container image
@@ -105,6 +107,12 @@ The generator (`docs/scripts/generate-api-reference.mjs`) turns `public/openapi.
 ### API client collections
 
 `tools/apicollections` reads `docs/public/openapi.json` with its keys in document order and writes the Postman collection and environment, the Insomnia export and the Bruno collection. Nothing in the collections is edited by hand, and nothing generated is committed. The tests (`go test ./tools/apicollections`) pin the three formats for a small document in `testdata/golden` (`-update` rewrites it), read the real document and check that every operation becomes a request in each format with the right credentials, that every identifier a request stores for the next one exists in the response schema, and that two runs give the same bytes. `make collections-test` adds the checks that need other tools: the collection against [Postman's schema](https://schema.postman.com/json/collection/v2.1.0/collection.json), every Bruno file with Bruno's own parser, and `ci/smoke.sh`, which starts the server and a local page and sends *Create a session* and the requests after it with newman and bru. The *Collections* workflow runs the same. The Insomnia export is imported by Insomnia and Inso rather than checked in CI: after a change to it, run `inso run collection` over a few requests by hand (the identifiers come from `--env-var`, because Inso does not chain).
+
+### The cookbook
+
+`examples/` holds twenty recipes, each a shell script with a header (`title`, `group`, `summary`, `endpoints` and the prose that explains it), and `examples/fixture/server.py`, the small site they work on by default: a shop, a login, a feed that loads as you scroll, a form, a page that draws itself, a page full of trackers. `examples/smoke.sh` starts the fixture and a server, runs every recipe in its own output directory and checks the files (their type and size, the fields of the JSON) and the exit status of the recipes that are meant to fail a build; a recipe without a `check_<name>` function in it, or without a row in `examples/README.md`, fails the run. `make examples-test` does that with a fresh build, and the *Examples* workflow runs it with Chrome from `setup-chrome`.
+
+The docs turn the same files into the Cookbook section: `docs/scripts/generate-cookbook.mjs` writes a page per recipe (the header's prose, the endpoints linked to the reference, the script) and makes the index from `examples/README.md`, and the sidebar reads the same headers, so adding a recipe adds its page. A header with an endpoint that is not in `openapi.json`, or a README that does not list a recipe, fails `npm run generate`.
 
 Content lives in `docs/src/content/docs/` as Markdown (Mermaid fences are rendered on the client); design in `docs/src/styles/theme.css` and the component overrides under `docs/src/components/` — see [Documentation design](/project/documentation-design/) for where every token comes from.
 

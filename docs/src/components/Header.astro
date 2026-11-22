@@ -14,7 +14,7 @@ import { stripBase, withBase } from '../site';
 
 const pathname = stripBase(Astro.url.pathname).replace(/\/+$/, '') + '/';
 const nav = [
-	{ label: 'Documentation', href: '/getting-started/introduction/', match: /^\/(getting-started|guides|concepts|configuration|operations)\// },
+	{ label: 'Documentation', href: '/getting-started/introduction/', match: /^\/(getting-started|guides|cookbook|concepts|configuration|operations)\// },
 	{ label: 'API reference', href: '/api/overview/', match: /^\/(api|reference)\// },
 	{ label: 'Deployment', href: '/deployment/overview/', match: /^\/deployment\// },
 	{ label: 'Changelog', href: '/project/changelog/', match: /^\/project\// },

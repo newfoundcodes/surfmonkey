@@ -9,7 +9,7 @@ export const prerender = true;
 function priorityFor(id: string): string {
 	if (id === 'index' || id === '') return '1.0';
 	if (id.startsWith('getting-started/')) return '0.9';
-	if (id.startsWith('api/') || id.startsWith('guides/')) return '0.8';
+	if (id.startsWith('api/') || id.startsWith('guides/') || id.startsWith('cookbook/')) return '0.8';
 	if (id.startsWith('project/')) return '0.4';
 	return '0.7';
 }

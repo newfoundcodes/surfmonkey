@@ -7,6 +7,7 @@ import { mermaidPlugin } from './src/plugins/mermaid.mjs';
 import { baseLinksPlugin } from './src/plugins/base-links.mjs';
 import { seoAssets } from './src/integrations/seo-assets.mjs';
 import reference from './public/reference.json' with { type: 'json' };
+import { cookbookSidebar } from './scripts/cookbook.mjs';
 
 // The site is served from the root of its own domain, surfmonkey.newfoundcodes.com
 // (GitHub Pages with a custom domain; docs/public/CNAME names it). SITE_URL and
@@ -29,6 +30,8 @@ const errorRedirects = Object.fromEntries(
 const sidebar = [
 	{ label: 'Getting started', items: [{ autogenerate: { directory: 'getting-started' } }] },
 	{ label: 'Guides', items: [{ autogenerate: { directory: 'guides' } }] },
+	// Generated from examples/*.sh by scripts/generate-cookbook.mjs; the sidebar reads the same headers.
+	{ label: 'Cookbook', items: cookbookSidebar() },
 	{ label: 'Concepts', items: [{ autogenerate: { directory: 'concepts' } }] },
 	{ label: 'Configuration', items: [{ autogenerate: { directory: 'configuration' } }] },
 	{ label: 'Deployment', items: [{ autogenerate: { directory: 'deployment' } }] },
@@ -232,6 +235,7 @@ export default defineConfig({
 					customSets: [
 						{ label: 'Getting started', description: 'Installation, first requests and core ideas.', paths: ['getting-started/**'] },
 						{ label: 'Guides', description: 'Task oriented guides for every feature.', paths: ['guides/**'] },
+						{ label: 'Cookbook', description: 'Twenty runnable shell recipes for the most common tasks: screenshots, PDFs, scraping, logins, visual regression, recordings and monitoring.', paths: ['cookbook/**'] },
 						{ label: 'Concepts and architecture', description: 'How the server, the embedded browser, the browser pool, sessions, pages and interception work.', paths: ['concepts/**'] },
 						{ label: 'Configuration', description: 'Every configuration option and how to set it.', paths: ['configuration/**', 'reference/configuration'] },
 						{ label: 'Deployment', description: 'systemd, apt and dnf repositories and other package managers, Docker, Kubernetes and its Helm chart, Windows, macOS and reverse proxies.', paths: ['deployment/**', 'operations/**'] },
