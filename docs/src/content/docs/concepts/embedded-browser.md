@@ -179,7 +179,7 @@ macOS and Windows have no such requirement; the embedded browser is sandboxed th
 - The repacked archive's SHA-256 is recorded in the manifest and pinned in the lock file; `fetch` refuses an archive that is not the pinned one, `go run ./tools/bundle verify` checks it before a build and the binary itself before every unpack. The pins are rebuilt from scratch on four platforms in CI ([Reproducible archives](#reproducible-archives)).
 - The binary never downloads anything at run time; air-gapped deployments work out of the box.
 - `surfmonkey browser verify` re-checks the embedded archive and the unpacked installation on demand; `surfmonkey version` and `/api/v1/system/info` name the exact Chromium version so fleets can be audited.
-- Chrome for Testing builds are regular Chromium releases and carry its security fixes; the weekly update workflow keeps the pin close to the current stable channel.
+- Chrome for Testing builds are regular Chromium releases and carry its security fixes; the weekly update workflow keeps the pin close to the current stable channel and opens one pull request per new build, with the changelog line and the test results; a second job tries the Beta channel in the same way and opens an issue when that build breaks the tests, long before it becomes the stable one.
 
 ## Commands
 
