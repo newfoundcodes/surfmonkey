@@ -1,9 +1,9 @@
 ---
 title: CLI
-description: Every command and flag of the surfmonkey binary — serve, version, upgrade, openapi, reference, config, devices, doctor, browser, keys, sessions, jobs, reload, health, profile, proxy, shot, pdf, completion and man.
+description: Every command and flag of the surfmonkey binary — serve, version, upgrade, openapi, reference, config, devices, doctor, browser, keys, sessions, jobs, reload, health, profile, proxy, shot, pdf, mcp, completion and man.
 sidebar:
   order: 2
-keywords: [cli, command line, serve, upgrade, update, doctor, browser, keys, sessions, jobs, reload, health, profile, pprof, proxy, shot, pdf, config, completion, man page, bash, zsh, fish]
+keywords: [cli, command line, serve, upgrade, update, doctor, browser, keys, sessions, jobs, reload, health, profile, pprof, proxy, shot, pdf, mcp, model context protocol, config, completion, man page, bash, zsh, fish]
 ---
 
 ```text
@@ -25,6 +25,7 @@ surfmonkey reload [--dry-run]           Ask a running server to re-read its conf
 surfmonkey profile <kind> [flags]       Capture a CPU, heap, goroutine or trace profile from a running server
 surfmonkey shot <url> [-o file]         Take a screenshot without starting the server
 surfmonkey pdf <url> [-o file]          Print a page to PDF without starting the server
+surfmonkey mcp [--url URL]              Run an MCP server for AI agents on standard input and output
 surfmonkey completion bash|zsh|fish     Print the shell completion script
 surfmonkey man [command] [--dir DIR]    Print or write the manual pages
 surfmonkey help [command]               Show help
@@ -331,6 +332,29 @@ surfmonkey shot http://localhost:3000
 | `--quality` | JPEG/WebP quality |
 
 Both start a private browser, perform the capture, print a summary line (`url -> file (WxH, bytes, HTTP status, title)`) and exit — handy for cron jobs and quick checks without the server. Because they run on your own machine they do not apply the URL policy's private-network block, so `localhost`, private addresses and local files can be captured without a setting.
+
+## mcp
+
+```sh
+surfmonkey mcp
+surfmonkey mcp --profile development
+surfmonkey mcp --url https://render.example.com --key "$SURFMONKEY_API_KEY"
+claude mcp add surfmonkey -- surfmonkey mcp
+```
+
+Runs a [Model Context Protocol server](/guides/mcp/) on standard input and output, for an AI agent that starts it as a subprocess (Claude Code, Claude Desktop, Cursor, VS Code and other MCP clients). It offers four tools that are the one-shot operations of the API: `screenshot`, `page_text`, `extract` and `automate`. Without `--url` the command starts a private browser of its own when the first tool call needs it, under the URL policy of the configuration (`--profile development` or `--security.url-policy.allow-localhost=true` opens pages on your machine); nothing listens on a port and nothing is kept after the process ends. With `--url` it is a bridge to a running server and starts no browser. Standard output carries the protocol and nothing else, the log goes to standard error, and the command runs until the client closes standard input or it receives `SIGINT` or `SIGTERM`.
+
+| Flag | Meaning |
+| --- | --- |
+| `--url URL` | Send the tool calls to the server at `URL` and start no browser (default `SURFMONKEY_URL`) |
+| `--key KEY` | API key for that server (default `SURFMONKEY_API_KEY`, then the first of `security.apiKeys`); an admin key is never used |
+| `--timeout DURATION` | Longest a single tool call may run, `0` for no limit (`5m`) |
+| `--insecure` | Skip TLS certificate verification of the server at `--url` |
+| `--max-image-bytes N` | Largest screenshot handed to the agent, `0` for no limit (`5242880`) |
+| `--max-text-bytes N` | Longest text handed to the agent in one result, `0` for no limit (`100000`) |
+| `--concurrency N` | Tool calls that run at the same time (`4`) |
+
+It also takes `--config`, `--profile` and every `--<section>.<key>` override, which configure the private browser. Exit status `0` when the client closed standard input, `1` when the server could not run, `2` on a usage error. The [MCP guide](/guides/mcp/) shows how to connect each client, what the tools take and return, and what the agent can reach.
 
 ## completion and man
 

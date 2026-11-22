@@ -54,6 +54,7 @@ Browser automation libraries make you write code in one language and ship a brow
 - **Emulate** — 120+ device presets (landscape variants included), custom viewports and scale factors, user agent and client hints, locale, timezone, geolocation, color scheme / reduced motion / forced colors / contrast / reduced transparency, touch, network throttling presets (offline, 3G, 4G, …), CPU throttling, vision deficiencies, permissions, service-worker blocking and JavaScript on/off.
 - **Sessions** — long-lived isolated browser contexts (own cookies, storage, cache, optional proxy with authentication) with multiple pages, popups adopted automatically, idle TTLs, Playwright-compatible storage state export/import and a full page-level API: navigation and history, input (click, type, fill, press, hover, select, scroll, drag, upload, tap, clipboard, IME, raw mouse/keyboard), waits on element states, text, URLs, network and WebSocket traffic, DOM queries, cookies (with Netscape and browser-export imports), local/session storage, CacheStorage and service workers, console, dialogs, downloads, interception rules, init scripts, raw DevTools protocol passthrough, a **Server-Sent Events** stream of everything the page does and a **WebSocket** channel that multiplexes commands, events and live frames.
 - **Automate** — a JSON step language (74 step types, published as a JSON Schema) that runs against a fresh page or an existing one, batches that execute many operations in one request or stream results as NDJSON, and an asynchronous job queue with priorities, scheduling, deadlines, HMAC-signed webhooks and results kept in memory, on disk or in S3-compatible storage with pre-signed links. Job records, queue order and webhook deliveries survive restarts in an embedded SQLite database, and several nodes can share one queue through Redis Streams with leases, heartbeats and take-over of dead nodes.
+- **For AI agents** — `surfmonkey mcp` is a [Model Context Protocol](https://surfmonkey.newfoundcodes.com/guides/mcp/) server for Claude Code, Claude Desktop, Cursor, VS Code and other MCP clients. Its tools take a screenshot, read the text of a page, pull records out of it with selectors and run a script of steps; it starts a private browser under the URL policy of your configuration or forwards the calls to a shared server, and speaks both the 2026-07-28 and the earlier protocol revisions.
 - **Production ready** — named API keys with scopes, expiry and rotation, short-lived tokens, mutual TLS, an audit log, named tenants with their own defaults, allowed hosts, limits and daily/monthly quotas (IETF `RateLimit` headers), token-bucket rate limiting and quota counters optionally shared through Redis, fair per-client browser-slot queuing, strict request validation, URL policy with private-network blocking enforced on redirects and frames, idempotency keys, ETags and conditional requests, gzip/Brotli compression, cursor pagination, CBOR/MessagePack responses, body limits, request IDs, structured logging, Prometheus metrics, health/readiness probes, graceful drain for rolling deploys, session snapshots across restarts, resource guards for disk, `/dev/shm` and browser memory, a per-host circuit breaker, crash recovery with automatic browser restarts, an elastic browser pool with memory- and age-based recycling, TLS, CORS, trusted-proxy support and a documented versioning and deprecation policy.
 - **Clusters without a control plane** — every response names its node (`Surfmonkey-Node`), an optional affinity cookie keeps sticky balancers simple, and `surfmonkey proxy` fronts a few nodes and routes sessions and jobs to the one that holds them, skipping nodes that drain or run short on resources.
 - **Ships everywhere** — `.deb`/`.rpm` with a systemd unit, `.msi` with a Windows service, `.pkg` for Intel, Apple Silicon and Universal macOS with a launchd daemon, a multi-arch Docker image, a Helm chart, signed APT and YUM repositories, Homebrew, Scoop, winget and AUR manifests rendered from each release, a Nix flake, static binaries for Linux, macOS and Windows, and Terraform, Pulumi and Packer examples for AWS, Cloud Run, Fly.io and Railway.
@@ -330,6 +331,14 @@ curl -X POST localhost:9876/api/v1/compare -H 'Content-Type: application/json' \
 
 The [GitHub Action](https://surfmonkey.newfoundcodes.com/guides/github-action/) installs a release on the runner, starts the server with its embedded Chromium and takes screenshots, prints PDFs or checks pages against baselines kept in the repository.
 
+### With an AI agent
+
+```sh
+claude mcp add surfmonkey -- surfmonkey mcp
+```
+
+The agent can then see a page (`screenshot`), read it (`page_text`), pull records out of it (`extract`) and drive it through a script (`automate`) in a real Chromium that lives and dies with the process. Pages on localhost and private networks stay closed unless you open them (`surfmonkey mcp --profile development`). The [MCP guide](https://surfmonkey.newfoundcodes.com/guides/mcp/) has the configuration of Claude Desktop, Cursor and VS Code, the shared-server mode and the security notes.
+
 ## API overview
 
 212 operations across 178 paths, grouped by tag. The complete, always current reference is generated from the code and served at `/openapi.json`, `/openapi.yaml` and `/docs`.
@@ -559,6 +568,7 @@ surfmonkey profile <kind>           capture a CPU, heap, goroutine or trace prof
 surfmonkey proxy --node URL ...     front several nodes, routing sessions and jobs to their node
 surfmonkey shot <url> [-o file] [--full] [--device NAME] [--width W --height H]
 surfmonkey pdf <url> [-o file] [--format A4]
+surfmonkey mcp [--url URL]          MCP server for AI agents on standard input and output
 surfmonkey completion bash|zsh|fish shell completion script
 surfmonkey man [command] [--dir DIR]
                                     manual pages
@@ -566,7 +576,7 @@ surfmonkey man [command] [--dir DIR]
 
 The commands that talk to a running server (`keys`, `sessions`, `jobs`, `reload`, `profile`) take `--url`, `--key`, `--timeout` and `--insecure`; on the host that runs the server they read the address and a plain key from the configuration. Usage, completions and manual pages are generated from one command table, so `surfmonkey help <command>` is always what the command does.
 
-`shot` and `pdf` start a private browser, capture and exit — no server required.
+`shot` and `pdf` start a private browser, capture and exit — no server required. `mcp` does the same for an AI agent: it starts a private browser on the first tool call and serves the Model Context Protocol on standard input and output until the client leaves.
 
 ## Development
 
@@ -601,6 +611,7 @@ internal/config/       configuration model and layered loading
 internal/devices/      device and network presets
 internal/openapi/      OpenAPI 3.1 builder and reflection based schema generator
 internal/urlpolicy/    SSRF protection
+internal/mcp/          the Model Context Protocol server of surfmonkey mcp: tools, both protocol families, the callers that reach the API
 internal/jobs/         asynchronous job queue, persistence (SQLite, Redis), the Redis Streams cluster, signed webhooks, result stores (memory, directory, S3)
 internal/fairqueue/    per-client fair queuing of browser slots
 internal/quota/        daily and monthly operation counters, in memory or in Redis
