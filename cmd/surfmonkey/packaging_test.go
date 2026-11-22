@@ -151,7 +151,7 @@ func TestBSDServiceScripts(t *testing.T) {
 			t.Errorf("%s must be executable: it is copied into rc.d as it is", rel)
 		}
 		if sh, err := exec.LookPath("sh"); err == nil {
-			if out, err := exec.Command(sh, "-n", filepath.Join("..", "..", "packaging", "bsd", filepath.FromSlash(rel))).CombinedOutput(); err != nil { //nolint:gosec // a fixed script of this repository
+			if out, err := exec.Command(sh, "-n", filepath.Join("..", "..", "packaging", "bsd", filepath.FromSlash(rel))).CombinedOutput(); err != nil {
 				t.Errorf("%s does not parse: %v\n%s", rel, err, out)
 			}
 		}
