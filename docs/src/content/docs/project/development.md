@@ -56,6 +56,7 @@ make openapi-check    # fail when the committed documents are stale
 make collections      # dist/collections: Postman, Insomnia and Bruno collections made from the OpenAPI document
 make collections-test # test the exporter, then check the collections with Postman's schema, Bruno's parser, newman and bru
 make examples-test    # run every recipe of the cookbook against a real server and check what each one produced
+make playground-test  # test the "Try it" panels: the unit tests, then the built site in a browser against a real server
 make cross            # dist/ binaries for linux, darwin, windows × amd64, arm64
 make deb rpm          # Linux packages via nfpm
 make docker           # container image
@@ -100,6 +101,7 @@ npm ci
 npm run dev        # http://localhost:4321 with live reload (runs the generator first)
 npm run build      # dist/
 npm run check      # astro check
+npm test           # unit tests of the generators and of the playground's logic
 ```
 
 The generator (`docs/scripts/generate-api-reference.mjs`) turns `public/openapi.json` and `public/reference.json` into the endpoint reference, the catalogue pages and the project pages; `make openapi` refreshes those inputs from the Go code. Generated pages are gitignored. So are the downloads that the [collections page](/api/collections/) links to, `docs/public/collections/`: run `make collections-docs` before `npm run build` (the *Docs* workflow and `make docs` do).
@@ -115,6 +117,12 @@ The generator (`docs/scripts/generate-api-reference.mjs`) turns `public/openapi.
 The docs turn the same files into the Cookbook section: `docs/scripts/generate-cookbook.mjs` writes a page per recipe (the header's prose, the endpoints linked to the reference, the script) and makes the index from `examples/README.md`, and the sidebar reads the same headers, so adding a recipe adds its page. A header with an endpoint that is not in `openapi.json`, or a README that does not list a recipe, fails `npm run generate`.
 
 Content lives in `docs/src/content/docs/` as Markdown (Mermaid fences are rendered on the client); design in `docs/src/styles/theme.css` and the component overrides under `docs/src/components/` — see [Documentation design](/project/documentation-design/) for where every token comes from.
+
+### The playground
+
+Each operation of the endpoint reference ends its description with an empty `<div class="sm-tryit">` that `generate-api-reference.mjs` writes (the WebSocket of a session has none: a request from a page cannot switch protocols). `src/playground/mount.js` turns it into the **Try it** button of the [playground](/guides/playground/) on the pages that have one, and fetches `public/playground.json` only when somebody opens a panel; the Markdown mirrors leave the placeholder out. `npm run generate` writes that file with `scripts/generate-playground.mjs` from `openapi.json` and `reference.json`: for every operation its parameters, a body to start from, the ids its response hands out and whether it streams, then the catalogue of steps with the fields of each, and the devices. A step that `stepCategories` in `scripts/playground-data.mjs` does not list fails the build, so a new step cannot be left out of the builder.
+
+`src/playground/logic.js` holds what needs no page (building the request, the curl command, learning ids, explaining a failure) and `panel.js` draws. Both are plain JavaScript with no dependency, and the panel writes what a server sent with `textContent` or as a blob, never as markup. `npm test` runs their unit tests, and the generator's, with `node --test`. `make playground-test` adds what only a browser shows: `docs/scripts/playground-smoke.sh` serves the built site and starts a server that allows its origin, and the browser of that server opens the site and uses the panels, so every call is a real cross-origin request with a real preflight. It checks that a screenshot sent from a panel comes back and is shown, that the device picker and the step builder write the body, that the ids of a session reach the page of another operation, that an event stream is read and stopped, and that a server that is not running and one that does not allow the page are told apart. The *Playground* workflow runs it with Chrome from `setup-chrome`; the *Docs* workflow runs `npm test` before it builds.
 
 ### Where the site is served
 
