@@ -1,0 +1,74 @@
+name: Nix
+
+# Builds the flake (flake.nix, packaging/nix) on every change that can affect
+# it: that every output evaluates on every system, that the package builds and
+# runs, and that the wrapped package takes a screenshot with the Chromium of
+# nixpkgs. When go.mod or go.sum change, vendorHash in packaging/nix/package.nix
+# must change with them: packaging/nix/update-vendor-hash.sh does it.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "flake.nix"
+      - "flake.lock"
+      - "packaging/nix/**"
+      - "go.mod"
+      - "go.sum"
+      - "cmd/**"
+      - "internal/**"
+      - ".github/workflows/nix.yml"
+  pull_request:
+    paths:
+      - "flake.nix"
+      - "flake.lock"
+      - "packaging/nix/**"
+      - "go.mod"
+      - "go.sum"
+      - "cmd/**"
+      - "internal/**"
+      - ".github/workflows/nix.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nix-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  flake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+      - name: Every output evaluates, on every system; the checks of this one run
+        run: nix flake check --all-systems -L
+      - name: The vendor hash matches go.mod and go.sum
+        run: |
+          # nix flake check built the package, so the hash is right when it got
+          # here; this says what to do when it is not.
+          if ! nix build .#slim --no-link -L; then
+            echo "::error::vendorHash in packaging/nix/package.nix is stale: run packaging/nix/update-vendor-hash.sh and commit the result"
+            exit 1
+          fi
+      - name: The wrapped package takes a screenshot with the Chromium of nixpkgs
+        env:
+          # The runner restricts unprivileged user namespaces, which the
+          # Chromium sandbox needs; the screenshot is of a local page.
+          SURFMONKEY_BROWSER_NO_SANDBOX: "true"
+        run: |
+          printf '<!doctype html><title>nix</title><h1>Surfmonkey on Nix</h1>' > page.html
+          nix run .#surfmonkey -- shot "file://$PWD/page.html" -o out.png
+          python3 - <<'PY'
+          import struct
+          b = open("out.png", "rb").read()
+          assert b[:8] == b"\x89PNG\r\n\x1a\n", "not a PNG"
+          w, h = struct.unpack(">II", b[16:24])
+          assert (w, h) == (1280, 800), (w, h)
+          print("screenshot ok:", w, h, len(b), "bytes")
+          PY
