@@ -290,6 +290,7 @@ _surfmonkey() {
         local -a commands
         commands=(
             'serve:Start the HTTP server (the default command)'
+            'mcp:Give an AI agent screenshot, page_text, extract and automate as tools (Model Context Protocol)'
             'version:Print build information'
             'openapi:Print the OpenAPI document'
             'reference:Print every catalogue (devices, steps, error codes, ...)'
@@ -317,6 +318,20 @@ _surfmonkey() {
         case ${words[1]} in
         serve|server|run|start)
             _arguments \
+                '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
+                '--config=[Configuration file (YAML or JSON)]:file:_files' \
+                "${config_flags[@]}" \
+                '*:argument: ' && ret=0
+            ;;
+        mcp)
+            _arguments \
+                '--url=[Send the tool calls to the server at URL and start no browser (default...]:url: ' \
+                '--key=[API key for the server (default SURFMONKEY_API_KEY, then the first of...]:key: ' \
+                '--timeout=[Longest a single tool call may run, 0 for no limit]:duration: ' \
+                '--insecure[Skip TLS certificate verification of the server at --url]' \
+                '--max-image-bytes=[Largest screenshot handed to the agent, in bytes; a larger one is refused...]:n: ' \
+                '--max-text-bytes=[Longest text handed to the agent in one result, in bytes; longer text is...]:n: ' \
+                '--concurrency=[Tool calls that run at the same time]:n: ' \
                 '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
                 '--config=[Configuration file (YAML or JSON)]:file:_files' \
                 "${config_flags[@]}" \
@@ -1068,11 +1083,11 @@ _surfmonkey() {
         man)
             _arguments \
                 '--dir=[Write every page into DIR instead of printing one]:dir:_files -/' \
-                '1:command:(serve version openapi reference config devices doctor browser upgrade health proxy keys sessions jobs reload profile shot pdf completion man help)' && ret=0
+                '1:command:(serve mcp version openapi reference config devices doctor browser upgrade health proxy keys sessions jobs reload profile shot pdf completion man help)' && ret=0
             ;;
         help)
             _arguments \
-                '1:command:(serve version openapi reference config devices doctor browser upgrade health proxy keys sessions jobs reload profile shot pdf completion man help)' && ret=0
+                '1:command:(serve mcp version openapi reference config devices doctor browser upgrade health proxy keys sessions jobs reload profile shot pdf completion man help)' && ret=0
             ;;
         esac
         ;;

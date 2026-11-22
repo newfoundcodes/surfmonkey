@@ -35,6 +35,35 @@ Where signals exist, SIGHUP re-reads the configuration and applies what can chan
 			Run: cmdServe,
 		},
 		{
+			Name:    "mcp",
+			Summary: "Give an AI agent screenshot, page_text, extract and automate as tools (Model Context Protocol)",
+			Args:    "[flags]",
+			Long: `Run a Model Context Protocol server on standard input and output, so that an AI agent (Claude Code, Claude Desktop, Cursor, VS Code and other MCP clients) can look at web pages. It offers four tools, which are the one-shot operations of the API: screenshot returns an image of a page, page_text its text, extract the records that selectors pick out of it, and automate runs a script of steps (log in, click, fill in, wait, read, capture) in one go.
+
+Without --url the command starts a private browser of its own when the first tool call needs it, under the URL policy of the configuration: private networks, localhost and file URLs are refused unless you allow them (--profile development, or --security.url-policy.allow-localhost, opens pages on your machine). Nothing listens on a port and nothing is kept: the browser, its profile and its cookies go away with the process, and every call uses a new isolated browser context.
+
+With --url (or SURFMONKEY_URL) the command is a bridge to a running server instead and starts no browser. It sends --key, SURFMONKEY_API_KEY or the first of security.apiKeys as the API key.
+
+Standard output carries the protocol and nothing else; the log goes to standard error. The command runs until the client closes standard input or it receives SIGINT or SIGTERM.`,
+			Flags: []flagDef{
+				opt("url", "URL", "Send the tool calls to the server at URL and start no browser (default SURFMONKEY_URL)"),
+				opt("key", "KEY", "API key for the server (default SURFMONKEY_API_KEY, then the first of security.apiKeys)"),
+				opt("timeout", "DURATION", "Longest a single tool call may run, 0 for no limit").def("5m"),
+				sw("insecure", "Skip TLS certificate verification of the server at --url"),
+				opt("max-image-bytes", "N", "Largest screenshot handed to the agent, in bytes; a larger one is refused with advice on asking for less, 0 for no limit").def("5242880"),
+				opt("max-text-bytes", "N", "Longest text handed to the agent in one result, in bytes; longer text is cut, 0 for no limit").def("100000"),
+				opt("concurrency", "N", "Tool calls that run at the same time").def("4"),
+			},
+			Config: true,
+			Exit:   "0 when the client closed standard input, 1 when the server could not run, 2 on a usage error.",
+			Examples: []example{
+				{"surfmonkey mcp", "Serve the tools over standard input and output (what an MCP client starts)"},
+				{"surfmonkey mcp --profile development", "Let the agent open pages on localhost"},
+				{"surfmonkey mcp --url https://render.example.com --key $SURFMONKEY_API_KEY", "Use a shared server instead of a browser on this machine"},
+			},
+			Run: cmdMCP,
+		},
+		{
 			Name:    "version",
 			Aliases: []string{"--version", "-v"},
 			Summary: "Print build information",

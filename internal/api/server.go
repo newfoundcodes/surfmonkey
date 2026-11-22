@@ -388,6 +388,12 @@ func (s *Server) startBackground() {
 	}
 }
 
+// StartBackground starts what Start starts besides the listener: the
+// resource guard, the restoration of snapshotted sessions and the job
+// workers. A server that is driven through Handler instead of Start (the MCP
+// server of surfmonkey mcp, which has no listener) calls it once.
+func (s *Server) StartBackground() { s.startBackground() }
+
 // Shutdown stops the HTTP server, the job queue and the browser engine.
 func (s *Server) Shutdown(ctx context.Context) error {
 	var errs []error
