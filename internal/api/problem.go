@@ -16,7 +16,7 @@ import (
 
 // Problem is an RFC 9457 problem details document.
 type Problem struct {
-	Type      string `json:"type" doc:"URI identifying the error class." example:"https://newfoundcodes.github.io/surfmonkey/errors/invalid_argument"`
+	Type      string `json:"type" doc:"URI identifying the error class." example:"https://surfmonkey.newfoundcodes.com/errors/invalid_argument"`
 	Title     string `json:"title" doc:"Short human readable summary." example:"Bad Request"`
 	Status    int    `json:"status" doc:"HTTP status code." example:"400"`
 	Detail    string `json:"detail,omitempty" doc:"Explanation specific to this occurrence." example:"url or html is required"`
@@ -70,7 +70,7 @@ func (e *APIError) WithDetails(d any) *APIError {
 	return e
 }
 
-const problemTypeBase = "https://newfoundcodes.github.io/surfmonkey/errors/"
+const problemTypeBase = "https://surfmonkey.newfoundcodes.com/errors/"
 
 // toProblem converts any error into a Problem.
 func toProblem(err error, instance, requestID string) *Problem {

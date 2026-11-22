@@ -27,7 +27,7 @@ The `surfmonkey` command line reads the same two variables, so `surfmonkey sessi
 ## What it creates
 
 - An instance of `instance_type` (default `t3.large`, 8 GiB: about six browser slots) with an encrypted gp3 root volume, **IMDSv2 required and a hop limit of 1**, so a page that the browser renders cannot reach the instance's credentials through the metadata service.
-- A security group with one ingress rule per entry of `allowed_cidrs` (TCP on `port`, 9876 by default) and all traffic out, which the browser needs to fetch pages and the instance needs to fetch the package. Narrow the egress with the URL policy and a proxy when the pages are not yours: see the [hardening guide](https://newfoundcodes.github.io/surfmonkey/deployment/hardening/).
+- A security group with one ingress rule per entry of `allowed_cidrs` (TCP on `port`, 9876 by default) and all traffic out, which the browser needs to fetch pages and the instance needs to fetch the package. Narrow the egress with the URL policy and a proxy when the pages are not yours: see the [hardening guide](https://surfmonkey.newfoundcodes.com/deployment/hardening/).
 - With `enable_ssm`, a role with the `AmazonSSMManagedInstanceCore` policy and its instance profile.
 - A 40-character API key from the random provider, unless you give `api_key`.
 
@@ -65,4 +65,4 @@ User data writes two files, then installs the package unless `surfmonkey` is alr
 - **The key is in the state and in the user data.** `terraform output -raw api_key` shows it, and anyone who can read the instance's user data (`ec2:DescribeInstanceAttribute`) can too. Protect the state, and pass your own `api_key` from a secret manager if that is not enough. Changing the key replaces the instance (`user_data_replace_on_change`).
 - **The URL has no TLS.** Use a private network, or a load balancer or reverse proxy in front.
 - The lock file is not committed: one made on a single platform fails `terraform init` on the others.
-- To upgrade, change `surfmonkey_version` and apply: the instance is replaced (with `ami_id`, build a new image and change that). For in-place upgrades use the package repositories, as the [upgrade guide](https://newfoundcodes.github.io/surfmonkey/deployment/upgrading/) describes.
+- To upgrade, change `surfmonkey_version` and apply: the instance is replaced (with `ami_id`, build a new image and change that). For in-place upgrades use the package repositories, as the [upgrade guide](https://surfmonkey.newfoundcodes.com/deployment/upgrading/) describes.

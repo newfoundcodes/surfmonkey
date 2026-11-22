@@ -16,7 +16,7 @@ import (
 
 // DefaultFeed is the Atom feed of releases the documentation site publishes,
 // built from CHANGELOG.md.
-const DefaultFeed = "https://newfoundcodes.github.io/surfmonkey/feed.xml"
+const DefaultFeed = "https://surfmonkey.newfoundcodes.com/feed.xml"
 
 // ReleasesPage is where the release assets are.
 const ReleasesPage = "https://github.com/newfoundcodes/surfmonkey/releases"

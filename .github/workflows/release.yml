@@ -193,7 +193,7 @@ jobs:
             echo ""
             echo "### Verifying this release"
             echo ""
-            echo "\`SHA256SUMS\` is signed with Sigstore (keyless, \`SHA256SUMS.sigstore.json\`), every asset carries SLSA build provenance (\`gh attestation verify <file> --repo ${GITHUB_REPOSITORY}\`) and ships with a CycloneDX SBOM (\`*.cdx.json\`); the container image is signed and attested the same way. See https://newfoundcodes.github.io/surfmonkey/deployment/verifying-releases/."
+            echo "\`SHA256SUMS\` is signed with Sigstore (keyless, \`SHA256SUMS.sigstore.json\`), every asset carries SLSA build provenance (\`gh attestation verify <file> --repo ${GITHUB_REPOSITORY}\`) and ships with a CycloneDX SBOM (\`*.cdx.json\`); the container image is signed and attested the same way. See https://surfmonkey.newfoundcodes.com/deployment/verifying-releases/."
           } >> notes.md
       - name: Create release
         uses: softprops/action-gh-release@v2

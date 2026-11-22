@@ -33,6 +33,6 @@ curl -fsS -H "X-API-Key: $KEY" https://my-surfmonkey.fly.dev/api/v1/system/info
 ## Things to know
 
 - **The app is public.** Fly serves it on the internet as soon as it is deployed, so the API key is the only protection unless you restrict access some other way. Set the key before the first deploy, as above.
-- **Several Machines split the sessions.** `fly scale count 2` adds a Machine; a session lives in one of them, and Fly's proxy does not pin a client to the Machine that holds its session. Read [scaling](https://newfoundcodes.github.io/surfmonkey/deployment/scaling/) first.
+- **Several Machines split the sessions.** `fly scale count 2` adds a Machine; a session lives in one of them, and Fly's proxy does not pin a client to the Machine that holds its session. Read [scaling](https://surfmonkey.newfoundcodes.com/deployment/scaling/) first.
 - **The sandbox depends on the platform.** The image keeps its sandbox fallback on, so the server starts whether or not the Machine lets Chromium create its sandbox. `GET /api/v1/system/info` shows `browser.sandbox` and `browser.sandboxFallback`: check which one you got.
 - CI parses `fly.toml` and checks its settings against the server's configuration; it does not deploy it.

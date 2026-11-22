@@ -74,7 +74,7 @@ buildGoModule {
 
   meta = {
     description = "Headless Chromium as an HTTP API";
-    homepage = "https://newfoundcodes.github.io/surfmonkey";
+    homepage = "https://surfmonkey.newfoundcodes.com";
     license = lib.licenses.mit;
     mainProgram = "surfmonkey";
     platforms = lib.platforms.unix;

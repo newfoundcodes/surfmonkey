@@ -8,8 +8,8 @@ type: application
 version: 0.1.0
 appVersion: "1.0.0"
 kubeVersion: ">=1.25.0-0"
-home: https://newfoundcodes.github.io/surfmonkey/deployment/kubernetes/
-icon: https://newfoundcodes.github.io/surfmonkey/favicon.svg
+home: https://surfmonkey.newfoundcodes.com/deployment/kubernetes/
+icon: https://surfmonkey.newfoundcodes.com/favicon.svg
 sources:
   - https://github.com/newfoundcodes/surfmonkey
 keywords:

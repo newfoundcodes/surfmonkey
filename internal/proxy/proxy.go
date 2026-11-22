@@ -801,7 +801,7 @@ func writeProblem(w http.ResponseWriter, status int, code, detail, instance stri
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"type":     "https://newfoundcodes.github.io/surfmonkey/errors/" + code,
+		"type":     "https://surfmonkey.newfoundcodes.com/errors/" + code,
 		"title":    http.StatusText(status),
 		"status":   status,
 		"detail":   detail,

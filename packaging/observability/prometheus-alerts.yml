@@ -22,7 +22,7 @@ groups:
         annotations:
           summary: "Surfmonkey {{ $labels.instance }} does not answer scrapes"
           description: "Prometheus could not scrape {{ $labels.instance }} for 2 minutes: the process is down, unreachable or its metrics endpoint needs a key."
-          runbook_url: https://newfoundcodes.github.io/surfmonkey/operations/alerts/#surfmonkeydown
+          runbook_url: https://surfmonkey.newfoundcodes.com/operations/alerts/#surfmonkeydown
 
       - alert: SurfmonkeyNoReadyInstances
         expr: sum(surfmonkey_ready) == 0
@@ -32,7 +32,7 @@ groups:
         annotations:
           summary: "No Surfmonkey instance is ready"
           description: "Every instance answers /readyz with 503: no healthy browser, a drain in progress or a resource guard tripped. Nothing can render."
-          runbook_url: https://newfoundcodes.github.io/surfmonkey/operations/alerts/#surfmonkeynoreadyinstances
+          runbook_url: https://surfmonkey.newfoundcodes.com/operations/alerts/#surfmonkeynoreadyinstances
 
       - alert: SurfmonkeyNoHealthyBrowser
         expr: surfmonkey_browser_instances_healthy == 0
@@ -42,7 +42,7 @@ groups:
         annotations:
           summary: "{{ $labels.instance }} has no healthy browser process"
           description: "No Chromium process answers on {{ $labels.instance }}; new work is refused with 503 browser_unavailable."
-          runbook_url: https://newfoundcodes.github.io/surfmonkey/operations/alerts/#surfmonkeynohealthybrowser
+          runbook_url: https://surfmonkey.newfoundcodes.com/operations/alerts/#surfmonkeynohealthybrowser
 
       - alert: SurfmonkeyBrowserRestarting
         expr: increase(surfmonkey_browser_restarts_total[15m]) > 3
@@ -51,7 +51,7 @@ groups:
         annotations:
           summary: "Chromium restarted {{ $value | humanize }} times in 15 minutes on {{ $labels.instance }}"
           description: "The browser process keeps crashing or being killed. Look for out-of-memory kills, a full /dev/shm or a page that crashes the renderer."
-          runbook_url: https://newfoundcodes.github.io/surfmonkey/operations/alerts/#surfmonkeybrowserrestarting
+          runbook_url: https://surfmonkey.newfoundcodes.com/operations/alerts/#surfmonkeybrowserrestarting
 
       - alert: SurfmonkeyRestartLoop
         expr: changes(process_start_time_seconds{job="surfmonkey"}[30m]) >= 3
@@ -60,7 +60,7 @@ groups:
         annotations:
           summary: "{{ $labels.instance }} restarted {{ $value | humanize }} times in 30 minutes"
           description: "The server process itself keeps restarting: a crash loop, a failing health check or an out-of-memory kill of the whole container."
-          runbook_url: https://newfoundcodes.github.io/surfmonkey/operations/alerts/#surfmonkeyrestartloop
+          runbook_url: https://surfmonkey.newfoundcodes.com/operations/alerts/#surfmonkeyrestartloop
 
       - alert: SurfmonkeyResourceGuardTripped
         expr: surfmonkey_resource_guard_tripped == 1
@@ -70,7 +70,7 @@ groups:
         annotations:
           summary: "A resource guard holds work back on {{ $labels.instance }}"
           description: "Free disk, /dev/shm or browser memory is below its threshold, so /readyz fails and new browser work answers 503 insufficient_resources."
-          runbook_url: https://newfoundcodes.github.io/surfmonkey/operations/alerts/#surfmonkeyresourceguardtripped
+          runbook_url: https://surfmonkey.newfoundcodes.com/operations/alerts/#surfmonkeyresourceguardtripped
 
       - alert: SurfmonkeyStuckDraining
         expr: surfmonkey_draining == 1
@@ -80,7 +80,7 @@ groups:
         annotations:
           summary: "{{ $labels.instance }} has been draining for 30 minutes"
           description: "A drain should end in a shutdown or a resume. The node refuses new work in the meantime."
-          runbook_url: https://newfoundcodes.github.io/surfmonkey/operations/alerts/#surfmonkeystuckdraining
+          runbook_url: https://surfmonkey.newfoundcodes.com/operations/alerts/#surfmonkeystuckdraining
 
   - name: surfmonkey.errors-and-saturation
     rules:
@@ -95,7 +95,7 @@ groups:
         annotations:
           summary: "{{ $value | humanizePercentage }} of the requests to {{ $labels.instance }} fail with 5xx"
           description: "502 and 504 describe the sites being rendered as much as the server; 500 and 503 describe the server. Check the error codes in the logs."
-          runbook_url: https://newfoundcodes.github.io/surfmonkey/operations/alerts/#surfmonkeyhigherrorratio
+          runbook_url: https://surfmonkey.newfoundcodes.com/operations/alerts/#surfmonkeyhigherrorratio
 
       - alert: SurfmonkeySlotQueueing
         expr: histogram_quantile(0.95, sum by (le, instance) (rate(surfmonkey_browser_slot_wait_seconds_bucket[5m]))) > 2
@@ -105,7 +105,7 @@ groups:
         annotations:
           summary: "Requests wait {{ $value | humanizeDuration }} for a browser slot on {{ $labels.instance }}"
           description: "The 95th percentile of the wait for a browser slot is over 2 seconds: the instance is saturated."
-          runbook_url: https://newfoundcodes.github.io/surfmonkey/operations/alerts/#surfmonkeyslotqueueing
+          runbook_url: https://surfmonkey.newfoundcodes.com/operations/alerts/#surfmonkeyslotqueueing
 
       - alert: SurfmonkeySlotsSaturated
         expr: avg_over_time(surfmonkey_browser_slots_in_use[15m]) / surfmonkey_browser_slots_capacity > 0.9
@@ -115,7 +115,7 @@ groups:
         annotations:
           summary: "{{ $labels.instance }} has used {{ $value | humanizePercentage }} of its browser slots for 15 minutes"
           description: "There is no headroom left for a burst. Add an instance or raise security.maxConcurrentRequests if the host has the memory."
-          runbook_url: https://newfoundcodes.github.io/surfmonkey/operations/alerts/#surfmonkeyslotssaturated
+          runbook_url: https://surfmonkey.newfoundcodes.com/operations/alerts/#surfmonkeyslotssaturated
 
       - alert: SurfmonkeyNavigationFailures
         expr: |
@@ -128,7 +128,7 @@ groups:
         annotations:
           summary: "{{ $value | humanizePercentage }} of the navigations on {{ $labels.instance }} fail"
           description: "Pages do not load: DNS, TLS, a proxy or egress problem, or the sites being rendered are down."
-          runbook_url: https://newfoundcodes.github.io/surfmonkey/operations/alerts/#surfmonkeynavigationfailures
+          runbook_url: https://surfmonkey.newfoundcodes.com/operations/alerts/#surfmonkeynavigationfailures
 
   - name: surfmonkey.jobs
     rules:
@@ -140,7 +140,7 @@ groups:
         annotations:
           summary: "{{ $value | humanize }} jobs are queued on {{ $labels.instance }}"
           description: "Jobs arrive faster than the workers finish them."
-          runbook_url: https://newfoundcodes.github.io/surfmonkey/operations/alerts/#surfmonkeyjobsbacklog
+          runbook_url: https://surfmonkey.newfoundcodes.com/operations/alerts/#surfmonkeyjobsbacklog
 
       - alert: SurfmonkeyJobFailures
         expr: |
@@ -153,7 +153,7 @@ groups:
         annotations:
           summary: "{{ $value | humanizePercentage }} of the jobs on {{ $labels.instance }} fail"
           description: "Look at the error of a failed job (GET /api/v1/jobs?status=failed) and at the codes in its problem document."
-          runbook_url: https://newfoundcodes.github.io/surfmonkey/operations/alerts/#surfmonkeyjobfailures
+          runbook_url: https://surfmonkey.newfoundcodes.com/operations/alerts/#surfmonkeyjobfailures
 
       - alert: SurfmonkeyWebhooksAbandoned
         expr: sum by (instance) (increase(surfmonkey_webhook_deliveries_total{outcome="gave_up"}[1h])) > 0
@@ -162,7 +162,7 @@ groups:
         annotations:
           summary: "{{ $value | humanize }} webhook deliveries from {{ $labels.instance }} gave up in the last hour"
           description: "A callback endpoint was unreachable or kept failing until the retries ran out; the results are still available through the jobs API."
-          runbook_url: https://newfoundcodes.github.io/surfmonkey/operations/alerts/#surfmonkeywebhooksabandoned
+          runbook_url: https://surfmonkey.newfoundcodes.com/operations/alerts/#surfmonkeywebhooksabandoned
 
   - name: surfmonkey.capacity
     rules:
@@ -174,7 +174,7 @@ groups:
         annotations:
           summary: "{{ $labels.instance }} holds {{ $value | humanizePercentage }} of its session limit"
           description: "Sessions that are never closed pile up until sessions.max refuses new ones with 429 limit_exceeded."
-          runbook_url: https://newfoundcodes.github.io/surfmonkey/operations/alerts/#surfmonkeysessionsnearlimit
+          runbook_url: https://surfmonkey.newfoundcodes.com/operations/alerts/#surfmonkeysessionsnearlimit
 
       - alert: SurfmonkeyDiskLow
         expr: surfmonkey_disk_free_bytes / surfmonkey_disk_total_bytes < 0.1
@@ -184,7 +184,7 @@ groups:
         annotations:
           summary: "Only {{ $value | humanizePercentage }} of the {{ $labels.path }} filesystem is free on {{ $labels.instance }}"
           description: "Downloads, recordings, job results or the browser's own files fill the disk; the resource guard will start refusing work."
-          runbook_url: https://newfoundcodes.github.io/surfmonkey/operations/alerts/#surfmonkeydisklow
+          runbook_url: https://surfmonkey.newfoundcodes.com/operations/alerts/#surfmonkeydisklow
 
       - alert: SurfmonkeyFileDescriptorsHigh
         expr: process_open_fds / process_max_fds > 0.8
@@ -194,7 +194,7 @@ groups:
         annotations:
           summary: "{{ $labels.instance }} uses {{ $value | humanizePercentage }} of its file descriptors"
           description: "A leak, or a limit that is too low for the traffic. Raise LimitNOFILE or nofile."
-          runbook_url: https://newfoundcodes.github.io/surfmonkey/operations/alerts/#surfmonkeyfiledescriptorshigh
+          runbook_url: https://surfmonkey.newfoundcodes.com/operations/alerts/#surfmonkeyfiledescriptorshigh
 
   - name: surfmonkey.security
     rules:
@@ -206,7 +206,7 @@ groups:
         annotations:
           summary: "{{ $labels.instance }} rejects {{ $value | humanize }} requests per second for bad credentials"
           description: "A client with a revoked or expired key, or someone guessing keys. The audit log names the source."
-          runbook_url: https://newfoundcodes.github.io/surfmonkey/operations/alerts/#surfmonkeyauthfailures
+          runbook_url: https://surfmonkey.newfoundcodes.com/operations/alerts/#surfmonkeyauthfailures
 
       - alert: SurfmonkeyRateLimited
         expr: sum by (instance) (rate(surfmonkey_rate_limited_total[10m])) > 1
@@ -216,7 +216,7 @@ groups:
         annotations:
           summary: "{{ $labels.instance }} answers {{ $value | humanize }} requests per second with 429 rate_limited"
           description: "One client is over its rate limit for a sustained period."
-          runbook_url: https://newfoundcodes.github.io/surfmonkey/operations/alerts/#surfmonkeyratelimited
+          runbook_url: https://surfmonkey.newfoundcodes.com/operations/alerts/#surfmonkeyratelimited
 
       - alert: SurfmonkeyURLPolicyDenials
         expr: sum by (instance, reason) (increase(surfmonkey_url_policy_denials_total[10m])) > 20
@@ -225,7 +225,7 @@ groups:
         annotations:
           summary: "{{ $labels.instance }} refused {{ $value | humanize }} URLs for reason {{ $labels.reason }} in 10 minutes"
           description: "A client keeps asking for URLs the policy refuses: probing for internal addresses, or an allow-list that is too tight."
-          runbook_url: https://newfoundcodes.github.io/surfmonkey/operations/alerts/#surfmonkeyurlpolicydenials
+          runbook_url: https://surfmonkey.newfoundcodes.com/operations/alerts/#surfmonkeyurlpolicydenials
 
       - alert: SurfmonkeyHostShortCircuited
         expr: surfmonkey_breaker_open_hosts > 0
@@ -235,7 +235,7 @@ groups:
         annotations:
           summary: "{{ $value | humanize }} target hosts are short-circuited on {{ $labels.instance }}"
           description: "The circuit breaker stopped navigating to hosts that keep failing."
-          runbook_url: https://newfoundcodes.github.io/surfmonkey/operations/alerts/#surfmonkeyhostshortcircuited
+          runbook_url: https://surfmonkey.newfoundcodes.com/operations/alerts/#surfmonkeyhostshortcircuited
 
       - alert: SurfmonkeyQuotaExhausted
         expr: sum by (tenant) (increase(surfmonkey_quota_exceeded_total[1h])) > 0
@@ -244,4 +244,4 @@ groups:
         annotations:
           summary: "Tenant {{ $labels.tenant }} used up its quota"
           description: "Requests of this tenant were refused with 429 quota_exceeded in the last hour."
-          runbook_url: https://newfoundcodes.github.io/surfmonkey/operations/alerts/#surfmonkeyquotaexhausted
+          runbook_url: https://surfmonkey.newfoundcodes.com/operations/alerts/#surfmonkeyquotaexhausted

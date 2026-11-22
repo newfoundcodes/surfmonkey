@@ -56,7 +56,7 @@
       "title": "Observability guide",
       "tooltip": "",
       "type": "link",
-      "url": "https://newfoundcodes.github.io/surfmonkey/operations/observability/"
+      "url": "https://surfmonkey.newfoundcodes.com/operations/observability/"
     },
     {
       "asDropdown": false,
@@ -68,7 +68,7 @@
       "title": "Alerts and runbooks",
       "tooltip": "",
       "type": "link",
-      "url": "https://newfoundcodes.github.io/surfmonkey/operations/alerts/"
+      "url": "https://surfmonkey.newfoundcodes.com/operations/alerts/"
     },
     {
       "asDropdown": false,
@@ -80,7 +80,7 @@
       "title": "Metrics reference",
       "tooltip": "",
       "type": "link",
-      "url": "https://newfoundcodes.github.io/surfmonkey/reference/metrics/"
+      "url": "https://surfmonkey.newfoundcodes.com/reference/metrics/"
     }
   ],
   "liveNow": false,

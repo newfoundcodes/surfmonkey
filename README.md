@@ -10,12 +10,12 @@ Screenshots, PDFs, scraping, device emulation, stateful browser sessions, networ
 [![Build installers](https://github.com/newfoundcodes/surfmonkey/actions/workflows/build.yml/badge.svg)](https://github.com/newfoundcodes/surfmonkey/actions/workflows/build.yml)
 [![Fuzz](https://github.com/newfoundcodes/surfmonkey/actions/workflows/fuzz.yml/badge.svg)](https://github.com/newfoundcodes/surfmonkey/actions/workflows/fuzz.yml)
 [![CodeQL](https://github.com/newfoundcodes/surfmonkey/actions/workflows/codeql.yml/badge.svg)](https://github.com/newfoundcodes/surfmonkey/actions/workflows/codeql.yml)
-[![Docs](https://github.com/newfoundcodes/surfmonkey/actions/workflows/docs.yml/badge.svg)](https://newfoundcodes.github.io/surfmonkey)
+[![Docs](https://github.com/newfoundcodes/surfmonkey/actions/workflows/docs.yml/badge.svg)](https://surfmonkey.newfoundcodes.com)
 [![Go Reference](https://pkg.go.dev/badge/github.com/newfoundcodes/surfmonkey.svg)](https://pkg.go.dev/github.com/newfoundcodes/surfmonkey)
 [![Go Report Card](https://goreportcard.com/badge/github.com/newfoundcodes/surfmonkey)](https://goreportcard.com/report/github.com/newfoundcodes/surfmonkey)
 [![License: MIT](https://img.shields.io/badge/License-MIT-5e6ad2.svg)](LICENSE)
 
-[Documentation](https://newfoundcodes.github.io/surfmonkey) · [API reference](https://newfoundcodes.github.io/surfmonkey/api/overview/) · [OpenAPI document](https://newfoundcodes.github.io/surfmonkey/openapi.json) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md)
+[Documentation](https://surfmonkey.newfoundcodes.com) · [API reference](https://surfmonkey.newfoundcodes.com/api/overview/) · [OpenAPI document](https://surfmonkey.newfoundcodes.com/openapi.json) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md)
 
 </div>
 
@@ -92,7 +92,7 @@ Every release on the [releases page](https://github.com/newfoundcodes/surfmonkey
 | Fedora / RHEL / openSUSE | `surfmonkey-<version>-1.{x86_64,aarch64}.rpm` | Same layout as the Debian package. |
 | Windows | `Surfmonkey-<version>-windows-{amd64,arm64}.msi` | Installs to `C:\Program Files\Surfmonkey`, adds it to `PATH`, registers the **Surfmonkey** Windows service and `C:\ProgramData\Surfmonkey\config.yaml`; the browser lives in `C:\ProgramData\Surfmonkey\browser`. The arm64 package runs the x64 browser through Windows' emulation layer. |
 | macOS | `Surfmonkey-<version>-macos-{intel,apple-silicon,universal}.pkg` | Installs `/usr/local/bin/surfmonkey`, `/usr/local/etc/surfmonkey/config.yaml` and the `io.github.newfoundcodes.surfmonkey` launch daemon; the browser is unpacked into `/usr/local/var/surfmonkey/browser`. |
-| FreeBSD / OpenBSD | `surfmonkey-<version>-{freebsd,openbsd}-{amd64,arm64}.tar.gz` | Slim binaries (no browser inside: `pkg install chromium` / `pkg_add chromium`) with an `rc.d` script and a sample configuration; see the [FreeBSD and OpenBSD guide](https://newfoundcodes.github.io/surfmonkey/deployment/freebsd-openbsd/). |
+| FreeBSD / OpenBSD | `surfmonkey-<version>-{freebsd,openbsd}-{amd64,arm64}.tar.gz` | Slim binaries (no browser inside: `pkg install chromium` / `pkg_add chromium`) with an `rc.d` script and a sample configuration; see the [FreeBSD and OpenBSD guide](https://surfmonkey.newfoundcodes.com/deployment/freebsd-openbsd/). |
 | Any | `surfmonkey-<version>-{linux,darwin,windows}-{amd64,arm64}.{tar.gz,zip}` | Self-contained binaries (about 120 MB, browser included). |
 | Docker | `ghcr.io/newfoundcodes/surfmonkey:<version>` | Debian based image with the embedded browser already unpacked, fonts, runs unprivileged and works with a read-only root filesystem. Variants by tag suffix: `-distroless` (no shell), `-slim` (Debian's Chromium) and `-alpine` (Alpine's Chromium, for musl platforms); the default and `-distroless` images also carry `chromium-<version>` tags. |
 
@@ -130,7 +130,7 @@ yay -S surfmonkey-bin                                      # Arch Linux (AUR)
 nix run github:newfoundcodes/surfmonkey -- serve           # Nix: builds from source, uses the Chromium of nixpkgs
 ```
 
-The repository contains the automation, not the accounts: each channel works once whoever publishes the releases has set it up (a bucket and a signing key, a tap, a bucket, an AUR account, the winget package), and the workflow skips the ones that are not. [Package managers](https://newfoundcodes.github.io/surfmonkey/deployment/package-managers/) has the full commands, what each channel needs, and why there is no Snap or Flatpak. The Nix flake needs nothing but this repository.
+The repository contains the automation, not the accounts: each channel works once whoever publishes the releases has set it up (a bucket and a signing key, a tap, a bucket, an AUR account, the winget package), and the workflow skips the ones that are not. [Package managers](https://surfmonkey.newfoundcodes.com/deployment/package-managers/) has the full commands, what each channel needs, and why there is no Snap or Flatpak. The Nix flake needs nothing but this repository.
 
 ### From source
 
@@ -383,7 +383,7 @@ flowchart LR
 
 **Resilience.** Each Chromium process is watched; if it crashes, its pages are marked dead, clients receive `409 session_closed`, and the process is relaunched with exponential backoff. Processes can also be recycled after N pages. Sessions expire after an idle TTL. Every operation runs under a context deadline derived from the request timeout, bounded by `limits.maxOperationTimeout`.
 
-Read the full [architecture documentation](https://newfoundcodes.github.io/surfmonkey/concepts/architecture/) for sequence diagrams of navigation, interception and the session lifecycle.
+Read the full [architecture documentation](https://surfmonkey.newfoundcodes.com/concepts/architecture/) for sequence diagrams of navigation, interception and the session lifecycle.
 
 ## Configuration
 
@@ -431,7 +431,7 @@ The most important settings:
 | `telemetry.pprof.enabled` | `SURFMONKEY_TELEMETRY_PPROF_ENABLED` | on | `/debug/pprof` for admin callers. |
 | `logging.sampling.*` | `SURFMONKEY_LOGGING_SAMPLING_*` | off | Log the redacted body of slow and failing requests. |
 
-The [configuration reference](https://newfoundcodes.github.io/surfmonkey/configuration/reference/) documents every key.
+The [configuration reference](https://surfmonkey.newfoundcodes.com/configuration/reference/) documents every key.
 
 ## Security
 
@@ -441,7 +441,7 @@ The [configuration reference](https://newfoundcodes.github.io/surfmonkey/configu
 - **Supply chain.** Releases sign `SHA256SUMS` with Sigstore, attest SLSA build provenance for every asset and ship CycloneDX SBOMs; images are signed and attested. The embedded browser is downloaded at build time from Google's Chrome for Testing bucket, verified against the SHA-256 pinned in `browsers.lock.json`, repacked and verified again when it is unpacked; the binary never downloads anything at run time.
 - **Resource limits.** Browser slots, session and page caps, body size, script and HTML length, viewport size, timeouts, buffer sizes, job queue size and download size are all bounded and reported by `GET /api/v1/limits`.
 - **Hardened responses.** `nosniff`, `DENY` framing, `no-referrer`, `no-store`, a locked down CSP, `Permissions-Policy` and `Cross-Origin-Opener-Policy` on every response; the `/docs` UI pins its bundle with Subresource Integrity; request header size and count, upload counts and stalled stream consumers are bounded; RFC 9457 error documents never leak stack traces.
-- **Deployment.** The systemd unit runs as an unprivileged user with `ProtectSystem=strict`, `NoNewPrivileges` and a minimal writable set; the container runs as UID 10001, the distroless variant (`-distroless` tags, no shell) as UID 65532. The [threat model](https://newfoundcodes.github.io/surfmonkey/concepts/threat-model/) lists assets, trust boundaries, mitigations and residual risks; see [SECURITY.md](SECURITY.md) for reporting vulnerabilities.
+- **Deployment.** The systemd unit runs as an unprivileged user with `ProtectSystem=strict`, `NoNewPrivileges` and a minimal writable set; the container runs as UID 10001, the distroless variant (`-distroless` tags, no shell) as UID 65532. The [threat model](https://surfmonkey.newfoundcodes.com/concepts/threat-model/) lists assets, trust boundaries, mitigations and residual risks; see [SECURITY.md](SECURITY.md) for reporting vulnerabilities.
 
 ## Deployment
 
@@ -488,11 +488,11 @@ helm install surfmonkey oci://ghcr.io/newfoundcodes/charts/surfmonkey \
 helm test surfmonkey --namespace surfmonkey
 ```
 
-See the [Helm chart guide](https://newfoundcodes.github.io/surfmonkey/deployment/helm/), or the plain manifests in the [Kubernetes guide](https://newfoundcodes.github.io/surfmonkey/deployment/kubernetes/) (roughly 1 CPU / 1.5 GiB per 4 concurrent browser slots works well).
+See the [Helm chart guide](https://surfmonkey.newfoundcodes.com/deployment/helm/), or the plain manifests in the [Kubernetes guide](https://surfmonkey.newfoundcodes.com/deployment/kubernetes/) (roughly 1 CPU / 1.5 GiB per 4 concurrent browser slots works well).
 
 ### Cloud platforms
 
-[`deploy/`](deploy) holds working starting points, each with its own README: Terraform and Pulumi for one EC2 instance and for a Cloud Run service, a Packer template for an Amazon Machine Image whose instances each make their own API key, a `fly.toml` for Fly.io, and a `railway.json` with the steps to publish a Railway template. CI validates, plans and previews them against nothing and compares them with the server's own configuration; none of them has been applied to a real account, so read the plan first. See [Cloud platforms and infrastructure as code](https://newfoundcodes.github.io/surfmonkey/deployment/cloud-platforms/).
+[`deploy/`](deploy) holds working starting points, each with its own README: Terraform and Pulumi for one EC2 instance and for a Cloud Run service, a Packer template for an Amazon Machine Image whose instances each make their own API key, a `fly.toml` for Fly.io, and a `railway.json` with the steps to publish a Railway template. CI validates, plans and previews them against nothing and compares them with the server's own configuration; none of them has been applied to a real account, so read the plan first. See [Cloud platforms and infrastructure as code](https://surfmonkey.newfoundcodes.com/deployment/cloud-platforms/).
 
 ### Behind a reverse proxy
 
@@ -504,7 +504,7 @@ Set `server.publicUrl` so the OpenAPI document and job `Location` headers advert
 surfmonkey proxy --listen 0.0.0.0:8080 --node render-1=http://10.0.0.11:9876 --node render-2=http://10.0.0.12:9876
 ```
 
-One-shot requests balance over any number of nodes; sessions and jobs live on the node that created them, which every response names in `Surfmonkey-Node`. `surfmonkey proxy` routes them there, probes nodes for ids it does not know and replays requests a draining node refused. Share rate limits, quotas and the job queue through Redis (`security.rateLimit.redis`, `security.quotas`, `jobs.queue.backend: redis`) when the nodes should act as one, and drain a node before a deploy with `POST /api/v1/admin/drain` or `SIGTERM` plus `server.drainDelay`. See the [scaling guide](https://newfoundcodes.github.io/surfmonkey/deployment/scaling/).
+One-shot requests balance over any number of nodes; sessions and jobs live on the node that created them, which every response names in `Surfmonkey-Node`. `surfmonkey proxy` routes them there, probes nodes for ids it does not know and replays requests a draining node refused. Share rate limits, quotas and the job queue through Redis (`security.rateLimit.redis`, `security.quotas`, `jobs.queue.backend: redis`) when the nodes should act as one, and drain a node before a deploy with `POST /api/v1/admin/drain` or `SIGTERM` plus `server.drainDelay`. See the [scaling guide](https://surfmonkey.newfoundcodes.com/deployment/scaling/).
 
 ## Observability
 

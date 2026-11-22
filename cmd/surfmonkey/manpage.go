@@ -266,7 +266,7 @@ func manMain() string {
 	}
 	w.raw("%s", strings.Join(refs, ",\n")+",")
 	w.raw(".br")
-	w.raw("https://newfoundcodes.github.io/surfmonkey")
+	w.raw("https://surfmonkey.newfoundcodes.com")
 	return w.b.String()
 }
 

@@ -4,5 +4,5 @@ contact_links:
     url: https://github.com/newfoundcodes/surfmonkey/security/advisories/new
     about: Report security issues privately through GitHub security advisories.
   - name: Documentation
-    url: https://newfoundcodes.github.io/surfmonkey
+    url: https://surfmonkey.newfoundcodes.com
     about: Guides, configuration reference and the API reference.

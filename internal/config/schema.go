@@ -13,7 +13,7 @@ import (
 const (
 	// SchemaURL is where the schema of the latest release is published; the
 	// server also serves the schema of its own version at /config.schema.json.
-	SchemaURL = "https://newfoundcodes.github.io/surfmonkey/config.schema.json"
+	SchemaURL = "https://surfmonkey.newfoundcodes.com/config.schema.json"
 
 	// SchemaHeader is the comment that makes editors with a YAML language
 	// server (VS Code, IntelliJ, Neovim, Helix) validate and complete a
@@ -60,7 +60,7 @@ func Schema() ([]byte, error) {
 	doc.set("$schema", "http://json-schema.org/draft-07/schema#")
 	doc.set("$id", SchemaURL)
 	doc.set("title", "Surfmonkey configuration")
-	doc.set("description", "Configuration file of the Surfmonkey server, in YAML or JSON. Every setting can also be given as an environment variable or a command line flag; later sources override earlier ones in the order defaults, file, environment, flags. Reference: https://newfoundcodes.github.io/surfmonkey/reference/configuration/")
+	doc.set("description", "Configuration file of the Surfmonkey server, in YAML or JSON. Every setting can also be given as an environment variable or a command line flag; later sources override earlier ones in the order defaults, file, environment, flags. Reference: https://surfmonkey.newfoundcodes.com/reference/configuration/")
 	doc.set("type", "object")
 	doc.set("additionalProperties", false)
 	doc.set("properties", root.vals["properties"])

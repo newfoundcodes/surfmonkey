@@ -35,7 +35,7 @@ helm test surfmonkey --namespace surfmonkey
 
 Unknown values and wrong types are rejected by `values.schema.json`; so are unknown keys under `config`.
 
-The full documentation, with the sandbox modes, autoscaling, network policy, upgrades and how to verify the chart's signature, is at <https://newfoundcodes.github.io/surfmonkey/deployment/helm/>.
+The full documentation, with the sandbox modes, autoscaling, network policy, upgrades and how to verify the chart's signature, is at <https://surfmonkey.newfoundcodes.com/deployment/helm/>.
 
 ## Development
 

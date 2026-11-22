@@ -39,6 +39,6 @@ The dashboard's wording changes; Railway's [templates documentation](https://doc
 ## Things to know
 
 - **The service is public** once it has a domain, and the API key is its only protection.
-- **Sessions and jobs belong to the instance that created them.** A redeploy or a restart ends them, and a second replica would split them: read [scaling](https://newfoundcodes.github.io/surfmonkey/deployment/scaling/) first.
+- **Sessions and jobs belong to the instance that created them.** A redeploy or a restart ends them, and a second replica would split them: read [scaling](https://surfmonkey.newfoundcodes.com/deployment/scaling/) first.
 - **The sandbox depends on the platform.** The image keeps its sandbox fallback on, so the server starts whether or not the platform lets Chromium create its sandbox. `GET /api/v1/system/info` shows `browser.sandbox` and `browser.sandboxFallback`: check which one you got.
 - CI checks `railway.json` against Railway's schema; it does not deploy anything.

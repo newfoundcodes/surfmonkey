@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=https://newfoundcodes.github.io/surfmonkey/config.schema.json
+# yaml-language-server: $schema=https://surfmonkey.newfoundcodes.com/config.schema.json
 # Surfmonkey configuration for macOS (/usr/local/etc/surfmonkey/config.yaml).
 # Restart the daemon after editing:
 #   sudo launchctl kickstart -k system/io.github.newfoundcodes.surfmonkey

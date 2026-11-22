@@ -10,7 +10,7 @@ section: web
 priority: optional
 maintainer: Nathanne Isip <nathanne@nthnn.dev>
 vendor: Nathanne Isip
-homepage: https://newfoundcodes.github.io/surfmonkey
+homepage: https://surfmonkey.newfoundcodes.com
 license: MIT
 description: |
   Headless Chromium as an HTTP API.

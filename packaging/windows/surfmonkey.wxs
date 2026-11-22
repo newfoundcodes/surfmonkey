@@ -17,8 +17,8 @@
     <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of Surfmonkey is already installed." />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
-    <Property Id="ARPURLINFOABOUT" Value="https://newfoundcodes.github.io/surfmonkey" />
-    <Property Id="ARPHELPLINK" Value="https://newfoundcodes.github.io/surfmonkey" />
+    <Property Id="ARPURLINFOABOUT" Value="https://surfmonkey.newfoundcodes.com" />
+    <Property Id="ARPHELPLINK" Value="https://surfmonkey.newfoundcodes.com" />
     <Property Id="ARPNOMODIFY" Value="1" />
     <Property Id="ARPCOMMENTS" Value="Drive headless Chromium over HTTP. The browser is embedded in the executable." />
     <!-- Remembered so the unpacked browser tree is removed on uninstall. -->

@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=https://newfoundcodes.github.io/surfmonkey/config.schema.json
+# yaml-language-server: $schema=https://surfmonkey.newfoundcodes.com/config.schema.json
 # Surfmonkey configuration for the slim and Alpine container images, which
 # carry the distribution's Chromium instead of the embedded build.
 # Every value can be overridden with SURFMONKEY_* environment variables.

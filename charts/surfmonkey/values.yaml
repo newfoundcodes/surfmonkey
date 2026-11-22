@@ -5,7 +5,7 @@
 # a read-only root file system, no capabilities and the runtime's default
 # seccomp profile. Everything below can be overridden; values.schema.json
 # rejects unknown top-level keys and wrong types before anything is rendered.
-# https://newfoundcodes.github.io/surfmonkey/deployment/kubernetes/
+# https://surfmonkey.newfoundcodes.com/deployment/kubernetes/
 
 nameOverride: ""
 fullnameOverride: ""
@@ -65,7 +65,7 @@ keys:
 # The config.yaml of the server, merged over these defaults (maps merge, lists
 # are replaced). `slots`, `publicUrl` and the sandbox mode below are written
 # into it. Every key is documented at
-# https://newfoundcodes.github.io/surfmonkey/configuration/overview/
+# https://surfmonkey.newfoundcodes.com/configuration/overview/
 config:
   server:
     host: 0.0.0.0
@@ -240,7 +240,7 @@ podDisruptionBudget:
 # metric surfmonkey_browser_slots_in_use reacts before CPU does, but needs a
 # custom metrics adapter that serves it as a per-pod metric, for example the
 # prometheus-adapter rule shown in the documentation:
-# https://newfoundcodes.github.io/surfmonkey/deployment/kubernetes/#autoscaling
+# https://surfmonkey.newfoundcodes.com/deployment/kubernetes/#autoscaling
 autoscaling:
   enabled: false
   minReplicas: 2

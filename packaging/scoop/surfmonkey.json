@@ -1,7 +1,7 @@
 {
     "version": "@VERSION@",
     "description": "Headless Chromium as an HTTP API, with the browser embedded in the binary",
-    "homepage": "https://newfoundcodes.github.io/surfmonkey",
+    "homepage": "https://surfmonkey.newfoundcodes.com",
     "license": "MIT",
     "notes": [
         "Surfmonkey embeds its own Chromium build; no browser installation is needed.",

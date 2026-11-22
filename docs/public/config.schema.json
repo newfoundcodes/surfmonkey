@@ -1,8 +1,8 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://newfoundcodes.github.io/surfmonkey/config.schema.json",
+  "$id": "https://surfmonkey.newfoundcodes.com/config.schema.json",
   "title": "Surfmonkey configuration",
-  "description": "Configuration file of the Surfmonkey server, in YAML or JSON. Every setting can also be given as an environment variable or a command line flag; later sources override earlier ones in the order defaults, file, environment, flags. Reference: https://newfoundcodes.github.io/surfmonkey/reference/configuration/",
+  "description": "Configuration file of the Surfmonkey server, in YAML or JSON. Every setting can also be given as an environment variable or a command line flag; later sources override earlier ones in the order defaults, file, environment, flags. Reference: https://surfmonkey.newfoundcodes.com/reference/configuration/",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -2795,7 +2795,7 @@
           "description": "URL of the full documentation site.",
           "markdownDescription": "URL of the full documentation site.\n\n`SURFMONKEY_DOCS_EXTERNAL_URL` · `--docs.external-url`",
           "type": "string",
-          "default": "https://newfoundcodes.github.io/surfmonkey"
+          "default": "https://surfmonkey.newfoundcodes.com"
         }
       }
     }

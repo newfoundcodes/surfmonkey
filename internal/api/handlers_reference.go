@@ -76,7 +76,7 @@ type ErrorCodeInfo struct {
 }
 
 // docsSite is the base of the documentation; runbook links live under it.
-const docsSite = "https://newfoundcodes.github.io/surfmonkey"
+const docsSite = "https://surfmonkey.newfoundcodes.com"
 
 // runbooks maps codes to the page with the fix. Codes without an entry
 // link to their row of the error code reference.

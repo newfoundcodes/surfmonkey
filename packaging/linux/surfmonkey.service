@@ -1,6 +1,6 @@
 [Unit]
 Description=Surfmonkey - headless Chromium as an HTTP API
-Documentation=https://newfoundcodes.github.io/surfmonkey
+Documentation=https://surfmonkey.newfoundcodes.com
 After=network-online.target
 Wants=network-online.target
 

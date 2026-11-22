@@ -16,7 +16,7 @@ Run it once per architecture. `manifest.json` lists the image ID of each build. 
 | Variable | Default | |
 | --- | --- | --- |
 | `surfmonkey_version` | none | Release to install (`1.2.3`, no `v`) |
-| `package_sha256` | `""` | The `.deb`'s SHA-256 from the release's signed `SHA256SUMS`. Empty reads `SHA256SUMS` from the same release, which only catches a damaged download: pass the checksum you verified (see [Verifying releases](https://newfoundcodes.github.io/surfmonkey/deployment/verifying-releases/)) to catch a replaced one |
+| `package_sha256` | `""` | The `.deb`'s SHA-256 from the release's signed `SHA256SUMS`. Empty reads `SHA256SUMS` from the same release, which only catches a damaged download: pass the checksum you verified (see [Verifying releases](https://surfmonkey.newfoundcodes.com/deployment/verifying-releases/)) to catch a replaced one |
 | `architecture` | `amd64` | `amd64` or `arm64` |
 | `region`, `ami_regions` | `us-east-1`, none | Where it is built, and the regions it is copied to |
 | `public` | `false` | Share the image and its snapshot with every account. Only for an image that holds nothing of yours |
@@ -45,5 +45,5 @@ Settings that user data puts in `/etc/surfmonkey/cloud.env` (the Terraform and P
 
 - **No TLS, no firewall.** The image listens on every interface once it has started; put it in a security group that admits only the callers you want, as the Terraform and Pulumi examples do.
 - **A public image is public.** It carries the release package and nothing else; check any change you make to `provision.sh` before you set `public`.
-- **Upgrades:** build a new image, or use the package repositories on a running instance ([upgrade guide](https://newfoundcodes.github.io/surfmonkey/deployment/upgrading/)).
+- **Upgrades:** build a new image, or use the package repositories on a running instance ([upgrade guide](https://surfmonkey.newfoundcodes.com/deployment/upgrading/)).
 - CI validates the template (`packer validate`, `packer fmt`, `shellcheck`) and a Go test runs the first-boot script against a temporary directory; only a build in your account shows that the image boots and answers. The workflow `.github/workflows/ami.yml` builds and publishes the image for a release when the repository variables it lists are set.

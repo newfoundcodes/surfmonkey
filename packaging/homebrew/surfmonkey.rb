@@ -2,7 +2,7 @@
 # checksums of a release; the release workflow pushes the result to the tap.
 class Surfmonkey < Formula
   desc "Headless Chromium as an HTTP API, with the browser embedded in the binary"
-  homepage "https://newfoundcodes.github.io/surfmonkey"
+  homepage "https://surfmonkey.newfoundcodes.com"
   version "@VERSION@"
   license "MIT"
 

@@ -797,7 +797,7 @@ func Default() *Config {
 			ContactURL:  "https://github.com/newfoundcodes/surfmonkey",
 			LicenseName: "MIT",
 			LicenseURL:  "https://opensource.org/licenses/MIT",
-			ExternalURL: "https://newfoundcodes.github.io/surfmonkey",
+			ExternalURL: "https://surfmonkey.newfoundcodes.com",
 		},
 	}
 }

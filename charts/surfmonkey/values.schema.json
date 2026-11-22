@@ -364,7 +364,7 @@
               "type": "boolean"
             },
             "externalUrl": {
-              "default": "https://newfoundcodes.github.io/surfmonkey",
+              "default": "https://surfmonkey.newfoundcodes.com",
               "description": "URL of the full documentation site.",
               "type": "string"
             },

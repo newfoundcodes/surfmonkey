@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=https://newfoundcodes.github.io/surfmonkey/config.schema.json
+# yaml-language-server: $schema=https://surfmonkey.newfoundcodes.com/config.schema.json
 # Surfmonkey configuration for Windows (C:\ProgramData\Surfmonkey\config.yaml).
 # The Surfmonkey service reads this file; restart the service after editing:
 #   sc stop Surfmonkey && sc start Surfmonkey

@@ -7,7 +7,7 @@ Ready-made monitoring for a Surfmonkey deployment:
 | `grafana-dashboard.json` | A Grafana dashboard (Grafana 10 and later) with 45 panels in seven rows over the Prometheus metrics: traffic, latency, the browser pool, sessions and jobs, limits and security, and host resources |
 | `prometheus-alerts.yml` | 22 Prometheus alerting rules with severities, summaries and a runbook link each |
 
-Both read the metrics of `GET /metrics`; the [metrics reference](https://newfoundcodes.github.io/surfmonkey/reference/metrics/) lists every series, and a test keeps these files in step with it: every metric a panel or a rule uses must be exposed by the server, and every query must parse.
+Both read the metrics of `GET /metrics`; the [metrics reference](https://surfmonkey.newfoundcodes.com/reference/metrics/) lists every series, and a test keeps these files in step with it: every metric a panel or a rule uses must be exposed by the server, and every query must parse.
 
 ## Dashboard
 
@@ -40,6 +40,6 @@ rule_files:
 promtool check rules prometheus-alerts.yml
 ```
 
-The rules assume the scrape job is named `surfmonkey` (`SurfmonkeyDown` and `SurfmonkeyRestartLoop` select on it). Each alert carries a `severity` label (`critical`, `warning` or `info`) for routing in Alertmanager and a `runbook_url` annotation that points at its section of [Alerts and runbooks](https://newfoundcodes.github.io/surfmonkey/operations/alerts/).
+The rules assume the scrape job is named `surfmonkey` (`SurfmonkeyDown` and `SurfmonkeyRestartLoop` select on it). Each alert carries a `severity` label (`critical`, `warning` or `info`) for routing in Alertmanager and a `runbook_url` annotation that points at its section of [Alerts and runbooks](https://surfmonkey.newfoundcodes.com/operations/alerts/).
 
 The Linux packages install both files under `/usr/share/doc/surfmonkey/observability/`.

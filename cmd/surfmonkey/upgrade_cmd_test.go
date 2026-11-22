@@ -19,37 +19,37 @@ import (
 const releaseFeed = `<?xml version="1.0" encoding="utf-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
   <title>Surfmonkey releases</title>
-  <id>https://newfoundcodes.github.io/surfmonkey/feed.xml</id>
+  <id>https://surfmonkey.newfoundcodes.com/feed.xml</id>
   <updated>2026-12-01T00:00:00Z</updated>
   <entry>
     <title>Surfmonkey 1.2.0-rc.1</title>
-    <id>https://newfoundcodes.github.io/surfmonkey/releases/1.2.0-rc.1</id>
+    <id>https://surfmonkey.newfoundcodes.com/releases/1.2.0-rc.1</id>
     <link href="https://example.test/changelog/#120-rc1"/>
     <updated>2026-12-10T00:00:00Z</updated>
-    <category scheme="https://newfoundcodes.github.io/surfmonkey/embedded-browser" term="chrome-headless-shell 160.0.1.1"/>
+    <category scheme="https://surfmonkey.newfoundcodes.com/embedded-browser" term="chrome-headless-shell 160.0.1.1"/>
     <content type="text">notes</content>
   </entry>
   <entry>
     <title>Surfmonkey 1.1.0</title>
-    <id>https://newfoundcodes.github.io/surfmonkey/releases/1.1.0</id>
+    <id>https://surfmonkey.newfoundcodes.com/releases/1.1.0</id>
     <link href="https://example.test/changelog/#110"/>
     <updated>2026-12-01T00:00:00Z</updated>
-    <category scheme="https://newfoundcodes.github.io/surfmonkey/embedded-browser" term="chrome-headless-shell 159.0.8200.4"/>
+    <category scheme="https://surfmonkey.newfoundcodes.com/embedded-browser" term="chrome-headless-shell 159.0.8200.4"/>
     <content type="text">notes</content>
   </entry>
   <entry>
     <title>Surfmonkey 1.0.1</title>
-    <id>https://newfoundcodes.github.io/surfmonkey/releases/1.0.1</id>
+    <id>https://surfmonkey.newfoundcodes.com/releases/1.0.1</id>
     <link href="https://example.test/changelog/#101"/>
     <updated>2026-11-25T00:00:00Z</updated>
     <content type="text">notes</content>
   </entry>
   <entry>
     <title>Surfmonkey 1.0.0</title>
-    <id>https://newfoundcodes.github.io/surfmonkey/releases/1.0.0</id>
+    <id>https://surfmonkey.newfoundcodes.com/releases/1.0.0</id>
     <link href="https://example.test/changelog/#100"/>
     <updated>2026-11-21T00:00:00Z</updated>
-    <category scheme="https://newfoundcodes.github.io/surfmonkey/embedded-browser" term="chrome-headless-shell 158.0.8127.36"/>
+    <category scheme="https://surfmonkey.newfoundcodes.com/embedded-browser" term="chrome-headless-shell 158.0.8127.36"/>
     <content type="text">notes</content>
   </entry>
 </feed>`

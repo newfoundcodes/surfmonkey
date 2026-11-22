@@ -57,7 +57,7 @@ the nodes and set podSecurity.seccomp.type=Localhost with sandbox.mode=required.
 
 The autoscaler reads the pod metric surfmonkey_browser_slots_in_use from the custom metrics API; without an adapter that
 serves it (prometheus-adapter, KEDA) the HPA reports "unable to get metric" and does not scale. See
-https://newfoundcodes.github.io/surfmonkey/deployment/helm/#autoscaling
+https://surfmonkey.newfoundcodes.com/deployment/helm/#autoscaling
 {{- end }}
 {{- if .Values.tests.enabled }}
 
