@@ -1,0 +1,18 @@
+name: surfmonkey-gcp-cloud-run
+description: Surfmonkey on Google Cloud Run, from the public ghcr.io image or a copy of it.
+runtime: nodejs
+config:
+  projectId:
+    type: string
+    description: Google Cloud project that gets the service. Required.
+  region:
+    type: string
+    default: us-central1
+    description: Region of the service.
+  surfmonkeyVersion:
+    type: string
+    default: ""
+    description: Image tag to run, without the v prefix (1.2.3). Needed unless image is set.
+  # Every resource names its project, so the provider's global project is not needed.
+  gcp:disableGlobalProjectWarning:
+    value: true

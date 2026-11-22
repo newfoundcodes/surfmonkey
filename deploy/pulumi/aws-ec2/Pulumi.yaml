@@ -1,0 +1,15 @@
+name: surfmonkey-aws-ec2
+description: Surfmonkey on one EC2 instance, from the release package or from the Surfmonkey AMI.
+runtime: nodejs
+config:
+  allowedCidrs:
+    type: array
+    items:
+      type: string
+    description: CIDR blocks that may reach the API, for example ["203.0.113.0/24"]. Required.
+  surfmonkeyVersion:
+    type: string
+    default: ""
+    description: Release to install from GitHub, without the v prefix (1.2.3). Needed unless amiId names an image that already has Surfmonkey.
+  aws:region:
+    value: us-east-1
