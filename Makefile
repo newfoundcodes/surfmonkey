@@ -121,6 +121,15 @@ schema:
 	go run ./cmd/$(BINARY) config schema -o docs/public/config.schema.json
 	go run ./tools/chartschema
 
+## repos-test: Build signed APT and YUM repositories from stand-in packages and check them with apt, rpm and dnf (and the upload with a mock S3 server).
+repos-test:
+	packaging/repos/test.sh
+
+## manifests: Render the Homebrew, Scoop, winget and AUR manifests of a release into dist/manifests (VERSION=1.2.3 SUMS=path/to/SHA256SUMS).
+manifests:
+	@test -n "$(SUMS)" || { echo "usage: make manifests VERSION=1.2.3 SUMS=path/to/SHA256SUMS"; exit 1; }
+	go run ./tools/pkgmanifests -version $(VERSION) -sums $(SUMS) -out $(DIST)/manifests
+
 ## chart-schema: Regenerate charts/surfmonkey/values.schema.json from tools/chartschema/values.schema.tmpl.json and the configuration schema.
 chart-schema:
 	go run ./tools/chartschema
@@ -212,4 +221,4 @@ docs-dev:
 clean:
 	rm -rf bin dist coverage.txt coverage.html docs/dist docs/.astro
 
-.PHONY: help cli-docs cli-docs-check schema schema-check chart-schema chart-lint chart-test chart-install-test bundle bundle-all bundle-lock bundle-reproduce build build-slim install run cross test test-bundled test-short soak chaos cover fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docs docs-dev clean
+.PHONY: help repos-test manifests cli-docs cli-docs-check schema schema-check chart-schema chart-lint chart-test chart-install-test bundle bundle-all bundle-lock bundle-reproduce build build-slim install run cross test test-bundled test-short soak chaos cover fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docs docs-dev clean
