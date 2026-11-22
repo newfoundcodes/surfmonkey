@@ -12,11 +12,11 @@ Surfmonkey is one process plus the Chromium processes it spawns from the browser
 
 | Model | Best for | Page |
 | --- | --- | --- |
-| Native package + systemd | Linux servers and VMs; lowest overhead; the embedded browser is unpacked into `/var/cache/surfmonkey` | [Linux with systemd](/deployment/linux-systemd/) |
+| Native package + systemd | Linux servers and VMs; lowest overhead; the embedded browser is unpacked into `/var/cache/surfmonkey` | [Linux with systemd](/deployment/linux-systemd/); from a signed apt or dnf repository, the AUR or Nix: [Package managers](/deployment/package-managers/) |
 | Container | Reproducible builds, orchestration, nothing on the host; the image ships the browser unpacked | [Docker](/deployment/docker/) |
 | Kubernetes | Autoscaling render fleets, per-tenant isolation with namespaces | [Kubernetes](/deployment/kubernetes/); the official [Helm chart](/deployment/helm/) installs it from values |
-| Windows service | Windows-only environments | [Windows service](/deployment/windows-service/) |
-| macOS launch daemon | Build machines and design tooling on Macs | [macOS](/deployment/macos/) |
+| Windows service | Windows-only environments | [Windows service](/deployment/windows-service/); `winget` and Scoop: [Package managers](/deployment/package-managers/) |
+| macOS launch daemon | Build machines and design tooling on Macs | [macOS](/deployment/macos/); Homebrew: [Package managers](/deployment/package-managers/) |
 
 In every model the recommendations are the same: terminate TLS and authenticate at a [reverse proxy](/deployment/reverse-proxy/) or with API keys, keep the URL policy on, and size by concurrent browser slots.
 

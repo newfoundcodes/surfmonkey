@@ -1,9 +1,9 @@
 ---
 title: Installation
-description: Packages for Linux, macOS and Windows, the Docker image and building from source. Every artifact embeds its own Chromium build, so there is no browser to install.
+description: Packages for Linux, macOS and Windows, package managers, the Docker image and building from source. Every artifact embeds its own Chromium build, so there is no browser to install.
 sidebar:
   order: 3
-keywords: [installation, deb, rpm, msi, pkg, docker, homebrew, build from source, embedded browser, chrome for testing, man page, shell completion, bash, zsh, fish]
+keywords: [installation, deb, rpm, msi, pkg, docker, homebrew, scoop, winget, aur, nix, apt, dnf, build from source, embedded browser, chrome for testing, man page, shell completion, bash, zsh, fish]
 ---
 
 Surfmonkey is a single self-contained binary: the Chromium build it drives — Chrome for Testing's `chrome-headless-shell` — is compiled into the executable and unpacked on first start. **You do not install Chromium or Google Chrome.** The release pipeline builds the binary for six targets and wraps it in native installers; the container image ships the browser already unpacked.
@@ -41,6 +41,18 @@ The packages depend on the shared libraries Chromium links against (`libnss3`, `
 
 The service reads `/etc/surfmonkey/config.yaml` and the environment file `/etc/default/surfmonkey`. It runs as the unprivileged `surfmonkey` user with a restricted filesystem view (`ProtectSystem=strict`, `PrivateTmp`, `NoNewPrivileges`, `CacheDirectory=surfmonkey`); downloads and the browser profile live under `/var/lib/surfmonkey`. On Ubuntu 24.04 and later the shipped AppArmor profile `/etc/apparmor.d/surfmonkey-browser` lets the unpacked browser create the user namespaces its sandbox needs. See [Linux with systemd](/deployment/linux-systemd/).
 
+## Package managers
+
+Instead of downloading a file you can install from a package manager, which then keeps Surfmonkey current:
+
+| | |
+| --- | --- |
+| apt, dnf | A signed repository with the `.deb` and `.rpm` packages of the newest releases |
+| Homebrew, Scoop, winget | A tap, a bucket and the winget community repository, with the checksums of each release |
+| AUR, Nix | `surfmonkey-bin` for Arch Linux; a flake that builds from source and uses the Chromium of nixpkgs |
+
+Each is set up by whoever publishes the release; [Package managers](/deployment/package-managers/) has the commands, says what has to be in place for each channel and why there is no Snap or Flatpak.
+
 ## Manual pages and shell completion
 
 The `.deb` and `.rpm` packages install a manual page for `surfmonkey` and one for each command (`man surfmonkey`, `man surfmonkey-sessions`) and the completion scripts for bash, zsh and fish, where those shells look for them; the macOS package installs the pages and the zsh completion. A tarball or a source build installs them from the binary itself, which generates them from the same command table that produces `surfmonkey help`:
@@ -70,7 +82,7 @@ sudo installer -pkg Surfmonkey-1.0.0-macos-universal.pkg -target /
 
 Three installers are published: **intel** (x86_64), **apple-silicon** (arm64) and **universal** (a fat binary containing both, built with `lipo`; each slice carries the browser for its architecture). The post-install script unpacks the browser into `/usr/local/var/surfmonkey/browser` and loads the launch daemon, which logs to `/usr/local/var/log/surfmonkey.log`. Nothing needs to be present in `/Applications`. See [macOS](/deployment/macos/).
 
-A Homebrew formula template lives at `packaging/homebrew/surfmonkey.rb` in the repository for anyone maintaining a tap; it installs the release tarball, whose binary embeds the browser as well, together with the manual pages and the bash, zsh and fish completions.
+Homebrew installs the release tarball, whose binary embeds the browser as well, together with the manual pages and the bash, zsh and fish completions: see [Package managers](/deployment/package-managers/#homebrew-macos-and-linux).
 
 ## Docker
 

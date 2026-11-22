@@ -24,6 +24,8 @@ The installer:
 - unpacks and [verifies the embedded browser](#what-the-installer-checks) as `LocalSystem`, the account of the service;
 - leaves the service **stopped** on first install so you can edit the configuration first. Pass `STARTSERVICE=1` to start it immediately in unattended installations where the configuration is provisioned beforehand.
 
+Once the project's winget package is published, `winget install NewFoundCodes.Surfmonkey` installs the same MSI and `winget upgrade` updates it; Scoop installs the bare binary without a service. See [Package managers](/deployment/package-managers/#winget-windows).
+
 No browser has to be installed: `surfmonkey.exe` contains Chrome for Testing's `chrome-headless-shell`, and the installer unpacks it in a few seconds. An `arm64` installer is published for Windows on ARM; it carries the x64 browser, which Windows runs through its emulation layer because no native arm64 headless shell exists.
 
 ### What the installer checks

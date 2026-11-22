@@ -233,7 +233,7 @@ export default defineConfig({
 						{ label: 'Guides', description: 'Task oriented guides for every feature.', paths: ['guides/**'] },
 						{ label: 'Concepts and architecture', description: 'How the server, the embedded browser, the browser pool, sessions, pages and interception work.', paths: ['concepts/**'] },
 						{ label: 'Configuration', description: 'Every configuration option and how to set it.', paths: ['configuration/**', 'reference/configuration'] },
-						{ label: 'Deployment', description: 'systemd, Docker, Kubernetes and its Helm chart, Windows, macOS and reverse proxies.', paths: ['deployment/**', 'operations/**'] },
+						{ label: 'Deployment', description: 'systemd, apt and dnf repositories and other package managers, Docker, Kubernetes and its Helm chart, Windows, macOS and reverse proxies.', paths: ['deployment/**', 'operations/**'] },
 						{ label: 'API reference', description: 'Every endpoint with parameters, schemas and examples.', paths: ['api/**'] },
 						{ label: 'Reference catalogues', description: 'Devices, presets, steps, error codes, metrics and headers.', paths: ['reference/**'] },
 					],

@@ -16,6 +16,8 @@ sudo apt install ./surfmonkey_1.0.0-1_amd64.deb
 sudo dnf install ./surfmonkey-1.0.0-1.x86_64.rpm
 ```
 
+Where the project's signed apt and dnf repositories are published, `apt install surfmonkey` and `dnf install surfmonkey` do the same and keep the package current with `apt upgrade` and `dnf upgrade`. [Package managers](/deployment/package-managers/) has the commands, the keys and how the repositories are built, and covers the AUR package for Arch Linux and the Nix flake as well.
+
 The package creates the `surfmonkey` system user and group, `/var/lib/surfmonkey` (home, downloads, the job database and session snapshots — the packaged `dataDir`) and `/var/cache/surfmonkey/browser`, installs `/etc/surfmonkey/config.yaml` (kept on upgrade), `/etc/default/surfmonkey`, the systemd unit, an AppArmor profile, a man page (`man surfmonkey`), unpacks the [embedded browser](/concepts/embedded-browser/) as the service user and enables the service without starting it. Its dependencies are the shared libraries the browser links against and nothing else — no Chromium package is installed.
 
 ### What the installer checks

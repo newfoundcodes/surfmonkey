@@ -90,7 +90,12 @@ surfmonkey shot http://localhost:3000 --full -o local.png
 
 ## Homebrew
 
-A formula template is included in the repository under `packaging/homebrew/surfmonkey.rb` for maintainers of a tap. It installs the release binary (browser included), unpacks it under `$(brew --prefix)/var/surfmonkey/browser` on first start and provides a `brew services` definition that mirrors the launch daemon.
+```sh
+brew install newfoundcodes/tap/surfmonkey
+brew services start surfmonkey
+```
+
+The formula installs the release binary (browser included) with the manual pages and completions, unpacks the browser under `$(brew --prefix)/var/surfmonkey/browser` on first start and provides a `brew services` definition that mirrors the launch daemon. It is the template `packaging/homebrew/surfmonkey.rb` with the version and checksums of each release filled in, and the release workflow pushes it to the project's tap, if one is set up; [Package managers](/deployment/package-managers/#homebrew-macos-and-linux) says how.
 
 ## Uninstall
 

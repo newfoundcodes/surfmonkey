@@ -56,7 +56,7 @@ Browser automation libraries make you write code in one language and ship a brow
 - **Automate** — a JSON step language (74 step types, published as a JSON Schema) that runs against a fresh page or an existing one, batches that execute many operations in one request or stream results as NDJSON, and an asynchronous job queue with priorities, scheduling, deadlines, HMAC-signed webhooks and results kept in memory, on disk or in S3-compatible storage with pre-signed links. Job records, queue order and webhook deliveries survive restarts in an embedded SQLite database, and several nodes can share one queue through Redis Streams with leases, heartbeats and take-over of dead nodes.
 - **Production ready** — named API keys with scopes, expiry and rotation, short-lived tokens, mutual TLS, an audit log, named tenants with their own defaults, allowed hosts, limits and daily/monthly quotas (IETF `RateLimit` headers), token-bucket rate limiting and quota counters optionally shared through Redis, fair per-client browser-slot queuing, strict request validation, URL policy with private-network blocking enforced on redirects and frames, idempotency keys, ETags and conditional requests, gzip/Brotli compression, cursor pagination, CBOR/MessagePack responses, body limits, request IDs, structured logging, Prometheus metrics, health/readiness probes, graceful drain for rolling deploys, session snapshots across restarts, resource guards for disk, `/dev/shm` and browser memory, a per-host circuit breaker, crash recovery with automatic browser restarts, an elastic browser pool with memory- and age-based recycling, TLS, CORS, trusted-proxy support and a documented versioning and deprecation policy.
 - **Clusters without a control plane** — every response names its node (`Surfmonkey-Node`), an optional affinity cookie keeps sticky balancers simple, and `surfmonkey proxy` fronts a few nodes and routes sessions and jobs to the one that holds them, skipping nodes that drain or run short on resources.
-- **Ships everywhere** — `.deb`/`.rpm` with a systemd unit, `.msi` with a Windows service, `.pkg` for Intel, Apple Silicon and Universal macOS with a launchd daemon, a multi-arch Docker image, a Homebrew formula template and static binaries for Linux, macOS and Windows.
+- **Ships everywhere** — `.deb`/`.rpm` with a systemd unit, `.msi` with a Windows service, `.pkg` for Intel, Apple Silicon and Universal macOS with a launchd daemon, a multi-arch Docker image, a Helm chart, signed APT and YUM repositories, Homebrew, Scoop, winget and AUR manifests rendered from each release, a Nix flake and static binaries for Linux, macOS and Windows.
 
 ## Quick start
 
@@ -114,6 +114,22 @@ docker run -d --name surfmonkey -p 9876:9876 --shm-size=1g \
   -e SURFMONKEY_SECURITY_API_KEYS=change-me-please \
   ghcr.io/newfoundcodes/surfmonkey:latest
 ```
+
+### Package managers
+
+The release workflow can also publish to package managers, so that `apt upgrade`, `brew upgrade` or `winget upgrade` keep Surfmonkey current:
+
+```sh
+# apt and dnf: signed repositories (the address and the key's fingerprint are in the release notes)
+sudo curl -fsSL https://<packages host>/apt/surfmonkey.sources -o /etc/apt/sources.list.d/surfmonkey.sources
+brew install newfoundcodes/tap/surfmonkey                  # Homebrew
+scoop bucket add surfmonkey https://github.com/newfoundcodes/scoop-bucket && scoop install surfmonkey/surfmonkey
+winget install NewFoundCodes.Surfmonkey
+yay -S surfmonkey-bin                                      # Arch Linux (AUR)
+nix run github:newfoundcodes/surfmonkey -- serve           # Nix: builds from source, uses the Chromium of nixpkgs
+```
+
+The repository contains the automation, not the accounts: each channel works once whoever publishes the releases has set it up (a bucket and a signing key, a tap, a bucket, an AUR account, the winget package), and the workflow skips the ones that are not. [Package managers](https://newfoundcodes.github.io/surfmonkey/deployment/package-managers/) has the full commands, what each channel needs, and why there is no Snap or Flatpak. The Nix flake needs nothing but this repository.
 
 ### From source
 
@@ -561,6 +577,8 @@ internal/browser/      browser engine: pool, sessions, pages, navigation, captur
 internal/browser/js/   JavaScript helpers evaluated inside pages
 internal/bundled/      the embedded Chromium build: lock file, go:embed stubs, verified unpacking
 tools/bundle/          downloads and repacks Chrome for Testing builds into embeddable archives
+tools/chartschema/     generates the Helm chart's values.schema.json from the configuration model
+tools/pkgmanifests/    renders the Homebrew, Scoop, winget and AUR manifests of a release from its SHA256SUMS
 internal/config/       configuration model and layered loading
 internal/devices/      device and network presets
 internal/openapi/      OpenAPI 3.1 builder and reflection based schema generator
@@ -578,8 +596,10 @@ internal/imagediff/    visual comparison
 internal/pdfx/         PDF metadata, merging and inspection
 internal/htmltemplate/ server-side HTML templating with contextual escaping
 internal/ratelimit/    token buckets, in-process or shared through Redis
-packaging/             nfpm, systemd, WiX, launchd, Homebrew, Docker assets
-scripts/               cross compilation
+packaging/             nfpm, systemd, WiX, launchd, Docker assets; Homebrew, Scoop, winget, AUR and Nix templates; the APT/YUM repository scripts
+charts/                the Helm chart and its render tests
+flake.nix              Nix flake
+scripts/               cross compilation, the chart's install test
 docs/                  Astro/Starlight documentation site (theme measured on linear.app and polar.sh)
 .github/workflows/     CI, builds, releases, fuzzing, security scanning, docs deployment, browser updates
 ```

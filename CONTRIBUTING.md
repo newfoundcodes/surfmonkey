@@ -64,6 +64,14 @@ Allowed types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `buil
 
 `charts/surfmonkey` is the Helm chart. With `helm` installed, `make chart-lint` lints it with every values set and `make chart-test` renders it and checks the manifests (the pods against the Pod Security *restricted* profile, the schema, keys, autoscaling, the notes, the package; each rendered `config.yaml` is loaded by the server's own configuration loader); `HELM_BIN` selects a binary, and CI runs both under Helm 3 and Helm 4. `make chart-install-test` installs every `charts/surfmonkey/ci/*-values.yaml` into the cluster `kubectl` points at (build and load the images first, as the script's header shows). `values.schema.json` is generated from `tools/chartschema/values.schema.tmpl.json` and the configuration schema: edit the template and run `make chart-schema`, and run `make schema` after changing a configuration key. A new value in `values.yaml` has to be named in `docs/src/content/docs/deployment/helm.md`; a test checks it.
 
+### Package manager manifests, repositories and the Nix flake
+
+The Homebrew, Scoop, winget and AUR files under `packaging/` are templates: `@VERSION@`, `@RELEASE_DATE@` and `@SHA256_…@` are filled in from the signed `SHA256SUMS` of a release by `tools/pkgmanifests`. `make manifests-test` tests that tool and the script that pushes the result to a tap or a bucket, and renders the templates with made-up checksums and validates them against the Scoop and winget schemas (it needs `python3` with `jsonschema` and `pyyaml`, and network access to fetch the schemas). A new placeholder or asset goes into the table at the top of `tools/pkgmanifests/main.go`, and a template that names a release asset the build does not produce fails the tests.
+
+`packaging/repos/` builds the signed APT and YUM repositories. `make repos-test` builds them from stand-in packages with throwaway keys and checks them with the real `apt`, `rpm` and `dnf` (including what they must refuse), the upload against a mock S3 server and the download and verification of a release's packages; it needs `nfpm`, `apt-utils`, `createrepo-c`, `rpm`, `gnupg`, `dnf`, `aws` and `moto_server` (`pip install awscli 'moto[server]'`). Without `dnf` or the upload tools those parts are skipped with a message; `REQUIRE_DNF=1` and `REQUIRE_S3=1` turn the skip into a failure, as in CI.
+
+`flake.nix` and `packaging/nix/` package the slim binary for Nix. After changing `go.mod` or `go.sum`, run `packaging/nix/update-vendor-hash.sh` (needs `nix`) and commit the new `vendorHash`; the *Nix* workflow fails when it is stale.
+
 ## Adding an endpoint
 
 1. Add request/response types to `internal/api` (or reuse `internal/browser/types.go`).
