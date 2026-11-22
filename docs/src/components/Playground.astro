@@ -1,0 +1,11 @@
+---
+/**
+ * The playground of the endpoint pages. This only decides whether to load it:
+ * the panel, its styles and its data come in when a page has a "Try it"
+ * placeholder, and nothing is downloaded on any other page.
+ */
+---
+
+<script>
+	if (document.querySelector('.sm-tryit')) import('../playground/mount.js');
+</script>

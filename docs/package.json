@@ -7,10 +7,11 @@
   "scripts": {
     "dev": "npm run generate && astro dev",
     "start": "astro dev",
-    "generate": "node scripts/generate-api-reference.mjs && node scripts/generate-cookbook.mjs",
+    "generate": "node scripts/generate-api-reference.mjs && node scripts/generate-cookbook.mjs && node scripts/generate-playground.mjs",
     "build": "npm run generate && astro build",
     "preview": "astro preview",
     "check": "astro check",
+    "test": "node --test \"scripts/**/*.test.mjs\" \"src/**/*.test.mjs\"",
     "astro": "astro"
   },
   "dependencies": {

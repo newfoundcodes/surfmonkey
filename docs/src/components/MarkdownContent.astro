@@ -1,8 +1,10 @@
 ---
 import '@astrojs/starlight/style/markdown.css';
+import Playground from './Playground.astro';
 ---
 
 <div class="sl-markdown-content"><slot /></div>
+<Playground />
 
 <script>
 	// Mermaid is only downloaded on pages that contain a diagram and re-rendered

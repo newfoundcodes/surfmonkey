@@ -13,6 +13,7 @@
 import { mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { canTry } from './playground-data.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const publicDir = path.join(root, 'public');
@@ -250,6 +251,11 @@ function renderOperation(method, p, op) {
 	out.push('');
 	if (op.description) {
 		out.push(md(op.description));
+		out.push('');
+	}
+	// The "Try it" panel; src/playground/mount.js fills it in the browser from public/playground.json.
+	if (canTry(op)) {
+		out.push(`<div class="sm-tryit not-content" data-operation="${html(op.operationId)}"></div>`);
 		out.push('');
 	}
 

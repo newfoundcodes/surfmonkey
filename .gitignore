@@ -30,6 +30,8 @@ coverage.html
 /docs/.astro/
 # Made from docs/public/openapi.json by make collections-docs.
 /docs/public/collections/
+# Made from docs/public/openapi.json and reference.json by npm run generate.
+/docs/public/playground.json
 /docs/.vercel/
 /docs/.netlify/
 npm-debug.log*

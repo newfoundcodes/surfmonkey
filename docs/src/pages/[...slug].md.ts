@@ -86,10 +86,13 @@ function absolutizeLinks(markdown: string): string {
 		.replace(/\b(href|src)=(["'])(\/[^"']*)\2/g, (_, attr: string, quote: string, url: string) => `${attr}=${quote}${abs(url)}${quote}`);
 }
 
+/** The "Try it" placeholders of the endpoint pages are for the browser and say nothing in text. */
+const withoutPlayground = (markdown: string) => markdown.replace(/^<div class="sm-tryit[^>]*><\/div>\n+/gm, '');
+
 async function toMarkdown(entry: Entry, context: Parameters<APIRoute>[0]): Promise<string> {
 	const isMdx = entry.filePath?.endsWith('.mdx');
 	if (!isMdx && entry.body) {
-		return absolutizeLinks(entry.body.trim());
+		return absolutizeLinks(withoutPlayground(entry.body).trim());
 	}
 	container ??= await experimental_AstroContainer.create({ renderers: [{ name: 'astro:jsx', ssr: mdxServer }] });
 	const { Content } = await render(entry);
