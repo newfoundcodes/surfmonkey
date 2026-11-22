@@ -1,0 +1,86 @@
+name: Picker
+
+# The element picker: the bookmarklet and the Chrome and Firefox extensions that tools/picker
+# builds from tools/picker/js and tools/picker/extension. The tests run the picker in a real
+# browser against pages served from the runner, send what it builds to a real server (what
+# comes back has to be what the picker said it would give), run the commands that it writes
+# through a shell and through the command line, and load the extension, unpacked, into Chrome
+# for Testing: the build that browsers.lock.json pins for the embedded browser, because
+# Google Chrome from version 137 does not load unpacked extensions from the command line.
+# Mozilla's own linter reads the Firefox build. The docs site offers the same downloads
+# (make picker-docs), and release.yml attaches the ones of a tag to its GitHub release.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "internal/**"
+      - "cmd/**"
+      - "tools/picker/**"
+      - ".github/workflows/picker.yml"
+  pull_request:
+    paths:
+      - "internal/**"
+      - "cmd/**"
+      - "tools/picker/**"
+      - ".github/workflows/picker.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    # bash -eo pipefail
+    shell: bash
+
+jobs:
+  picker:
+    name: Test and build the picker
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: browser-actions/setup-chrome@v1
+        id: chrome
+      - name: Chrome for Testing, to load the extension into
+        id: cft
+        run: |
+          v="$(python3 -c 'import json; print(json.load(open("internal/bundled/browsers.lock.json"))["version"])')"
+          line="$(npx --yes @puppeteer/browsers@2 install "chrome@${v}" --path "$RUNNER_TEMP/cft" | tail -n 1)"
+          echo "$line"
+          path="${line#* }"
+          test -x "$path"
+          echo "path=$path" >> "$GITHUB_OUTPUT"
+      - name: Test the picker
+        env:
+          SURFMONKEY_BROWSER_PATH: ${{ steps.chrome.outputs.chrome-path }}
+          SURFMONKEY_PICKER_CHROMIUM: ${{ steps.cft.outputs.path }}
+          # A browser that cannot load the extension fails the test here, where
+          # it would skip the test on a machine that has no such browser.
+          SURFMONKEY_PICKER_REQUIRE_EXTENSION: "1"
+        run: go test -race -count=1 ./tools/picker
+      - name: The command line reads the commands that the picker writes
+        run: go test -count=1 ./cmd/surfmonkey -run TestCommandsOfTheElementPicker
+      - name: Build the picker
+        run: |
+          SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          export SOURCE_DATE_EPOCH
+          go run ./tools/picker -out dist/picker -unpacked
+      - name: Mozilla's linter reads the Firefox extension
+        run: npx --yes web-ext@10 lint --source-dir dist/picker/firefox --no-config-discovery --warnings-as-errors --self-hosted
+      - uses: actions/upload-artifact@v4
+        with:
+          name: picker
+          path: |
+            dist/picker/bookmarklet.txt
+            dist/picker/surfmonkey-picker.js
+            dist/picker/surfmonkey-picker-chrome.zip
+            dist/picker/surfmonkey-picker-firefox.zip
+          if-no-files-found: error

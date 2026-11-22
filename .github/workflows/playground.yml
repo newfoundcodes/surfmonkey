@@ -62,6 +62,8 @@ jobs:
         run: npm test
       - name: Build the API client collections the site offers
         run: make collections-docs
+      - name: Build the element picker the site offers
+        run: make picker-docs
       - name: Build the site
         working-directory: docs
         run: npm run build
