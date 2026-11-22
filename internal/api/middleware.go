@@ -67,8 +67,8 @@ func (w *statusWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 //
 // Name only features current Chromium recognizes: a browser logs every other
 // name as a console error on each page. browsing-topics and interest-cohort
-// were dropped when Chromium 159 removed them, which the weekly check of the
-// Beta channel (browser-update.yml) caught before the pin moved.
+// were dropped when Chromium 159 removed them; the Beta channel check of
+// browser-update.yml exists to show such a change before the pin moves.
 const permissionsPolicy = "accelerometer=(), autoplay=(), camera=(), display-capture=(), encrypted-media=(), fullscreen=(), geolocation=(), gyroscope=(), hid=(), idle-detection=(), local-fonts=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), publickey-credentials-get=(), screen-wake-lock=(), serial=(), usb=(), xr-spatial-tracking=()"
 
 // wrap applies the global middleware chain.
