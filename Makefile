@@ -182,6 +182,12 @@ playground-test: docs
 	go build -o $(DIST)/surfmonkey-playground-test ./cmd/$(BINARY)
 	docs/scripts/playground-smoke.sh $(DIST)/surfmonkey-playground-test docs/dist
 
+## mcp-test: Drive surfmonkey mcp with the official MCP Python SDK, an independent client, in both families of protocol revisions and through --url, against a real browser (needs python3 with `pip install "mcp==2.3.0"` and a browser).
+mcp-test:
+	python3 -m py_compile scripts/mcp-sdk-test.py
+	go build -o $(DIST)/surfmonkey-mcp-test ./cmd/$(BINARY)
+	python3 scripts/mcp-sdk-test.py $(DIST)/surfmonkey-mcp-test
+
 ## action-test: Test the GitHub Action (packaging/github-action): the script that publishes it, then its unit tests and its steps end to end with a build of this tree against a mock release (needs python3 with PyYAML and a browser; shellcheck is used when it is installed).
 action-test:
 	@if command -v shellcheck >/dev/null 2>&1; then shellcheck -x scripts/sync-action.sh scripts/sync-action-test.sh; else echo "shellcheck not installed: skipping the lint"; fi
@@ -288,4 +294,4 @@ docs-dev:
 clean:
 	rm -rf bin dist coverage.txt coverage.html docs/dist docs/.astro
 
-.PHONY: help repos-test manifests manifests-test collections collections-docs collections-test examples-test playground-test action-test cli-docs cli-docs-check schema schema-check chart-schema chart-lint chart-test chart-install-test bundle bundle-all bundle-lock bundle-reproduce build build-slim install run cross test test-bundled test-short soak chaos cover fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docker-slim docker-alpine docker-test docs docs-dev clean
+.PHONY: help repos-test manifests manifests-test collections collections-docs collections-test examples-test playground-test mcp-test action-test cli-docs cli-docs-check schema schema-check chart-schema chart-lint chart-test chart-install-test bundle bundle-all bundle-lock bundle-reproduce build build-slim install run cross test test-bundled test-short soak chaos cover fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docker-slim docker-alpine docker-test docs docs-dev clean

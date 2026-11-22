@@ -1,0 +1,67 @@
+name: MCP
+
+# surfmonkey mcp, the Model Context Protocol server for AI agents. The Go tests speak the
+# protocol by hand; this workflow adds an independent client, the official MCP Python SDK,
+# which connects in both families of protocol revisions (the stateless 2026-07-28 one and
+# the ones that start with initialize), lists the tools and calls every one of them against
+# a real browser (Chrome from setup-chrome), once with a private server in the process of
+# the command and once through --url to a surfmonkey serve. scripts/mcp-sdk-test.py is the
+# test, and `make mcp-test` runs it.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "internal/mcp/**"
+      - "internal/api/**"
+      - "cmd/surfmonkey/mcp_cmd*.go"
+      - "scripts/mcp-sdk-test.py"
+      - ".github/workflows/mcp.yml"
+  pull_request:
+    paths:
+      - "internal/mcp/**"
+      - "internal/api/**"
+      - "cmd/surfmonkey/mcp_cmd*.go"
+      - "scripts/mcp-sdk-test.py"
+      - ".github/workflows/mcp.yml"
+  workflow_dispatch:
+    inputs:
+      sdk:
+        description: "Version of the MCP Python SDK (the one in the file is the version the test was written against)"
+        required: false
+        default: "2.3.0"
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    # bash -eo pipefail
+    shell: bash
+
+jobs:
+  sdk:
+    name: Official SDK client
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: browser-actions/setup-chrome@v1
+        id: chrome
+      - name: Install the SDK
+        env:
+          SDK_VERSION: ${{ inputs.sdk || '2.3.0' }}
+        run: python -m pip install "mcp==${SDK_VERSION}"
+      - name: Test the Go packages
+        run: go test -race -count=1 ./internal/mcp/
+      - name: Drive the server with the SDK
+        env:
+          SURFMONKEY_BROWSER_PATH: ${{ steps.chrome.outputs.chrome-path }}
+          SURFMONKEY_BROWSER_NO_SANDBOX: "true"
+        run: make mcp-test
