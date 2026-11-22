@@ -25,6 +25,9 @@ surfmonkey reload [--dry-run]           Ask a running server to re-read its conf
 surfmonkey profile <kind> [flags]       Capture a CPU, heap, goroutine or trace profile from a running server
 surfmonkey shot <url> [-o file]         Take a screenshot without starting the server
 surfmonkey pdf <url> [-o file]          Print a page to PDF without starting the server
+surfmonkey extract [url] --field …      Scrape records from a page without starting the server
+surfmonkey content [url] [--text]       Print the rendered HTML or the text of a page without starting the server
+surfmonkey har [url] [-o file]          Export a HAR of a page load without starting the server
 surfmonkey mcp [--url URL]              Run an MCP server for AI agents on standard input and output
 surfmonkey completion bash|zsh|fish     Print the shell completion script
 surfmonkey man [command] [--dir DIR]    Print or write the manual pages
@@ -332,6 +335,52 @@ surfmonkey shot http://localhost:3000
 | `--quality` | JPEG/WebP quality |
 
 Both start a private browser, perform the capture, print a summary line (`url -> file (WxH, bytes, HTTP status, title)`) and exit — handy for cron jobs and quick checks without the server. Because they run on your own machine they do not apply the URL policy's private-network block, so `localhost`, private addresses and local files can be captured without a setting.
+
+## extract, content and har
+
+```sh
+surfmonkey extract https://example.com --field title=h1 --field 'links[]=a@href'
+surfmonkey extract https://example.com/blog --root article --field title=h2 --field 'url=h2 a@href' --limit 10
+surfmonkey extract table.html --root tr --field 'name=td:first-child' --field 'n=td:last-child' --format csv -o rows.csv
+surfmonkey content https://example.com --wait networkidle -o page.html
+surfmonkey content https://example.com --text --selector article
+cat page.html | surfmonkey content --html - --text
+surfmonkey har https://example.com -o example.har
+surfmonkey extract --data @spec.json
+```
+
+The one-shot operations of the API as commands, for scripts and pipelines that have no server to call: `extract` is `POST /api/v1/extract` and `content` is `POST /api/v1/content` (`/api/v1/text` with `--text`), both on the [extract endpoints](/api/endpoints/extract/) page, and `har` is `POST /api/v1/har` on the [analyze endpoints](/api/endpoints/analyze/) page. Each starts a private browser and a copy of the API inside the command, sends it the request that its flags describe, prints the answer and exits; nothing listens on a port and nothing is kept afterwards. Because the code of the API is what runs, the request is validated, defaulted and answered as the endpoint does it, error codes included. What the request of an endpoint can say and a flag cannot (`actions`, `cookies`, `proxy`, `templateData`, the other waits) goes in `--data`.
+
+The page is a URL, a host name or the path of a file; `--html FILE` (`-` for standard input) renders HTML instead, and `--base-url` is what its relative links resolve against. `--data JSON` is the whole request, as the endpoint takes it; `--data @FILE` reads it from a file and `--data -` from standard input. The flags override its fields: `--field` replaces `fields` as a whole, `-H` adds to `headers`, and a flag that was not written leaves the field alone. `--data` is read as strictly as the endpoint reads a body, so a field that the request does not have is an error and not a typo that is ignored.
+
+| Flag | Meaning |
+| --- | --- |
+| `--field SPEC` | `extract`: a value to read from each item, repeatable (see below) |
+| `--root SELECTOR` | `extract`: selector of the repeated items; without it the page is one item |
+| `--limit N` | `extract`: most items to return |
+| `--format FORMAT` | `extract`: `json` (default), `jsonl` or `csv` |
+| `--selector SELECTOR` | `content`: print only this element |
+| `--text` | `content`: print the visible text instead of the HTML |
+| `--text-content` | `content --text`: the `textContent` of the elements, not what is visible |
+| `--include-bodies` | `har`: include the bodies of the responses (the HAR can get large) |
+| `--frame-selector SELECTOR` | `extract`, `content`: read inside the iframe that the selector matches |
+| `-o FILE` | Write the answer to a file instead of standard output |
+| `--data JSON`, `--html FILE`, `--base-url URL` | The request, the HTML to render and its base address, as described above |
+| `--wait STRATEGY` | `load` (default), `domcontentloaded`, `networkidle`, `networkalmostidle`, `commit` or `none` |
+| `--wait-for-selector SELECTOR`, `--delay DURATION` | Wait for an element; wait a little longer after the load |
+| `--timeout DURATION` | Navigation timeout (default `server.requestTimeout`) |
+| `--device NAME`, `--width PIXELS --height PIXELS` | Device preset; viewport |
+| `-H "Name: value"` | Header of the request for the page, repeatable |
+| `--fail-on-http-error` | Fail when the page answers with a status of 400 or more |
+| `--json` | Print the whole response of the API, with its `meta` (the navigation and the timing), instead of the records, the content or the HAR |
+
+A field is written `NAME=SELECTOR` to read the text of the first match, with the name of an attribute after an `@` to read that instead (`link=a@href`; `html` and `outerHTML` give the markup; relative addresses are made absolute). `NAME[]=SELECTOR` collects every match into a list, and `NAME=xpath:EXPRESSION` takes an XPath, whose attributes are written in the expression (`img=xpath:.//img/@src`). The last `@` that is followed by an attribute name is the separator, so one inside the quotes of an attribute selector (`a[href$="@example.com"]`) is left alone. A field with options (`regex`, `default`, `trim`) is the JSON object of the API, `--field '{"name":"price","selector":".price","regex":"([0-9.]+)","default":"n/a"}'`, and so is a selector with an `@` that you do not mean as a separator.
+
+`extract` prints the records as a JSON array, or with `--format jsonl` one record per line, or with `--format csv` a header row with the fields followed by a row per record, in the order of the fields (lists and objects are written as JSON). `content` prints the content exactly as it is, and adds a final newline only when the output is a terminal. `har` prints the HAR document that tools such as the browsers' developer tools open. With `-o FILE` the data goes to the file and one line to standard output, `url -> file (2 records, 53 bytes, HTTP 200)`, in the manner of `shot` and `pdf`; a page that was rendered from HTML is named by where the HTML came from. Standard output carries the answer and nothing else, so `surfmonkey extract … | jq` is safe; whatever else the process writes goes to standard error.
+
+Like `shot` and `pdf` the commands run on your own machine, so the private-network block of the URL policy is lifted and `localhost`, private addresses and local files can be opened without a setting; the allowed and denied hosts of the configuration still apply. They load the configuration like every command (`--config`, `--profile`, `SURFMONKEY_*`, any `--<section>.<key>`). A configuration that requires keys, as the production profile does, does not lock them out of their own copy of the API: the command makes a key for it that exists as long as the process does.
+
+Exit status: `0` on success; `1` when the page does not load, the browser does not start or the operation fails (including `--fail-on-http-error` on a page that answers `404`); `2` for a mistake in the command line, an invalid configuration, or a request that the API refuses as invalid (`400` or `422`). A failure is printed as `command: detail (code)`, with the page of the [troubleshooting guide](/operations/troubleshooting/) that explains the code on the next line.
 
 ## mcp
 

@@ -568,6 +568,9 @@ surfmonkey profile <kind>           capture a CPU, heap, goroutine or trace prof
 surfmonkey proxy --node URL ...     front several nodes, routing sessions and jobs to their node
 surfmonkey shot <url> [-o file] [--full] [--device NAME] [--width W --height H]
 surfmonkey pdf <url> [-o file] [--format A4]
+surfmonkey extract <url> --field NAME=SELECTOR ... [--root SEL] [--format json|jsonl|csv]
+surfmonkey content <url> [--text] [--selector SEL]
+surfmonkey har <url> [-o file] [--include-bodies]
 surfmonkey mcp [--url URL]          MCP server for AI agents on standard input and output
 surfmonkey completion bash|zsh|fish shell completion script
 surfmonkey man [command] [--dir DIR]
@@ -576,7 +579,7 @@ surfmonkey man [command] [--dir DIR]
 
 The commands that talk to a running server (`keys`, `sessions`, `jobs`, `reload`, `profile`) take `--url`, `--key`, `--timeout` and `--insecure`; on the host that runs the server they read the address and a plain key from the configuration. Usage, completions and manual pages are generated from one command table, so `surfmonkey help <command>` is always what the command does.
 
-`shot` and `pdf` start a private browser, capture and exit — no server required. `mcp` does the same for an AI agent: it starts a private browser on the first tool call and serves the Model Context Protocol on standard input and output until the client leaves.
+`shot` and `pdf` start a private browser, capture and exit — no server required. `extract`, `content` and `har` do the same for the one-shot operations that return data (records, the rendered HTML or text, a HAR): they run the API's own handler inside the command, so a request means what it means over HTTP, and they print the answer on standard output for a pipe. `mcp` does the same for an AI agent: it starts a private browser on the first tool call and serves the Model Context Protocol on standard input and output until the client leaves.
 
 ## Development
 

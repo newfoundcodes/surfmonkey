@@ -57,7 +57,7 @@ flowchart TB
 
 | Package | Responsibility |
 | --- | --- |
-| `cmd/surfmonkey` | CLI: `serve`, `version`, `openapi`, `reference`, `config`, `devices`, `doctor`, `browser`, `health`, `proxy`, `shot`, `pdf`; Windows service wrapper; wiring, drain and graceful shutdown |
+| `cmd/surfmonkey` | CLI: `serve`, `version`, `openapi`, `reference`, `config`, `devices`, `doctor`, `browser`, `health`, `proxy`, `shot`, `pdf`, `extract`, `content`, `har`, `mcp`; Windows service wrapper; wiring, drain and graceful shutdown |
 | `internal/api` | HTTP server, middleware (compression, ETags, idempotency, versioning headers), router with OpenAPI registration, request binding and query decoding, every handler, the automation step language and its JSON Schema, SSE, the session WebSocket, AsyncAPI, batch, job runners, response encodings, problem documents, metrics wiring |
 | `internal/browser` | Engine with an elastic process pool, instances, sessions, pages and adopted popups; navigation, waits, capture, DOM, input, emulation, frames and selector engines, network and WebSocket capture, storage and storage state, interception and proxy authentication, coverage, heap, screencast, performance, raw CDP; error classification |
 | `internal/browser/js` | JavaScript helpers evaluated inside pages (selector engine, extraction, forms, metadata, SEO, waits, scrolling, …) with a shared prelude |

@@ -142,6 +142,16 @@ Field rules:
 
 Combine with `actions` to paginate or load more before extracting, or with `waitForSelector` so client-rendered lists are complete.
 
+The same extraction runs from a shell, with no server, as `surfmonkey extract`; a field is written `NAME=SELECTOR`, with `@attribute` after the selector to read an attribute and `[]` after the name to collect every match, and the records can be printed as JSON, JSON Lines or CSV:
+
+```sh
+surfmonkey extract https://books.example.com/catalogue --root article.product \
+  --field 'title=h3 a@title' --field 'price=.price_color' --field 'tags[]=.tag' \
+  --limit 100 --format csv -o books.csv
+```
+
+`--data` takes the whole request of the endpoint (with `actions`, a `proxy`, fields with a `regex`) from a file or from standard input; see [the command](/reference/cli/#extract-content-and-har).
+
 ## Running your own JavaScript
 
 ```sh
