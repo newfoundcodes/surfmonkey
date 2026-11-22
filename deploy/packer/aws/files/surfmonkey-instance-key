@@ -1,0 +1,31 @@
+#!/bin/sh
+# Gives this instance an API key of its own.
+#
+# cloud-init runs the scripts in /var/lib/cloud/scripts/per-instance once for
+# every instance that boots from the image, so two instances launched from the
+# same AMI never share a key, and a reboot or a stop and start keeps the key.
+# The key goes to a file that only root can read:
+#
+#   sudo cat /etc/surfmonkey/instance.env
+#
+# The service reads that file through a systemd drop-in (05-instance.conf).
+# User data that sets SURFMONKEY_SECURITY_API_KEYS in 10-cloud.conf's file wins.
+set -eu
+
+etc="${SURFMONKEY_ETC:-/etc/surfmonkey}"
+systemctl="${SYSTEMCTL:-systemctl}"
+umask 077
+
+# 256 random bits as hexadecimal digits.
+key=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')
+
+mkdir -p "$etc"
+tmp=$(mktemp "$etc/.instance.env.XXXXXX")
+printf '%s\n' \
+  '# Written by surfmonkey-instance-key on the first boot of this instance.' \
+  'SURFMONKEY_SERVER_HOST=0.0.0.0' \
+  "SURFMONKEY_SECURITY_API_KEYS=$key" >"$tmp"
+mv -f "$tmp" "$etc/instance.env"
+
+"$systemctl" restart surfmonkey
+echo "surfmonkey: this instance's API key is in $etc/instance.env (sudo cat it)"
