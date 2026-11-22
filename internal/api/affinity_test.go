@@ -64,6 +64,21 @@ func TestAPINodeHeaderAndAffinityCookie(t *testing.T) {
 }
 
 // TestAPIProxyFrontsTwoNodes runs two real servers behind the proxy.
+// proxyStatusWhen returns the proxy's status as soon as cond holds, or after
+// three seconds. The proxy forgets a deleted session and counts a request as
+// finished after it has written the response, so a status read right after the
+// client got its answer can still show the moment before.
+func proxyStatusWhen(p *proxy.Proxy, cond func(proxy.Status) bool) proxy.Status {
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		st := p.Status()
+		if cond(st) || time.Now().After(deadline) {
+			return st
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
 func TestAPIProxyFrontsTwoNodes(t *testing.T) {
 	a := startAPIWith(t, func(c *config.Config) { c.Server.NodeName = "node-a" })
 	b := startAPIWith(t, func(c *config.Config) { c.Server.NodeName = "node-b" })
@@ -106,7 +121,7 @@ func TestAPIProxyFrontsTwoNodes(t *testing.T) {
 			}
 		}
 	}
-	st := p.Status()
+	st := proxyStatusWhen(p, func(s proxy.Status) bool { return s.Tracked.Sessions == 2 && s.Probes == 0 })
 	if st.Tracked.Sessions != 2 || st.Probes != 0 {
 		t.Fatalf("proxy status: %+v", st)
 	}
@@ -123,7 +138,7 @@ func TestAPIProxyFrontsTwoNodes(t *testing.T) {
 		}
 		h2.json("DELETE", "/api/v1/sessions/"+id, nil, 200)
 	}
-	if st := p2.Status(); st.Probes != 2 || st.Tracked.Sessions != 0 {
+	if st := proxyStatusWhen(p2, func(s proxy.Status) bool { return s.Probes == 2 && s.Tracked.Sessions == 0 }); st.Probes != 2 || st.Tracked.Sessions != 0 {
 		t.Fatalf("second proxy status: %+v", st)
 	}
 	// Draining one node moves new sessions to the other while the proxy
