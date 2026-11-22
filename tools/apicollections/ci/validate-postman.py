@@ -14,6 +14,8 @@ import urllib.request
 import jsonschema
 
 SCHEMA_URL = "https://schema.postman.com/json/collection/v2.1.0/collection.json"
+# The server of the schema answers 403 to the default agent of urllib.
+USER_AGENT = "surfmonkey-collections-check (+https://surfmonkey.newfoundcodes.com)"
 
 
 def main() -> int:
@@ -26,7 +28,8 @@ def main() -> int:
         with open(sys.argv[2], encoding="utf-8") as f:
             schema = json.load(f)
     else:
-        with urllib.request.urlopen(SCHEMA_URL, timeout=60) as r:  # noqa: S310 (a fixed https URL)
+        request = urllib.request.Request(SCHEMA_URL, headers={"User-Agent": USER_AGENT})
+        with urllib.request.urlopen(request, timeout=60) as r:  # noqa: S310 (a fixed https URL)
             schema = json.load(r)
 
     validator = jsonschema.Draft4Validator(schema)
