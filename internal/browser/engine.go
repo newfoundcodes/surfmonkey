@@ -99,6 +99,23 @@ func (s *Stats) Snapshot() StatsSnapshot {
 	}
 }
 
+// geteuid is os.Geteuid; tests replace it to take the unprivileged paths while
+// running as root.
+var geteuid = os.Geteuid
+
+// earlyExitWindow is how soon after its launch a browser exit still counts as
+// a failed start. Some Chromium builds (Alpine's, for one) only find out that
+// they cannot build their sandbox when they spawn their first helper process,
+// so they answer the DevTools handshake and abort a moment later.
+const earlyExitWindow = 10 * time.Second
+
+// States of Engine.earlyFallback.
+const (
+	earlyUntried     int32 = iota // no early exit seen yet
+	earlyOnProbation              // restarted without the sandbox after an early exit
+	earlySettled                  // decided; the engine does not change the setting again
+)
+
 // Engine owns the browser processes.
 type Engine struct {
 	cfg            config.BrowserConfig
@@ -120,6 +137,9 @@ type Engine struct {
 
 	noSandbox       atomic.Bool // effective sandbox setting (config or fallback)
 	sandboxFallback atomic.Bool // the sandbox was disabled automatically
+	// earlyFallback tracks the fallback for a browser that dies right after a
+	// successful start (see sandboxAfterEarlyExit); one of the early* values.
+	earlyFallback atomic.Int32
 
 	mu        sync.RWMutex
 	instances []*Instance
@@ -313,7 +333,8 @@ func (e *Engine) Start(ctx context.Context) error {
 	e.execPath, e.source, e.bundle = path, source, inst
 	e.noSandbox.Store(e.cfg.NoSandbox)
 	e.sandboxFallback.Store(false)
-	if !e.cfg.NoSandbox && runtime.GOOS != "windows" && os.Geteuid() == 0 {
+	e.earlyFallback.Store(earlyUntried)
+	if !e.cfg.NoSandbox && runtime.GOOS != "windows" && geteuid() == 0 {
 		// Chromium refuses to start its sandbox as root, so the process runs
 		// without it; say so instead of pretending the sandbox is active.
 		e.noSandbox.Store(true)
@@ -411,6 +432,11 @@ func (e *Engine) allocatorOptions(instance int) []chromedp.ExecAllocatorOption {
 	}
 	if e.noSandbox.Load() {
 		opts = append(opts, chromedp.NoSandbox)
+	} else {
+		// chromedp adds --no-sandbox by itself in a process running as root.
+		// The engine decides (Start already switches the sandbox off for
+		// root), so say so explicitly.
+		opts = append(opts, chromedp.Flag("no-sandbox", false))
 	}
 	if e.cfg.DisableGPU {
 		opts = append(opts, chromedp.DisableGPU)
@@ -516,6 +542,7 @@ func (e *Engine) launch(ctx context.Context, id int) (*Instance, error) {
 		ctx:         bctx,
 		cancel:      bcancel,
 		startedAt:   time.Now(),
+		unsandboxed: e.noSandbox.Load(),
 		pages:       map[target.ID]*Page{},
 	}
 	inst.idleSince.Store(time.Now().UnixNano())
@@ -564,6 +591,8 @@ type Instance struct {
 	ctx         context.Context
 	cancel      context.CancelFunc
 	startedAt   time.Time
+	// unsandboxed is whether the process was launched with --no-sandbox.
+	unsandboxed bool
 	version     browser.GetVersionResult
 	healthy     atomic.Bool
 	pagesOpened atomic.Int64
@@ -659,6 +688,7 @@ func (i *Instance) watch() {
 		return
 	}
 	i.engine.log.Error("browser process exited unexpectedly", "instance", i.ID)
+	i.engine.sandboxAfterEarlyExit(i)
 	i.engine.Stats.Restarts.Add(1)
 	i.closePages()
 	go i.engine.restart(i)
@@ -673,6 +703,41 @@ func (i *Instance) closePages() {
 	i.mu.Unlock()
 	for _, p := range pages {
 		p.markDead("browser process exited")
+	}
+}
+
+// sandboxAfterEarlyExit decides whether a browser that died right after it
+// started was killed by the sandbox, and so whether its replacement should run
+// without it. Start only retries a launch that fails; a browser that answers
+// the DevTools handshake and then aborts looks like a successful start.
+//
+// The first early exit of a sandboxed process switches the sandbox off (when
+// browser.sandboxFallback allows it) and puts that choice on probation. If the
+// unsandboxed replacement also dies within the window, the sandbox was not the
+// cause: the configured setting is restored, so an unrelated crash cannot
+// leave the sandbox off. Either way the engine decides once.
+func (e *Engine) sandboxAfterEarlyExit(dead *Instance) {
+	early := time.Since(dead.startedAt) < earlyExitWindow
+	switch e.earlyFallback.Load() {
+	case earlyUntried:
+		if early && !dead.unsandboxed && e.canFallBackWithoutSandbox() && e.earlyFallback.CompareAndSwap(earlyUntried, earlyOnProbation) {
+			e.log.Warn("browser exited right after it started with the sandbox enabled; restarting without it (set browser.sandboxFallback=false to fail instead)",
+				"instance", dead.ID, "uptime", time.Since(dead.startedAt).Round(time.Millisecond).String())
+			e.noSandbox.Store(true)
+			e.sandboxFallback.Store(true)
+		}
+	case earlyOnProbation:
+		if !dead.unsandboxed {
+			return // launched before the switch; says nothing about it
+		}
+		if early && e.earlyFallback.CompareAndSwap(earlyOnProbation, earlySettled) {
+			e.log.Warn("browser exits right after it starts without the sandbox as well; the sandbox is not the cause, so its configured setting is restored",
+				"instance", dead.ID, "uptime", time.Since(dead.startedAt).Round(time.Millisecond).String())
+			e.noSandbox.Store(e.cfg.NoSandbox)
+			e.sandboxFallback.Store(false)
+		} else if !early {
+			e.earlyFallback.CompareAndSwap(earlyOnProbation, earlySettled)
+		}
 	}
 }
 

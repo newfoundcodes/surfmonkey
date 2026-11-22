@@ -295,7 +295,7 @@
             },
             "sandboxFallback": {
               "default": true,
-              "description": "Linux only: when the browser fails to start with the sandbox enabled (running as root, user namespaces restricted), retry once without it. The fallback is logged and reported by the system endpoints.",
+              "description": "Linux only: when the browser fails to start with the sandbox enabled (running as root, user namespaces restricted), or exits within seconds of starting, retry once without it. The fallback is logged and reported by the system endpoints.",
               "type": "boolean"
             },
             "source": {

@@ -3667,7 +3667,7 @@
       "path": "browser.sandboxFallback",
       "env": "SURFMONKEY_BROWSER_SANDBOX_FALLBACK",
       "flag": "browser.sandbox-fallback",
-      "doc": "Linux only: when the browser fails to start with the sandbox enabled (running as root, user namespaces restricted), retry once without it. The fallback is logged and reported by the system endpoints.",
+      "doc": "Linux only: when the browser fails to start with the sandbox enabled (running as root, user namespaces restricted), or exits within seconds of starting, retry once without it. The fallback is logged and reported by the system endpoints.",
       "type": "bool",
       "default": "true"
     },

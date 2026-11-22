@@ -779,6 +779,139 @@ func TestSandboxFallback(t *testing.T) {
 	}
 }
 
+// TestSandboxFallbackAfterEarlyExit covers the other way a sandbox can fail:
+// the browser answers the DevTools handshake, so the start counts as
+// successful, and aborts a moment later when it spawns its first sandboxed
+// helper (Alpine's Chromium does this where user namespaces are denied). The
+// wrapper below lets the real browser come up, then kills it after a while
+// unless --no-sandbox is present. The engine must restart it without the
+// sandbox, and must restore the sandbox when the process dies just as fast
+// without it, because then the sandbox was not the cause.
+func TestSandboxFallbackAfterEarlyExit(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("linux only")
+	}
+	if os.Getenv("SURFMONKEY_SKIP_BROWSER_TESTS") != "" {
+		t.Skip("browser tests disabled")
+	}
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	real, _, _, err := ResolveExecutable(context.Background(), config.Default().Browser, log)
+	if err != nil {
+		t.Skipf("no browser available: %v", err)
+	}
+	// Take the unprivileged paths even when the tests run as root.
+	prev := geteuid
+	geteuid = func() int { return 1000 }
+	t.Cleanup(func() { geteuid = prev })
+
+	// The real browser always runs with --no-sandbox, as root may require; the
+	// wrapper only decides whether it lives. sleep outlasts the start-up
+	// handshake, and stays well inside earlyExitWindow.
+	run := shellQuote(real)
+	wrappers := map[string]string{
+		"sandbox kills it": "#!/bin/sh\ncase \" $* \" in *\" --no-sandbox \"*) exec " + run + " \"$@\" ;; esac\n" +
+			run + " --no-sandbox \"$@\" &\npid=$!\nsleep 3\nkill -9 $pid 2>/dev/null\nwait $pid 2>/dev/null\nexit 1\n",
+		"dies either way": "#!/bin/sh\n" + run + " --no-sandbox \"$@\" &\npid=$!\nsleep 3\nkill -9 $pid 2>/dev/null\nwait $pid 2>/dev/null\nexit 1\n",
+	}
+	start := func(t *testing.T, script string) *Engine {
+		t.Helper()
+		path := filepath.Join(t.TempDir(), "chrome-wrapper")
+		if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		cfg := config.Default()
+		cfg.Browser.Source, cfg.Browser.Path = "system", path
+		cfg.Browser.NoSandbox, cfg.Browser.SandboxFallback = false, true
+		cfg.Browser.StartupTimeout = config.Duration(60 * time.Second)
+		cfg.Browser.RestartBackoff = config.Duration(100 * time.Millisecond)
+		eng, err := New(Options{Browser: cfg.Browser, Limits: cfg.Limits, Sessions: cfg.Sessions, Logger: log})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+		defer cancel()
+		if err := eng.Start(ctx); err != nil {
+			t.Fatalf("start: %v", err)
+		}
+		t.Cleanup(func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+			defer cancel()
+			_ = eng.Stop(ctx)
+		})
+		return eng
+	}
+	waitFor := func(t *testing.T, what string, cond func() bool) {
+		t.Helper()
+		deadline := time.Now().Add(60 * time.Second)
+		for !cond() {
+			if time.Now().After(deadline) {
+				t.Fatalf("timed out waiting for %s", what)
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+	}
+
+	t.Run("sandbox kills it", func(t *testing.T) {
+		eng := start(t, wrappers["sandbox kills it"])
+		if rt := eng.Runtime(); !rt.Sandbox || rt.SandboxFallback {
+			t.Fatalf("the first launch must still use the sandbox, got %+v", rt)
+		}
+		waitFor(t, "the restart without the sandbox", func() bool {
+			rt := eng.Runtime()
+			insts := eng.Instances()
+			return !rt.Sandbox && rt.SandboxFallback && len(insts) == 1 && insts[0].Healthy() && insts[0].unsandboxed
+		})
+		if got := eng.earlyFallback.Load(); got != earlyOnProbation {
+			t.Fatalf("earlyFallback = %d, want on probation (%d) until the process outlives the window", got, earlyOnProbation)
+		}
+	})
+
+	t.Run("dies either way", func(t *testing.T) {
+		eng := start(t, wrappers["dies either way"])
+		waitFor(t, "the sandbox setting to be restored", func() bool {
+			rt := eng.Runtime()
+			return eng.earlyFallback.Load() == earlySettled && rt.Sandbox && !rt.SandboxFallback
+		})
+		// Settled means settled: more early exits must not flip it again.
+		time.Sleep(4 * time.Second)
+		if rt := eng.Runtime(); !rt.Sandbox || rt.SandboxFallback || eng.earlyFallback.Load() != earlySettled {
+			t.Fatalf("the decision changed again: %+v, state %d", rt, eng.earlyFallback.Load())
+		}
+	})
+
+	t.Run("fallback disabled", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "chrome-wrapper")
+		if err := os.WriteFile(path, []byte(wrappers["sandbox kills it"]), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		cfg := config.Default()
+		cfg.Browser.Source, cfg.Browser.Path = "system", path
+		cfg.Browser.NoSandbox, cfg.Browser.SandboxFallback = false, false
+		cfg.Browser.StartupTimeout = config.Duration(60 * time.Second)
+		cfg.Browser.RestartBackoff = config.Duration(100 * time.Millisecond)
+		eng, err := New(Options{Browser: cfg.Browser, Limits: cfg.Limits, Sessions: cfg.Sessions, Logger: log})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+		defer cancel()
+		if err := eng.Start(ctx); err != nil {
+			t.Fatalf("start: %v", err)
+		}
+		t.Cleanup(func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+			defer cancel()
+			_ = eng.Stop(ctx)
+		})
+		// The process dies after about 3 seconds; with the fallback off the
+		// sandbox must stay on however often it is restarted.
+		waitFor(t, "an unexpected exit", func() bool { return eng.Stats.Restarts.Load() >= 1 })
+		if rt := eng.Runtime(); !rt.Sandbox || rt.SandboxFallback {
+			t.Fatalf("browser.sandboxFallback=false must keep the sandbox on, got %+v", rt)
+		}
+	})
+}
+
 func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 
 func TestStartHint(t *testing.T) {

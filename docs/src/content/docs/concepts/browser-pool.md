@@ -22,7 +22,7 @@ flowchart LR
 
 The executable comes from the [embedded browser](/concepts/embedded-browser/) unless `browser.path` or `browser.source: system` selects an installed one; `Engine.Runtime()` records the choice (`source`, executable, sandbox state) for `/api/v1/system/info`. `Engine.Start` fails fast when no instance comes up within `browser.startupTimeout` (45 s); the CLI reports that as a start-up error together with a hint for the common causes (missing shared libraries, sandbox restrictions) and the browser's stderr in the log when `logging.level` is `debug`.
 
-On Linux the first launch doubles as a sandbox probe: when the process cannot set up Chromium's sandbox (running as root, user namespaces unavailable) and `browser.sandboxFallback` is on, the engine relaunches once with `--no-sandbox`, logs a warning and flags `sandboxFallback: true` in the runtime information.
+On Linux the first launch doubles as a sandbox probe: when the process cannot set up Chromium's sandbox (running as root, user namespaces unavailable) and `browser.sandboxFallback` is on, the engine relaunches once with `--no-sandbox`, logs a warning and flags `sandboxFallback: true` in the runtime information. The same happens when a browser answers the start-up handshake and then exits within ten seconds, which is how builds that only discover the problem when they spawn their first helper process (Alpine's Chromium) fail; if the unsandboxed process dies just as fast, the configured setting is restored.
 
 ## Launch flags
 
