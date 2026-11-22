@@ -1,0 +1,56 @@
+name: Examples
+
+# The cookbook in examples/: twenty recipes, each a shell script that calls the API with
+# curl and jq. This workflow lints the scripts and runs every one of them against a real
+# server (Chrome from setup-chrome, the fixture site in examples/fixture) with
+# examples/smoke.sh, which checks what each recipe produced: the type and size of the
+# files, the fields of the JSON, the exit status of the recipes that fail a build. The
+# docs site turns the recipes into the Cookbook pages (docs/scripts/generate-cookbook.mjs).
+on:
+  push:
+    branches: [main]
+    paths:
+      - "internal/**"
+      - "cmd/**"
+      - "examples/**"
+      - ".github/workflows/examples.yml"
+  pull_request:
+    paths:
+      - "internal/**"
+      - "cmd/**"
+      - "examples/**"
+      - ".github/workflows/examples.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    # bash -eo pipefail
+    shell: bash
+
+jobs:
+  examples:
+    name: Run the recipes
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: browser-actions/setup-chrome@v1
+        id: chrome
+      - name: Lint the scripts
+        run: |
+          shellcheck -x examples/*.sh
+          python3 -m py_compile examples/fixture/server.py
+      - name: Build the server
+        run: go build -o dist/surfmonkey ./cmd/surfmonkey
+      - name: Run every recipe
+        env:
+          SURFMONKEY_BROWSER_PATH: ${{ steps.chrome.outputs.chrome-path }}
+          SURFMONKEY_BROWSER_NO_SANDBOX: "true"
+        run: examples/smoke.sh dist/surfmonkey

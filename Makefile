@@ -168,6 +168,13 @@ collections-test:
 chart-schema:
 	go run ./tools/chartschema
 
+## examples-test: Run every recipe of the cookbook in examples/ against a real server and check what each produced (needs curl, jq, python3 and a browser; shellcheck is used when it is installed).
+examples-test:
+	@if command -v shellcheck >/dev/null 2>&1; then shellcheck -x examples/*.sh; else echo "shellcheck not installed: skipping the lint"; fi
+	python3 -m py_compile examples/fixture/server.py
+	go build -o $(DIST)/surfmonkey-examples-test ./cmd/$(BINARY)
+	examples/smoke.sh $(DIST)/surfmonkey-examples-test
+
 ## cli-docs: Regenerate the man pages and shell completions from the command table (packaging/linux).
 cli-docs:
 	rm -f packaging/linux/man/*.1
@@ -267,4 +274,4 @@ docs-dev:
 clean:
 	rm -rf bin dist coverage.txt coverage.html docs/dist docs/.astro
 
-.PHONY: help repos-test manifests manifests-test collections collections-docs collections-test cli-docs cli-docs-check schema schema-check chart-schema chart-lint chart-test chart-install-test bundle bundle-all bundle-lock bundle-reproduce build build-slim install run cross test test-bundled test-short soak chaos cover fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docker-slim docker-alpine docker-test docs docs-dev clean
+.PHONY: help repos-test manifests manifests-test collections collections-docs collections-test examples-test cli-docs cli-docs-check schema schema-check chart-schema chart-lint chart-test chart-install-test bundle bundle-all bundle-lock bundle-reproduce build build-slim install run cross test test-bundled test-short soak chaos cover fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docker-slim docker-alpine docker-test docs docs-dev clean
