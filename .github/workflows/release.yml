@@ -179,8 +179,10 @@ jobs:
             echo "sudo installer -pkg Surfmonkey-${V}-macos-universal.pkg -target /"
             echo "# Windows (PowerShell, elevated)"
             echo "msiexec /i Surfmonkey-${V}-windows-amd64.msi"
-            echo "# Docker"
+            echo "# Docker (embedded Chromium; append -distroless for a distroless base)"
             echo "docker run -p 9876:9876 ghcr.io/${GITHUB_REPOSITORY,,}:${V}"
+            echo "# Docker with the distribution's Chromium instead of the embedded one (append -alpine for Alpine)"
+            echo "docker run -p 9876:9876 ghcr.io/${GITHUB_REPOSITORY,,}:${V}-slim"
             echo "# Kubernetes (Helm 3.8 or later)"
             echo "helm install surfmonkey oci://ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/charts/surfmonkey --version ${V}"
             echo '```'

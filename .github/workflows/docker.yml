@@ -1,11 +1,23 @@
 name: Docker
 
+# Four image variants share this workflow, one matrix job each:
+#
+#   default     Dockerfile             embedded Chromium, Debian
+#   distroless  Dockerfile.distroless  embedded Chromium, distroless (tag suffix -distroless)
+#   slim        Dockerfile.slim        Debian's Chromium (tag suffix -slim)
+#   alpine      Dockerfile.alpine      Alpine's Chromium (tag suffix -alpine)
+#
+# The variants that embed the browser also get chromium-<version> tags on a
+# release (chromium-158.0 and chromium-158.0.8127.36, read from
+# internal/bundled/browsers.lock.json). The slim and Alpine variants use the
+# distribution's Chromium, so a tag per browser version would say nothing.
+
 on:
   push:
     branches: [main]
-    paths: ["Dockerfile", "Dockerfile.distroless", "packaging/docker/**", "cmd/**", "internal/**", "go.mod", "go.sum", ".github/workflows/docker.yml"]
+    paths: ["Dockerfile*", "packaging/docker/**", "cmd/**", "internal/**", "go.mod", "go.sum", ".github/workflows/docker.yml"]
   pull_request:
-    paths: ["Dockerfile", "Dockerfile.distroless", "packaging/docker/**", ".github/workflows/docker.yml"]
+    paths: ["Dockerfile*", "packaging/docker/**", ".github/workflows/docker.yml"]
   workflow_call:
     inputs:
       version:
@@ -20,9 +32,41 @@ permissions:
   attestations: write
 
 jobs:
-  image:
-    name: Build and push image
+  helpers:
+    name: Image helpers
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Test the image helpers
+        run: make docker-test
+
+  image:
+    name: Image (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    needs: helpers
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: default
+            file: Dockerfile
+            flavor: ""
+            embedded: true
+          - name: distroless
+            file: Dockerfile.distroless
+            flavor: "suffix=-distroless,onlatest=true"
+            embedded: true
+          - name: slim
+            file: Dockerfile.slim
+            flavor: "suffix=-slim,onlatest=true"
+            embedded: false
+          - name: alpine
+            file: Dockerfile.alpine
+            flavor: "suffix=-alpine,onlatest=true"
+            embedded: false
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-qemu-action@v3
@@ -34,15 +78,22 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Pinned browser version
+        id: browser
+        if: matrix.embedded && inputs.version != ''
+        run: packaging/docker/browser-version.sh >> "$GITHUB_OUTPUT"
       - name: Metadata
         id: meta
         uses: docker/metadata-action@v5
         with:
           images: ghcr.io/${{ github.repository }}
+          flavor: ${{ matrix.flavor }}
           tags: |
             type=raw,value=latest,enable=${{ inputs.version != '' }}
             type=raw,value=${{ inputs.version }},enable=${{ inputs.version != '' }}
             type=semver,pattern={{major}}.{{minor}},value=v${{ inputs.version }},enable=${{ inputs.version != '' }}
+            type=raw,value=chromium-${{ steps.browser.outputs.minor }},enable=${{ matrix.embedded && inputs.version != '' }}
+            type=raw,value=chromium-${{ steps.browser.outputs.version }},enable=${{ matrix.embedded && inputs.version != '' }}
             type=edge,branch=main
             type=sha
       - name: Build (and push)
@@ -50,6 +101,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
+          file: ${{ matrix.file }}
           platforms: linux/amd64,linux/arm64
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
@@ -61,58 +113,22 @@ jobs:
           # BuildKit attaches SLSA provenance and an SPDX SBOM to the image index.
           provenance: mode=max
           sbom: true
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-      - name: Metadata (distroless)
-        id: meta-distroless
-        uses: docker/metadata-action@v5
-        with:
-          images: ghcr.io/${{ github.repository }}
-          flavor: |
-            suffix=-distroless,onlatest=true
-          tags: |
-            type=raw,value=latest,enable=${{ inputs.version != '' }}
-            type=raw,value=${{ inputs.version }},enable=${{ inputs.version != '' }}
-            type=semver,pattern={{major}}.{{minor}},value=v${{ inputs.version }},enable=${{ inputs.version != '' }}
-            type=edge,branch=main
-            type=sha
-      - name: Build (and push) the distroless variant
-        id: build-distroless
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: Dockerfile.distroless
-          platforms: linux/amd64,linux/arm64
-          push: ${{ github.event_name != 'pull_request' }}
-          tags: ${{ steps.meta-distroless.outputs.tags }}
-          labels: ${{ steps.meta-distroless.outputs.labels }}
-          build-args: |
-            VERSION=${{ inputs.version || format('0.0.0-dev+{0}', github.sha) }}
-            COMMIT=${{ github.sha }}
-            DATE=${{ github.event.head_commit.timestamp || github.event.repository.updated_at }}
-          provenance: mode=max
-          sbom: true
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
       - name: Install cosign
         if: github.event_name != 'pull_request'
         uses: sigstore/cosign-installer@v3
       - name: Install syft
         if: github.event_name != 'pull_request'
         uses: anchore/sbom-action/download-syft@v0
-      - name: Sign and attest the images (Sigstore keyless)
+      - name: Sign and attest the image (Sigstore keyless)
         if: github.event_name != 'pull_request'
         env:
-          IMAGE: ghcr.io/${{ github.repository }}
-          DIGEST: ${{ steps.build.outputs.digest }}
-          DIGEST_DISTROLESS: ${{ steps.build-distroless.outputs.digest }}
+          REF: ghcr.io/${{ github.repository }}@${{ steps.build.outputs.digest }}
         run: |
-          for d in "$DIGEST" "$DIGEST_DISTROLESS"; do
-            ref="${IMAGE}@${d}"
-            cosign sign --yes --recursive "$ref"
-            syft scan "registry:${ref}" -o cyclonedx-json=sbom.cdx.json
-            cosign attest --yes --type cyclonedx --predicate sbom.cdx.json "$ref"
-          done
+          cosign sign --yes --recursive "$REF"
+          syft scan "registry:${REF}" -o cyclonedx-json=sbom.cdx.json
+          cosign attest --yes --type cyclonedx --predicate sbom.cdx.json "$REF"
       - name: Build provenance (SLSA, GitHub attestation)
         if: github.event_name != 'pull_request'
         uses: actions/attest-build-provenance@v2
@@ -120,22 +136,20 @@ jobs:
           subject-name: ghcr.io/${{ github.repository }}
           subject-digest: ${{ steps.build.outputs.digest }}
           push-to-registry: true
-      - name: Build provenance for the distroless variant
-        if: github.event_name != 'pull_request'
-        uses: actions/attest-build-provenance@v2
-        with:
-          subject-name: ghcr.io/${{ github.repository }}
-          subject-digest: ${{ steps.build-distroless.outputs.digest }}
-          push-to-registry: true
-      - name: Smoke test images
+      # Pull requests build for amd64 only (the multi-platform build above
+      # does not load into the local image store) and start the result.
+      - name: Build for the smoke test
         if: github.event_name == 'pull_request'
-        run: |
-          for variant in "Dockerfile surfmonkey:test" "Dockerfile.distroless surfmonkey:test-distroless"; do
-            set -- $variant
-            docker build -f "$1" -t "$2" .
-            docker run -d --name sm -p 9876:9876 --security-opt seccomp=packaging/docker/seccomp.json "$2"
-            for i in $(seq 1 30); do curl -sf localhost:9876/health && break || sleep 1; done
-            curl -sf -o /tmp/shot.png "localhost:9876/api/v1/screenshot?url=https://example.com"
-            docker logs sm | tail -20
-            docker rm -f sm
-          done
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.file }}
+          platforms: linux/amd64
+          load: true
+          tags: surfmonkey:test-${{ matrix.name }}
+          provenance: false
+          sbom: false
+          cache-from: type=gha,scope=${{ matrix.name }}
+      - name: Smoke test
+        if: github.event_name == 'pull_request'
+        run: packaging/docker/smoke-test.sh surfmonkey:test-${{ matrix.name }}

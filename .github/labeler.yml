@@ -18,7 +18,7 @@ area/docs:
       - any-glob-to-any-file: ["docs/**", "**/*.md"]
 area/packaging:
   - changed-files:
-      - any-glob-to-any-file: ["packaging/**", "charts/**", "tools/chartschema/**", "tools/pkgmanifests/**", "flake.nix", "flake.lock", "Dockerfile", "Dockerfile.distroless", "docker-compose.yml", "scripts/**"]
+      - any-glob-to-any-file: ["packaging/**", "charts/**", "tools/chartschema/**", "tools/pkgmanifests/**", "flake.nix", "flake.lock", "Dockerfile*", "docker-compose.yml", "scripts/**"]
 area/ci:
   - changed-files:
       - any-glob-to-any-file: [".github/**"]

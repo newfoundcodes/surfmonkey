@@ -214,9 +214,21 @@ msi:
 	scripts/build.sh $(VERSION) windows/amd64
 	pwsh -File packaging/windows/build-msi.ps1 -Version $(VERSION) -Arch x64 -BinDir $(DIST)/surfmonkey-windows-amd64 -Output $(DIST)/Surfmonkey-$(VERSION)-windows-amd64.msi
 
-## docker: Build the container image.
+## docker: Build the container image (embedded Chromium, Debian).
 docker:
 	docker build --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) --build-arg DATE=$(DATE) -t ghcr.io/newfoundcodes/surfmonkey:$(VERSION) -t ghcr.io/newfoundcodes/surfmonkey:latest .
+
+## docker-slim: Build the slim image (no embedded browser, Debian's Chromium).
+docker-slim:
+	docker build -f Dockerfile.slim --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) --build-arg DATE=$(DATE) -t ghcr.io/newfoundcodes/surfmonkey:$(VERSION)-slim .
+
+## docker-alpine: Build the Alpine image (no embedded browser, Alpine's Chromium).
+docker-alpine:
+	docker build -f Dockerfile.alpine --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) --build-arg DATE=$(DATE) -t ghcr.io/newfoundcodes/surfmonkey:$(VERSION)-alpine .
+
+## docker-test: Test the image helpers (browser version tags, the smoke test, the Dockerfiles' invariants); needs no Docker daemon.
+docker-test:
+	packaging/docker/test.sh
 
 ## docs: Build the documentation site.
 docs:
@@ -230,4 +242,4 @@ docs-dev:
 clean:
 	rm -rf bin dist coverage.txt coverage.html docs/dist docs/.astro
 
-.PHONY: help repos-test manifests manifests-test cli-docs cli-docs-check schema schema-check chart-schema chart-lint chart-test chart-install-test bundle bundle-all bundle-lock bundle-reproduce build build-slim install run cross test test-bundled test-short soak chaos cover fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docs docs-dev clean
+.PHONY: help repos-test manifests manifests-test cli-docs cli-docs-check schema schema-check chart-schema chart-lint chart-test chart-install-test bundle bundle-all bundle-lock bundle-reproduce build build-slim install run cross test test-bundled test-short soak chaos cover fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docker-slim docker-alpine docker-test docs docs-dev clean
