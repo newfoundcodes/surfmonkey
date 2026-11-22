@@ -1,0 +1,52 @@
+meta {
+  name: Create a session
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/v1/sessions
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+  ~Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "name": "checkout",
+    "url": "https://example.com",
+    "ttl": 600000,
+    "emulation": {
+      "device": "iPhone 14 Pro"
+    },
+    "cookies": [
+      {
+        "name": "<name>",
+        "value": "<value>"
+      }
+    ]
+  }
+}
+
+script:post-response {
+  // Keep the identifiers this response creates for the requests that follow.
+  if (res.status >= 200 && res.status < 300) {
+    const at = (path) => path.split(".").reduce((value, key) => (value == null ? value : value[key]), res.body);
+    [["sessionId", "session.id"], ["pageId", "page.id"]].forEach(([name, path]) => {
+      const value = at(path);
+      if (value != null) bru.setEnvVar(name, String(value));
+    });
+  }
+}
+
+docs {
+  Creates a session.
+
+  A successful response sets `sessionId` and `pageId` for the requests that follow.
+
+  Operation `createSession`.
+}

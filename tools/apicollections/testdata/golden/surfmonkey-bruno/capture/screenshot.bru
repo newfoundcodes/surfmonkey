@@ -1,0 +1,34 @@
+meta {
+  name: Screenshot a URL
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/v1/screenshot
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "url": "https://example.com",
+    "fullPage": true,
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    }
+  }
+}
+
+docs {
+  POST variant.
+
+  The response is the file itself, not JSON: save it with the download option of your client (Send and Download in Postman and Insomnia).
+
+  Operation `screenshot`.
+}

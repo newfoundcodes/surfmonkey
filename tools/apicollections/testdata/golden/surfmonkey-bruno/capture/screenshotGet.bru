@@ -1,0 +1,26 @@
+meta {
+  name: Screenshot a URL (query parameters)
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/screenshot?url=https%3A%2F%2Fexample.com
+  body: none
+  auth: none
+}
+
+params:query {
+  url: https://example.com
+  ~format: png
+  ~quality:
+  ~fullPage:
+}
+
+docs {
+  GET variant.
+
+  The response is the file itself, not JSON: save it with the download option of your client (Send and Download in Postman and Insomnia).
+
+  Operation `screenshotGet`.
+}

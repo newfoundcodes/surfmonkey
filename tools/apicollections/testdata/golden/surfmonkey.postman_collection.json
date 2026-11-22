@@ -1,0 +1,358 @@
+{
+  "info": {
+    "_postman_id": "046f3dfe-858f-813d-904e-a2cb93a3ab97",
+    "name": "Mini API",
+    "description": "Mini API 1.2.3: A small document for the tests.\n\nEvery request of the OpenAPI document, grouped like the reference. `baseUrl` is `http://localhost:9876`: change it to where your server listens. Set `apiKey`; the requests that need an admin key use `adminKey`. Send Create a session first: its response fills in `sessionId` and `pageId` for the requests that follow.",
+    "version": "1.2.3",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "System",
+      "description": "Health and version.",
+      "item": [
+        {
+          "name": "Health check",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": "Liveness.\n\nNeeds no credentials.\n\nOperation `health`."
+          },
+          "response": []
+        },
+        {
+          "name": "One device",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reference/devices/iphone-14-pro",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reference",
+                "devices",
+                "iphone-14-pro"
+              ]
+            },
+            "description": "Operation `getDevice`."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Capture",
+      "description": "Screenshots.",
+      "item": [
+        {
+          "name": "Screenshot a URL (query parameters)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/screenshot?url=https%3A%2F%2Fexample.com",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "screenshot"
+              ],
+              "query": [
+                {
+                  "key": "url",
+                  "value": "https://example.com",
+                  "description": "Absolute URL."
+                },
+                {
+                  "key": "format",
+                  "value": "png",
+                  "description": "Image format.",
+                  "disabled": true
+                },
+                {
+                  "key": "quality",
+                  "value": "",
+                  "description": "Quality.",
+                  "disabled": true
+                },
+                {
+                  "key": "fullPage",
+                  "value": "",
+                  "description": "Whole page.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "GET variant.\n\nThe response is the file itself, not JSON: save it with the download option of your client (Send and Download in Postman and Insomnia).\n\nOperation `screenshotGet`."
+          },
+          "response": []
+        },
+        {
+          "name": "Screenshot a URL",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url\": \"https://example.com\",\n  \"fullPage\": true,\n  \"viewport\": {\n    \"width\": 1440,\n    \"height\": 900\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/screenshot",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "screenshot"
+              ]
+            },
+            "description": "POST variant.\n\nThe response is the file itself, not JSON: save it with the download option of your client (Send and Download in Postman and Insomnia).\n\nOperation `screenshot`."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Sessions",
+      "description": "Stateful browsing.",
+      "item": [
+        {
+          "name": "Create a session",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Keep the identifiers this response creates for the requests that follow.",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "    const body = pm.response.json();",
+                  "    const at = (path) => path.split(\".\").reduce((value, key) => (value == null ? value : value[key]), body);",
+                  "    [[\"sessionId\", \"session.id\"], [\"pageId\", \"page.id\"]].forEach(([name, path]) => {",
+                  "        const value = at(path);",
+                  "        if (value != null) pm.collectionVariables.set(name, String(value));",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Replay key.",
+                "disabled": true,
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"checkout\",\n  \"url\": \"https://example.com\",\n  \"ttl\": 600000,\n  \"emulation\": {\n    \"device\": \"iPhone 14 Pro\"\n  },\n  \"cookies\": [\n    {\n      \"name\": \"<name>\",\n      \"value\": \"<value>\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/sessions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "sessions"
+              ]
+            },
+            "description": "Creates a session.\n\nA successful response sets `sessionId` and `pageId` for the requests that follow.\n\nOperation `createSession`."
+          },
+          "response": []
+        },
+        {
+          "name": "Click an element",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"selector\": \"<selector>\",\n  \"count\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/sessions/{{sessionId}}/pages/{{pageId}}/click",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "sessions",
+                "{{sessionId}}",
+                "pages",
+                "{{pageId}}",
+                "click"
+              ]
+            },
+            "description": "Operation `click`."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Admin",
+      "description": "Operations.",
+      "item": [
+        {
+          "name": "Get a key",
+          "request": {
+            "auth": {
+              "type": "apikey",
+              "apikey": [
+                {
+                  "key": "key",
+                  "value": "X-API-Key",
+                  "type": "string"
+                },
+                {
+                  "key": "value",
+                  "value": "{{adminKey}}",
+                  "type": "string"
+                },
+                {
+                  "key": "in",
+                  "value": "header",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/keys/{{keyName}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "keys",
+                "{{keyName}}"
+              ]
+            },
+            "description": "Admin only.\n\nNeeds an admin key: set `adminKey` in the environment.\n\nOperation `adminGetKey`."
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "auth": {
+    "type": "apikey",
+    "apikey": [
+      {
+        "key": "key",
+        "value": "X-API-Key",
+        "type": "string"
+      },
+      {
+        "key": "value",
+        "value": "{{apiKey}}",
+        "type": "string"
+      },
+      {
+        "key": "in",
+        "value": "header",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:9876",
+      "type": "string",
+      "description": "Where the Surfmonkey server listens."
+    },
+    {
+      "key": "apiKey",
+      "value": "",
+      "type": "string",
+      "description": "An API key (security.apiKeys). Sent as X-API-Key."
+    },
+    {
+      "key": "adminKey",
+      "value": "",
+      "type": "string",
+      "description": "An admin key (security.adminKeys), for the requests in Admin and the admin-only ones elsewhere."
+    },
+    {
+      "key": "sessionId",
+      "value": "",
+      "type": "string",
+      "description": "The session the requests act on. Set by Create a session."
+    },
+    {
+      "key": "pageId",
+      "value": "",
+      "type": "string",
+      "description": "The page the requests act on. Set by Create a session and Open a page."
+    },
+    {
+      "key": "keyName",
+      "value": "",
+      "type": "string",
+      "description": "Key name."
+    }
+  ]
+}

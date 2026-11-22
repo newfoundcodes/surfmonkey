@@ -1,0 +1,180 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Mini API",
+    "summary": "A small document for the tests.",
+    "description": "Not the real one.",
+    "version": "1.2.3"
+  },
+  "servers": [{ "url": "http://127.0.0.1:9876" }],
+  "security": [{ "apiKey": [] }, { "bearer": [] }],
+  "tags": [
+    { "name": "System", "description": "Health and version." },
+    { "name": "Capture", "description": "Screenshots." },
+    { "name": "Sessions", "description": "Stateful browsing." },
+    { "name": "Admin", "description": "Operations." }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": ["System"],
+        "summary": "Health check",
+        "description": "Liveness.",
+        "operationId": "health",
+        "security": [{}],
+        "responses": { "200": { "description": "ok", "content": { "application/json": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/screenshot": {
+      "get": {
+        "tags": ["Capture"],
+        "summary": "Screenshot a URL (query parameters)",
+        "description": "GET variant.",
+        "operationId": "screenshotGet",
+        "parameters": [
+          { "name": "url", "in": "query", "required": true, "description": "Absolute URL.", "schema": { "type": "string" }, "example": "https://example.com" },
+          { "name": "format", "in": "query", "description": "Image format.", "schema": { "type": "string", "enum": ["png", "jpeg"] } },
+          { "name": "quality", "in": "query", "description": "Quality.", "schema": { "type": "integer" } },
+          { "name": "fullPage", "in": "query", "description": "Whole page.", "schema": { "type": "boolean" } }
+        ],
+        "responses": { "200": { "description": "image", "content": { "image/png": { "schema": { "type": "string", "format": "binary" } } } } }
+      },
+      "post": {
+        "tags": ["Capture"],
+        "summary": "Screenshot a URL",
+        "description": "POST variant.",
+        "operationId": "screenshot",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ScreenshotRequest" },
+              "example": { "url": "https://example.com", "fullPage": true, "viewport": { "width": 1440, "height": 900 } }
+            }
+          }
+        },
+        "responses": { "200": { "description": "image", "content": { "image/png": { "schema": { "type": "string", "format": "binary" } } } } }
+      }
+    },
+    "/api/v1/sessions": {
+      "post": {
+        "tags": ["Sessions"],
+        "summary": "Create a session",
+        "description": "Creates a session.",
+        "operationId": "createSession",
+        "parameters": [
+          { "name": "Idempotency-Key", "in": "header", "description": "Replay key.", "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SessionRequest" } } }
+        },
+        "responses": {
+          "201": { "description": "created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SessionCreated" } } } }
+        }
+      }
+    },
+    "/api/v1/sessions/{sessionId}/pages/{pageId}/click": {
+      "post": {
+        "tags": ["Sessions"],
+        "summary": "Click an element",
+        "operationId": "click",
+        "parameters": [
+          { "name": "sessionId", "in": "path", "required": true, "description": "Session.", "schema": { "type": "string" } },
+          { "name": "pageId", "in": "path", "required": true, "description": "Page.", "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ClickRequest" } } }
+        },
+        "responses": { "200": { "description": "ok", "content": { "application/json": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/reference/devices/{name}": {
+      "get": {
+        "tags": ["System"],
+        "summary": "One device",
+        "operationId": "getDevice",
+        "parameters": [
+          { "name": "name", "in": "path", "required": true, "schema": { "type": "string" }, "example": "iphone-14-pro" }
+        ],
+        "responses": { "200": { "description": "ok", "content": { "application/json": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/admin/keys/{name}": {
+      "get": {
+        "tags": ["Admin"],
+        "summary": "Get a key",
+        "description": "Admin only.",
+        "operationId": "adminGetKey",
+        "security": [{ "adminKey": [] }],
+        "parameters": [
+          { "name": "name", "in": "path", "required": true, "description": "Key name.", "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "ok", "content": { "application/json": { "schema": { "type": "object" } } } } }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ScreenshotRequest": {
+        "type": "object",
+        "properties": { "url": { "type": "string" } }
+      },
+      "SessionRequest": {
+        "type": "object",
+        "required": ["url"],
+        "properties": {
+          "name": { "type": "string", "example": "checkout" },
+          "url": { "type": "string", "format": "uri" },
+          "ttl": { "type": "integer", "example": 600000 },
+          "headless": { "type": "boolean" },
+          "mode": { "type": "string", "enum": ["fast", "slow"] },
+          "emulation": {
+            "type": "object",
+            "properties": { "device": { "type": "string", "example": "iPhone 14 Pro" }, "locale": { "type": "string" } }
+          },
+          "cookies": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Cookie" }
+          },
+          "parent": { "$ref": "#/components/schemas/SessionRequest" }
+        }
+      },
+      "Cookie": {
+        "type": "object",
+        "required": ["name", "value"],
+        "properties": {
+          "name": { "type": "string" },
+          "value": { "type": "string" },
+          "secure": { "type": "boolean" }
+        }
+      },
+      "ClickRequest": {
+        "type": "object",
+        "required": ["selector", "count"],
+        "properties": {
+          "selector": { "type": "string" },
+          "count": { "type": "integer", "minimum": 1 },
+          "button": { "type": "string", "enum": ["left", "right"] },
+          "steps": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "SessionCreated": {
+        "type": "object",
+        "properties": {
+          "session": { "$ref": "#/components/schemas/Info" },
+          "page": { "$ref": "#/components/schemas/Info" }
+        }
+      },
+      "Info": {
+        "type": "object",
+        "properties": { "id": { "type": "string" } }
+      }
+    },
+    "securitySchemes": {
+      "apiKey": { "type": "apiKey", "name": "X-API-Key", "in": "header" },
+      "bearer": { "type": "http", "scheme": "bearer" },
+      "adminKey": { "type": "apiKey", "name": "X-API-Key", "in": "header" }
+    }
+  }
+}

@@ -1,0 +1,23 @@
+meta {
+  name: Get a key
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/admin/keys/{{keyName}}
+  body: none
+  auth: none
+}
+
+headers {
+  X-API-Key: {{adminKey}}
+}
+
+docs {
+  Admin only.
+
+  Needs an admin key: set `adminKey` in the environment.
+
+  Operation `adminGetKey`.
+}

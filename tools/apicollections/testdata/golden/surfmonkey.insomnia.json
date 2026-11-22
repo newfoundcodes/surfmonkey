@@ -1,0 +1,347 @@
+{
+  "_type": "export",
+  "__export_format": 4,
+  "__export_date": "1970-01-01T00:00:00.000Z",
+  "__export_source": "surfmonkey.apicollections",
+  "resources": [
+    {
+      "_id": "wrk_82032d4b7e636a1d75f570eb5152e3f5",
+      "parentId": null,
+      "modified": 0,
+      "created": 0,
+      "name": "Mini API",
+      "description": "Mini API 1.2.3: A small document for the tests.\n\nEvery request of the OpenAPI document, grouped like the reference. `baseUrl` is `http://localhost:9876`: change it to where your server listens. Set `apiKey`; the requests that need an admin key use `adminKey`. Send Create a session first: its response fills in `sessionId` and `pageId` for the requests that follow.",
+      "scope": "collection",
+      "_type": "workspace"
+    },
+    {
+      "_id": "env_945e1fb9d78fe22915310bb06850fe13",
+      "parentId": "wrk_82032d4b7e636a1d75f570eb5152e3f5",
+      "modified": 0,
+      "created": 0,
+      "name": "Base Environment",
+      "data": {
+        "adminKey": "",
+        "apiKey": "",
+        "baseUrl": "http://localhost:9876",
+        "keyName": "",
+        "pageId": "{% response 'body', 'req_5d003e1c537ae07b4a782ba2a4a4ab9c', 'b64::JC5wYWdlLmlk::46b', 'never', 60 %}",
+        "sessionId": "{% response 'body', 'req_5d003e1c537ae07b4a782ba2a4a4ab9c', 'b64::JC5zZXNzaW9uLmlk::46b', 'never', 60 %}"
+      },
+      "dataPropertyOrder": {
+        "&": [
+          "baseUrl",
+          "apiKey",
+          "adminKey",
+          "sessionId",
+          "pageId",
+          "keyName"
+        ]
+      },
+      "color": null,
+      "isPrivate": false,
+      "metaSortKey": 1,
+      "_type": "environment"
+    },
+    {
+      "_id": "fld_68a236c5950595495d166565bc0ed216",
+      "parentId": "wrk_82032d4b7e636a1d75f570eb5152e3f5",
+      "modified": 0,
+      "created": 0,
+      "name": "System",
+      "description": "Health and version.",
+      "environment": {},
+      "environmentPropertyOrder": null,
+      "metaSortKey": -999999,
+      "_type": "request_group"
+    },
+    {
+      "_id": "req_b76790d51203ff871d8919c8d5286288",
+      "parentId": "fld_68a236c5950595495d166565bc0ed216",
+      "modified": 0,
+      "created": 0,
+      "url": "{{ _.baseUrl }}/health",
+      "name": "Health check",
+      "description": "Liveness.\n\nNeeds no credentials.\n\nOperation `health`.",
+      "method": "GET",
+      "body": {},
+      "parameters": [],
+      "headers": [],
+      "authentication": {},
+      "metaSortKey": 1,
+      "isPrivate": false,
+      "settingStoreCookies": true,
+      "settingSendCookies": true,
+      "settingDisableRenderRequestBody": false,
+      "settingEncodeUrl": true,
+      "settingRebuildPath": true,
+      "settingFollowRedirects": "global",
+      "_type": "request"
+    },
+    {
+      "_id": "req_dfd3189418856f976ff4c3a50e3eae2a",
+      "parentId": "fld_68a236c5950595495d166565bc0ed216",
+      "modified": 0,
+      "created": 0,
+      "url": "{{ _.baseUrl }}/api/v1/reference/devices/iphone-14-pro",
+      "name": "One device",
+      "description": "Operation `getDevice`.",
+      "method": "GET",
+      "body": {},
+      "parameters": [],
+      "headers": [
+        {
+          "name": "X-API-Key",
+          "value": "{{ _.apiKey }}",
+          "disabled": false
+        }
+      ],
+      "authentication": {},
+      "metaSortKey": 2,
+      "isPrivate": false,
+      "settingStoreCookies": true,
+      "settingSendCookies": true,
+      "settingDisableRenderRequestBody": false,
+      "settingEncodeUrl": true,
+      "settingRebuildPath": true,
+      "settingFollowRedirects": "global",
+      "_type": "request"
+    },
+    {
+      "_id": "fld_92005fd453e4d6404e86b3bb6217fbd6",
+      "parentId": "wrk_82032d4b7e636a1d75f570eb5152e3f5",
+      "modified": 0,
+      "created": 0,
+      "name": "Capture",
+      "description": "Screenshots.",
+      "environment": {},
+      "environmentPropertyOrder": null,
+      "metaSortKey": -999998,
+      "_type": "request_group"
+    },
+    {
+      "_id": "req_043da410eacc49d1eefd605df0780a6d",
+      "parentId": "fld_92005fd453e4d6404e86b3bb6217fbd6",
+      "modified": 0,
+      "created": 0,
+      "url": "{{ _.baseUrl }}/api/v1/screenshot",
+      "name": "Screenshot a URL (query parameters)",
+      "description": "GET variant.\n\nThe response is the file itself, not JSON: save it with the download option of your client (Send and Download in Postman and Insomnia).\n\nOperation `screenshotGet`.",
+      "method": "GET",
+      "body": {},
+      "parameters": [
+        {
+          "name": "url",
+          "value": "https://example.com",
+          "description": "Absolute URL.",
+          "disabled": false
+        },
+        {
+          "name": "format",
+          "value": "png",
+          "description": "Image format.",
+          "disabled": true
+        },
+        {
+          "name": "quality",
+          "value": "",
+          "description": "Quality.",
+          "disabled": true
+        },
+        {
+          "name": "fullPage",
+          "value": "",
+          "description": "Whole page.",
+          "disabled": true
+        }
+      ],
+      "headers": [
+        {
+          "name": "X-API-Key",
+          "value": "{{ _.apiKey }}",
+          "disabled": false
+        }
+      ],
+      "authentication": {},
+      "metaSortKey": 1,
+      "isPrivate": false,
+      "settingStoreCookies": true,
+      "settingSendCookies": true,
+      "settingDisableRenderRequestBody": false,
+      "settingEncodeUrl": true,
+      "settingRebuildPath": true,
+      "settingFollowRedirects": "global",
+      "_type": "request"
+    },
+    {
+      "_id": "req_3b4873cc72d0078b86fdbe74cb28baf0",
+      "parentId": "fld_92005fd453e4d6404e86b3bb6217fbd6",
+      "modified": 0,
+      "created": 0,
+      "url": "{{ _.baseUrl }}/api/v1/screenshot",
+      "name": "Screenshot a URL",
+      "description": "POST variant.\n\nThe response is the file itself, not JSON: save it with the download option of your client (Send and Download in Postman and Insomnia).\n\nOperation `screenshot`.",
+      "method": "POST",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"url\": \"https://example.com\",\n  \"fullPage\": true,\n  \"viewport\": {\n    \"width\": 1440,\n    \"height\": 900\n  }\n}"
+      },
+      "parameters": [],
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json",
+          "disabled": false
+        },
+        {
+          "name": "X-API-Key",
+          "value": "{{ _.apiKey }}",
+          "disabled": false
+        }
+      ],
+      "authentication": {},
+      "metaSortKey": 2,
+      "isPrivate": false,
+      "settingStoreCookies": true,
+      "settingSendCookies": true,
+      "settingDisableRenderRequestBody": false,
+      "settingEncodeUrl": true,
+      "settingRebuildPath": true,
+      "settingFollowRedirects": "global",
+      "_type": "request"
+    },
+    {
+      "_id": "fld_fcc6bccf633ebaec470b7f3538c0bdd7",
+      "parentId": "wrk_82032d4b7e636a1d75f570eb5152e3f5",
+      "modified": 0,
+      "created": 0,
+      "name": "Sessions",
+      "description": "Stateful browsing.",
+      "environment": {},
+      "environmentPropertyOrder": null,
+      "metaSortKey": -999997,
+      "_type": "request_group"
+    },
+    {
+      "_id": "req_5d003e1c537ae07b4a782ba2a4a4ab9c",
+      "parentId": "fld_fcc6bccf633ebaec470b7f3538c0bdd7",
+      "modified": 0,
+      "created": 0,
+      "url": "{{ _.baseUrl }}/api/v1/sessions",
+      "name": "Create a session",
+      "description": "Creates a session.\n\nA successful response sets `sessionId` and `pageId` for the requests that follow.\n\nOperation `createSession`.",
+      "method": "POST",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"name\": \"checkout\",\n  \"url\": \"https://example.com\",\n  \"ttl\": 600000,\n  \"emulation\": {\n    \"device\": \"iPhone 14 Pro\"\n  },\n  \"cookies\": [\n    {\n      \"name\": \"<name>\",\n      \"value\": \"<value>\"\n    }\n  ]\n}"
+      },
+      "parameters": [],
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json",
+          "disabled": false
+        },
+        {
+          "name": "Idempotency-Key",
+          "value": "{% uuid 'v4' %}",
+          "description": "Replay key.",
+          "disabled": true
+        },
+        {
+          "name": "X-API-Key",
+          "value": "{{ _.apiKey }}",
+          "disabled": false
+        }
+      ],
+      "authentication": {},
+      "metaSortKey": 1,
+      "isPrivate": false,
+      "settingStoreCookies": true,
+      "settingSendCookies": true,
+      "settingDisableRenderRequestBody": false,
+      "settingEncodeUrl": true,
+      "settingRebuildPath": true,
+      "settingFollowRedirects": "global",
+      "_type": "request"
+    },
+    {
+      "_id": "req_6efe1da1f1c07a8dc29ceff330ba8681",
+      "parentId": "fld_fcc6bccf633ebaec470b7f3538c0bdd7",
+      "modified": 0,
+      "created": 0,
+      "url": "{{ _.baseUrl }}/api/v1/sessions/{{ _.sessionId }}/pages/{{ _.pageId }}/click",
+      "name": "Click an element",
+      "description": "Operation `click`.",
+      "method": "POST",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"selector\": \"<selector>\",\n  \"count\": 1\n}"
+      },
+      "parameters": [],
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json",
+          "disabled": false
+        },
+        {
+          "name": "X-API-Key",
+          "value": "{{ _.apiKey }}",
+          "disabled": false
+        }
+      ],
+      "authentication": {},
+      "metaSortKey": 2,
+      "isPrivate": false,
+      "settingStoreCookies": true,
+      "settingSendCookies": true,
+      "settingDisableRenderRequestBody": false,
+      "settingEncodeUrl": true,
+      "settingRebuildPath": true,
+      "settingFollowRedirects": "global",
+      "_type": "request"
+    },
+    {
+      "_id": "fld_7dba9d71bf936505c3e2616ffa33783b",
+      "parentId": "wrk_82032d4b7e636a1d75f570eb5152e3f5",
+      "modified": 0,
+      "created": 0,
+      "name": "Admin",
+      "description": "Operations.",
+      "environment": {},
+      "environmentPropertyOrder": null,
+      "metaSortKey": -999996,
+      "_type": "request_group"
+    },
+    {
+      "_id": "req_5f88f53075295949178f050800da25f4",
+      "parentId": "fld_7dba9d71bf936505c3e2616ffa33783b",
+      "modified": 0,
+      "created": 0,
+      "url": "{{ _.baseUrl }}/api/v1/admin/keys/{{ _.keyName }}",
+      "name": "Get a key",
+      "description": "Admin only.\n\nNeeds an admin key: set `adminKey` in the environment.\n\nOperation `adminGetKey`.",
+      "method": "GET",
+      "body": {},
+      "parameters": [],
+      "headers": [
+        {
+          "name": "X-API-Key",
+          "value": "{{ _.adminKey }}",
+          "disabled": false
+        }
+      ],
+      "authentication": {},
+      "metaSortKey": 1,
+      "isPrivate": false,
+      "settingStoreCookies": true,
+      "settingSendCookies": true,
+      "settingDisableRenderRequestBody": false,
+      "settingEncodeUrl": true,
+      "settingRebuildPath": true,
+      "settingFollowRedirects": "global",
+      "_type": "request"
+    }
+  ]
+}
