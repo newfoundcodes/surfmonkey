@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.10.0.schema.json
+PackageIdentifier: NewFoundCodes.Surfmonkey
+PackageVersion: @VERSION@
+PackageLocale: en-US
+Publisher: Nathanne Isip
+PublisherUrl: https://github.com/newfoundcodes
+PublisherSupportUrl: https://github.com/newfoundcodes/surfmonkey/issues
+Author: Nathanne Isip
+PackageName: Surfmonkey
+PackageUrl: https://newfoundcodes.github.io/surfmonkey
+License: MIT
+LicenseUrl: https://github.com/newfoundcodes/surfmonkey/blob/main/LICENSE
+Copyright: Copyright (c) 2026 Nathanne Isip
+ShortDescription: Headless Chromium as an HTTP API, with the browser embedded in the binary.
+Description: |-
+  Surfmonkey drives Chromium through the DevTools protocol and exposes
+  screenshots, PDFs, scraping, emulation, sessions and automation as a REST API
+  with an OpenAPI document. The executable embeds its own Chromium build, so no
+  separate browser installation is needed. The installer registers a Windows
+  service named Surfmonkey.
+Moniker: surfmonkey
+Tags:
+  - api
+  - automation
+  - browser
+  - chromium
+  - headless
+  - pdf
+  - rest
+  - screenshot
+  - scraping
+ReleaseNotesUrl: https://github.com/newfoundcodes/surfmonkey/releases/tag/v@VERSION@
+ManifestType: defaultLocale
+ManifestVersion: 1.10.0

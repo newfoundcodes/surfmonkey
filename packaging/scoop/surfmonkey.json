@@ -1,0 +1,38 @@
+{
+    "version": "@VERSION@",
+    "description": "Headless Chromium as an HTTP API, with the browser embedded in the binary",
+    "homepage": "https://newfoundcodes.github.io/surfmonkey",
+    "license": "MIT",
+    "notes": [
+        "Surfmonkey embeds its own Chromium build; no browser installation is needed.",
+        "Start the API with: surfmonkey serve",
+        "To run it as a Windows service, use the MSI from the release page or winget install NewFoundCodes.Surfmonkey."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/newfoundcodes/surfmonkey/releases/download/v@VERSION@/surfmonkey-@VERSION@-windows-amd64.zip",
+            "hash": "@SHA256_WINDOWS_AMD64_ZIP@"
+        },
+        "arm64": {
+            "url": "https://github.com/newfoundcodes/surfmonkey/releases/download/v@VERSION@/surfmonkey-@VERSION@-windows-arm64.zip",
+            "hash": "@SHA256_WINDOWS_ARM64_ZIP@"
+        }
+    },
+    "bin": "surfmonkey.exe",
+    "checkver": {
+        "github": "https://github.com/newfoundcodes/surfmonkey"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/newfoundcodes/surfmonkey/releases/download/v$version/surfmonkey-$version-windows-amd64.zip"
+            },
+            "arm64": {
+                "url": "https://github.com/newfoundcodes/surfmonkey/releases/download/v$version/surfmonkey-$version-windows-arm64.zip"
+            }
+        },
+        "hash": {
+            "url": "$baseurl/SHA256SUMS"
+        }
+    }
+}

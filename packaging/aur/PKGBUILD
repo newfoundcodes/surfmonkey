@@ -1,0 +1,86 @@
+# Maintainer: Nathanne Isip <nathanne@nthnn.dev>
+#
+# Template for the surfmonkey-bin AUR package. tools/pkgmanifests renders it
+# for a release: it fills in the version and the checksums, and writes the files
+# listed in source=() next to it. The rendered directory is what is pushed to
+# the AUR (the AUR's .SRCINFO is made from it with makepkg --printsrcinfo).
+pkgname=surfmonkey-bin
+_name=surfmonkey
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc='Headless Chromium as an HTTP API, with the browser embedded in the binary'
+arch=('x86_64' 'aarch64')
+url='https://newfoundcodes.github.io/surfmonkey'
+license=('MIT')
+# The shared libraries linked by the embedded chrome-headless-shell (the same
+# set as the Debian and RPM packages).
+depends=(
+  'alsa-lib'
+  'at-spi2-core'
+  'ca-certificates'
+  'dbus'
+  'expat'
+  'glib2'
+  'glibc'
+  'libx11'
+  'libxcb'
+  'libxcomposite'
+  'libxdamage'
+  'libxext'
+  'libxfixes'
+  'libxkbcommon'
+  'libxrandr'
+  'mesa'
+  'nspr'
+  'nss'
+  'systemd-libs'
+)
+optdepends=(
+  'ttf-liberation: metric-compatible fonts for pages that use common web fonts'
+  'noto-fonts: broad Unicode coverage'
+  'noto-fonts-emoji: colour emoji'
+  'noto-fonts-cjk: Chinese, Japanese and Korean text'
+)
+provides=("${_name}=${pkgver}")
+conflicts=("${_name}")
+# The binary is already stripped, and carries the compressed browser.
+options=('!strip')
+backup=('etc/surfmonkey/config.yaml' 'etc/default/surfmonkey')
+install="${_name}.install"
+source=(
+  "${_name}.service"
+  "${_name}.config.yaml"
+  "${_name}.default"
+  "${_name}.sysusers"
+  "${_name}.tmpfiles"
+)
+source_x86_64=("${_name}-${pkgver}-linux-amd64.tar.gz::https://github.com/newfoundcodes/surfmonkey/releases/download/v${pkgver}/surfmonkey-${pkgver}-linux-amd64.tar.gz")
+source_aarch64=("${_name}-${pkgver}-linux-arm64.tar.gz::https://github.com/newfoundcodes/surfmonkey/releases/download/v${pkgver}/surfmonkey-${pkgver}-linux-arm64.tar.gz")
+sha256sums=(
+  '@SHA256:surfmonkey.service@'
+  '@SHA256:surfmonkey.config.yaml@'
+  '@SHA256:surfmonkey.default@'
+  '@SHA256:surfmonkey.sysusers@'
+  '@SHA256:surfmonkey.tmpfiles@'
+)
+sha256sums_x86_64=('@SHA256_LINUX_AMD64@')
+sha256sums_aarch64=('@SHA256_LINUX_ARM64@')
+
+package() {
+  cd "$srcdir"
+  install -Dm755 surfmonkey "$pkgdir/usr/bin/surfmonkey"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 README.md "$pkgdir/usr/share/doc/$_name/README.md"
+  install -Dm644 -t "$pkgdir/usr/share/man/man1" man/*.1
+  install -Dm644 completions/surfmonkey.bash "$pkgdir/usr/share/bash-completion/completions/surfmonkey"
+  install -Dm644 completions/_surfmonkey "$pkgdir/usr/share/zsh/site-functions/_surfmonkey"
+  install -Dm644 completions/surfmonkey.fish "$pkgdir/usr/share/fish/vendor_completions.d/surfmonkey.fish"
+
+  install -Dm644 "${_name}.service" "$pkgdir/usr/lib/systemd/system/surfmonkey.service"
+  install -Dm644 "${_name}.sysusers" "$pkgdir/usr/lib/sysusers.d/surfmonkey.conf"
+  install -Dm644 "${_name}.tmpfiles" "$pkgdir/usr/lib/tmpfiles.d/surfmonkey.conf"
+  # Ownership of the configuration (root:surfmonkey, 0640) is set by the
+  # tmpfiles.d entry, because the group does not exist while the package is built.
+  install -Dm644 "${_name}.config.yaml" "$pkgdir/etc/surfmonkey/config.yaml"
+  install -Dm644 "${_name}.default" "$pkgdir/etc/default/surfmonkey"
+}

@@ -1,0 +1,7 @@
+# State, cache (the unpacked browser) and configuration of the Surfmonkey service.
+d /var/lib/surfmonkey           0750 surfmonkey surfmonkey -
+d /var/lib/surfmonkey/downloads 0750 surfmonkey surfmonkey -
+d /var/cache/surfmonkey         0750 surfmonkey surfmonkey -
+d /var/cache/surfmonkey/browser 0750 surfmonkey surfmonkey -
+d /etc/surfmonkey               0750 root       surfmonkey -
+z /etc/surfmonkey/config.yaml   0640 root       surfmonkey -

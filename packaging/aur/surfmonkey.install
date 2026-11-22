@@ -1,0 +1,54 @@
+# Install script of the surfmonkey-bin package. It does what the Debian and RPM
+# maintainer scripts do (packaging/linux/postinstall.sh), minus enabling the
+# service, which Arch leaves to the administrator.
+
+_sm() {
+  runuser -u surfmonkey -- /usr/bin/surfmonkey "$@" --config /etc/surfmonkey/config.yaml
+}
+
+post_install() {
+  # The sysusers and tmpfiles hooks run after this script; the account and the
+  # directories are needed now.
+  systemd-sysusers /usr/lib/sysusers.d/surfmonkey.conf >/dev/null 2>&1 || true
+  systemd-tmpfiles --create /usr/lib/tmpfiles.d/surfmonkey.conf >/dev/null 2>&1 || true
+  if command -v fc-cache >/dev/null 2>&1; then
+    fc-cache -f >/dev/null 2>&1 || true
+  fi
+  # Unpack the browser embedded in the binary now, check it, and start it once
+  # as the service user so the first request does not pay Chromium's first-run
+  # costs. What happened is printed; none of it can fail the installation.
+  if out="$(_sm browser install 2>&1)"; then
+    if report="$(_sm browser verify 2>&1)"; then
+      version="$(printf '%s\n' "$report" | awk '$1 == "version" { print $2 }')"
+      echo "surfmonkey: embedded browser ${version} unpacked and verified"
+      if _sm browser install --warm >/dev/null 2>&1; then
+        echo "surfmonkey: browser warmed up, the first request will be fast"
+      else
+        echo "surfmonkey: the browser could not be started; run 'sudo -u surfmonkey surfmonkey doctor' to see what is missing" >&2
+      fi
+    else
+      echo "surfmonkey: WARNING: the embedded browser failed verification" >&2
+      printf '%s\n' "$report" | sed 's/^/surfmonkey:   /' >&2
+    fi
+  else
+    echo "surfmonkey: the embedded browser could not be unpacked now and will be unpacked on first start" >&2
+    printf '%s\n' "$out" | sed 's/^/surfmonkey:   /' >&2
+  fi
+  echo "surfmonkey installed. Start it with: sudo systemctl enable --now surfmonkey"
+}
+
+post_upgrade() {
+  post_install
+  if systemctl is-active --quiet surfmonkey.service 2>/dev/null; then
+    systemctl restart surfmonkey.service >/dev/null 2>&1 || true
+  fi
+}
+
+pre_remove() {
+  systemctl disable --now surfmonkey.service >/dev/null 2>&1 || true
+}
+
+post_remove() {
+  rm -rf /var/cache/surfmonkey
+  echo "surfmonkey removed. Its state (/var/lib/surfmonkey) and configuration (/etc/surfmonkey) were kept."
+}

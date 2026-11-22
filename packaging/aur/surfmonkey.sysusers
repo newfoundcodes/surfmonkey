@@ -1,0 +1,2 @@
+# The unprivileged account the Surfmonkey service runs as.
+u surfmonkey - "Surfmonkey service" /var/lib/surfmonkey /usr/bin/nologin

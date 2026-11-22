@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
+PackageIdentifier: NewFoundCodes.Surfmonkey
+PackageVersion: @VERSION@
+InstallerLocale: en-US
+InstallerType: wix
+Scope: machine
+InstallModes:
+  - silent
+  - silentWithProgress
+UpgradeBehavior: install
+Commands:
+  - surfmonkey
+ReleaseDate: @RELEASE_DATE@
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/newfoundcodes/surfmonkey/releases/download/v@VERSION@/Surfmonkey-@VERSION@-windows-amd64.msi
+    InstallerSha256: @SHA256_WINDOWS_AMD64_MSI@
+    AppsAndFeaturesEntries:
+      - UpgradeCode: '{3C1F0D64-8F0E-4A2B-9F0F-5A6B7C8D9E01}'
+  - Architecture: arm64
+    InstallerUrl: https://github.com/newfoundcodes/surfmonkey/releases/download/v@VERSION@/Surfmonkey-@VERSION@-windows-arm64.msi
+    InstallerSha256: @SHA256_WINDOWS_ARM64_MSI@
+    AppsAndFeaturesEntries:
+      - UpgradeCode: '{3C1F0D64-8F0E-4A2B-9F0F-5A6B7C8D9E01}'
+ManifestType: installer
+ManifestVersion: 1.10.0
