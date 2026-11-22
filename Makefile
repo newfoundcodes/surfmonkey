@@ -175,6 +175,13 @@ examples-test:
 	go build -o $(DIST)/surfmonkey-examples-test ./cmd/$(BINARY)
 	examples/smoke.sh $(DIST)/surfmonkey-examples-test
 
+## playground-test: Test the "Try it" panels of the documentation: the unit tests of the panel and its data, then the built site in a real browser against a real server (needs the docs toolchain, curl, jq, python3 and a browser; shellcheck is used when it is installed).
+playground-test: docs
+	cd docs && npm test
+	@if command -v shellcheck >/dev/null 2>&1; then shellcheck -x docs/scripts/playground-smoke.sh; else echo "shellcheck not installed: skipping the lint"; fi
+	go build -o $(DIST)/surfmonkey-playground-test ./cmd/$(BINARY)
+	docs/scripts/playground-smoke.sh $(DIST)/surfmonkey-playground-test docs/dist
+
 ## cli-docs: Regenerate the man pages and shell completions from the command table (packaging/linux).
 cli-docs:
 	rm -f packaging/linux/man/*.1
@@ -274,4 +281,4 @@ docs-dev:
 clean:
 	rm -rf bin dist coverage.txt coverage.html docs/dist docs/.astro
 
-.PHONY: help repos-test manifests manifests-test collections collections-docs collections-test examples-test cli-docs cli-docs-check schema schema-check chart-schema chart-lint chart-test chart-install-test bundle bundle-all bundle-lock bundle-reproduce build build-slim install run cross test test-bundled test-short soak chaos cover fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docker-slim docker-alpine docker-test docs docs-dev clean
+.PHONY: help repos-test manifests manifests-test collections collections-docs collections-test examples-test playground-test cli-docs cli-docs-check schema schema-check chart-schema chart-lint chart-test chart-install-test bundle bundle-all bundle-lock bundle-reproduce build build-slim install run cross test test-bundled test-short soak chaos cover fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docker-slim docker-alpine docker-test docs docs-dev clean

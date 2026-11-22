@@ -1,0 +1,74 @@
+name: Playground
+
+# The "Try it" panels on the endpoint pages of the documentation. This workflow tests the
+# logic of the panel and the data it is generated from, builds the site, and then uses the
+# panels in a real browser with docs/scripts/playground-smoke.sh: the site is served on one
+# port and a Surfmonkey server that allows that origin on another, and the same server opens
+# the site in its browser and drives the panels, so every call is a real cross-origin request
+# with a real preflight. The docs workflow builds and publishes the site; this one only tests it.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - "internal/**"
+      - "cmd/**"
+      - "tools/apicollections/**"
+      - ".github/workflows/playground.yml"
+  pull_request:
+    paths:
+      - "docs/**"
+      - "internal/**"
+      - "cmd/**"
+      - "tools/apicollections/**"
+      - ".github/workflows/playground.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    # bash -eo pipefail
+    shell: bash
+
+jobs:
+  playground:
+    name: Use the panels in a browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the build reads git history for "last updated" dates, as in the docs workflow
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: docs/package-lock.json
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: browser-actions/setup-chrome@v1
+        id: chrome
+      - name: Lint the smoke script
+        run: shellcheck -x docs/scripts/playground-smoke.sh
+      - name: Install the documentation toolchain
+        working-directory: docs
+        run: npm ci
+      - name: Test the panel and the data it is made from
+        working-directory: docs
+        run: npm test
+      - name: Build the API client collections the site offers
+        run: make collections-docs
+      - name: Build the site
+        working-directory: docs
+        run: npm run build
+      - name: Build the server
+        run: go build -o dist/surfmonkey ./cmd/surfmonkey
+      - name: Use the panels in a real browser
+        env:
+          SURFMONKEY_BROWSER_PATH: ${{ steps.chrome.outputs.chrome-path }}
+          SURFMONKEY_BROWSER_NO_SANDBOX: "true"
+        run: docs/scripts/playground-smoke.sh dist/surfmonkey docs/dist
