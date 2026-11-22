@@ -2,6 +2,7 @@ config: .markdownlint.yaml
 ignores:
   - "node_modules/**"
   - "docs/node_modules/**"
+  - "deploy/**/node_modules/**"
   - "docs/dist/**"
   - "docs/src/content/docs/api/endpoints/**"
   - "docs/src/content/docs/reference/configuration.md"
