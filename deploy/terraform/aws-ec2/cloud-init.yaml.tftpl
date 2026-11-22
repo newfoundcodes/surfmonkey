@@ -1,0 +1,31 @@
+#cloud-config
+# Written by Terraform (deploy/terraform/aws-ec2). Installs Surfmonkey unless
+# the image has it, then gives the service its settings in a drop-in that no
+# package owns, so that upgrades never ask about a changed file.
+package_update: true
+write_files:
+  - path: /etc/systemd/system/surfmonkey.service.d/10-cloud.conf
+    permissions: "0644"
+    content: |
+      [Service]
+      EnvironmentFile=/etc/surfmonkey/cloud.env
+  - path: /etc/surfmonkey/cloud.env
+    permissions: "0600"
+    content: |
+%{ for name, value in environment ~}
+      ${name}=${value}
+%{ endfor ~}
+runcmd:
+  - |
+    set -eu
+    if ! command -v surfmonkey >/dev/null 2>&1; then
+      curl -fsSL --retry 5 -o /tmp/surfmonkey.deb '${package_url}'
+%{ if package_sha256 != "" ~}
+      echo '${package_sha256}  /tmp/surfmonkey.deb' | sha256sum -c -
+%{ endif ~}
+      DEBIAN_FRONTEND=noninteractive apt-get install -y /tmp/surfmonkey.deb
+      rm -f /tmp/surfmonkey.deb
+    fi
+    systemctl daemon-reload
+    systemctl enable surfmonkey
+    systemctl restart surfmonkey

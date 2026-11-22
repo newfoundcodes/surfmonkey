@@ -1,0 +1,18 @@
+# Terraform. The lock file is not committed: one made on a single platform fails
+# `terraform init` on the others, so each user makes their own.
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+crash.log
+terraform.tfvars
+*.auto.tfvars
+# Pulumi
+Pulumi.*.yaml
+!Pulumi.yaml
+# Node
+node_modules/
+bin/
+# Packer
+packer_cache/
+manifest.json
