@@ -1,0 +1,44 @@
+{
+  // Go: the linters of .golangci.yml in the editor. --fast-only leaves out the slow ones, which
+  // would freeze the editor; make lint and the pre-push hook run all of them.
+  "go.lintTool": "golangci-lint",
+  "go.lintFlags": ["--path-mode=abs", "--fast-only"],
+  "go.lintOnSave": "package",
+  "go.testFlags": ["-count=1"],
+  "go.testTimeout": "5m",
+  "[go]": {
+    "editor.defaultFormatter": "golang.go",
+    "editor.formatOnSave": true,
+    "editor.codeActionsOnSave": {
+      "source.organizeImports": "explicit"
+    }
+  },
+
+  // .editorconfig sets the indentation; these are the cases where the editor needs to be told.
+  "[makefile]": {
+    "editor.insertSpaces": false
+  },
+  "[markdown]": {
+    "files.trimTrailingWhitespace": false
+  },
+
+  // The Makefile and the hooks run shellcheck -x, and the editor does the same.
+  "shellcheck.customArgs": ["-x"],
+
+  // What the documentation and the builds produce is not worth searching or watching.
+  "search.exclude": {
+    "**/node_modules": true,
+    "docs/dist": true,
+    "docs/.astro": true,
+    "docs/public/collections": true,
+    "docs/src/content/docs/cookbook/*.md": true,
+    "internal/bundled/assets/*/bundle.tar.zst": true
+  },
+  "files.watcherExclude": {
+    "**/node_modules/**": true,
+    "docs/dist/**": true,
+    "docs/.astro/**": true,
+    "bin/**": true,
+    "dist/**": true
+  }
+}

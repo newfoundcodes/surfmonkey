@@ -1,0 +1,55 @@
+// The development container of Surfmonkey, for VS Code, GitHub Codespaces and the dev containers
+// CLI (https://containers.dev). Go, Chromium and the checks' tools come from the Dockerfile,
+// Node.js (for the documentation) from the feature, and `make setup` installs the rest the first
+// time the container is created. docs/src/content/docs/project/development.md describes it.
+{
+  "name": "Surfmonkey",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": "."
+  },
+  "features": {
+    // The version of the setup-node steps of the workflows (tools/devenv checks it).
+    "ghcr.io/devcontainers/features/node:1": {
+      "version": "22"
+    }
+  },
+  "containerEnv": {
+    // make build and make run use the Chromium of the image instead of downloading the pinned one;
+    // unset it (SLIM= make build) to build with the embedded browser.
+    "SLIM": "1",
+    // The sandbox of Chromium needs privileges that a container does not have.
+    "SURFMONKEY_BROWSER_NO_SANDBOX": "true"
+  },
+  "postCreateCommand": "make setup",
+  "forwardPorts": [9876, 4321],
+  "portsAttributes": {
+    "9876": {
+      "label": "surfmonkey serve (make run)",
+      "onAutoForward": "notify"
+    },
+    "4321": {
+      "label": "documentation (make docs-dev)",
+      "onAutoForward": "notify"
+    }
+  },
+  "hostRequirements": {
+    "cpus": 4,
+    "memory": "8gb"
+  },
+  "customizations": {
+    "vscode": {
+      // The same list as .vscode/extensions.json (tools/devenv checks it).
+      "extensions": [
+        "golang.go",
+        "astro-build.astro-vscode",
+        "DavidAnson.vscode-markdownlint",
+        "timonwong.shellcheck",
+        "EditorConfig.EditorConfig",
+        "redhat.vscode-yaml",
+        "GitHub.vscode-github-actions",
+        "hashicorp.terraform"
+      ]
+    }
+  }
+}

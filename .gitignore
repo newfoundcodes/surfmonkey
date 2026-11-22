@@ -38,7 +38,13 @@ npm-debug.log*
 
 # Editors and OS
 .idea/
-.vscode/
+# The editor's own files stay out; the ones that are shared (tasks, launch configurations, settings
+# and the recommended extensions) are part of the repository.
+.vscode/*
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/settings.json
+!.vscode/tasks.json
 *.swp
 *.swo
 .DS_Store

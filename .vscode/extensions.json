@@ -1,0 +1,13 @@
+{
+  // The same list as the dev container installs (.devcontainer/devcontainer.json).
+  "recommendations": [
+    "golang.go",
+    "astro-build.astro-vscode",
+    "DavidAnson.vscode-markdownlint",
+    "timonwong.shellcheck",
+    "EditorConfig.EditorConfig",
+    "redhat.vscode-yaml",
+    "GitHub.vscode-github-actions",
+    "hashicorp.terraform"
+  ]
+}

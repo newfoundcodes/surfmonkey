@@ -1,0 +1,47 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "surfmonkey serve (development profile)",
+      "type": "go",
+      "request": "launch",
+      "mode": "auto",
+      "program": "${workspaceFolder}/cmd/surfmonkey",
+      "args": ["serve", "--profile", "development"]
+    },
+    {
+      "name": "surfmonkey serve (debug log)",
+      "type": "go",
+      "request": "launch",
+      "mode": "auto",
+      "program": "${workspaceFolder}/cmd/surfmonkey",
+      "args": ["serve", "--profile", "development", "--logging.level", "debug"]
+    },
+    {
+      "name": "surfmonkey mcp (stdio)",
+      "type": "go",
+      "request": "launch",
+      "mode": "auto",
+      "program": "${workspaceFolder}/cmd/surfmonkey",
+      "args": ["mcp"],
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "surfmonkey doctor",
+      "type": "go",
+      "request": "launch",
+      "mode": "auto",
+      "program": "${workspaceFolder}/cmd/surfmonkey",
+      "args": ["doctor"],
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Test the package of the open file",
+      "type": "go",
+      "request": "launch",
+      "mode": "test",
+      "program": "${fileDirname}",
+      "args": ["-test.count=1", "-test.v"]
+    }
+  ]
+}

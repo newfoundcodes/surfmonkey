@@ -1,0 +1,114 @@
+{
+  // Every task is a make target (make help lists them all), so the editor and the terminal do the
+  // same thing and CONTRIBUTING.md stays the one description of it. tools/devenv fails when a
+  // task names a target that does not exist.
+  "version": "2.0.0",
+  "options": {
+    "cwd": "${workspaceFolder}"
+  },
+  "tasks": [
+    {
+      "label": "setup",
+      "detail": "Install golangci-lint, nfpm, actionlint, the git hooks and the documentation toolchain",
+      "type": "shell",
+      "command": "make setup",
+      "problemMatcher": []
+    },
+    {
+      "label": "build",
+      "detail": "Build bin/surfmonkey without the embedded browser (uses the Chromium that is installed)",
+      "type": "shell",
+      "command": "make build-slim",
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": ["$go"]
+    },
+    {
+      "label": "build with the embedded browser",
+      "detail": "Download the pinned Chromium and build bin/surfmonkey around it, as a release does",
+      "type": "shell",
+      "command": "make build",
+      "group": "build",
+      "problemMatcher": ["$go"]
+    },
+    {
+      "label": "run the server",
+      "detail": "Build and start surfmonkey serve with the development profile on 127.0.0.1:9876",
+      "type": "shell",
+      "command": "make run",
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "test (fast)",
+      "detail": "The tests that need no browser",
+      "type": "shell",
+      "command": "make test-short",
+      "group": {
+        "kind": "test",
+        "isDefault": true
+      },
+      "problemMatcher": ["$go"]
+    },
+    {
+      "label": "test (all, with the race detector)",
+      "detail": "Everything CI runs on Linux; the tests that drive a browser skip without one",
+      "type": "shell",
+      "command": "make test",
+      "group": "test",
+      "problemMatcher": ["$go"]
+    },
+    {
+      "label": "lint",
+      "detail": "gofmt, go vet and golangci-lint",
+      "type": "shell",
+      "command": "make lint",
+      "problemMatcher": ["$go"]
+    },
+    {
+      "label": "generated files: check",
+      "detail": "Fail when the man pages, the schemas or the OpenAPI document are stale",
+      "type": "shell",
+      "command": "make cli-docs-check schema-check openapi-check",
+      "problemMatcher": []
+    },
+    {
+      "label": "generated files: regenerate",
+      "detail": "Rewrite the OpenAPI document, the schemas, the man pages and the completions",
+      "type": "shell",
+      "command": "make openapi schema cli-docs",
+      "problemMatcher": []
+    },
+    {
+      "label": "docs: development server",
+      "detail": "The documentation site with live reload on http://localhost:4321",
+      "type": "shell",
+      "command": "make docs-dev",
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "docs: build",
+      "detail": "The documentation site as it is published, into docs/dist",
+      "type": "shell",
+      "command": "make docs",
+      "problemMatcher": []
+    },
+    {
+      "label": "cookbook: run every recipe",
+      "detail": "Start a server and run the recipes of examples/ against it (needs a browser)",
+      "type": "shell",
+      "command": "make examples-test",
+      "problemMatcher": []
+    },
+    {
+      "label": "hooks: test",
+      "detail": "Test the git hooks in repositories on disk",
+      "type": "shell",
+      "command": "make hooks-test",
+      "problemMatcher": []
+    }
+  ]
+}

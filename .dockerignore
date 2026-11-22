@@ -1,5 +1,7 @@
 .git
 .github
+.devcontainer
+.vscode
 docs/node_modules
 docs/dist
 docs/.astro
