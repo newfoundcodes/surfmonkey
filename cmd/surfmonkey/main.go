@@ -674,15 +674,7 @@ func cmdCapture(args []string, stdout, stderr io.Writer, pdf bool) int {
 		fmt.Fprintf(stderr, "error: %v\n", err)
 		return 1
 	}
-	if !strings.Contains(target, "://") {
-		if _, statErr := os.Stat(target); statErr == nil {
-			abs, _ := filepath.Abs(target)
-			target = "file://" + abs
-		} else {
-			target = "https://" + target
-		}
-	}
-	nav, err := pg.Navigate(ctx, browser.NavigateOptions{URL: target, WaitUntil: waitUntil})
+	nav, err := pg.Navigate(ctx, browser.NavigateOptions{URL: pageTarget(target), WaitUntil: waitUntil})
 	if err != nil {
 		fmt.Fprintf(stderr, "navigation failed: %v\n", err)
 		return 1
