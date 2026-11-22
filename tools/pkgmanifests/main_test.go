@@ -202,8 +202,9 @@ func quoted(t *testing.T, pkgbuild, name string) []string {
 	if m == nil {
 		t.Fatalf("no %s array", name)
 	}
-	var out []string
-	for _, q := range regexp.MustCompile(`"([^"]*)"|'([^']*)'`).FindAllStringSubmatch(m[1], -1) {
+	quoted := regexp.MustCompile(`"([^"]*)"|'([^']*)'`).FindAllStringSubmatch(m[1], -1)
+	out := make([]string, 0, len(quoted))
+	for _, q := range quoted {
 		out = append(out, q[1]+q[2])
 	}
 	return out
@@ -321,8 +322,9 @@ func TestOnlyStableReleasesAndDates(t *testing.T) {
 
 func TestRunStripsTheLeadingV(t *testing.T) {
 	dir := t.TempDir()
-	var lines []string
-	for name, h := range releaseSums(t) {
+	sums := releaseSums(t)
+	lines := make([]string, 0, len(sums))
+	for name, h := range sums {
 		lines = append(lines, h+"  "+name)
 	}
 	sumsFile := filepath.Join(dir, "SHA256SUMS")
@@ -339,6 +341,106 @@ func TestRunStripsTheLeadingV(t *testing.T) {
 	}
 	if err := run([]string{"-version", testVersion}, &stdout); err == nil {
 		t.Error("ran without -sums")
+	}
+}
+
+// tree reads every file under dir, keyed by its path relative to dir.
+func tree(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	files := map[string]string{}
+	err := filepath.Walk(dir, func(p string, info os.FileInfo, err error) error {
+		if err != nil || info.IsDir() {
+			return err
+		}
+		rel, _ := filepath.Rel(dir, p)
+		files[filepath.ToSlash(rel)] = read(t, p)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return files
+}
+
+func TestExampleModeRendersWithMadeUpChecksums(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "out")
+	var stdout bytes.Buffer
+	args := []string{"-version", "v" + testVersion, "-example", "-templates", templates, "-out", out, "-date", testDate}
+	if err := run(args, &stdout); err != nil {
+		t.Fatal(err)
+	}
+	got, want := tree(t, out), tree(t, render1(t, releaseSums(t)))
+	if len(got) != 12 {
+		t.Errorf("wrote %d files", len(got))
+	}
+	for name, content := range want {
+		if got[name] != content {
+			t.Errorf("%s differs from the rendering with the sums of a release in which every checksum is the checksum of its name", name)
+		}
+	}
+	for name := range got {
+		if _, ok := want[name]; !ok {
+			t.Errorf("%s was not expected", name)
+		}
+	}
+}
+
+func TestExampleSumsListTheAssetsOfTheTable(t *testing.T) {
+	sums := exampleSums(testVersion)
+	if len(sums) != len(assets) {
+		t.Fatalf("%d checksums for %d assets", len(sums), len(assets))
+	}
+	for _, pattern := range assets {
+		name := asset(pattern)
+		if sums[name] != sum(name) {
+			t.Errorf("%s: %q, want the checksum of its name", name, sums[name])
+		}
+	}
+}
+
+func TestSumsAndExampleAreExclusive(t *testing.T) {
+	dir := t.TempDir()
+	sumsFile := filepath.Join(dir, "SHA256SUMS")
+	if err := os.WriteFile(sumsFile, []byte(sum("x")+"  x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var stdout bytes.Buffer
+	common := []string{"-version", testVersion, "-templates", templates, "-out", filepath.Join(dir, "out"), "-date", testDate}
+	for name, extra := range map[string][]string{
+		"both":    {"-example", "-sums", sumsFile},
+		"neither": {},
+	} {
+		if err := run(append(append([]string{}, common...), extra...), &stdout); err == nil || !strings.Contains(err.Error(), "-example") {
+			t.Errorf("%s: err = %v, want the usage error", name, err)
+		}
+	}
+	if err := run([]string{"-example"}, &stdout); err == nil || !strings.Contains(err.Error(), "-version") {
+		t.Errorf("without a version: %v", err)
+	}
+	if err := run(append(append([]string{}, common...), "-example", "-version", "1.2.3-rc.1"), &stdout); err == nil || !strings.Contains(err.Error(), "stable") {
+		t.Errorf("a pre-release in example mode: %v", err)
+	}
+}
+
+func TestSumsFileProblemsNameTheFile(t *testing.T) {
+	dir := t.TempDir()
+	var stdout bytes.Buffer
+	args := func(sums string) []string {
+		return []string{"-version", testVersion, "-sums", sums, "-templates", templates, "-out", filepath.Join(dir, "out"), "-date", testDate}
+	}
+	missing := filepath.Join(dir, "nowhere", "SHA256SUMS")
+	if err := run(args(missing), &stdout); err == nil || !strings.Contains(err.Error(), missing) {
+		t.Errorf("a missing file: %v", err)
+	}
+	garbage := filepath.Join(dir, "SHA256SUMS")
+	if err := os.WriteFile(garbage, []byte("this is not a checksum\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := run(args(garbage), &stdout); err == nil || !strings.Contains(err.Error(), garbage) || !strings.Contains(err.Error(), "line 1") {
+		t.Errorf("a malformed file: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "out")); err == nil {
+		t.Error("something was written although the checksums could not be read")
 	}
 }
 

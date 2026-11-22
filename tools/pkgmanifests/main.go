@@ -10,6 +10,11 @@
 //
 //	go run ./tools/pkgmanifests -version 1.2.3 -sums release/SHA256SUMS -out dist/manifests
 //
+// With -example in place of -sums the checksums are made up (the SHA-256 of
+// each asset's name), which is how CI renders the templates on every change,
+// and checks the result against the schemas of the package managers, without a
+// release to read the checksums from.
+//
 // It is strict on purpose. It refuses a pre-release, a template that uses a
 // placeholder it does not know, an asset that SHA256SUMS does not list, and a
 // release URL in the output that does not name a listed asset, because the
@@ -103,30 +108,60 @@ func main() {
 func run(args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("pkgmanifests", flag.ContinueOnError)
 	version := fs.String("version", "", "release version without the leading v, for example 1.2.3 (required)")
-	sums := fs.String("sums", "", "the release's SHA256SUMS file (required)")
+	sums := fs.String("sums", "", "the release's SHA256SUMS file (this or -example is required)")
+	example := fs.Bool("example", false, "use made-up checksums, the SHA-256 of each asset's name, to check the templates without a release")
 	templates := fs.String("templates", "packaging", "directory with the manifest templates")
 	out := fs.String("out", "dist/manifests", "directory to write the manifests to")
 	date := fs.String("date", time.Now().UTC().Format("2006-01-02"), "release date, YYYY-MM-DD")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	if *version == "" || *sums == "" {
-		return errors.New("-version and -sums are required")
+	if *version == "" {
+		return errors.New("-version is required")
 	}
-	f, err := os.Open(*sums)
-	if err != nil {
-		return err
+	if (*sums == "") == !*example {
+		return errors.New("give -sums with the SHA256SUMS of the release, or -example, and not both")
 	}
-	defer f.Close()
-	checksums, err := parseSums(f)
-	if err != nil {
-		return fmt.Errorf("%s: %w", *sums, err)
+	release := strings.TrimPrefix(*version, "v")
+	checksums := exampleSums(release)
+	if !*example {
+		var err error
+		if checksums, err = loadSums(*sums); err != nil {
+			return err
+		}
 	}
-	written, err := generate(*templates, *out, strings.TrimPrefix(*version, "v"), *date, checksums)
+	written, err := generate(*templates, *out, release, *date, checksums)
 	for _, p := range written {
 		fmt.Fprintln(stdout, p)
 	}
 	return err
+}
+
+// exampleSums lists the assets the templates need, each with the SHA-256 of
+// its own name, so that a manifest that pairs a URL with another asset's
+// checksum is visible in the output.
+func exampleSums(version string) map[string]string {
+	sums := make(map[string]string, len(assets))
+	for _, pattern := range assets {
+		name := strings.ReplaceAll(pattern, "%s", version)
+		h := sha256.Sum256([]byte(name))
+		sums[name] = hex.EncodeToString(h[:])
+	}
+	return sums
+}
+
+// loadSums reads the SHA256SUMS file at path.
+func loadSums(path string) (map[string]string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }() // read only: nothing is lost when closing fails
+	sums, err := parseSums(f)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return sums, nil
 }
 
 // parseSums reads a sha256sum file: "<hex>  <name>" or "<hex> *<name>".
