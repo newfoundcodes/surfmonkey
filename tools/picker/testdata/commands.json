@@ -1,0 +1,131 @@
+[
+  {
+    "name": "a list with a link and tags",
+    "request": {
+      "url": "https://shop.example/list?page=2&sort=asc",
+      "root": "ul.products > li.product",
+      "fields": [
+        {
+          "name": "title",
+          "selector": "h3.title"
+        },
+        {
+          "name": "url",
+          "selector": "a.buy",
+          "attribute": "href"
+        },
+        {
+          "name": "tags",
+          "selector": "span.tag",
+          "multiple": true
+        }
+      ],
+      "limit": 20,
+      "waitForSelector": "ul.products > li.product"
+    },
+    "cli": "surfmonkey extract 'https://shop.example/list?page=2&sort=asc' \\\n  --root 'ul.products > li.product' \\\n  --field 'title=h3.title' \\\n  --field 'url=a.buy@href' \\\n  --field 'tags[]=span.tag' \\\n  --wait-for-selector 'ul.products > li.product' \\\n  --limit 20"
+  },
+  {
+    "name": "a page that is one item",
+    "request": {
+      "url": "https://example.com/p/1",
+      "fields": [
+        {
+          "name": "title",
+          "selector": "h1"
+        },
+        {
+          "name": "price",
+          "selector": "p.price"
+        }
+      ]
+    },
+    "cli": "surfmonkey extract 'https://example.com/p/1' \\\n  --field 'title=h1' \\\n  --field 'price=p.price'"
+  },
+  {
+    "name": "selectors with quotes, brackets and hooks",
+    "request": {
+      "url": "https://x.example/it's",
+      "root": "[data-testid=\"result-card\"]",
+      "fields": [
+        {
+          "name": "title",
+          "selector": "[data-testid=\"result-title\"]"
+        },
+        {
+          "name": "link",
+          "selector": "a[href^=\"/p/\"]",
+          "attribute": "href"
+        },
+        {
+          "name": "note",
+          "selector": "li:not(.a):nth-child(2) > b"
+        }
+      ],
+      "waitForSelector": "[data-testid=\"result-card\"]"
+    },
+    "cli": "surfmonkey extract 'https://x.example/it'\\''s' \\\n  --root '[data-testid=\"result-card\"]' \\\n  --field 'title=[data-testid=\"result-title\"]' \\\n  --field 'link=a[href^=\"/p/\"]@href' \\\n  --field 'note=li:not(.a):nth-child(2) > b' \\\n  --wait-for-selector '[data-testid=\"result-card\"]'"
+  },
+  {
+    "name": "by place, inside the item",
+    "request": {
+      "url": "https://example.com/grid",
+      "root": "div.row",
+      "fields": [
+        {
+          "name": "field",
+          "selector": ":scope > div:nth-child(2) > span:nth-child(1)"
+        }
+      ],
+      "waitForSelector": "div.row"
+    },
+    "cli": "surfmonkey extract 'https://example.com/grid' \\\n  --root 'div.row' \\\n  --field 'field=:scope > div:nth-child(2) > span:nth-child(1)' \\\n  --wait-for-selector 'div.row'"
+  },
+  {
+    "name": "what to read of an element",
+    "request": {
+      "url": "https://example.com/rows",
+      "root": "li.row",
+      "fields": [
+        {
+          "name": "count",
+          "selector": "input.qty",
+          "attribute": "value"
+        },
+        {
+          "name": "blurb",
+          "selector": "div.blurb",
+          "attribute": "html"
+        },
+        {
+          "name": "more",
+          "selector": "a.more",
+          "attribute": "outerHTML"
+        }
+      ],
+      "waitForSelector": "li.row"
+    },
+    "cli": "surfmonkey extract 'https://example.com/rows' \\\n  --root 'li.row' \\\n  --field 'count=input.qty@value' \\\n  --field 'blurb=div.blurb@html' \\\n  --field 'more=a.more@outerHTML' \\\n  --wait-for-selector 'li.row'"
+  },
+  {
+    "name": "an @ in a selector",
+    "request": {
+      "url": "https://example.com/contact",
+      "root": "li.person",
+      "fields": [
+        {
+          "name": "mail",
+          "selector": "a[href^='mailto:'][title*='@']",
+          "attribute": "href"
+        },
+        {
+          "name": "mails",
+          "selector": "a[title*='@']",
+          "multiple": true
+        }
+      ],
+      "waitForSelector": "li.person"
+    },
+    "cli": "surfmonkey extract 'https://example.com/contact' \\\n  --root 'li.person' \\\n  --field '{\"name\":\"mail\",\"selector\":\"a[href^='\\''mailto:'\\''][title*='\\''@'\\'']\",\"attribute\":\"href\"}' \\\n  --field '{\"name\":\"mails\",\"selector\":\"a[title*='\\''@'\\'']\",\"multiple\":true}' \\\n  --wait-for-selector 'li.person'"
+  }
+]
