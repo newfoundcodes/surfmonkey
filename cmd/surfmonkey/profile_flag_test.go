@@ -49,10 +49,10 @@ func TestProfileAfterFlags(t *testing.T) {
 	}
 }
 
-// runConfig runs the binary's run function with the environment of the test
-// reduced to what it sets, and returns the exit status, standard output and
-// standard error.
-func runConfig(t *testing.T, env map[string]string, args ...string) (int, string, string) {
+// clearSurfmonkeyEnv removes the SURFMONKEY_* variables of whoever runs the
+// tests until the test ends. The dev container sets SURFMONKEY_BROWSER_NO_SANDBOX,
+// for one, which changes what the doctor reports and how the configuration reads.
+func clearSurfmonkeyEnv(t *testing.T) {
 	t.Helper()
 	for _, kv := range os.Environ() {
 		if key, _, _ := strings.Cut(kv, "="); strings.HasPrefix(key, "SURFMONKEY_") {
@@ -60,6 +60,14 @@ func runConfig(t *testing.T, env map[string]string, args ...string) (int, string
 			_ = os.Unsetenv(key)
 		}
 	}
+}
+
+// runConfig runs the binary's run function with the environment of the test
+// reduced to what it sets, and returns the exit status, standard output and
+// standard error.
+func runConfig(t *testing.T, env map[string]string, args ...string) (int, string, string) {
+	t.Helper()
+	clearSurfmonkeyEnv(t)
 	for k, v := range env {
 		t.Setenv(k, v)
 	}

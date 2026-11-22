@@ -50,6 +50,7 @@ func troubledHost() hostcheck.Env {
 
 func runDoctor(t *testing.T, env hostcheck.Env, args ...string) (int, string, string) {
 	t.Helper()
+	clearSurfmonkeyEnv(t)
 	old := doctorHost
 	doctorHost = func() hostcheck.Env { return env }
 	t.Cleanup(func() { doctorHost = old })
