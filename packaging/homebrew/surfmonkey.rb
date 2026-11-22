@@ -1,4 +1,5 @@
-# Homebrew formula template. Release automation fills in the version and checksums.
+# Homebrew formula template. tools/pkgmanifests fills in the version and the
+# checksums of a release; the release workflow pushes the result to the tap.
 class Surfmonkey < Formula
   desc "Headless Chromium as an HTTP API, with the browser embedded in the binary"
   homepage "https://newfoundcodes.github.io/surfmonkey"
