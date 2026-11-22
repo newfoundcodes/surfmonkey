@@ -454,12 +454,15 @@ func TestIsolated(t *testing.T) {
 	cfg.Security.URLPolicy.BlockPrivateNetworks = true
 	cfg.Limits.MaxRedirects = 7
 
-	got := isolated(cfg, "/tmp/private")
+	got := isolated(cfg, "/tmp/private", true)
 	if got.DataDir != "/tmp/private" || got.Browser.UserDataDir != "" {
 		t.Errorf("data dir %q, profile dir %q", got.DataDir, got.Browser.UserDataDir)
 	}
 	if got.Jobs.Enabled || got.Sessions.Persistence.Enabled {
 		t.Errorf("jobs (%v) or session snapshots (%v) are still on: they would tie the process to others", got.Jobs.Enabled, got.Sessions.Persistence.Enabled)
+	}
+	if got.Security.Tokens.Enabled {
+		t.Error("short-lived tokens are still on: nothing outside the process can use them, and the server would warn about their secret")
 	}
 	if got.Security.KeysFile != keys {
 		t.Errorf("KeysFile = %q, a key made for a server must keep working", got.Security.KeysFile)
@@ -475,7 +478,13 @@ func TestIsolated(t *testing.T) {
 	// A keys file that does not exist is not pointed at, so that no file is
 	// created in the data directory of a server that is not there.
 	cfg.Security.KeysFile = filepath.Join(t.TempDir(), "absent.json")
-	if got := isolated(cfg, "/tmp/private"); got.Security.KeysFile != "" {
+	if got := isolated(cfg, "/tmp/private", true); got.Security.KeysFile != "" {
 		t.Errorf("KeysFile = %q", got.Security.KeysFile)
+	}
+
+	// A command that brings its own key does not read the file at all.
+	cfg.Security.KeysFile = keys
+	if got := isolated(cfg, "/tmp/private", false); got.Security.KeysFile != "" {
+		t.Errorf("KeysFile = %q, but the server was not asked to keep the keys of the file", got.Security.KeysFile)
 	}
 }
