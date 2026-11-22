@@ -59,7 +59,7 @@ flowchart LR
     G --> B["surfmonkey binary<br/>≈ 20 MB Go + ≈ 100 MB browser"]
 ```
 
-`tools/bundle fetch --os linux --arch amd64` downloads the pinned zip (cached under your user cache directory), checks it against the lock, strips the top-level directory, normalises permissions (the executable and `.exe` files keep their execute bit, everything else becomes read-only data) and writes a [reproducible](#reproducible-archives) tar archive compressed with zstd. Next to it goes `manifest.json`:
+`tools/bundle fetch --os linux --arch amd64` downloads the pinned zip (cached under your user cache directory; on a machine without access to Google's storage, `--from-dir` reads zips that `--download-only` fetched elsewhere, see [Air-gapped and offline builds](/deployment/air-gapped/)), checks it against the lock, strips the top-level directory, normalises permissions (the executable and `.exe` files keep their execute bit, everything else becomes read-only data) and writes a [reproducible](#reproducible-archives) tar archive compressed with zstd. Next to it goes `manifest.json`:
 
 ```json title="internal/bundled/assets/linux-amd64/manifest.json"
 {

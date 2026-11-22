@@ -17,6 +17,7 @@ Surfmonkey is one process plus the Chromium processes it spawns from the browser
 | Kubernetes | Autoscaling render fleets, per-tenant isolation with namespaces | [Kubernetes](/deployment/kubernetes/); the official [Helm chart](/deployment/helm/) installs it from values |
 | Windows service | Windows-only environments | [Windows service](/deployment/windows-service/); `winget` and Scoop: [Package managers](/deployment/package-managers/) |
 | macOS launch daemon | Build machines and design tooling on Macs | [macOS](/deployment/macos/); Homebrew: [Package managers](/deployment/package-managers/) |
+| Air-gapped host or build | No network at run time (the browser is inside the executable); building from a directory of pre-downloaded browser archives | [Air-gapped and offline builds](/deployment/air-gapped/) |
 
 In every model the recommendations are the same: terminate TLS and authenticate at a [reverse proxy](/deployment/reverse-proxy/) or with API keys, keep the URL policy on, and size by concurrent browser slots.
 

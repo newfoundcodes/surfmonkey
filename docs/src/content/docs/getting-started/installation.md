@@ -132,7 +132,7 @@ make cross            # dist/surfmonkey-<os>-<arch>/ for all six targets, browse
 make deb rpm          # Linux packages (needs nfpm)
 ```
 
-`make build` runs `go run ./tools/bundle fetch`, which downloads the Chrome for Testing archive pinned in `internal/bundled/browsers.lock.json` for your platform, verifies its SHA-256, repacks it as `internal/bundled/assets/<os>-<arch>/bundle.tar.zst` and then compiles with `-tags bundled`. `go install github.com/newfoundcodes/surfmonkey/cmd/surfmonkey@latest` produces a *slim* binary because the archives are not part of the Go module; a slim binary behaves like a release binary once it finds an installed browser (see below).
+`make build` runs `go run ./tools/bundle fetch`, which downloads the Chrome for Testing archive pinned in `internal/bundled/browsers.lock.json` for your platform, verifies its SHA-256, repacks it as `internal/bundled/assets/<os>-<arch>/bundle.tar.zst` and then compiles with `-tags bundled`. `go install github.com/newfoundcodes/surfmonkey/cmd/surfmonkey@latest` produces a *slim* binary because the archives are not part of the Go module; a slim binary behaves like a release binary once it finds an installed browser (see below). On a machine that cannot reach `storage.googleapis.com`, download the archives elsewhere and build with `--from-dir` or `SURFMONKEY_BUNDLE_FROM_DIR`: [Air-gapped and offline builds](/deployment/air-gapped/).
 
 ## Which browser runs
 
