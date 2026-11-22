@@ -104,6 +104,8 @@ curl -s -X POST localhost:9876/api/v1/query -H 'Content-Type: application/json' 
 
 `/extract` turns repeated structures into records. `root` selects the item containers; each field is resolved relative to its container.
 
+The [element picker](/guides/element-picker/) writes the `root` and the selectors for you: you click an item and the values in it on the page, and it hands you this request.
+
 ```json
 {
   "url": "https://books.example.com/catalogue",

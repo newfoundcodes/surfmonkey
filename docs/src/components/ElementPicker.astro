@@ -1,0 +1,26 @@
+---
+/**
+ * The bookmarklet of the element picker guide. The link is an ordinary link to
+ * the text file that holds the javascript: address, and that is what works
+ * without script: the file is there to copy. With script the link becomes the
+ * bookmarklet itself, ready to drag to the bookmarks bar. Nothing is
+ * downloaded on a page that has no such link.
+ */
+---
+
+<script>
+	for (const link of document.querySelectorAll<HTMLAnchorElement>('a.sm-bookmarklet')) {
+		fetch(link.href)
+			.then((response) => (response.ok ? response.text() : Promise.reject(new Error(`HTTP ${response.status}`))))
+			.then((text) => {
+				// What the build made: one line, escaped, that starts the picker.
+				const address = text.trim();
+				if (!/^javascript:\S+$/.test(address)) throw new Error('that is not the bookmarklet');
+				link.href = address;
+				link.title = 'Drag this to your bookmarks bar';
+			})
+			.catch(() => {
+				// The link keeps opening the file.
+			});
+	}
+</script>
