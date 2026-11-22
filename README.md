@@ -463,7 +463,15 @@ Give the container at least 1 GiB of `/dev/shm` or keep the default `--disable-d
 
 ### Kubernetes
 
-A Deployment with one replica per browser pool, a readiness probe on `/readyz`, a liveness probe on `/livez`, the API key in a Secret and resource requests of roughly 1 CPU / 1.5 GiB per 4 concurrent browser slots works well. Example manifests are in the [deployment guide](https://newfoundcodes.github.io/surfmonkey/deployment/kubernetes/).
+The official Helm chart installs a Deployment with a readiness probe on `/readyz`, a liveness probe on `/livez`, generated API keys in a Secret, a read-only root file system and the Pod Security *restricted* profile, with optional autoscaling on busy browser slots, an Ingress, a network policy and a ServiceMonitor:
+
+```sh
+helm install surfmonkey oci://ghcr.io/newfoundcodes/charts/surfmonkey \
+  --version 1.0.0 --namespace surfmonkey --create-namespace --set slots=8
+helm test surfmonkey --namespace surfmonkey
+```
+
+See the [Helm chart guide](https://newfoundcodes.github.io/surfmonkey/deployment/helm/), or the plain manifests in the [Kubernetes guide](https://newfoundcodes.github.io/surfmonkey/deployment/kubernetes/) (roughly 1 CPU / 1.5 GiB per 4 concurrent browser slots works well).
 
 ### Behind a reverse proxy
 

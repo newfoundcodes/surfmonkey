@@ -1,12 +1,12 @@
 ---
 title: Kubernetes
-description: A production-grade Deployment with probes, resources, security context, configuration, secrets, a Service, horizontal autoscaling and notes on sessions and node sizing.
+description: A production-grade Deployment with probes, resources, security context, configuration, secrets, a Service, horizontal autoscaling and notes on sessions and node sizing, and the official Helm chart that packages it.
 sidebar:
   order: 4
 keywords: [kubernetes, deployment, helm, probes, hpa, security context]
 ---
 
-Surfmonkey fits Kubernetes well: stateless pods, readiness that reflects browser health, horizontal scaling by CPU or custom metrics. The manifests below are a complete starting point.
+Surfmonkey fits Kubernetes well: stateless pods, readiness that reflects browser health, horizontal scaling by CPU or custom metrics. The manifests below are a complete starting point; the [Helm chart](/deployment/helm/) is the same thing with the choices turned into values, and the quickest way to install it.
 
 ## Manifests
 
@@ -177,4 +177,12 @@ curl -s localhost:9876/health | jq .
 
 ## Helm
 
-There is no official chart yet; the manifests above translate directly into a chart (`values.yaml` for image, resources, slots, keys). Contributions welcome.
+The official chart installs all of the above (and a network policy, a ServiceMonitor, an Ingress, persistence and `helm test`) from values:
+
+```sh
+helm install surfmonkey oci://ghcr.io/newfoundcodes/charts/surfmonkey \
+  --version 1.0.0 --namespace surfmonkey --create-namespace \
+  --set slots=8 --set publicUrl=https://render.example.com
+```
+
+Keys are generated and kept across upgrades, the pods meet the *restricted* Pod Security profile, and `autoscaling.slots.enabled` scales on `surfmonkey_browser_slots_in_use`. See [Helm chart](/deployment/helm/) for the values, the sandbox modes, autoscaling with an adapter, upgrades and how to verify the chart's signature.

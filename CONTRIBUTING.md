@@ -60,6 +60,10 @@ Allowed types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `buil
 - Prefer table driven tests. Integration tests must call `requireBrowser(t)` so they skip cleanly when no browser is installed.
 - New parsers or matchers should come with a fuzz target.
 
+### The Helm chart
+
+`charts/surfmonkey` is the Helm chart. With `helm` installed, `make chart-lint` lints it with every values set and `make chart-test` renders it and checks the manifests (the pods against the Pod Security *restricted* profile, the schema, keys, autoscaling, the notes, the package; each rendered `config.yaml` is loaded by the server's own configuration loader); `HELM_BIN` selects a binary, and CI runs both under Helm 3 and Helm 4. `make chart-install-test` installs every `charts/surfmonkey/ci/*-values.yaml` into the cluster `kubectl` points at (build and load the images first, as the script's header shows). `values.schema.json` is generated from `tools/chartschema/values.schema.tmpl.json` and the configuration schema: edit the template and run `make chart-schema`, and run `make schema` after changing a configuration key. A new value in `values.yaml` has to be named in `docs/src/content/docs/deployment/helm.md`; a test checks it.
+
 ## Adding an endpoint
 
 1. Add request/response types to `internal/api` (or reuse `internal/browser/types.go`).

@@ -3,7 +3,7 @@ title: Deployment overview
 description: Choosing a deployment model, sizing a host, the production checklist and what each platform package sets up.
 sidebar:
   order: 1
-keywords: [deployment, production, sizing, checklist, systemd, docker, kubernetes]
+keywords: [deployment, production, sizing, checklist, systemd, docker, kubernetes, helm]
 ---
 
 Surfmonkey is one process plus the Chromium processes it spawns from the browser build embedded in its own binary. It has no external dependencies — no database, no message broker, no browser to install — which keeps deployment simple: run the binary, give it a configuration, and put a reverse proxy in front if the internet can reach it. On Linux the host needs Chromium's shared libraries (the packages and the image declare them); macOS and Windows need nothing.
@@ -14,7 +14,7 @@ Surfmonkey is one process plus the Chromium processes it spawns from the browser
 | --- | --- | --- |
 | Native package + systemd | Linux servers and VMs; lowest overhead; the embedded browser is unpacked into `/var/cache/surfmonkey` | [Linux with systemd](/deployment/linux-systemd/) |
 | Container | Reproducible builds, orchestration, nothing on the host; the image ships the browser unpacked | [Docker](/deployment/docker/) |
-| Kubernetes | Autoscaling render fleets, per-tenant isolation with namespaces | [Kubernetes](/deployment/kubernetes/) |
+| Kubernetes | Autoscaling render fleets, per-tenant isolation with namespaces | [Kubernetes](/deployment/kubernetes/); the official [Helm chart](/deployment/helm/) installs it from values |
 | Windows service | Windows-only environments | [Windows service](/deployment/windows-service/) |
 | macOS launch daemon | Build machines and design tooling on Macs | [macOS](/deployment/macos/) |
 

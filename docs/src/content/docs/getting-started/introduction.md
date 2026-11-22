@@ -65,5 +65,5 @@ The [Concepts](/concepts/architecture/) section walks through every layer from t
 - [Installation](/getting-started/installation/) — packages for every platform, Docker, building from source, which browser runs.
 - [Guides](/guides/screenshots/) — one guide per capability, with complete request bodies.
 - [Configuration](/configuration/overview/) — every option, how settings are layered and validated.
-- [Deployment](/deployment/overview/) — systemd, Docker, Kubernetes, Windows, macOS, reverse proxies, hardening.
+- [Deployment](/deployment/overview/) — systemd, Docker, Kubernetes and Helm, Windows, macOS, reverse proxies, hardening.
 - [API reference](/api/overview/) — generated from the OpenAPI document, one page per group.

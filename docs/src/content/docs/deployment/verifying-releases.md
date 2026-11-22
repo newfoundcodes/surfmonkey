@@ -41,6 +41,24 @@ gh attestation verify surfmonkey_${V}-1_amd64.deb --repo newfoundcodes/surfmonke
 
 `cosign verify-blob` prints `Verified OK` and the identity it checked; anything else, including a certificate for a different workflow or a signature made outside a tag, fails. `gh attestation verify` shows the SLSA predicate: repository, commit, workflow file and run. Pin `--certificate-identity` to the tag you are installing; `--certificate-identity-regexp '^https://github.com/newfoundcodes/surfmonkey/.github/workflows/release.yml@refs/tags/v'` accepts any release when scripting.
 
+## Helm chart
+
+The chart is a signed OCI artifact next to the images, and the same package is a release asset:
+
+```sh
+CHART=ghcr.io/newfoundcodes/charts/surfmonkey:1.2.0
+
+cosign verify $CHART \
+  --certificate-identity-regexp '^https://github.com/newfoundcodes/surfmonkey/.github/workflows/chart.yml@' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+gh attestation verify oci://$CHART --repo newfoundcodes/surfmonkey
+
+# The release asset is in SHA256SUMS (verify that as above) and has its own provenance:
+gh attestation verify surfmonkey-1.2.0.tgz --repo newfoundcodes/surfmonkey
+```
+
+The images the chart installs are the ones above; `image.digest` pins one by digest once you have verified it.
+
 ## Container images
 
 ```sh
