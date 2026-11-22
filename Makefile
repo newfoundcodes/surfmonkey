@@ -172,6 +172,20 @@ collections-test:
 	go build -o $(DIST)/surfmonkey-collections-test ./cmd/$(BINARY)
 	tools/apicollections/ci/smoke.sh $(DIST)/collections $(DIST)/surfmonkey-collections-test
 
+## picker: Build the element picker (the bookmarklet, and the Chrome and Firefox extensions as archives and as folders to load unpacked) into dist/picker.
+picker:
+	SOURCE_DATE_EPOCH="$$(git log -1 --format=%ct 2>/dev/null || echo 0)" go run ./tools/picker -out $(DIST)/picker -unpacked
+
+## picker-docs: Build the downloads of the docs site into docs/public/picker (ignored by git; run it before building the docs, like make collections-docs).
+picker-docs:
+	rm -rf docs/public/picker
+	SOURCE_DATE_EPOCH="$$(git log -1 --format=%ct 2>/dev/null || echo 0)" go run ./tools/picker -out docs/public/picker
+
+## picker-test: Test the element picker in a real browser, then check that the commands it writes are the ones the CLI reads (needs a browser; the test of the extension loads it into the Chromium or Chrome for Testing that SURFMONKEY_PICKER_CHROMIUM names, and skips itself without one).
+picker-test:
+	go test ./tools/picker
+	go test ./cmd/$(BINARY) -run TestCommandsOfTheElementPicker
+
 ## chart-schema: Regenerate charts/surfmonkey/values.schema.json from tools/chartschema/values.schema.tmpl.json and the configuration schema.
 chart-schema:
 	go run ./tools/chartschema
@@ -318,7 +332,7 @@ docker-test:
 	packaging/docker/test.sh
 
 ## docs: Build the documentation site.
-docs: collections-docs
+docs: collections-docs picker-docs
 	cd docs && npm ci && npm run build
 
 ## docs-dev: Start the documentation site in development mode.
@@ -329,4 +343,4 @@ docs-dev:
 clean:
 	rm -rf bin dist coverage.txt coverage.html docs/dist docs/.astro
 
-.PHONY: help repos-test manifests manifests-test collections collections-docs collections-test examples-test playground-test mcp-test action-test setup setup-tools setup-docs setup-hooks hooks-test cli-docs cli-docs-check schema schema-check chart-schema chart-lint chart-test chart-install-test bundle bundle-all bundle-lock bundle-reproduce build build-slim install run cross test test-bundled test-short soak chaos cover fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docker-slim docker-alpine docker-test docs docs-dev clean
+.PHONY: help repos-test manifests manifests-test collections collections-docs collections-test picker picker-docs picker-test examples-test playground-test mcp-test action-test setup setup-tools setup-docs setup-hooks hooks-test cli-docs cli-docs-check schema schema-check chart-schema chart-lint chart-test chart-install-test bundle bundle-all bundle-lock bundle-reproduce build build-slim install run cross test test-bundled test-short soak chaos cover fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docker-slim docker-alpine docker-test docs docs-dev clean

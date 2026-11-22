@@ -104,6 +104,19 @@ jobs:
           cp collections/surfmonkey.postman_environment.json "release/surfmonkey-${V}.postman_environment.json"
           cp collections/surfmonkey.insomnia.json "release/surfmonkey-${V}.insomnia.json"
           cp collections/surfmonkey-bruno.zip "release/surfmonkey-${V}.bruno.zip"
+      - name: Element picker
+        run: |
+          V="${{ needs.version.outputs.version }}"
+          # The bookmarklet and the browser extensions, built from the scripts of
+          # this tag with the version of the release in their manifests. The
+          # extensions are not signed by a browser vendor; the checksums and the
+          # provenance cover these files like the others.
+          SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          export SOURCE_DATE_EPOCH
+          go run ./tools/picker -version "$V" -out picker
+          cp picker/surfmonkey-picker-chrome.zip "release/surfmonkey-${V}.picker-chrome.zip"
+          cp picker/surfmonkey-picker-firefox.zip "release/surfmonkey-${V}.picker-firefox.zip"
+          cp picker/bookmarklet.txt "release/surfmonkey-${V}.picker-bookmarklet.txt"
       - name: Install syft
         uses: anchore/sbom-action/download-syft@v0
       - name: Software bills of materials (CycloneDX)
@@ -151,6 +164,7 @@ jobs:
             release/*.postman_collection.json
             release/*.postman_environment.json
             release/*.insomnia.json
+            release/*.picker-bookmarklet.txt
             release/SHA256SUMS
       - name: Changelog excerpt
         id: notes

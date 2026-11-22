@@ -31,6 +31,7 @@
     "docs/dist": true,
     "docs/.astro": true,
     "docs/public/collections": true,
+    "docs/public/picker": true,
     "docs/src/content/docs/cookbook/*.md": true,
     "internal/bundled/assets/*/bundle.tar.zst": true
   },
