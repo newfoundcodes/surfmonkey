@@ -224,9 +224,16 @@ func TestBuilder(t *testing.T) {
 			t.Errorf("binary content missing %s", ct)
 		}
 	}
-	ev := paths["/events"].(map[string]any)["get"].(map[string]any)["responses"].(map[string]any)["200"].(map[string]any)["content"].(map[string]any)
+	events := paths["/events"].(map[string]any)["get"].(map[string]any)
+	ev := events["responses"].(map[string]any)["200"].(map[string]any)["content"].(map[string]any)
 	if _, ok := ev["text/event-stream"]; !ok {
 		t.Fatal("sse content type missing")
+	}
+	if events["x-surfmonkey-sse"] != true {
+		t.Fatalf("a stream carries x-surfmonkey-sse, got %v", events["x-surfmonkey-sse"])
+	}
+	if _, ok := paths["/binary"].(map[string]any)["get"].(map[string]any)["x-surfmonkey-sse"]; ok {
+		t.Fatal("only streams carry x-surfmonkey-sse")
 	}
 	st := spec.Stats()
 	if st.Paths != 3 || st.Operations != 4 || st.Tags != 1 {

@@ -11201,6 +11201,7 @@ paths:
                     $ref: '#/components/responses/429'
                 "500":
                     $ref: '#/components/responses/500'
+            x-surfmonkey-sse: true
     /api/v1/sessions/{sessionId}/pages/{pageId}/screencast:
         get:
             tags:
@@ -11302,6 +11303,7 @@ paths:
                     $ref: '#/components/responses/429'
                 "500":
                     $ref: '#/components/responses/500'
+            x-surfmonkey-sse: true
     /api/v1/sessions/{sessionId}/pages/{pageId}/performance:
         get:
             tags:

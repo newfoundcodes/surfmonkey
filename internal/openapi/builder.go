@@ -339,6 +339,9 @@ func (b *Builder) Add(method, path string, op Op) error {
 	if op.Heavy {
 		o.Extensions["x-surfmonkey-browser-slot"] = true
 	}
+	if op.SSE {
+		o.Extensions["x-surfmonkey-sse"] = true
+	}
 	if op.Deprecated {
 		o.Deprecated = true
 		if !op.Sunset.IsZero() {

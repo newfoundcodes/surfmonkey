@@ -17307,7 +17307,8 @@
           "500": {
             "$ref": "#/components/responses/500"
           }
-        }
+        },
+        "x-surfmonkey-sse": true
       }
     },
     "/api/v1/sessions/{sessionId}/pages/{pageId}/screencast": {
@@ -17464,7 +17465,8 @@
           "500": {
             "$ref": "#/components/responses/500"
           }
-        }
+        },
+        "x-surfmonkey-sse": true
       }
     },
     "/api/v1/sessions/{sessionId}/pages/{pageId}/performance": {
