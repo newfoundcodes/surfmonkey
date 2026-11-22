@@ -91,6 +91,19 @@ jobs:
           # pushes the same package to ghcr.io.
           helm package charts/surfmonkey --version "$V" --app-version "$V" --destination release
           ls -l "release/surfmonkey-${V}.tgz"
+      - name: API client collections
+        run: |
+          V="${{ needs.version.outputs.version }}"
+          # Made from the OpenAPI document of this tag, so they are covered by
+          # the signed checksums and the provenance like the other assets. The
+          # docs site offers the ones built from main.
+          SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          export SOURCE_DATE_EPOCH
+          go run ./tools/apicollections -spec docs/public/openapi.json -version "$V" -out collections -zip-only
+          cp collections/surfmonkey.postman_collection.json "release/surfmonkey-${V}.postman_collection.json"
+          cp collections/surfmonkey.postman_environment.json "release/surfmonkey-${V}.postman_environment.json"
+          cp collections/surfmonkey.insomnia.json "release/surfmonkey-${V}.insomnia.json"
+          cp collections/surfmonkey-bruno.zip "release/surfmonkey-${V}.bruno.zip"
       - name: Install syft
         uses: anchore/sbom-action/download-syft@v0
       - name: Software bills of materials (CycloneDX)
@@ -135,6 +148,9 @@ jobs:
             release/*.tgz
             release/*.cdx.json
             release/*.browsers.lock.json
+            release/*.postman_collection.json
+            release/*.postman_environment.json
+            release/*.insomnia.json
             release/SHA256SUMS
       - name: Changelog excerpt
         id: notes

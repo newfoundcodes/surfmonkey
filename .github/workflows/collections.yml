@@ -1,0 +1,86 @@
+name: Collections
+
+# Builds the Postman collection and environment, the Insomnia export and the
+# Bruno collection from docs/public/openapi.json with tools/apicollections, and
+# checks them with the tools that read them: the exporter's own tests, Postman's
+# published schema, Bruno's parser, and newman and bru, which send requests to a
+# real server (Chrome from setup-chrome, a local page) and check that the
+# identifiers Create a session returns reach the requests after it. The docs
+# site offers the same collections (make collections-docs), and release.yml
+# attaches the ones of a tag to its GitHub release.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "internal/**"
+      - "cmd/**"
+      - "docs/public/openapi.json"
+      - "tools/apicollections/**"
+      - ".github/workflows/collections.yml"
+  pull_request:
+    paths:
+      - "internal/**"
+      - "cmd/**"
+      - "docs/public/openapi.json"
+      - "tools/apicollections/**"
+      - ".github/workflows/collections.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    # bash -eo pipefail
+    shell: bash
+
+jobs:
+  collections:
+    name: Build and check the collections
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: browser-actions/setup-chrome@v1
+        id: chrome
+      - name: Test the exporter
+        run: go test -race -count=1 ./tools/apicollections
+      - name: Build the collections
+        run: |
+          SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          export SOURCE_DATE_EPOCH
+          go run ./tools/apicollections -spec docs/public/openapi.json -out dist/collections
+      - name: The Postman collection matches Postman's schema
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet jsonschema
+          "$RUNNER_TEMP/venv/bin/python" -I tools/apicollections/ci/validate-postman.py dist/collections/surfmonkey.postman_collection.json
+      - name: Install newman and the Bruno CLI
+        run: npm install --global newman@6 @usebruno/cli@4
+      - name: Bruno reads every file
+        run: NODE_PATH="$(npm root --global)" node tools/apicollections/ci/parse-bruno.js dist/collections/surfmonkey-bruno
+      - name: The script that sends the requests
+        run: shellcheck -x tools/apicollections/ci/smoke.sh
+      - name: Build the server
+        run: go build -o dist/surfmonkey ./cmd/surfmonkey
+      - name: newman and bru reach a real server
+        env:
+          SURFMONKEY_BROWSER_PATH: ${{ steps.chrome.outputs.chrome-path }}
+          SURFMONKEY_BROWSER_NO_SANDBOX: "true"
+        run: tools/apicollections/ci/smoke.sh dist/collections dist/surfmonkey
+      - uses: actions/upload-artifact@v4
+        with:
+          name: collections
+          path: |
+            dist/collections/surfmonkey.postman_collection.json
+            dist/collections/surfmonkey.postman_environment.json
+            dist/collections/surfmonkey.insomnia.json
+            dist/collections/surfmonkey-bruno.zip
+          if-no-files-found: error

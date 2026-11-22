@@ -146,6 +146,24 @@ manifests-test:
 	go run ./tools/pkgmanifests -version 1.2.3 -example -out $(DIST)/manifests-example >/dev/null
 	python3 -I packaging/manifests/validate.py $(DIST)/manifests-example 1.2.3 --schemas $(DIST)/manifests-schemas
 
+## collections: Build the Postman collection and environment, the Insomnia export and the Bruno collection from docs/public/openapi.json into dist/collections.
+collections:
+	SOURCE_DATE_EPOCH="$$(git log -1 --format=%ct 2>/dev/null || echo 0)" go run ./tools/apicollections -spec docs/public/openapi.json -out $(DIST)/collections
+
+## collections-docs: Build the downloads of the docs site into docs/public/collections (ignored by git; run it before building the docs, like make openapi).
+collections-docs:
+	rm -rf docs/public/collections
+	SOURCE_DATE_EPOCH="$$(git log -1 --format=%ct 2>/dev/null || echo 0)" go run ./tools/apicollections -spec docs/public/openapi.json -out docs/public/collections -zip-only
+
+## collections-test: Test the exporter, then check the collections with the tools that read them: Postman's schema, Bruno's parser, and newman and bru against a real server (needs python3 with jsonschema, node with newman and bru on the PATH, network access for the schema, and a browser).
+collections-test:
+	go test ./tools/apicollections
+	$(MAKE) collections
+	python3 -I tools/apicollections/ci/validate-postman.py $(DIST)/collections/surfmonkey.postman_collection.json
+	node tools/apicollections/ci/parse-bruno.js $(DIST)/collections/surfmonkey-bruno
+	go build -o $(DIST)/surfmonkey-collections-test ./cmd/$(BINARY)
+	tools/apicollections/ci/smoke.sh $(DIST)/collections $(DIST)/surfmonkey-collections-test
+
 ## chart-schema: Regenerate charts/surfmonkey/values.schema.json from tools/chartschema/values.schema.tmpl.json and the configuration schema.
 chart-schema:
 	go run ./tools/chartschema
@@ -238,7 +256,7 @@ docker-test:
 	packaging/docker/test.sh
 
 ## docs: Build the documentation site.
-docs:
+docs: collections-docs
 	cd docs && npm ci && npm run build
 
 ## docs-dev: Start the documentation site in development mode.
@@ -249,4 +267,4 @@ docs-dev:
 clean:
 	rm -rf bin dist coverage.txt coverage.html docs/dist docs/.astro
 
-.PHONY: help repos-test manifests manifests-test cli-docs cli-docs-check schema schema-check chart-schema chart-lint chart-test chart-install-test bundle bundle-all bundle-lock bundle-reproduce build build-slim install run cross test test-bundled test-short soak chaos cover fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docker-slim docker-alpine docker-test docs docs-dev clean
+.PHONY: help repos-test manifests manifests-test collections collections-docs collections-test cli-docs cli-docs-check schema schema-check chart-schema chart-lint chart-test chart-install-test bundle bundle-all bundle-lock bundle-reproduce build build-slim install run cross test test-bundled test-short soak chaos cover fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docker-slim docker-alpine docker-test docs docs-dev clean

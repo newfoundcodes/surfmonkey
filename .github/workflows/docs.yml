@@ -3,9 +3,9 @@ name: Docs
 on:
   push:
     branches: [main]
-    paths: ["docs/**", ".github/workflows/docs.yml"]
+    paths: ["docs/**", "tools/apicollections/**", ".github/workflows/docs.yml"]
   pull_request:
-    paths: ["docs/**", ".github/workflows/docs.yml"]
+    paths: ["docs/**", "tools/apicollections/**", ".github/workflows/docs.yml"]
   workflow_dispatch:
 
 permissions:
@@ -36,6 +36,8 @@ jobs:
           cache: true
       - name: Regenerate OpenAPI document
         run: make openapi
+      - name: Build the API client collections the site offers
+        run: make collections-docs
       - name: Install
         working-directory: docs
         run: npm ci
@@ -48,7 +50,7 @@ jobs:
       - name: Verify generated SEO assets
         working-directory: docs
         run: |
-          for f in dist/llms.txt dist/llms-full.txt dist/llms-small.txt dist/robots.txt dist/sitemap.xml dist/sitemap-index.xml dist/index.html dist/index.md dist/openapi.json dist/reference.json dist/config.schema.json dist/feed.xml dist/humans.txt dist/.well-known/security.txt dist/og.png dist/site.webmanifest; do
+          for f in dist/llms.txt dist/llms-full.txt dist/llms-small.txt dist/robots.txt dist/sitemap.xml dist/sitemap-index.xml dist/index.html dist/index.md dist/openapi.json dist/reference.json dist/config.schema.json dist/feed.xml dist/humans.txt dist/.well-known/security.txt dist/og.png dist/site.webmanifest dist/collections/surfmonkey.postman_collection.json dist/collections/surfmonkey.postman_environment.json dist/collections/surfmonkey.insomnia.json dist/collections/surfmonkey-bruno.zip; do
             test -f "$f" || (echo "missing $f" && exit 1)
           done
           grep -q "<loc>" dist/sitemap.xml
