@@ -39,8 +39,11 @@ func TestDocsPageHeaders(t *testing.T) {
 	}
 	// API responses carry the strict policy and the permissions policy.
 	rec = do(t, h, "GET", "/api/v1/capabilities", "", nil)
-	if pp := rec.Header().Get("Permissions-Policy"); !strings.Contains(pp, "camera=()") || !strings.Contains(pp, "usb=()") || !strings.Contains(pp, "browsing-topics=()") {
+	if pp := rec.Header().Get("Permissions-Policy"); !strings.Contains(pp, "camera=()") || !strings.Contains(pp, "usb=()") || !strings.Contains(pp, "payment=()") {
 		t.Fatalf("permissions policy: %q", pp)
+	} else if strings.Contains(pp, "browsing-topics") || strings.Contains(pp, "interest-cohort") {
+		// Chromium 159 removed both and logs every unknown name as an error.
+		t.Fatalf("permissions policy names features Chromium no longer knows: %q", pp)
 	}
 	if rec.Header().Get("Content-Security-Policy") != "default-src 'none'; frame-ancestors 'none'; sandbox" {
 		t.Fatalf("api csp: %q", rec.Header().Get("Content-Security-Policy"))

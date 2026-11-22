@@ -5987,7 +5987,7 @@
     },
     {
       "name": "Permissions-Policy",
-      "description": "Denies every powerful browser feature (camera, geolocation, USB, payment, ...) and advertising signals to documents served by the API, when security.secureHeaders is on."
+      "description": "Denies every powerful browser feature (camera, geolocation, USB, payment, ...) to documents served by the API, when security.secureHeaders is on."
     },
     {
       "name": "Cross-Origin-Opener-Policy",
