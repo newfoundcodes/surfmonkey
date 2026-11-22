@@ -6,7 +6,7 @@ sidebar:
 keywords: [openapi, code generation, reflection, struct tags, schema, internals]
 ---
 
-The API has 212 operations and 254 schemas. Keeping a hand-written description in sync with that would fail within a week; instead the document is a by-product of registering routes.
+The API has 266 operations and 351 schemas. Keeping a hand-written description in sync with that would fail within a week; instead the document is a by-product of registering routes.
 
 ## Registration
 

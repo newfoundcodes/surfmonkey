@@ -69,7 +69,7 @@ tar xzf surfmonkey-linux-amd64.tar.gz
 # 2. start the server – the embedded Chromium build is unpacked on first start
 ./surfmonkey serve
 # unpacking embedded browser version=158.0.8127.36 ...
-# surfmonkey listening url=http://127.0.0.1:9876 operations=212
+# surfmonkey listening url=http://127.0.0.1:9876 operations=266
 
 # 3. take a screenshot
 curl -o example.png 'http://localhost:9876/api/v1/screenshot?url=https://example.com&fullPage=true'
@@ -341,7 +341,7 @@ The agent can then see a page (`screenshot`), read it (`page_text`), pull record
 
 ## API overview
 
-212 operations across 178 paths, grouped by tag. The complete, always current reference is generated from the code and served at `/openapi.json`, `/openapi.yaml` and `/docs`.
+266 operations across 218 paths, grouped by tag. The complete, always current reference is generated from the code and served at `/openapi.json`, `/openapi.yaml` and `/docs`.
 
 | Tag | Ops | What it covers |
 | --- | ---: | --- |
