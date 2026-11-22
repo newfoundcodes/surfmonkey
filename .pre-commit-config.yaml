@@ -1,0 +1,30 @@
+# Git hooks for the pre-commit framework (https://pre-commit.com), for contributors who use it.
+# `make setup-hooks` installs them; without the framework the same code runs through plain git
+# hooks (core.hooksPath). Every hook is local and calls scripts/hooks/hooks.sh, so what a hook
+# checks is what CI checks (gofmt, go vet, golangci-lint, shellcheck, actionlint, markdownlint, the
+# commit subjects of the commitlint workflow, the generated documents) and nothing is fetched from
+# elsewhere. A tool that is not installed is skipped with a note.
+minimum_pre_commit_version: "3.2.0"
+default_install_hook_types: [pre-commit, commit-msg, pre-push]
+repos:
+  - repo: local
+    hooks:
+      - id: staged-files
+        name: gofmt, go vet, golangci-lint, shellcheck, actionlint and markdownlint on what is staged
+        entry: scripts/hooks/hooks.sh pre-commit
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
+      - id: commit-message
+        name: one-line Conventional Commits message
+        entry: scripts/hooks/hooks.sh commit-msg
+        language: system
+        stages: [commit-msg]
+      - id: before-push
+        name: commit subjects, make lint and the generated documents before a push
+        entry: scripts/hooks/hooks.sh pre-push
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
