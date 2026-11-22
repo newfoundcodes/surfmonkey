@@ -268,6 +268,34 @@ test_verify() {
   expect_failure "a repository that is not there" 'cannot download' "$here/verify.sh" --base-url "$base/nowhere" --version 1.1.0
 }
 
+# Newer AWS CLIs add a CRC checksum to every upload unless told otherwise, and
+# S3-compatible services such as Backblaze B2 and older MinIO reject it. The
+# publisher asks for checksums only where S3 requires them, and leaves the
+# choice to a caller that made one.
+test_publish_environment() {
+  step "publish-s3.sh, the environment it gives the AWS CLI"
+  local stub="$work/stub" repo="$work/stub-repo" log="$work/stub.log"
+  mkdir -p "$stub" "$repo/apt/dists/stable" "$repo/rpm/repodata"
+  : >"$repo/apt/dists/stable/InRelease"
+  : >"$repo/rpm/repodata/repomd.xml"
+  echo key >"$repo/surfmonkey-archive-keyring.asc"
+  cat >"$stub/aws" <<'EOF'
+#!/bin/sh
+echo "$AWS_REQUEST_CHECKSUM_CALCULATION $AWS_RESPONSE_CHECKSUM_VALIDATION" >>"$STUB_LOG"
+EOF
+  chmod +x "$stub/aws"
+  : >"$log"
+  env -u AWS_REQUEST_CHECKSUM_CALCULATION -u AWS_RESPONSE_CHECKSUM_VALIDATION \
+    STUB_LOG="$log" PATH="$stub:$PATH" "$here/publish-s3.sh" --dir "$repo" --bucket b >/dev/null
+  [ -s "$log" ] || fail "the stub aws was not called"
+  [ "$(sort -u "$log")" = "when_required when_required" ] || fail "by default the AWS CLI should compute checksums only when required: $(sort -u "$log")"
+  : >"$log"
+  STUB_LOG="$log" PATH="$stub:$PATH" AWS_REQUEST_CHECKSUM_CALCULATION=when_supported AWS_RESPONSE_CHECKSUM_VALIDATION=when_supported \
+    "$here/publish-s3.sh" --dir "$repo" --bucket b >/dev/null
+  [ "$(sort -u "$log")" = "when_supported when_supported" ] || fail "a choice made by the caller was overridden: $(sort -u "$log")"
+  pass "checksums only when required, unless the caller chose otherwise"
+}
+
 test_publish() {
   step "publish-s3.sh, to a mock S3 server"
   local moto="${MOTO_SERVER:-moto_server}"
@@ -378,6 +406,7 @@ if [ "$only" = all ]; then
   test_verify
 fi
 if [ "$only" = all ] || [ "$only" = publish ]; then
+  test_publish_environment
   test_publish
 fi
 step "done"

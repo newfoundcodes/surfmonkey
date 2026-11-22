@@ -42,6 +42,11 @@ done
 [ -n "$dir" ] && [ -n "$bucket" ] || die "--dir and --bucket are required"
 [ -s "$dir/surfmonkey-archive-keyring.asc" ] || die "$dir does not hold a repository (no surfmonkey-archive-keyring.asc)"
 need aws
+# Since early 2025 the AWS CLI adds a CRC checksum to every upload, which
+# several S3-compatible services (Backblaze B2, older MinIO releases) reject.
+# Ask for checksums only where S3 requires them, unless the caller chose.
+export AWS_REQUEST_CHECKSUM_CALCULATION="${AWS_REQUEST_CHECKSUM_CALCULATION:-when_required}"
+export AWS_RESPONSE_CHECKSUM_VALIDATION="${AWS_RESPONSE_CHECKSUM_VALIDATION:-when_required}"
 dest="s3://$bucket${prefix:+/$prefix}"
 s3() { aws ${endpoint:+--endpoint-url "$endpoint"} s3 "$@" ${dry[@]+"${dry[@]}"}; }
 
