@@ -1,0 +1,97 @@
+# syntax=docker/dockerfile:1.7
+#
+# The slim variant of the Surfmonkey image: the Surfmonkey binary WITHOUT its
+# embedded browser, and Debian's own Chromium package as the system browser.
+# Published as ghcr.io/newfoundcodes/surfmonkey:<tag>-slim.
+#
+# "Slim" describes the binary (no 100 MB browser archive inside it), not the
+# image: Chromium's dependency tree comes with the distribution package, so
+# this image is not smaller than the default one. What it changes is who owns
+# the browser: `apt-get upgrade` (or a rebuild on a newer Debian point
+# release) updates Chromium, and it is the distribution's build, not the
+# Chrome for Testing build pinned in internal/bundled/browsers.lock.json.
+
+ARG GO_VERSION=1.26
+
+# --- build stage -------------------------------------------------------------
+# Runs on the build platform and cross-compiles for TARGETOS/TARGETARCH. No
+# `bundled` build tag and no `tools/bundle fetch`: nothing is downloaded and
+# nothing is embedded.
+FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-bookworm AS build
+ARG TARGETOS
+ARG TARGETARCH
+WORKDIR /src
+ENV CGO_ENABLED=0
+COPY go.mod go.sum ./
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
+COPY . .
+ARG VERSION=0.0.0-dev
+ARG COMMIT=unknown
+ARG DATE=unknown
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    GOOS="${TARGETOS}" GOARCH="${TARGETARCH}" go build -trimpath \
+      -ldflags "-s -w -X github.com/newfoundcodes/surfmonkey/internal/version.Version=${VERSION} -X github.com/newfoundcodes/surfmonkey/internal/version.Commit=${COMMIT} -X github.com/newfoundcodes/surfmonkey/internal/version.Date=${DATE} -X github.com/newfoundcodes/surfmonkey/internal/version.BuiltBy=docker" \
+      -o /out/surfmonkey ./cmd/surfmonkey
+
+# --- runtime stage -----------------------------------------------------------
+FROM debian:bookworm-slim AS runtime
+LABEL org.opencontainers.image.title="Surfmonkey (slim)" \
+      org.opencontainers.image.description="Headless Chromium as an HTTP API, using the distribution's Chromium" \
+      org.opencontainers.image.source="https://github.com/newfoundcodes/surfmonkey" \
+      org.opencontainers.image.licenses="MIT"
+
+# --no-install-recommends leaves out chromium-sandbox (a setuid helper): the
+# image relies on the user namespace sandbox, with the fallback described in
+# config.system.yaml where the host does not allow it.
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ca-certificates tini tzdata chromium \
+      fonts-liberation fonts-noto-core fonts-noto-color-emoji fonts-noto-cjk fonts-dejavu-core \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system --gid 10001 surfmonkey \
+    && useradd --system --uid 10001 --gid surfmonkey --home /var/lib/surfmonkey --create-home --shell /usr/sbin/nologin surfmonkey \
+    && mkdir -p /etc/surfmonkey /var/lib/surfmonkey/downloads \
+    && chown -R surfmonkey:surfmonkey /var/lib/surfmonkey \
+    && fc-cache -f >/dev/null 2>&1
+
+COPY --from=build /out/surfmonkey /usr/local/bin/surfmonkey
+COPY packaging/docker/config.system.yaml /etc/surfmonkey/config.yaml
+
+ENV SURFMONKEY_CONFIG=/etc/surfmonkey/config.yaml \
+    SURFMONKEY_SERVER_HOST=0.0.0.0 \
+    SURFMONKEY_DATA_DIR=/var/lib/surfmonkey \
+    SURFMONKEY_BROWSER_DOWNLOAD_DIR=/var/lib/surfmonkey/downloads
+
+USER surfmonkey
+WORKDIR /var/lib/surfmonkey
+
+# Start the browser once as the runtime user: doctor launches Chromium,
+# renders a test document and takes a screenshot, so a broken browser package
+# fails the build here instead of at the first request, and Chromium's
+# first-run costs are paid at build time. The sandbox is off for this one
+# command only, because `docker build` does not grant what the sandbox needs,
+# and the job database goes to a throwaway directory so none is baked in.
+# When the builder emulates the target architecture (a multi-platform build on
+# a foreign host) the step is skipped: Chromium under emulation is slow and
+# unreliable, and the image is checked natively where it runs.
+ARG BUILDPLATFORM
+ARG TARGETPLATFORM
+RUN if [ "${BUILDPLATFORM}" != "${TARGETPLATFORM}" ]; then \
+      echo "building ${TARGETPLATFORM} on ${BUILDPLATFORM}: not starting the browser under emulation"; \
+    else \
+      SURFMONKEY_DATA_DIR=/tmp/doctor-data SURFMONKEY_BROWSER_NO_SANDBOX=true \
+        /usr/local/bin/surfmonkey doctor > /tmp/doctor.txt 2>&1 \
+      || { cat /tmp/doctor.txt; exit 1; }; \
+    fi; rm -rf /tmp/doctor.txt /tmp/doctor-data
+
+# /var/lib/surfmonkey holds the state that outlives a container: the job
+# database, session snapshots and downloads. Mount a volume there to keep
+# queued jobs across restarts. Declared after the step above, which would
+# otherwise write into it.
+VOLUME ["/var/lib/surfmonkey"]
+EXPOSE 9876
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD ["/usr/local/bin/surfmonkey", "health"]
+ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/surfmonkey"]
+CMD ["serve"]

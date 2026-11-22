@@ -1,0 +1,101 @@
+# syntax=docker/dockerfile:1.7
+#
+# The Alpine variant of the Surfmonkey image: the Surfmonkey binary WITHOUT its
+# embedded browser (a static Go binary, so musl is no problem), and Alpine's
+# own Chromium package as the system browser. Published as
+# ghcr.io/newfoundcodes/surfmonkey:<tag>-alpine.
+#
+# Why Alpine's Chromium and not the embedded one: the browser Surfmonkey
+# embeds (Chrome for Testing's headless shell) is linked against glibc and
+# does not start on musl. gcompat can make it run, but that is a partial
+# compatibility layer, so this image uses the browser the distribution built
+# for musl. Which Chromium that is depends on the Alpine release named in the
+# runtime stage's FROM line (3.24 carries 158.0.8127.36, the version
+# browsers.lock.json pins). Dependabot proposes newer releases; check what the
+# new branch's Chromium is before merging.
+#
+# Not a small image: the Chromium package alone is over 300 MB installed, and
+# the fonts add to it. The "Alpine and musl" page of the docs has the numbers.
+
+ARG GO_VERSION=1.26
+
+# --- build stage -------------------------------------------------------------
+# Runs on the build platform and cross-compiles for TARGETOS/TARGETARCH. With
+# CGO off the result is a static binary that runs on musl and glibc alike.
+FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-bookworm AS build
+ARG TARGETOS
+ARG TARGETARCH
+WORKDIR /src
+ENV CGO_ENABLED=0
+COPY go.mod go.sum ./
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
+COPY . .
+ARG VERSION=0.0.0-dev
+ARG COMMIT=unknown
+ARG DATE=unknown
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    GOOS="${TARGETOS}" GOARCH="${TARGETARCH}" go build -trimpath \
+      -ldflags "-s -w -X github.com/newfoundcodes/surfmonkey/internal/version.Version=${VERSION} -X github.com/newfoundcodes/surfmonkey/internal/version.Commit=${COMMIT} -X github.com/newfoundcodes/surfmonkey/internal/version.Date=${DATE} -X github.com/newfoundcodes/surfmonkey/internal/version.BuiltBy=docker" \
+      -o /out/surfmonkey ./cmd/surfmonkey
+
+# --- runtime stage -----------------------------------------------------------
+FROM alpine:3.24 AS runtime
+LABEL org.opencontainers.image.title="Surfmonkey (alpine)" \
+      org.opencontainers.image.description="Headless Chromium as an HTTP API, using Alpine's Chromium" \
+      org.opencontainers.image.source="https://github.com/newfoundcodes/surfmonkey" \
+      org.opencontainers.image.licenses="MIT"
+
+# Fonts: Latin, Greek and Cyrillic (liberation, dejavu, noto), emoji, CJK and
+# the Arabic, Hebrew, Thai and Devanagari scripts. Alpine splits Noto by
+# script, so other scripts need their own font-noto-* package.
+RUN apk add --no-cache \
+      ca-certificates chromium tini tzdata \
+      font-liberation font-dejavu font-noto font-noto-emoji font-noto-cjk \
+      font-noto-arabic font-noto-hebrew font-noto-thai font-noto-devanagari \
+ && addgroup -S -g 10001 surfmonkey \
+ && adduser -S -u 10001 -G surfmonkey -h /var/lib/surfmonkey -s /sbin/nologin surfmonkey \
+ && mkdir -p /etc/surfmonkey /var/lib/surfmonkey/downloads \
+ && chown -R surfmonkey:surfmonkey /var/lib/surfmonkey \
+ && fc-cache -f >/dev/null 2>&1
+
+COPY --from=build /out/surfmonkey /usr/local/bin/surfmonkey
+COPY packaging/docker/config.system.yaml /etc/surfmonkey/config.yaml
+
+ENV SURFMONKEY_CONFIG=/etc/surfmonkey/config.yaml \
+    SURFMONKEY_SERVER_HOST=0.0.0.0 \
+    SURFMONKEY_DATA_DIR=/var/lib/surfmonkey \
+    SURFMONKEY_BROWSER_DOWNLOAD_DIR=/var/lib/surfmonkey/downloads
+
+USER surfmonkey
+WORKDIR /var/lib/surfmonkey
+
+# Start the browser once as the runtime user: doctor launches Chromium,
+# renders a test document and takes a screenshot, so a broken browser package
+# fails the build here instead of at the first request, and Chromium's
+# first-run costs are paid at build time. The sandbox is off for this one
+# command only, because `docker build` does not grant what the sandbox needs,
+# and the job database goes to a throwaway directory so none is baked in.
+# When the builder emulates the target architecture (a multi-platform build on
+# a foreign host) the step is skipped: Chromium under emulation is slow and
+# unreliable, and the image is checked natively where it runs.
+ARG BUILDPLATFORM
+ARG TARGETPLATFORM
+RUN if [ "${BUILDPLATFORM}" != "${TARGETPLATFORM}" ]; then \
+      echo "building ${TARGETPLATFORM} on ${BUILDPLATFORM}: not starting the browser under emulation"; \
+    else \
+      SURFMONKEY_DATA_DIR=/tmp/doctor-data SURFMONKEY_BROWSER_NO_SANDBOX=true \
+        /usr/local/bin/surfmonkey doctor > /tmp/doctor.txt 2>&1 \
+      || { cat /tmp/doctor.txt; exit 1; }; \
+    fi; rm -rf /tmp/doctor.txt /tmp/doctor-data
+
+# /var/lib/surfmonkey holds the state that outlives a container: the job
+# database, session snapshots and downloads. Mount a volume there to keep
+# queued jobs across restarts. Declared after the step above, which would
+# otherwise write into it.
+VOLUME ["/var/lib/surfmonkey"]
+EXPOSE 9876
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD ["/usr/local/bin/surfmonkey", "health"]
+ENTRYPOINT ["/sbin/tini", "--", "/usr/local/bin/surfmonkey"]
+CMD ["serve"]

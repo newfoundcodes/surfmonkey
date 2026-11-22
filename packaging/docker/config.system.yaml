@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=https://newfoundcodes.github.io/surfmonkey/config.schema.json
+# Surfmonkey configuration for the slim and Alpine container images, which
+# carry the distribution's Chromium instead of the embedded build.
+# Every value can be overridden with SURFMONKEY_* environment variables.
+server:
+  host: 0.0.0.0
+  port: 9876
+browser:
+  # The binary in these images has no embedded browser. Naming the source
+  # makes a missing or moved Chromium a start-up error instead of a silent
+  # search; both distributions put the launcher at /usr/bin/chromium.
+  source: system
+  path: /usr/bin/chromium
+  headless: true
+  # The image runs as an unprivileged user, so the Chromium sandbox can stay on
+  # when the kernel allows user namespaces. Set to true on hardened hosts.
+  noSandbox: false
+  # Container runtimes differ in what they allow (user namespaces, seccomp);
+  # keep the automatic fallback here so the image starts everywhere. The
+  # fallback is logged and reported by /health and doctor. Set to false once
+  # the host is known to support the sandbox (see the seccomp profile shipped
+  # with the image).
+  sandboxFallback: true
+  disableGpu: true
+  poolSize: 1
+security:
+  urlPolicy:
+    blockPrivateNetworks: true
+logging:
+  level: info
+  format: json
