@@ -454,7 +454,7 @@ The most important settings:
 | `telemetry.pprof.enabled` | `SURFMONKEY_TELEMETRY_PPROF_ENABLED` | on | `/debug/pprof` for admin callers. |
 | `logging.sampling.*` | `SURFMONKEY_LOGGING_SAMPLING_*` | off | Log the redacted body of slow and failing requests. |
 
-The [configuration reference](https://surfmonkey.newfoundcodes.com/configuration/reference/) documents every key.
+The [configuration reference](https://surfmonkey.newfoundcodes.com/reference/configuration/) documents every key.
 
 ## Security
 
