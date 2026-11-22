@@ -104,7 +104,7 @@ Because requests are strictly validated against the same schemas, tools such as 
 
 ### Importing into API tools
 
-Postman, Insomnia, Bruno, Hoppscotch and Paw import the JSON directly. Set the collection's base URL to your server and an `X-API-Key` header variable.
+Postman, Insomnia, Bruno, Hoppscotch and Paw import the JSON directly. Set the collection's base URL to your server and an `X-API-Key` header variable. For Postman, Insomnia and Bruno there are also [ready-made collections](/api/collections/) with an environment, example bodies and the session and page identifiers chained from one request to the next.
 
 ## Keeping clients up to date
 

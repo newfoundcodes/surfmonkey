@@ -43,6 +43,7 @@ const sidebar = [
 			{ label: 'Errors', slug: 'api/errors' },
 			{ label: 'OpenAPI document', slug: 'api/openapi' },
 			{ label: 'Client examples', slug: 'api/clients' },
+			{ label: 'Postman, Insomnia and Bruno', slug: 'api/collections' },
 			{ label: 'Endpoints', items: [{ autogenerate: { directory: 'api/endpoints' } }] },
 		],
 	},

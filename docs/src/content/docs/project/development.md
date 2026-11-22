@@ -26,6 +26,7 @@ internal/ratelimit/     token buckets, in-process or Redis-backed
 internal/devices/       device and network presets
 internal/version/       build information
 packaging/              nfpm (deb/rpm), systemd, WiX (msi), macOS pkg, Homebrew, Docker assets
+tools/                  generators and their checks: API client collections, package manifests, browser bundles, chart schema
 scripts/                cross compilation
 docs/                   this site (Astro + Starlight)
 .github/workflows/      CI, builds, releases, fuzzing, security, docs
@@ -51,6 +52,8 @@ make lint             # gofmt, go vet, golangci-lint
 make vuln             # govulncheck
 make openapi          # regenerate docs/public/openapi.{json,yaml} and reference.json
 make openapi-check    # fail when the committed documents are stale
+make collections      # dist/collections: Postman, Insomnia and Bruno collections made from the OpenAPI document
+make collections-test # test the exporter, then check the collections with Postman's schema, Bruno's parser, newman and bru
 make cross            # dist/ binaries for linux, darwin, windows × amd64, arm64
 make deb rpm          # Linux packages via nfpm
 make docker           # container image
@@ -97,7 +100,11 @@ npm run build      # dist/
 npm run check      # astro check
 ```
 
-The generator (`docs/scripts/generate-api-reference.mjs`) turns `public/openapi.json` and `public/reference.json` into the endpoint reference, the catalogue pages and the project pages; `make openapi` refreshes those inputs from the Go code. Generated pages are gitignored.
+The generator (`docs/scripts/generate-api-reference.mjs`) turns `public/openapi.json` and `public/reference.json` into the endpoint reference, the catalogue pages and the project pages; `make openapi` refreshes those inputs from the Go code. Generated pages are gitignored. So are the downloads that the [collections page](/api/collections/) links to, `docs/public/collections/`: run `make collections-docs` before `npm run build` (the *Docs* workflow and `make docs` do).
+
+### API client collections
+
+`tools/apicollections` reads `docs/public/openapi.json` with its keys in document order and writes the Postman collection and environment, the Insomnia export and the Bruno collection. Nothing in the collections is edited by hand, and nothing generated is committed. The tests (`go test ./tools/apicollections`) pin the three formats for a small document in `testdata/golden` (`-update` rewrites it), read the real document and check that every operation becomes a request in each format with the right credentials, that every identifier a request stores for the next one exists in the response schema, and that two runs give the same bytes. `make collections-test` adds the checks that need other tools: the collection against [Postman's schema](https://schema.postman.com/json/collection/v2.1.0/collection.json), every Bruno file with Bruno's own parser, and `ci/smoke.sh`, which starts the server and a local page and sends *Create a session* and the requests after it with newman and bru. The *Collections* workflow runs the same. The Insomnia export is imported by Insomnia and Inso rather than checked in CI: after a change to it, run `inso run collection` over a few requests by hand (the identifiers come from `--env-var`, because Inso does not chain).
 
 Content lives in `docs/src/content/docs/` as Markdown (Mermaid fences are rendered on the client); design in `docs/src/styles/theme.css` and the component overrides under `docs/src/components/` — see [Documentation design](/project/documentation-design/) for where every token comes from.
 

@@ -6,7 +6,7 @@ sidebar:
 keywords: [client, sdk, examples, javascript, python, go, php, ruby, java, csharp, curl]
 ---
 
-Surfmonkey has no official SDKs by design: the API is plain JSON over HTTP and the [OpenAPI document](/api/openapi/) generates typed clients for every language. The snippets below use standard libraries so they work without dependencies. Replace `KEY` with an API key or drop the header when none is configured.
+Surfmonkey has no official SDKs by design: the API is plain JSON over HTTP and the [OpenAPI document](/api/openapi/) generates typed clients for every language. The snippets below use standard libraries so they work without dependencies. Replace `KEY` with an API key or drop the header when none is configured. If you would rather click than code, the [Postman, Insomnia and Bruno collections](/api/collections/) hold every request.
 
 ## curl
 
