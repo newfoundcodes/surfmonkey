@@ -102,6 +102,57 @@ jobs:
           path: dist/surfmonkey-*/
           if-no-files-found: error
 
+  # Chrome for Testing publishes no FreeBSD or OpenBSD build, so these archives
+  # carry a slim binary that runs the system's Chromium, plus the rc.d script
+  # and the configuration the guide installs (docs: deployment/freebsd-openbsd).
+  bsd-binaries:
+    name: FreeBSD and OpenBSD archives (slim)
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Cross compile without an embedded browser
+        env:
+          BUILT_BY: github-actions
+          SLIM: "1"
+        run: scripts/build.sh "${{ needs.version.outputs.version }}" freebsd/amd64 freebsd/arm64 openbsd/amd64 openbsd/arm64
+      - name: Archive
+        run: |
+          cd dist
+          V="${{ needs.version.outputs.version }}"
+          for d in surfmonkey-freebsd-* surfmonkey-openbsd-*; do
+            os="${d#surfmonkey-}"; os="${os%%-*}"
+            cp ../LICENSE ../README.md "$d"/
+            # The man pages and shell completions are generated from the command table (make cli-docs).
+            cp -r ../packaging/linux/man ../packaging/linux/completions "$d"/
+            cp -r "../packaging/bsd/${os}/rc.d" "../packaging/bsd/${os}/config.yaml" "$d"/
+            tar -C "$d" -czf "surfmonkey-${V}-${d#surfmonkey-}.tar.gz" surfmonkey LICENSE README.md man completions rc.d config.yaml
+          done
+          ls -la -- *.tar.gz
+      - name: Check what each archive holds
+        run: |
+          for a in dist/surfmonkey-*-freebsd-*.tar.gz dist/surfmonkey-*-openbsd-*.tar.gz; do
+            tar -tzf "$a" > /tmp/members.txt
+            for want in surfmonkey LICENSE config.yaml rc.d/surfmonkey; do
+              grep -qx "$want" /tmp/members.txt || { echo "::error::$a has no $want"; exit 1; }
+            done
+            # Not a Linux or macOS binary by accident: the ELF header names the system.
+            tar -xzOf "$a" surfmonkey | file - | tee /tmp/kind.txt
+            case "$a" in
+              *freebsd*) grep -q FreeBSD /tmp/kind.txt ;;
+              *openbsd*) grep -q OpenBSD /tmp/kind.txt ;;
+            esac
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bsd-binaries
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
   linux-packages:
     name: Linux .deb / .rpm (${{ matrix.arch }})
     needs: version
