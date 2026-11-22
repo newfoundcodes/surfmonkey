@@ -6,6 +6,10 @@ on:
     paths-ignore: ["docs/**", "**.md"]
   pull_request:
     paths-ignore: ["docs/**", "**.md"]
+  # The weekly browser update pull request is made with the default token,
+  # which does not start workflows; browser-update.yml starts this one on its
+  # branch instead.
+  workflow_dispatch:
 
 permissions:
   contents: read

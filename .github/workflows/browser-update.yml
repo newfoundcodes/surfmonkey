@@ -1,37 +1,80 @@
 name: Embedded browser update
 
-# Checks Chrome for Testing's stable channel every week and opens a pull
-# request that pins the new chrome-headless-shell build (version, URLs and
-# checksums) in internal/bundled/browsers.lock.json. CI then builds and tests
-# every platform against the new browser before it is merged.
+# Two jobs keep the embedded Chromium current, and warn before it breaks.
+#
+# update   Checks Chrome for Testing's Stable channel every week. When there is
+#          a new build it opens, or refreshes, one pull request
+#          (chore/embedded-browser-update) that pins it in
+#          internal/bundled/browsers.lock.json, adds the "Embedded Chromium
+#          updated" line with the links to the Chromium release notes to
+#          CHANGELOG.md, and reports how the integration tests did on Linux. A
+#          build that fails them still gets its pull request, as a draft, and
+#          the run fails. The other platforms are tested by CI, Build installers
+#          and Reproducible bundles on the pull request's branch: with a token
+#          that may start workflows they start on their own, with the default
+#          token this job starts them (a pull request made with GITHUB_TOKEN
+#          does not trigger any, except through workflow_dispatch).
+# preview  Dry run for a channel that is ahead of Stable (Beta every week). It
+#          fetches the newest build, runs the same tests, writes the result to
+#          the run's summary and keeps one issue per channel (chromium-beta)
+#          open while the build fails them, so that a change in Chromium shows
+#          up weeks before it reaches Stable. Nothing is pinned or committed.
+#
+# Optional secret BROWSER_UPDATE_TOKEN: a fine-grained personal access token or
+# a GitHub App token with contents and pull requests write access to this
+# repository. Without it the default token is used.
+#
+# Settings > Actions > General > "Allow GitHub Actions to create and approve
+# pull requests" has to be on for the default token to open the pull request.
 
 on:
   schedule:
     - cron: "17 6 * * 1"
   workflow_dispatch:
     inputs:
-      channel:
-        description: Chrome for Testing channel to pin
-        required: false
-        default: Stable
+      mode:
+        description: "update pins the current Stable (or the exact version below) in a pull request; preview only tries a newer channel and reports"
         type: choice
-        options: [Stable, Beta, Dev, Canary]
+        options: [update, preview]
+        default: update
       version:
-        description: Pin an exact version instead of the channel's current one
+        description: update only. Pin this exact version instead of the Stable channel's current one
         required: false
         type: string
+      channel:
+        description: preview only. Chrome for Testing channel to try
+        type: choice
+        options: [Beta, Dev, Canary]
+        default: Beta
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 env:
   SURFMONKEY_BUNDLE_CACHE: ${{ github.workspace }}/.bundle-cache
+  GOTOOLCHAIN: auto
 
 jobs:
   update:
-    name: Refresh browsers.lock.json
+    name: Pin the current Stable
+    if: github.event_name == 'schedule' || inputs.mode == 'update'
     runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    concurrency:
+      group: browser-update
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BRANCH: chore/embedded-browser-update
+      # The workflows a pull request would start; see the header.
+      DISPATCH: ci.yml build.yml reproducible-bundles.yml
+      HAS_PR_TOKEN: ${{ secrets.BROWSER_UPDATE_TOKEN != '' }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -42,9 +85,11 @@ jobs:
         id: before
         run: echo "version=$(python3 -c 'import json; print(json.load(open("internal/bundled/browsers.lock.json"))["version"])')" >> "$GITHUB_OUTPUT"
       - name: Resolve and pin the new browser
+        env:
+          VERSION_INPUT: ${{ inputs.version }}
         run: |
-          ARGS=(--channel "${{ inputs.channel || 'Stable' }}")
-          if [ -n "${{ inputs.version }}" ]; then ARGS+=(--version "${{ inputs.version }}"); fi
+          ARGS=(--channel Stable)
+          if [ -n "$VERSION_INPUT" ]; then ARGS+=(--version "$VERSION_INPUT"); fi
           go run ./tools/bundle lock "${ARGS[@]}"
       # The archives are reproducible; pin the hash of the one built from
       # each new download (every platform, both builds), so that fetch, CI and
@@ -55,29 +100,162 @@ jobs:
       - name: New pin
         id: after
         run: echo "version=$(python3 -c 'import json; print(json.load(open("internal/bundled/browsers.lock.json"))["version"])')" >> "$GITHUB_OUTPUT"
-      - name: Build and test with the new browser
+      - name: Changelog line
         if: steps.before.outputs.version != steps.after.outputs.version
+        env:
+          BEFORE: ${{ steps.before.outputs.version }}
+          AFTER: ${{ steps.after.outputs.version }}
+        run: go run ./tools/browserupdate changelog --from "$BEFORE" --to "$AFTER" --write
+      # A failure here must not stop the pull request: a browser that breaks
+      # the tests is exactly what a person has to look at, so the pull request
+      # is opened as a draft with the failures in it, and the job fails at the end.
+      - name: Build and test with the new browser
+        id: test
+        if: steps.before.outputs.version != steps.after.outputs.version
+        continue-on-error: true
         env:
           SURFMONKEY_BROWSER_SOURCE: bundled
         run: |
+          set -o pipefail
           go run ./tools/bundle fetch
-          go test -tags bundled -count=1 -timeout 25m ./internal/bundled/ ./internal/browser/ ./internal/api/
-          go build -tags bundled -o /tmp/surfmonkey ./cmd/surfmonkey
-          /tmp/surfmonkey browser info
-          /tmp/surfmonkey doctor
-      - name: Open pull request
-        if: steps.before.outputs.version != steps.after.outputs.version
+          go build -tags bundled -o "$RUNNER_TEMP/surfmonkey" ./cmd/surfmonkey
+          "$RUNNER_TEMP/surfmonkey" browser info
+          "$RUNNER_TEMP/surfmonkey" doctor
+          # The results go to a file for the report; the log gets one line per package.
+          go test -json -tags bundled -count=1 -timeout 25m ./internal/bundled/ ./internal/browser/ ./internal/api/ 2>&1 \
+            | tee "$RUNNER_TEMP/test.json" \
+            | jq -Rr 'fromjson? | select(.Test == null and (.Action == "pass" or .Action == "fail" or .Action == "skip")) | "\(.Action)\t\(.Package // .ImportPath)"'
+      - name: Report
+        if: ${{ !cancelled() && steps.after.outcome == 'success' }}
+        env:
+          BEFORE: ${{ steps.before.outputs.version }}
+          AFTER: ${{ steps.after.outputs.version }}
+          STATUS: ${{ steps.test.outcome }}
+        run: |
+          if [ "$BEFORE" = "$AFTER" ]; then
+            echo "browsers.lock.json already pins $AFTER" | tee "$RUNNER_TEMP/body.md" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          go run ./tools/browserupdate report --pull-request --channel Stable --from "$BEFORE" --to "$AFTER" \
+            --results "$RUNNER_TEMP/test.json" --status "$STATUS" --run-url "$RUN_URL" > "$RUNNER_TEMP/body.md"
+          cat "$RUNNER_TEMP/body.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the full test output
+        if: ${{ !cancelled() && steps.test.outcome != 'skipped' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-update-test-output
+          path: ${{ runner.temp }}/test.json
+          if-no-files-found: ignore
+          retention-days: 14
+      # When nothing changed this finds no difference and closes a pull request
+      # that is still open from an earlier week, deleting its branch.
+      - name: Open or update the pull request
+        id: pr
+        if: ${{ !cancelled() && steps.after.outcome == 'success' }}
         uses: peter-evans/create-pull-request@v7
         with:
-          branch: chore/embedded-browser-${{ steps.after.outputs.version }}
+          token: ${{ secrets.BROWSER_UPDATE_TOKEN || github.token }}
+          branch: ${{ env.BRANCH }}
           delete-branch: true
           commit-message: "chore: update embedded chromium to ${{ steps.after.outputs.version }}"
           title: "chore: update embedded Chromium to ${{ steps.after.outputs.version }}"
           labels: dependencies, area/browser
-          body: |
-            Pins Chrome for Testing `chrome-headless-shell` **${{ steps.after.outputs.version }}** (previously ${{ steps.before.outputs.version }}) as the browser embedded in every Surfmonkey binary.
+          draft: ${{ steps.test.outcome == 'failure' && 'always-true' || 'false' }}
+          body-path: ${{ runner.temp }}/body.md
+      - name: Start the workflows the default token does not start
+        if: ${{ env.HAS_PR_TOKEN != 'true' && (steps.pr.outputs.pull-request-operation == 'created' || steps.pr.outputs.pull-request-operation == 'updated') }}
+        run: |
+          for workflow in $DISPATCH; do
+            echo "starting $workflow on $BRANCH"
+            gh workflow run "$workflow" --ref "$BRANCH"
+          done
+      - name: Fail when the new browser fails the tests
+        if: ${{ steps.test.outcome == 'failure' }}
+        run: |
+          echo "::error::The new browser fails the tests. The pull request is a draft; the failures are in the run summary and in the pull request."
+          exit 1
 
-            The lock file carries the download URLs and SHA-256 checksums for all six release platforms, and the SHA-256 of the reproducible archive built from each download. This PR was produced by the `Embedded browser update` workflow after building and testing Linux against the new browser; CI runs the remaining platforms and the `Reproducible bundles` workflow rebuilds every archive on Linux, macOS and Windows and checks the pinned hashes.
-      - name: Nothing to do
-        if: steps.before.outputs.version == steps.after.outputs.version
-        run: echo "browsers.lock.json already pins ${{ steps.after.outputs.version }}"
+  preview:
+    name: Try ${{ inputs.channel || 'Beta' }}
+    if: github.event_name == 'schedule' || inputs.mode == 'preview'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      issues: write
+    concurrency:
+      group: browser-preview
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      CHANNEL: ${{ inputs.channel || 'Beta' }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Current pin
+        id: before
+        run: echo "version=$(python3 -c 'import json; print(json.load(open("internal/bundled/browsers.lock.json"))["version"])')" >> "$GITHUB_OUTPUT"
+      # Only the headless shell, the build that is embedded by default; the
+      # lock file in this checkout is changed and thrown away with it.
+      - name: Resolve the channel
+        run: go run ./tools/bundle lock --channel "$CHANNEL" --flavors chrome-headless-shell
+      - name: Version under test
+        id: after
+        run: echo "version=$(python3 -c 'import json; print(json.load(open("internal/bundled/browsers.lock.json"))["version"])')" >> "$GITHUB_OUTPUT"
+      - name: Build and test with it
+        id: test
+        if: steps.before.outputs.version != steps.after.outputs.version
+        continue-on-error: true
+        env:
+          SURFMONKEY_BROWSER_SOURCE: bundled
+        run: |
+          set -o pipefail
+          go run ./tools/bundle fetch
+          go build -tags bundled -o "$RUNNER_TEMP/surfmonkey" ./cmd/surfmonkey
+          "$RUNNER_TEMP/surfmonkey" browser info
+          "$RUNNER_TEMP/surfmonkey" doctor
+          go test -json -tags bundled -count=1 -timeout 25m ./internal/bundled/ ./internal/browser/ ./internal/api/ 2>&1 \
+            | tee "$RUNNER_TEMP/test.json" \
+            | jq -Rr 'fromjson? | select(.Test == null and (.Action == "pass" or .Action == "fail" or .Action == "skip")) | "\(.Action)\t\(.Package // .ImportPath)"'
+      - name: Report
+        id: report
+        if: ${{ !cancelled() && steps.after.outcome == 'success' }}
+        env:
+          BEFORE: ${{ steps.before.outputs.version }}
+          AFTER: ${{ steps.after.outputs.version }}
+          STATUS: ${{ steps.test.outcome }}
+        run: |
+          if [ "$BEFORE" = "$AFTER" ]; then
+            echo "$CHANNEL is at $AFTER, the version that is pinned now: nothing newer to try." | tee "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          go run ./tools/browserupdate report --channel "$CHANNEL" --from "$BEFORE" --to "$AFTER" \
+            --results "$RUNNER_TEMP/test.json" --status "$STATUS" --run-url "$RUN_URL" > "$RUNNER_TEMP/report.md"
+          cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the full test output
+        if: ${{ !cancelled() && steps.test.outcome != 'skipped' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-preview-test-output
+          path: ${{ runner.temp }}/test.json
+          if-no-files-found: ignore
+          retention-days: 14
+      # One issue per channel: opened when the build fails the tests, rewritten
+      # while it keeps failing, closed when a later build passes (or when the
+      # channel has caught up with the pin, which only gets merged after it
+      # passed). This job succeeds either way; the issue is the report.
+      - name: Open, update or close the issue
+        if: ${{ !cancelled() && steps.after.outcome == 'success' }}
+        env:
+          BEFORE: ${{ steps.before.outputs.version }}
+          AFTER: ${{ steps.after.outputs.version }}
+          TEST: ${{ steps.test.outcome }}
+        run: |
+          status="$TEST"
+          if [ "$BEFORE" = "$AFTER" ]; then status=success; fi
+          go run ./tools/browserupdate issue --channel "$CHANNEL" --version "$AFTER" --status "$status" --body-file "$RUNNER_TEMP/report.md" --run-url "$RUN_URL"
