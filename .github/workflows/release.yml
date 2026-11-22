@@ -217,3 +217,28 @@ jobs:
     with:
       version: ${{ needs.version.outputs.version }}
     secrets: inherit
+
+  # The signed APT and YUM repositories, rebuilt from the newest stable
+  # releases and uploaded to the bucket the repository is configured with.
+  # Without the variable PACKAGES_BUCKET only the scripts are tested.
+  repositories:
+    name: Publish the APT and YUM repositories
+    needs: [version, release]
+    if: ${{ !contains(needs.version.outputs.version, '-') }}
+    uses: ./.github/workflows/repositories.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+    secrets: inherit
+
+  # The manifests of Homebrew, Scoop, winget and the AUR, rendered from the
+  # signed SHA256SUMS of this release, then pushed to whichever of them the
+  # repository is set up for (variables HOMEBREW_TAP, SCOOP_BUCKET,
+  # AUR_PACKAGE, WINGET_PUBLISH). Stable releases only.
+  manifests:
+    name: Update the package managers
+    needs: [version, release]
+    if: ${{ !contains(needs.version.outputs.version, '-') }}
+    uses: ./.github/workflows/manifests.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+    secrets: inherit

@@ -1,0 +1,252 @@
+name: Manifests
+
+# Renders the manifests of the package managers that install Surfmonkey from
+# its GitHub release (Homebrew, Scoop, winget, the AUR) with tools/pkgmanifests
+# and checks them against the schemas of those package managers: on every
+# change to a template, with made-up checksums, and, when the release workflow
+# calls it with a version, from the signed SHA256SUMS of that release. Then each
+# package manager that the repository is set up for is updated:
+#
+#   Homebrew tap  variable HOMEBREW_TAP (owner/homebrew-tap), secret HOMEBREW_TAP_TOKEN
+#   Scoop bucket  variable SCOOP_BUCKET (owner/scoop-bucket), secret SCOOP_BUCKET_TOKEN
+#   AUR           variables AUR_PACKAGE (surfmonkey-bin) and AUR_COMMIT_EMAIL, secret AUR_SSH_PRIVATE_KEY
+#   winget        variable WINGET_PUBLISH (true), secret WINGET_TOKEN; the package has to exist already
+#
+# What is not set up is skipped. docs/src/content/docs/deployment/package-managers.md
+# says how to set each one up.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "packaging/homebrew/**"
+      - "packaging/scoop/**"
+      - "packaging/winget/**"
+      - "packaging/aur/**"
+      - "packaging/linux/surfmonkey.service"
+      - "packaging/linux/config.yaml"
+      - "packaging/linux/surfmonkey.default"
+      - "packaging/manifests/**"
+      - "tools/pkgmanifests/**"
+      - ".github/workflows/manifests.yml"
+  pull_request:
+    paths:
+      - "packaging/homebrew/**"
+      - "packaging/scoop/**"
+      - "packaging/winget/**"
+      - "packaging/aur/**"
+      - "packaging/linux/surfmonkey.service"
+      - "packaging/linux/config.yaml"
+      - "packaging/linux/surfmonkey.default"
+      - "packaging/manifests/**"
+      - "tools/pkgmanifests/**"
+      - ".github/workflows/manifests.yml"
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release to publish the manifests of, X.Y.Z"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    # bash -eo pipefail
+    shell: bash
+
+jobs:
+  render:
+    name: Render and validate the manifests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      VERSION: ${{ inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: sigstore/cosign-installer@v3
+        if: ${{ inputs.version != '' }}
+      - name: The signed checksums of the release
+        id: release
+        if: ${{ inputs.version != '' }}
+        run: |
+          mkdir release
+          gh release download "v$VERSION" --pattern SHA256SUMS --pattern SHA256SUMS.sigstore.json --dir release
+          # The checksums in the manifests are the ones the release workflow signed.
+          cosign verify-blob --bundle release/SHA256SUMS.sigstore.json \
+            --certificate-identity "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/release.yml@refs/tags/v${VERSION}" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com release/SHA256SUMS
+          echo "date=$(gh release view "v$VERSION" --json publishedAt --jq '.publishedAt[:10]')" >> "$GITHUB_OUTPUT"
+      - name: Render
+        id: render
+        env:
+          RELEASE_DATE: ${{ steps.release.outputs.date }}
+        run: |
+          if [ -n "$VERSION" ]; then
+            go run ./tools/pkgmanifests -version "$VERSION" -sums release/SHA256SUMS -date "$RELEASE_DATE" -out dist/manifests
+            echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          else
+            # No release to read the checksums of: check the templates with made-up ones.
+            go run ./tools/pkgmanifests -version 1.2.3 -example -out dist/manifests
+            echo "version=1.2.3" >> "$GITHUB_OUTPUT"
+          fi
+      - name: The formula and the PKGBUILD are valid scripts
+        run: |
+          ruby -c dist/manifests/homebrew/surfmonkey.rb
+          bash -n dist/manifests/aur/PKGBUILD
+      - name: Scoop and winget manifests match their schemas
+        env:
+          RENDERED: ${{ steps.render.outputs.version }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet jsonschema pyyaml
+          "$RUNNER_TEMP/venv/bin/python" -I packaging/manifests/validate.py dist/manifests "$RENDERED" --schemas "$RUNNER_TEMP/schemas"
+      - name: The scripts that publish them
+        run: |
+          shellcheck -x packaging/manifests/*.sh
+          packaging/manifests/test-push.sh
+      - uses: actions/upload-artifact@v4
+        if: ${{ inputs.version != '' }}
+        with:
+          name: manifests
+          path: dist/manifests
+          if-no-files-found: error
+
+  homebrew:
+    name: Homebrew tap
+    needs: render
+    if: ${{ inputs.version != '' && vars.HOMEBREW_TAP != '' }}
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      VERSION: ${{ inputs.version }}
+      TAP: ${{ vars.HOMEBREW_TAP }}
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: manifests
+          path: dist/manifests
+      - name: Install the formula from a throwaway tap, as a user would
+        run: |
+          brew tap-new --no-git local/surfmonkey-smoke
+          cp dist/manifests/homebrew/surfmonkey.rb "$(brew --repository local/surfmonkey-smoke)/Formula/surfmonkey.rb"
+          brew install local/surfmonkey-smoke/surfmonkey
+          brew test local/surfmonkey-smoke/surfmonkey
+          surfmonkey version | tee version.txt
+          grep -F "surfmonkey $VERSION " version.txt
+      - name: Push the formula to the tap
+        env:
+          PUSH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          if [ -z "$PUSH_TOKEN" ]; then
+            echo "::error::HOMEBREW_TAP is set, so the formula is published, and the secret HOMEBREW_TAP_TOKEN is not"
+            exit 1
+          fi
+          packaging/manifests/push.sh --repo "https://github.com/$TAP.git" \
+            --message "surfmonkey $VERSION" \
+            --file dist/manifests/homebrew/surfmonkey.rb:Formula/surfmonkey.rb
+
+  scoop:
+    name: Scoop bucket
+    needs: render
+    if: ${{ inputs.version != '' && vars.SCOOP_BUCKET != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VERSION: ${{ inputs.version }}
+      BUCKET: ${{ vars.SCOOP_BUCKET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: manifests
+          path: dist/manifests
+      - name: Push the manifest to the bucket
+        env:
+          PUSH_TOKEN: ${{ secrets.SCOOP_BUCKET_TOKEN }}
+        run: |
+          if [ -z "$PUSH_TOKEN" ]; then
+            echo "::error::SCOOP_BUCKET is set, so the manifest is published, and the secret SCOOP_BUCKET_TOKEN is not"
+            exit 1
+          fi
+          packaging/manifests/push.sh --repo "https://github.com/$BUCKET.git" \
+            --message "surfmonkey: update to version $VERSION" \
+            --file dist/manifests/scoop/surfmonkey.json:bucket/surfmonkey.json
+
+  aur:
+    name: AUR package
+    needs: render
+    if: ${{ inputs.version != '' && vars.AUR_PACKAGE != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: manifests
+          path: dist/manifests
+      - name: Check the configuration
+        env:
+          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+          AUR_COMMIT_EMAIL: ${{ vars.AUR_COMMIT_EMAIL }}
+        run: |
+          if [ -z "$AUR_SSH_PRIVATE_KEY" ] || [ -z "$AUR_COMMIT_EMAIL" ]; then
+            echo "::error::AUR_PACKAGE is set, so the package is published, and the secret AUR_SSH_PRIVATE_KEY or the variable AUR_COMMIT_EMAIL is not"
+            exit 1
+          fi
+      # Builds the package in an Arch Linux container from the release, checks
+      # it, generates .SRCINFO and pushes to aur.archlinux.org. The action is a
+      # third party's and receives the key of the AUR account: Dependabot keeps
+      # the tag current.
+      - uses: KSXGitHub/github-actions-deploy-aur@v4.1.3
+        with:
+          pkgname: ${{ vars.AUR_PACKAGE }}
+          pkgbuild: dist/manifests/aur/PKGBUILD
+          assets: |
+            dist/manifests/aur/surfmonkey.*
+          test: true
+          commit_username: ${{ vars.AUR_COMMIT_USERNAME || 'Surfmonkey release bot' }}
+          commit_email: ${{ vars.AUR_COMMIT_EMAIL }}
+          ssh_private_key: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+          commit_message: "Update to ${{ inputs.version }}"
+
+  winget:
+    name: winget
+    needs: render
+    if: ${{ inputs.version != '' && vars.WINGET_PUBLISH == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check the configuration
+        env:
+          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+        run: |
+          if [ -z "$WINGET_TOKEN" ]; then
+            echo "::error::WINGET_PUBLISH is true, so a pull request is opened at microsoft/winget-pkgs, and the secret WINGET_TOKEN is not set"
+            exit 1
+          fi
+      # Opens the pull request at microsoft/winget-pkgs from a fork of it
+      # (komac). It updates a package that is already there: the first version
+      # is submitted by hand from the rendered manifests. The action is a
+      # third party's and receives the token; its documentation asks for @main.
+      - uses: vedantmgoyal9/winget-releaser@main
+        with:
+          identifier: NewFoundCodes.Surfmonkey
+          version: ${{ inputs.version }}
+          release-tag: v${{ inputs.version }}
+          installers-regex: '\.msi$'
+          release-notes-url: https://github.com/${{ github.repository }}/releases/tag/v${{ inputs.version }}
+          fork-user: ${{ vars.WINGET_FORK_USER || github.repository_owner }}
+          token: ${{ secrets.WINGET_TOKEN }}

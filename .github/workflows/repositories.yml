@@ -1,0 +1,183 @@
+name: Repositories
+
+# Tests the scripts that build the signed APT and YUM repositories on every
+# change to them and, when the release workflow calls it with a version, builds
+# the repositories from the newest stable releases and publishes them to an
+# S3-compatible bucket (packaging/repos/README.md).
+#
+# Publishing is off until the repository has the variable PACKAGES_BUCKET; the
+# other variables and the secrets it then needs are checked first, and listed
+# in docs/src/content/docs/deployment/package-managers.md.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "packaging/repos/**"
+      - "packaging/nfpm.yaml"
+      - ".github/workflows/repositories.yml"
+  pull_request:
+    paths:
+      - "packaging/repos/**"
+      - "packaging/nfpm.yaml"
+      - ".github/workflows/repositories.yml"
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release to publish, X.Y.Z. The repositories are rebuilt from the newest stable releases and this one."
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    # bash -eo pipefail
+    shell: bash
+
+jobs:
+  test:
+    name: Build the repositories and check them with apt and dnf
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Install the tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends apt-utils createrepo-c dnf rpm gnupg curl
+          go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest
+          pipx install 'moto[server]'
+          aws --version
+      - name: Shell scripts
+        run: shellcheck -x packaging/repos/*.sh packaging/manifests/*.sh
+      - name: Build, serve and install from the repositories
+        env:
+          # A client that cannot be run here is a failure, not a skip.
+          REQUIRE_DNF: "1"
+          REQUIRE_S3: "1"
+        run: packaging/repos/test.sh
+      - name: Download and verify the packages of a release
+        run: packaging/repos/test-fetch.sh
+
+  publish:
+    name: Publish the repositories
+    needs: test
+    # Only stable releases are in the repositories, and only once a bucket is configured.
+    if: ${{ inputs.version != '' && !contains(inputs.version, '-') && vars.PACKAGES_BUCKET != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # Each publication rebuilds the whole repository: two must not interleave.
+    concurrency:
+      group: repositories-publish
+      cancel-in-progress: false
+    env:
+      VERSION: ${{ inputs.version }}
+      PACKAGES_BUCKET: ${{ vars.PACKAGES_BUCKET }}
+      PACKAGES_BASE_URL: ${{ vars.PACKAGES_BASE_URL }}
+      PACKAGES_ENDPOINT: ${{ vars.PACKAGES_ENDPOINT }}
+      PACKAGES_PREFIX: ${{ vars.PACKAGES_PREFIX }}
+      PACKAGES_KEEP: ${{ vars.PACKAGES_KEEP || '5' }}
+      PACKAGES_GPG_FINGERPRINT: ${{ vars.PACKAGES_GPG_FINGERPRINT }}
+      AWS_DEFAULT_REGION: ${{ vars.PACKAGES_REGION || 'us-east-1' }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the configuration
+        env:
+          PACKAGES_GPG_PRIVATE_KEY: ${{ secrets.PACKAGES_GPG_PRIVATE_KEY }}
+          PACKAGES_AWS_ACCESS_KEY_ID: ${{ secrets.PACKAGES_AWS_ACCESS_KEY_ID }}
+          PACKAGES_AWS_SECRET_ACCESS_KEY: ${{ secrets.PACKAGES_AWS_SECRET_ACCESS_KEY }}
+        run: |
+          missing=()
+          for name in PACKAGES_BASE_URL PACKAGES_GPG_FINGERPRINT; do
+            [ -n "${!name}" ] || missing+=("the variable $name")
+          done
+          for name in PACKAGES_GPG_PRIVATE_KEY PACKAGES_AWS_ACCESS_KEY_ID PACKAGES_AWS_SECRET_ACCESS_KEY; do
+            [ -n "${!name}" ] || missing+=("the secret $name")
+          done
+          if [ ${#missing[@]} -gt 0 ]; then
+            list=
+            for item in "${missing[@]}"; do list="${list:+$list, }$item"; done
+            echo "::error::PACKAGES_BUCKET is set, so the repositories are published, and the repository lacks $list. See docs/src/content/docs/deployment/package-managers.md."
+            exit 1
+          fi
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$VERSION' is not a stable release, X.Y.Z without a leading v"
+            exit 1
+          fi
+          if [[ ! "$PACKAGES_BASE_URL" =~ ^https://[^[:space:]]+$ ]]; then
+            echo "::error::PACKAGES_BASE_URL has to be the https URL the bucket is served at"
+            exit 1
+          fi
+      - name: Install the tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends apt-utils createrepo-c dnf rpm gnupg
+          aws --version
+      - uses: sigstore/cosign-installer@v3
+      - name: Download the packages and verify them against the signed checksums
+        run: |
+          packaging/repos/fetch-releases.sh --repo "$GITHUB_REPOSITORY" --version "$VERSION" --keep "$PACKAGES_KEEP" --out packages
+          cat packages/debs.txt packages/rpms.txt
+      - name: Import the signing key
+        env:
+          PACKAGES_GPG_PRIVATE_KEY: ${{ secrets.PACKAGES_GPG_PRIVATE_KEY }}
+        run: |
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"
+          mkdir -m 700 "$GNUPGHOME"
+          printf '%s\n' "$PACKAGES_GPG_PRIVATE_KEY" | gpg --batch --quiet --import
+          fingerprint="$(gpg --batch --list-secret-keys --with-colons | awk -F: '/^fpr:/ { print $10; exit }')"
+          want="$(tr -d ' ' <<<"$PACKAGES_GPG_FINGERPRINT" | tr '[:lower:]' '[:upper:]')"
+          if [ "$fingerprint" != "$want" ]; then
+            echo "::error::The secret PACKAGES_GPG_PRIVATE_KEY holds the key $fingerprint, and PACKAGES_GPG_FINGERPRINT says $want"
+            exit 1
+          fi
+          echo "GNUPGHOME=$GNUPGHOME" >> "$GITHUB_ENV"
+          echo "GPG_KEY_ID=$fingerprint" >> "$GITHUB_ENV"
+      - name: Build the repositories
+        env:
+          GPG_PASSPHRASE: ${{ secrets.PACKAGES_GPG_PASSPHRASE }}
+        run: |
+          mapfile -t debs <packages/debs.txt
+          mapfile -t rpms <packages/rpms.txt
+          packaging/repos/build-apt.sh --out out --base-url "$PACKAGES_BASE_URL" "${debs[@]}"
+          packaging/repos/build-yum.sh --out out --base-url "$PACKAGES_BASE_URL" "${rpms[@]}"
+          find out -maxdepth 2 | sort
+      - name: Upload
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.PACKAGES_AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.PACKAGES_AWS_SECRET_ACCESS_KEY }}
+        run: |
+          args=(--dir out --bucket "$PACKAGES_BUCKET" --prune)
+          [ -z "$PACKAGES_PREFIX" ] || args+=(--prefix "$PACKAGES_PREFIX")
+          [ -z "$PACKAGES_ENDPOINT" ] || args+=(--endpoint "$PACKAGES_ENDPOINT")
+          packaging/repos/publish-s3.sh "${args[@]}"
+      - name: Install from the published repositories
+        run: |
+          # What was just published, checked the way a user's machine does it:
+          # with apt and dnf, from the URL, trusting only the published key. A
+          # CDN in front of the bucket may need a moment to see the new indexes.
+          for attempt in 1 2 3 4; do
+            if packaging/repos/verify.sh --base-url "$PACKAGES_BASE_URL" --version "$VERSION" --fingerprint "$PACKAGES_GPG_FINGERPRINT" --require-dnf; then
+              exit 0
+            fi
+            echo "attempt $attempt failed"
+            sleep 30
+          done
+          echo "::error::The published repositories do not install version $VERSION"
+          exit 1
+      - name: Forget the key
+        if: always()
+        run: |
+          [ -z "${GNUPGHOME:-}" ] || gpgconf --kill all || true
+          rm -rf "$RUNNER_TEMP/gnupg"
