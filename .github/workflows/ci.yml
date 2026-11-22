@@ -162,6 +162,43 @@ jobs:
       - name: Report size
         run: ls -la dist/surfmonkey-${{ matrix.goos }}-${{ matrix.goarch }}/
 
+  # FreeBSD and OpenBSD get slim binaries only (Chrome for Testing publishes no
+  # build for them, so no browser is embedded): every change has to compile and
+  # vet there. vet type-checks the test files too, which is as far as a Linux
+  # runner can take the tests; bsd.yml runs them on the real systems.
+  bsd:
+    name: Slim build (${{ matrix.goos }}/${{ matrix.goarch }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { goos: freebsd, goarch: amd64 }
+          - { goos: freebsd, goarch: arm64 }
+          - { goos: openbsd, goarch: amd64 }
+          - { goos: openbsd, goarch: arm64 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Vet for target
+        run: CGO_ENABLED=0 GOOS=${{ matrix.goos }} GOARCH=${{ matrix.goarch }} go vet ./...
+      - name: Build without an embedded browser
+        run: SLIM=1 scripts/build.sh "0.0.0-ci+${GITHUB_SHA::7}" ${{ matrix.goos }}/${{ matrix.goarch }}
+      - name: The binary has no embedded browser
+        run: |
+          bin=dist/surfmonkey-${{ matrix.goos }}-${{ matrix.goarch }}/surfmonkey
+          file "$bin"
+          # A build without tags: its build info would list -tags=bundled.
+          go version -m "$bin" | tee /tmp/buildinfo.txt
+          if grep -q bundled /tmp/buildinfo.txt; then
+            echo "::error::$bin was built with the bundled tag"
+            exit 1
+          fi
+          ls -la "$bin"
+
   openapi:
     name: OpenAPI freshness
     runs-on: ubuntu-latest
