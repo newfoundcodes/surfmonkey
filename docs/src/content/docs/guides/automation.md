@@ -31,7 +31,7 @@ The step language expresses a browser flow as an ordered list of JSON objects. I
     ] },
     { "type": "screenshot", "name": "orders", "fullPage": true, "format": "jpeg", "quality": 70 }
   ],
-  "screenshot": { "fullPage": true },
+  "finalScreenshot": { "fullPage": true },
   "timeout": 60000
 }
 ```
