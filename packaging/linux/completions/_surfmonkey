@@ -308,6 +308,9 @@ _surfmonkey() {
             'profile:Capture a CPU, heap or other Go profile from a running server'
             'shot:Take a screenshot without starting the server'
             'pdf:Print a page to PDF without starting the server'
+            'extract:Scrape structured records from a page without starting the server'
+            'content:Print the rendered HTML or the visible text of a page without starting the server'
+            'har:Export a HAR of a page load without starting the server'
             'completion:Print the shell completion script'
             'man:Print or write the manual pages'
             'help:Show help for the binary or for one command'
@@ -1044,6 +1047,79 @@ _surfmonkey() {
                 "${config_flags[@]}" \
                 '*:argument: ' && ret=0
             ;;
+        extract)
+            _arguments \
+                '--root=[Selector of the repeated items (default: the page is one item)]:selector: ' \
+                '*--field=[A value to read from each item: NAME=SELECTOR, NAME=SELECTOR@ATTRIBUTE,...]:field: ' \
+                '--limit=[Most items to return]:n: ' \
+                '--frame-selector=[Read inside the iframe that this selector matches]:selector: ' \
+                '--format=[How the records are printed]:format:(json jsonl csv)' \
+                '-o=[Write the records to FILE instead of standard output]:file:_files' \
+                '--data=[The whole request as JSON, as the API takes it; @FILE reads it from a file...]:json: ' \
+                '--html=[Render the HTML in FILE (- for standard input) instead of opening a page]:file:_files' \
+                '--base-url=[Address that the relative links of --html resolve against]:url: ' \
+                '--wait=[Wait strategy of the navigation (default load)]:strategy:(load domcontentloaded networkidle networkalmostidle commit none)' \
+                '--wait-for-selector=[Wait until this element is present]:selector: ' \
+                '--delay=[Extra delay after the page loaded, e.g]:duration: ' \
+                '--timeout=[Navigation timeout, e.g]:duration: ' \
+                '--device=[Device preset (surfmonkey devices lists them)]:name: ' \
+                '--width=[Viewport width (with --height)]:pixels: ' \
+                '--height=[Viewport height (with --width)]:pixels: ' \
+                '*-H=[Header of the request for the page, "Name: value"; repeat for several]:header: ' \
+                '--fail-on-http-error[Fail when the page answers with a status of 400 or more]' \
+                '--json[Print the whole JSON response of the API instead of the records]' \
+                '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
+                '--config=[Configuration file (YAML or JSON)]:file:_files' \
+                "${config_flags[@]}" \
+                '*:argument: ' && ret=0
+            ;;
+        content)
+            _arguments \
+                '--selector=[Print only this element (CSS, text=, role=, … chained with >>)]:selector: ' \
+                '--text[Print the visible text instead of the HTML]' \
+                '--text-content[With --text: the text content of the elements, not what is visible]' \
+                '--frame-selector=[Read inside the iframe that this selector matches]:selector: ' \
+                '-o=[Write the content to FILE instead of standard output]:file:_files' \
+                '--data=[The whole request as JSON, as the API takes it; @FILE reads it from a file...]:json: ' \
+                '--html=[Render the HTML in FILE (- for standard input) instead of opening a page]:file:_files' \
+                '--base-url=[Address that the relative links of --html resolve against]:url: ' \
+                '--wait=[Wait strategy of the navigation (default load)]:strategy:(load domcontentloaded networkidle networkalmostidle commit none)' \
+                '--wait-for-selector=[Wait until this element is present]:selector: ' \
+                '--delay=[Extra delay after the page loaded, e.g]:duration: ' \
+                '--timeout=[Navigation timeout, e.g]:duration: ' \
+                '--device=[Device preset (surfmonkey devices lists them)]:name: ' \
+                '--width=[Viewport width (with --height)]:pixels: ' \
+                '--height=[Viewport height (with --width)]:pixels: ' \
+                '*-H=[Header of the request for the page, "Name: value"; repeat for several]:header: ' \
+                '--fail-on-http-error[Fail when the page answers with a status of 400 or more]' \
+                '--json[Print the whole JSON response of the API instead of the content]' \
+                '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
+                '--config=[Configuration file (YAML or JSON)]:file:_files' \
+                "${config_flags[@]}" \
+                '*:argument: ' && ret=0
+            ;;
+        har)
+            _arguments \
+                '--include-bodies[Include the bodies of the responses (the HAR can get large)]' \
+                '-o=[Write the HAR to FILE instead of standard output]:file:_files' \
+                '--data=[The whole request as JSON, as the API takes it; @FILE reads it from a file...]:json: ' \
+                '--html=[Render the HTML in FILE (- for standard input) instead of opening a page]:file:_files' \
+                '--base-url=[Address that the relative links of --html resolve against]:url: ' \
+                '--wait=[Wait strategy of the navigation (default load)]:strategy:(load domcontentloaded networkidle networkalmostidle commit none)' \
+                '--wait-for-selector=[Wait until this element is present]:selector: ' \
+                '--delay=[Extra delay after the page loaded, e.g]:duration: ' \
+                '--timeout=[Navigation timeout, e.g]:duration: ' \
+                '--device=[Device preset (surfmonkey devices lists them)]:name: ' \
+                '--width=[Viewport width (with --height)]:pixels: ' \
+                '--height=[Viewport height (with --width)]:pixels: ' \
+                '*-H=[Header of the request for the page, "Name: value"; repeat for several]:header: ' \
+                '--fail-on-http-error[Fail when the page answers with a status of 400 or more]' \
+                '--json[Print the whole JSON response of the API instead of the HAR]' \
+                '--profile=[Preset of settings, development or production, that the file, the...]:name:(development production)' \
+                '--config=[Configuration file (YAML or JSON)]:file:_files' \
+                "${config_flags[@]}" \
+                '*:argument: ' && ret=0
+            ;;
         completion)
             local -a subs
             subs=(
@@ -1083,11 +1159,11 @@ _surfmonkey() {
         man)
             _arguments \
                 '--dir=[Write every page into DIR instead of printing one]:dir:_files -/' \
-                '1:command:(serve mcp version openapi reference config devices doctor browser upgrade health proxy keys sessions jobs reload profile shot pdf completion man help)' && ret=0
+                '1:command:(serve mcp version openapi reference config devices doctor browser upgrade health proxy keys sessions jobs reload profile shot pdf extract content har completion man help)' && ret=0
             ;;
         help)
             _arguments \
-                '1:command:(serve mcp version openapi reference config devices doctor browser upgrade health proxy keys sessions jobs reload profile shot pdf completion man help)' && ret=0
+                '1:command:(serve mcp version openapi reference config devices doctor browser upgrade health proxy keys sessions jobs reload profile shot pdf extract content har completion man help)' && ret=0
             ;;
         esac
         ;;

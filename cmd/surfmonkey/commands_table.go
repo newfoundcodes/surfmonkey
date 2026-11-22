@@ -390,6 +390,72 @@ Analyse the result with "go tool pprof FILE" or, for a trace, "go tool trace FIL
 			Run: func(args []string, stdout, stderr io.Writer) int { return cmdCapture(args, stdout, stderr, true) },
 		},
 		{
+			Name:    "extract",
+			Summary: "Scrape structured records from a page without starting the server",
+			Args:    "[url] [flags]",
+			Long: `Open the page in a private browser, read the records that selectors pick out of it and print them; no server is needed. This is POST /api/v1/extract of the API run inside the command: the flags fill in the request that the endpoint takes, --data takes the whole request as JSON (a flag overrides its field), and the answer is the API's own.
+
+--root is the selector of the repeated items (without it the page is one item), and each --field names a value to read from an item: NAME=SELECTOR reads the text, NAME=SELECTOR@ATTRIBUTE an attribute (html and outerHTML give markup), NAME[]=SELECTOR every match as a list, and NAME=xpath:EXPRESSION an XPath. A field with options (regex, default, trim) is a JSON object, the field of the API. Records are printed as a JSON array, as JSON Lines or as CSV (--format); --json prints the whole response, with the metadata of the load.
+
+The page is a URL, a host name or the path of a file; --html renders HTML from a file or from standard input instead. Private network and file URLs are allowed, as the command runs on your own machine; the allow and deny lists of the configuration still apply.`,
+			Flags: append([]flagDef{
+				opt("root", "SELECTOR", "Selector of the repeated items (default: the page is one item)"),
+				opt("field", "FIELD", "A value to read from each item: NAME=SELECTOR, NAME=SELECTOR@ATTRIBUTE, NAME[]=SELECTOR for every match, NAME=xpath:EXPRESSION, or a JSON object; repeat for several").many(),
+				opt("limit", "N", "Most items to return"),
+				opt("frame-selector", "SELECTOR", "Read inside the iframe that this selector matches"),
+				opt("format", "FORMAT", "How the records are printed").def("json").oneOf("json", "jsonl", "csv"),
+			}, oneShotFlagDefs("the records")...),
+			Config: true,
+			Exit:   oneShotExit,
+			Examples: []example{
+				{"surfmonkey extract https://example.com --field title=h1 --field 'links[]=a@href'", "The heading and every link target of a page"},
+				{"surfmonkey extract https://example.com/blog --root article --field title=h2 --field 'url=h2 a@href' --limit 10", "Ten records of a list"},
+				{"surfmonkey extract page.html --root tr --field 'cells[]=td' --format csv -o rows.csv", "A local file as CSV"},
+				{"surfmonkey extract --data @spec.json", "The request of the API, kept in a file"},
+			},
+			Run: cmdExtract,
+		},
+		{
+			Name:    "content",
+			Summary: "Print the rendered HTML or the visible text of a page without starting the server",
+			Args:    "[url] [flags]",
+			Long: `Open the page in a private browser, let its scripts run and print the HTML that results, or with --text the text that a visitor sees; no server is needed. This is POST /api/v1/content (or /api/v1/text) of the API run inside the command: the flags fill in the request that the endpoint takes, --data takes the whole request as JSON (a flag overrides its field), and --json prints the API's response with the metadata of the load.
+
+--selector limits the answer to one element. The page is a URL, a host name or the path of a file; --html renders HTML from a file or from standard input instead. Private network and file URLs are allowed, as the command runs on your own machine; the allow and deny lists of the configuration still apply.`,
+			Flags: append([]flagDef{
+				opt("selector", "SELECTOR", "Print only this element (CSS, text=, role=, … chained with >>)"),
+				sw("text", "Print the visible text instead of the HTML"),
+				sw("text-content", "With --text: the text content of the elements, not what is visible"),
+				opt("frame-selector", "SELECTOR", "Read inside the iframe that this selector matches"),
+			}, oneShotFlagDefs("the content")...),
+			Config: true,
+			Exit:   oneShotExit,
+			Examples: []example{
+				{"surfmonkey content https://example.com --wait networkidle -o page.html", "The HTML after the scripts ran"},
+				{"surfmonkey content https://example.com --text --selector article", "The text of one element"},
+				{"cat page.html | surfmonkey content --html - --text", "The text of HTML from a pipe"},
+			},
+			Run: cmdContent,
+		},
+		{
+			Name:    "har",
+			Summary: "Export a HAR of a page load without starting the server",
+			Args:    "[url] [flags]",
+			Long: `Open the page in a private browser and print the HTTP Archive (HAR 1.2) of everything it loaded; no server is needed. This is POST /api/v1/har of the API run inside the command: the flags fill in the request that the endpoint takes, --data takes the whole request as JSON (a flag overrides its field), and --json prints the API's response with the metadata of the load instead of the HAR alone.
+
+The page is a URL, a host name or the path of a file; --html renders HTML from a file or from standard input instead. Private network and file URLs are allowed, as the command runs on your own machine; the allow and deny lists of the configuration still apply.`,
+			Flags: append([]flagDef{
+				sw("include-bodies", "Include the bodies of the responses (the HAR can get large)"),
+			}, oneShotFlagDefs("the HAR")...),
+			Config: true,
+			Exit:   oneShotExit,
+			Examples: []example{
+				{"surfmonkey har https://example.com -o example.har", "A HAR to open in a browser's developer tools"},
+				{"surfmonkey har https://example.com | jq '.log.entries | length'", "How many requests the page makes"},
+			},
+			Run: cmdHAR,
+		},
+		{
 			Name:    "completion",
 			Summary: "Print the shell completion script",
 			Long: `Print a completion script for bash, zsh or fish. It completes commands, subcommands, flags, the accepted values of enumerated flags and the paths of file and directory flags, including every --<section>.<key> setting.

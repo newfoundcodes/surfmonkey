@@ -1,0 +1,136 @@
+.TH SURFMONKEY\-EXTRACT 1 "2026-11-22" "surfmonkey" "User Commands"
+.SH NAME
+surfmonkey\-extract \- Scrape structured records from a page without starting the server
+.SH SYNOPSIS
+.B surfmonkey
+\fBextract\fR [\fBurl\fR] [\fIflags\fR]
+.SH DESCRIPTION
+Open the page in a private browser, read the records that selectors pick
+out of it and print them; no server is needed. This is POST
+/api/v1/extract of the API run inside the command: the flags fill in the
+request that the endpoint takes, \-\-data takes the whole request as
+JSON (a flag overrides its field), and the answer is the API's own.
+.PP
+\-\-root is the selector of the repeated items (without it the page is
+one item), and each \-\-field names a value to read from an item:
+NAME=SELECTOR reads the text, NAME=SELECTOR@ATTRIBUTE an attribute (html
+and outerHTML give markup), NAME[]=SELECTOR every match as a list, and
+NAME=xpath:EXPRESSION an XPath. A field with options (regex, default,
+trim) is a JSON object, the field of the API. Records are printed as a
+JSON array, as JSON Lines or as CSV (\-\-format); \-\-json prints the
+whole response, with the metadata of the load.
+.PP
+The page is a URL, a host name or the path of a file; \-\-html renders
+HTML from a file or from standard input instead. Private network and
+file URLs are allowed, as the command runs on your own machine; the
+allow and deny lists of the configuration still apply.
+.SH OPTIONS
+.TP
+\fB\-\-root\fR \fISELECTOR\fR
+Selector of the repeated items (default: the page is one item).
+.TP
+\fB\-\-field\fR \fIFIELD\fR
+A value to read from each item: NAME=SELECTOR, NAME=SELECTOR@ATTRIBUTE,
+NAME[]=SELECTOR for every match, NAME=xpath:EXPRESSION, or a JSON
+object; repeat for several.
+.TP
+\fB\-\-limit\fR \fIN\fR
+Most items to return.
+.TP
+\fB\-\-frame\-selector\fR \fISELECTOR\fR
+Read inside the iframe that this selector matches.
+.TP
+\fB\-\-format\fR \fIFORMAT\fR
+How the records are printed (default json).
+.TP
+\fB\-o\fR \fIFILE\fR
+Write the records to FILE instead of standard output.
+.TP
+\fB\-\-data\fR \fIJSON\fR
+The whole request as JSON, as the API takes it; @FILE reads it from a
+file and - from standard input; the other flags override its fields.
+.TP
+\fB\-\-html\fR \fIFILE\fR
+Render the HTML in FILE (- for standard input) instead of opening a
+page.
+.TP
+\fB\-\-base\-url\fR \fIURL\fR
+Address that the relative links of \-\-html resolve against.
+.TP
+\fB\-\-wait\fR \fISTRATEGY\fR
+Wait strategy of the navigation (default load).
+.TP
+\fB\-\-wait\-for\-selector\fR \fISELECTOR\fR
+Wait until this element is present.
+.TP
+\fB\-\-delay\fR \fIDURATION\fR
+Extra delay after the page loaded, e.g. 500ms.
+.TP
+\fB\-\-timeout\fR \fIDURATION\fR
+Navigation timeout, e.g. 20s (default server.requestTimeout).
+.TP
+\fB\-\-device\fR \fINAME\fR
+Device preset (surfmonkey devices lists them).
+.TP
+\fB\-\-width\fR \fIPIXELS\fR
+Viewport width (with \-\-height).
+.TP
+\fB\-\-height\fR \fIPIXELS\fR
+Viewport height (with \-\-width).
+.TP
+\fB\-H\fR \fIHEADER\fR
+Header of the request for the page, "Name: value"; repeat for several.
+.TP
+\fB\-\-fail\-on\-http\-error\fR
+Fail when the page answers with a status of 400 or more.
+.TP
+\fB\-\-json\fR
+Print the whole JSON response of the API instead of the records.
+.SH CONFIGURATION OPTIONS
+Settings come from the configuration file, the environment and flags, in
+that order; see surfmonkey(1).
+.TP
+\fB\-\-config\fR \fIFILE\fR
+Configuration file (YAML or JSON).
+.TP
+\fB\-\-profile\fR \fINAME\fR
+Preset of settings, development or production, that the file, the
+environment and the flags override (surfmonkey config profiles lists the
+values).
+.TP
+\fB\-\-\fR\fIsection\fR\fB.\fR\fIkey\fR \fIvalue\fR
+Override any configuration value, e.g. \-\-server.port 8080 (surfmonkey
+config env lists them all).
+.SH EXAMPLES
+The heading and every link target of a page:
+.RS
+.nf
+surfmonkey extract https://example.com \-\-field title=h1 \-\-field 'links[]=a@href'
+.fi
+.RE
+.PP
+Ten records of a list:
+.RS
+.nf
+surfmonkey extract https://example.com/blog \-\-root article \-\-field title=h2 \-\-field 'url=h2 a@href' \-\-limit 10
+.fi
+.RE
+.PP
+A local file as CSV:
+.RS
+.nf
+surfmonkey extract page.html \-\-root tr \-\-field 'cells[]=td' \-\-format csv \-o rows.csv
+.fi
+.RE
+.PP
+The request of the API, kept in a file:
+.RS
+.nf
+surfmonkey extract \-\-data @spec.json
+.fi
+.RE
+.SH EXIT STATUS
+0 on success, 1 when the page, the browser or the operation fails, 2 on
+a usage error or a request that the API refuses as invalid.
+.SH SEE ALSO
+.BR surfmonkey (1)

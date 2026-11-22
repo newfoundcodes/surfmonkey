@@ -1,0 +1,118 @@
+.TH SURFMONKEY\-CONTENT 1 "2026-11-22" "surfmonkey" "User Commands"
+.SH NAME
+surfmonkey\-content \- Print the rendered HTML or the visible text of a page without starting the server
+.SH SYNOPSIS
+.B surfmonkey
+\fBcontent\fR [\fBurl\fR] [\fIflags\fR]
+.SH DESCRIPTION
+Open the page in a private browser, let its scripts run and print the
+HTML that results, or with \-\-text the text that a visitor sees; no
+server is needed. This is POST /api/v1/content (or /api/v1/text) of the
+API run inside the command: the flags fill in the request that the
+endpoint takes, \-\-data takes the whole request as JSON (a flag
+overrides its field), and \-\-json prints the API's response with the
+metadata of the load.
+.PP
+\-\-selector limits the answer to one element. The page is a URL, a host
+name or the path of a file; \-\-html renders HTML from a file or from
+standard input instead. Private network and file URLs are allowed, as
+the command runs on your own machine; the allow and deny lists of the
+configuration still apply.
+.SH OPTIONS
+.TP
+\fB\-\-selector\fR \fISELECTOR\fR
+Print only this element (CSS, text=, role=, … chained with >>).
+.TP
+\fB\-\-text\fR
+Print the visible text instead of the HTML.
+.TP
+\fB\-\-text\-content\fR
+With \-\-text: the text content of the elements, not what is visible.
+.TP
+\fB\-\-frame\-selector\fR \fISELECTOR\fR
+Read inside the iframe that this selector matches.
+.TP
+\fB\-o\fR \fIFILE\fR
+Write the content to FILE instead of standard output.
+.TP
+\fB\-\-data\fR \fIJSON\fR
+The whole request as JSON, as the API takes it; @FILE reads it from a
+file and - from standard input; the other flags override its fields.
+.TP
+\fB\-\-html\fR \fIFILE\fR
+Render the HTML in FILE (- for standard input) instead of opening a
+page.
+.TP
+\fB\-\-base\-url\fR \fIURL\fR
+Address that the relative links of \-\-html resolve against.
+.TP
+\fB\-\-wait\fR \fISTRATEGY\fR
+Wait strategy of the navigation (default load).
+.TP
+\fB\-\-wait\-for\-selector\fR \fISELECTOR\fR
+Wait until this element is present.
+.TP
+\fB\-\-delay\fR \fIDURATION\fR
+Extra delay after the page loaded, e.g. 500ms.
+.TP
+\fB\-\-timeout\fR \fIDURATION\fR
+Navigation timeout, e.g. 20s (default server.requestTimeout).
+.TP
+\fB\-\-device\fR \fINAME\fR
+Device preset (surfmonkey devices lists them).
+.TP
+\fB\-\-width\fR \fIPIXELS\fR
+Viewport width (with \-\-height).
+.TP
+\fB\-\-height\fR \fIPIXELS\fR
+Viewport height (with \-\-width).
+.TP
+\fB\-H\fR \fIHEADER\fR
+Header of the request for the page, "Name: value"; repeat for several.
+.TP
+\fB\-\-fail\-on\-http\-error\fR
+Fail when the page answers with a status of 400 or more.
+.TP
+\fB\-\-json\fR
+Print the whole JSON response of the API instead of the content.
+.SH CONFIGURATION OPTIONS
+Settings come from the configuration file, the environment and flags, in
+that order; see surfmonkey(1).
+.TP
+\fB\-\-config\fR \fIFILE\fR
+Configuration file (YAML or JSON).
+.TP
+\fB\-\-profile\fR \fINAME\fR
+Preset of settings, development or production, that the file, the
+environment and the flags override (surfmonkey config profiles lists the
+values).
+.TP
+\fB\-\-\fR\fIsection\fR\fB.\fR\fIkey\fR \fIvalue\fR
+Override any configuration value, e.g. \-\-server.port 8080 (surfmonkey
+config env lists them all).
+.SH EXAMPLES
+The HTML after the scripts ran:
+.RS
+.nf
+surfmonkey content https://example.com \-\-wait networkidle \-o page.html
+.fi
+.RE
+.PP
+The text of one element:
+.RS
+.nf
+surfmonkey content https://example.com \-\-text \-\-selector article
+.fi
+.RE
+.PP
+The text of HTML from a pipe:
+.RS
+.nf
+cat page.html | surfmonkey content \-\-html \- \-\-text
+.fi
+.RE
+.SH EXIT STATUS
+0 on success, 1 when the page, the browser or the operation fails, 2 on
+a usage error or a request that the API refuses as invalid.
+.SH SEE ALSO
+.BR surfmonkey (1)
