@@ -1,0 +1,32 @@
+{
+  "manifest_version": 3,
+  "name": "Surfmonkey picker",
+  "version": "1.0.0",
+  "description": "Click the elements of a page to build the Surfmonkey request that extracts them.",
+  "homepage_url": "https://surfmonkey.newfoundcodes.com/guides/element-picker/",
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "action": {
+    "default_title": "Pick elements for Surfmonkey",
+    "default_icon": {
+      "16": "icons/16.png",
+      "32": "icons/32.png",
+      "48": "icons/48.png",
+      "128": "icons/128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "permissions": ["activeTab", "scripting", "storage"],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
+  "minimum_chrome_version": "120"
+}

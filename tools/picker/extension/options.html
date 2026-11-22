@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Surfmonkey picker</title>
+    <style>
+      body { font: 14px/1.5 system-ui, sans-serif; margin: 24px; max-width: 540px; color: #111827; }
+      label { display: block; margin: 14px 0 4px; font-weight: 600; }
+      input { width: 100%; padding: 6px 8px; font: inherit; box-sizing: border-box; }
+      button { font: inherit; padding: 6px 14px; }
+      .hint { color: #4b5563; font-size: 13px; }
+    </style>
+  </head>
+  <body>
+    <h1>Surfmonkey picker</h1>
+    <p>
+      The picker works without any of this: it shows the request and the commands
+      that send it. Fill this in to use the <b>Run on my server</b> button, which
+      sends the request to your Surfmonkey server and shows what comes back.
+    </p>
+    <label for="server">Server</label>
+    <input id="server" type="url" placeholder="http://localhost:9876" autocomplete="off">
+    <p class="hint">
+      The request is sent by this extension, not by the page, and only to this
+      address. The browser asks you to let the extension reach it when you save.
+    </p>
+    <label for="key">API key (optional)</label>
+    <input id="key" type="password" autocomplete="off">
+    <p class="hint">Kept in this browser only and sent to the server above as <code>X-API-Key</code>.</p>
+    <p><button id="save" type="button">Save</button> <span id="status" role="status"></span></p>
+    <script src="options.js"></script>
+  </body>
+</html>
