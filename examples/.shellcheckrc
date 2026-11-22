@@ -1,0 +1,4 @@
+# The recipes source lib.sh with ". "$(dirname "$0")/lib.sh"": follow that from each
+# script's own directory.
+source-path=SCRIPTDIR
+external-sources=true

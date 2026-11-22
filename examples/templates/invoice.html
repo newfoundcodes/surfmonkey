@@ -1,0 +1,35 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body { font: 11pt/1.45 "Helvetica Neue", Arial, sans-serif; color: #1d2433; }
+  h1 { font-size: 22pt; margin: 0 0 4pt; }
+  .meta { color: #5b6577; margin-bottom: 18pt; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; border-bottom: 2px solid #1d2433; padding: 6pt 4pt; }
+  td { padding: 6pt 4pt; border-bottom: 1px solid #d5dbe6; }
+  td.num, th.num { text-align: right; }
+  .total td { border-bottom: 0; font-weight: 700; font-size: 13pt; }
+  .note { margin-top: 24pt; color: #5b6577; font-size: 9pt; }
+</style>
+</head>
+<body>
+  <h1>Invoice {{ .number }}</h1>
+  <div class="meta">
+    Billed to {{ .customer.name }}<br>
+    {{ .customer.address }}<br>
+    Issued {{ date "long" .issued }} · due {{ date "long" .due }}
+  </div>
+  <table>
+    <thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Amount</th></tr></thead>
+    <tbody>
+    {{ range .items }}
+      <tr><td>{{ .description }}</td><td class="num">{{ .quantity }}</td><td class="num">{{ money "$" .price }}</td><td class="num">{{ money "$" (mul .quantity .price) }}</td></tr>
+    {{ end }}
+      <tr class="total"><td colspan="3">Total</td><td class="num">{{ money "$" .total }}</td></tr>
+    </tbody>
+  </table>
+  <p class="note">{{ .note }}</p>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "number": "2026-0042",
+  "issued": "2026-11-23T00:00:00Z",
+  "due": "2026-12-23T00:00:00Z",
+  "customer": {
+    "name": "Ada <Lovelace> & Co",
+    "address": "12 Analytical Engine Road, London"
+  },
+  "items": [
+    { "description": "Headless browser hours", "quantity": 12, "price": 4.5 },
+    { "description": "PDF rendering, per thousand", "quantity": 3, "price": 18 },
+    { "description": "Priority support", "quantity": 1, "price": 99 }
+  ],
+  "total": 207,
+  "note": "Payment is due within 30 days. Thank you for your business."
+}
