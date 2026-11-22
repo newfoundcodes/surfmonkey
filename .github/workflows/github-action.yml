@@ -1,0 +1,207 @@
+name: GitHub Action
+
+# The Surfmonkey action (packaging/github-action), which workflows use as
+# newfoundcodes/surfmonkey-action@v1. It lives in this repository so that it is built and tested
+# with the server; the publish job copies the folder to the action's own repository.
+#
+#  * test: the unit tests, the script that publishes the folder, and the action itself, run the
+#    way a workflow runs it (`uses: ./packaging/github-action`) on Linux and macOS with a binary
+#    built from this commit: a screenshot, a PDF and a visual-regression cycle of the fixture
+#    site of the cookbook, including a change that has to fail the check.
+#  * test-release: manually, installs a published release (the real download, checksum and
+#    provenance checks) and takes a screenshot with it.
+#  * publish: on main, when the folder changed, pushes it to ACTION_REPOSITORY (default
+#    newfoundcodes/surfmonkey-action) with the token in the secret ACTION_REPO_TOKEN, a
+#    fine-grained token or GitHub App token with write access to *Contents* of that repository.
+#    Without the secret the job is skipped, like the other channels the release publishes to.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "packaging/github-action/**"
+      - "scripts/sync-action*.sh"
+      - ".github/workflows/github-action.yml"
+  pull_request:
+    paths:
+      - "packaging/github-action/**"
+      - "scripts/sync-action*.sh"
+      - ".github/workflows/github-action.yml"
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Also install this published release with the action (for example 1.2.0), instead of only a build of this commit"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    # bash -eo pipefail
+    shell: bash
+
+jobs:
+  test:
+    name: Test on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    env:
+      SURFMONKEY_BROWSER_NO_SANDBOX: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - uses: browser-actions/setup-chrome@v1
+        id: chrome
+      - name: Lint
+        run: python3 -m py_compile packaging/github-action/surfmonkey_action.py packaging/github-action/test/*.py
+      - name: Build the server
+        run: go build -o dist/surfmonkey ./cmd/surfmonkey
+      - name: Tests - the logic, the install from a mock release, the steps of action.yml
+        env:
+          SURFMONKEY_E2E_BINARY: ${{ github.workspace }}/dist/surfmonkey
+          SURFMONKEY_E2E_ARGS: --browser.source system
+          SURFMONKEY_BROWSER_PATH: ${{ steps.chrome.outputs.chrome-path }}
+        run: |
+          python3 -m pip install --quiet pyyaml
+          python3 -m unittest discover -s packaging/github-action/test -v
+      - name: Publishing script
+        if: runner.os == 'Linux'
+        run: |
+          shellcheck -x scripts/sync-action.sh scripts/sync-action-test.sh
+          scripts/sync-action-test.sh
+
+      # The action as a workflow uses it, with the build of this commit.
+      - name: Start the page to check
+        run: |
+          python3 examples/fixture/server.py --port 8099 >fixture.log 2>&1 &
+          for _ in $(seq 1 40); do curl -sf http://127.0.0.1:8099/ >/dev/null && exit 0; sleep 0.25; done
+          cat fixture.log
+          exit 1
+      - name: Create the baselines
+        uses: ./packaging/github-action
+        with:
+          binary: dist/surfmonkey
+          args: --browser.source system
+          port: "0"
+          task: visual-regression
+          update-baselines: "true"
+          pages: |
+            home=http://127.0.0.1:8099/
+          options: '{"viewport": {"width": 800, "height": 600}}'
+          output-dir: out/baselines
+          baseline-dir: out/golden
+          artifact-name: baselines-${{ matrix.os }}
+      - name: The same page matches
+        uses: ./packaging/github-action
+        with:
+          binary: dist/surfmonkey
+          args: --browser.source system
+          port: "0"
+          task: visual-regression
+          pages: |
+            home=http://127.0.0.1:8099/
+          options: '{"viewport": {"width": 800, "height": 600}}'
+          output-dir: out/same
+          baseline-dir: out/golden
+          artifact-name: same-${{ matrix.os }}
+      - name: Another page does not
+        id: different
+        continue-on-error: true
+        uses: ./packaging/github-action
+        with:
+          binary: dist/surfmonkey
+          args: --browser.source system
+          port: "0"
+          task: visual-regression
+          pages: |
+            home=http://127.0.0.1:8099/login
+          options: '{"viewport": {"width": 800, "height": 600}}'
+          output-dir: out/different
+          baseline-dir: out/golden
+          artifact-name: different-${{ matrix.os }}
+          upload: "false"
+      - name: The check failed, and said why
+        run: |
+          test "${{ steps.different.outcome }}" = "failure"
+          test -s out/different/home.diff.png
+          grep -q '"status": "changed"' out/different/report.json
+      - name: A PDF
+        id: pdf
+        uses: ./packaging/github-action
+        with:
+          binary: dist/surfmonkey
+          args: --browser.source system
+          port: "0"
+          task: pdf
+          pages: |
+            home=http://127.0.0.1:8099/
+          options: '{"format": "A4"}'
+          output-dir: out/pdf
+          artifact-name: pdf-${{ matrix.os }}
+      - name: The PDF is one
+        run: head -c 5 out/pdf/home.pdf | grep -q '%PDF-'
+      - name: Only the server
+        id: server
+        uses: ./packaging/github-action
+        with:
+          binary: dist/surfmonkey
+          args: --browser.source system
+          port: "0"
+      - name: It answers on the address the action gave
+        run: curl -sf "${{ steps.server.outputs.url }}/health" | grep -q '"status":"ok"' && test "$SURFMONKEY_URL" = "${{ steps.server.outputs.url }}"
+
+  test-release:
+    name: Install a published release
+    if: github.event_name == 'workflow_dispatch' && inputs.release != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./packaging/github-action
+        with:
+          version: ${{ inputs.release }}
+          verify-attestation: "true"
+          task: screenshot
+          pages: |
+            example=https://example.com/
+          options: '{"viewport": {"width": 800, "height": 600}}'
+          artifact-name: release-${{ inputs.release }}
+      - run: test -s surfmonkey-output/example.png
+
+  publish:
+    name: Publish to the action repository
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ACTION_REPOSITORY: ${{ vars.ACTION_REPOSITORY || 'newfoundcodes/surfmonkey-action' }}
+      ACTION_REPO_TOKEN: ${{ secrets.ACTION_REPO_TOKEN }}
+    steps:
+      - name: Is there a token
+        id: token
+        run: |
+          if [ -z "$ACTION_REPO_TOKEN" ]; then
+            echo "::notice::The secret ACTION_REPO_TOKEN is not set, so the action is not published to $ACTION_REPOSITORY."
+            echo "present=false" >>"$GITHUB_OUTPUT"
+          else
+            echo "present=true" >>"$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.token.outputs.present == 'true'
+      - name: Publish
+        if: steps.token.outputs.present == 'true'
+        run: |
+          echo "::add-mask::$ACTION_REPO_TOKEN"
+          scripts/sync-action.sh "https://x-access-token:${ACTION_REPO_TOKEN}@github.com/${ACTION_REPOSITORY}.git"

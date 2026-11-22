@@ -182,6 +182,13 @@ playground-test: docs
 	go build -o $(DIST)/surfmonkey-playground-test ./cmd/$(BINARY)
 	docs/scripts/playground-smoke.sh $(DIST)/surfmonkey-playground-test docs/dist
 
+## action-test: Test the GitHub Action (packaging/github-action): the script that publishes it, then its unit tests and its steps end to end with a build of this tree against a mock release (needs python3 with PyYAML and a browser; shellcheck is used when it is installed).
+action-test:
+	@if command -v shellcheck >/dev/null 2>&1; then shellcheck -x scripts/sync-action.sh scripts/sync-action-test.sh; else echo "shellcheck not installed: skipping the lint"; fi
+	scripts/sync-action-test.sh
+	go build -o $(DIST)/surfmonkey-action-test ./cmd/$(BINARY)
+	SURFMONKEY_E2E_BINARY="$(CURDIR)/$(DIST)/surfmonkey-action-test" SURFMONKEY_E2E_ARGS="--browser.source system" python3 -m unittest discover -s packaging/github-action/test
+
 ## cli-docs: Regenerate the man pages and shell completions from the command table (packaging/linux).
 cli-docs:
 	rm -f packaging/linux/man/*.1
@@ -281,4 +288,4 @@ docs-dev:
 clean:
 	rm -rf bin dist coverage.txt coverage.html docs/dist docs/.astro
 
-.PHONY: help repos-test manifests manifests-test collections collections-docs collections-test examples-test playground-test cli-docs cli-docs-check schema schema-check chart-schema chart-lint chart-test chart-install-test bundle bundle-all bundle-lock bundle-reproduce build build-slim install run cross test test-bundled test-short soak chaos cover fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docker-slim docker-alpine docker-test docs docs-dev clean
+.PHONY: help repos-test manifests manifests-test collections collections-docs collections-test examples-test playground-test action-test cli-docs cli-docs-check schema schema-check chart-schema chart-lint chart-test chart-install-test bundle bundle-all bundle-lock bundle-reproduce build build-slim install run cross test test-bundled test-short soak chaos cover fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docker-slim docker-alpine docker-test docs docs-dev clean
