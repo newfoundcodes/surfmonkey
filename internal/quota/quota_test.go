@@ -88,11 +88,15 @@ func TestMemoryCounter(t *testing.T) {
 
 func TestRedisCounter(t *testing.T) {
 	mr := miniredis.RunT(t)
+	// The counters expire their keys with EXPIREAT at the end of the window,
+	// and the test passes dates of its own to Take: miniredis has to tell the
+	// same time, or every key is gone the moment the real clock is past them.
+	now := time.Date(2026, 11, 21, 10, 0, 0, 0, time.UTC)
+	mr.SetTime(now)
 	client := redis.NewClient(&redis.Options{Addr: mr.Addr()})
 	defer client.Close()
 	exercise(t, NewRedis(client, RedisOptions{}))
 	// Keys expire after their window.
-	now := time.Date(2026, 11, 21, 10, 0, 0, 0, time.UTC)
 	r := NewRedis(client, RedisOptions{KeyPrefix: "q:"})
 	_, _, _ = r.Take(context.Background(), "ttl", Limits{Daily: 10}, 1, now)
 	if ttl := mr.TTL("q:ttl:d:20261121"); ttl <= 0 {
