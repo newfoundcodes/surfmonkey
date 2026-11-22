@@ -275,7 +275,11 @@ func ResolveExecutable(ctx context.Context, cfg config.BrowserConfig, log *slog.
 		if err != nil {
 			return "", "", nil, fmt.Errorf("%w; this build has no embedded browser", err)
 		}
-		log.Warn("this build has no embedded browser; using a system installation", "executable", p)
+		if bundled.Supported(runtime.GOOS, runtime.GOARCH) {
+			log.Warn("this build has no embedded browser; using a system installation", "executable", p)
+		} else {
+			log.Info("using the system's browser: Chrome for Testing has no build for this platform", "executable", p, "platform", runtime.GOOS+"/"+runtime.GOARCH)
+		}
 		return p, "system", nil, nil
 	}
 }

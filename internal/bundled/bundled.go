@@ -187,6 +187,19 @@ func (l *Lock) Keys() []string {
 // Key returns the lock key for an OS/architecture pair.
 func Key(goos, goarch string) string { return goos + "-" + goarch }
 
+// Supported reports whether Chrome for Testing publishes a build for the
+// platform, that is, whether a release build can embed a browser there.
+// FreeBSD, OpenBSD and every other system it does not cover use the browser
+// the system provides. It is the same list as the build constraint of
+// embed_unsupported.go, and a test holds it to the platforms of the lock file.
+func Supported(goos, goarch string) bool {
+	switch goos {
+	case "linux", "darwin", "windows":
+		return goarch == "amd64" || goarch == "arm64"
+	}
+	return false
+}
+
 // Available reports whether this binary embeds a browser.
 func Available() bool { return len(archive) > 0 && len(manifestJSON) > 0 }
 

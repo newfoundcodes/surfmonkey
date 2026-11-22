@@ -520,3 +520,38 @@ func TestCleanStale(t *testing.T) {
 		t.Fatalf("missing dir should not fail: %v", err)
 	}
 }
+
+func TestSupportedMatchesTheLock(t *testing.T) {
+	lock, err := ReadLock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Every platform the lock pins is one a release build can embed ...
+	for _, key := range lock.Keys() {
+		goos, goarch, _ := strings.Cut(key, "-")
+		if !Supported(goos, goarch) {
+			t.Errorf("%s is pinned in the lock file but Supported says no", key)
+		}
+	}
+	// ... and the platforms Supported accepts are exactly those.
+	n := 0
+	for _, goos := range []string{"linux", "darwin", "windows", "freebsd", "openbsd", "netbsd", "dragonfly", "solaris", "plan9"} {
+		for _, goarch := range []string{"amd64", "arm64", "386", "arm", "riscv64", "ppc64le"} {
+			_, pinned := lock.Platforms[Key(goos, goarch)]
+			if Supported(goos, goarch) != pinned {
+				t.Errorf("%s/%s: Supported is %v, the lock file pins it: %v", goos, goarch, Supported(goos, goarch), pinned)
+			}
+			if pinned {
+				n++
+			}
+		}
+	}
+	if n != len(lock.Platforms) {
+		t.Errorf("checked %d of the %d pinned platforms", n, len(lock.Platforms))
+	}
+	for _, goos := range []string{"freebsd", "openbsd"} {
+		if Supported(goos, "amd64") || Supported(goos, "arm64") {
+			t.Errorf("Chrome for Testing publishes no %s build", goos)
+		}
+	}
+}

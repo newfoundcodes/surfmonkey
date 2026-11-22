@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/newfoundcodes/surfmonkey/internal/bundled"
 	"github.com/newfoundcodes/surfmonkey/internal/hostcheck"
 )
 
@@ -161,5 +162,21 @@ func TestDoctorReportsFailures(t *testing.T) {
 	stderr.Reset()
 	if code := run([]string{"doctor", "-h"}, &stdout, &stderr); code != 0 || !strings.Contains(stderr.String(), "Usage: surfmonkey doctor") {
 		t.Fatalf("help: exit %d %s", code, stderr.String())
+	}
+}
+
+func TestDoctorTakesTheSystemBrowserOnFreeBSDForGranted(t *testing.T) {
+	if bundled.Available() {
+		t.Skip("this build embeds a browser")
+	}
+	env := troubledHost()
+	env.GOOS, env.GOARCH = "freebsd", "amd64"
+	code, out, errOut := runDoctor(t, env)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s\n%s", code, out, errOut)
+	}
+	mustContain(t, "doctor", out, "[INFO] embedded", "Chrome for Testing has no build for freebsd/amd64")
+	if strings.Contains(out, "[WARN] embedded") {
+		t.Fatalf("no release build can embed a browser on FreeBSD, so there is nothing to warn about:\n%s", out)
 	}
 }

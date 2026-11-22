@@ -134,7 +134,8 @@ func cmdDoctor(args []string, stdout, stderr io.Writer) int {
 		hostExe = cfg.Browser.Path
 	}
 	hctx, hcancel := context.WithTimeout(context.Background(), time.Minute)
-	host := hostcheck.Run(hctx, doctorHost(), hostcheck.Options{
+	hostEnv := doctorHost()
+	host := hostcheck.Run(hctx, hostEnv, hostcheck.Options{
 		NoSandbox:       cfg.Browser.NoSandbox,
 		SandboxFallback: cfg.Browser.SandboxFallback,
 		BrowserArgs:     cfg.Browser.Args,
@@ -157,7 +158,7 @@ func cmdDoctor(args []string, stdout, stderr io.Writer) int {
 	}
 
 	checkJobStore(d, cfg)
-	checkEmbedded(d, bundleDir)
+	checkEmbedded(d, bundleDir, hostEnv.GOOS, hostEnv.GOARCH)
 	switch {
 	case skipBrowser:
 		d.info("browser", "not started: --skip-browser limits the check to the host and the configuration")
@@ -299,12 +300,16 @@ func checkJobStore(d *doctorReport, cfg *config.Config) {
 	}
 }
 
-// checkEmbedded verifies the browser that is built into this binary.
-func checkEmbedded(d *doctorReport, bundleDir string) {
+// checkEmbedded verifies the browser that is built into this binary. goos and
+// goarch name the platform the binary runs on.
+func checkEmbedded(d *doctorReport, bundleDir, goos, goarch string) {
 	m, err := bundled.Verify()
 	switch {
 	case err == nil:
 		d.ok("embedded", fmt.Sprintf("%s %s (%s), unpacks into %s", m.Name, m.Version, m.Platform, bundleDir))
+	case errors.Is(err, bundled.ErrNotBundled) && !bundled.Supported(goos, goarch):
+		// Nothing to fix: no release build can embed a browser here.
+		d.info("embedded", fmt.Sprintf("Chrome for Testing has no build for %s/%s; this platform uses the browser the system provides", goos, goarch))
 	case errors.Is(err, bundled.ErrNotBundled):
 		d.warn("embedded", "this build has no embedded browser; a system installation is required", "use a release build, which carries the browser, or install Chromium or Google Chrome and set browser.path (or SURFMONKEY_BROWSER_PATH)")
 	default:

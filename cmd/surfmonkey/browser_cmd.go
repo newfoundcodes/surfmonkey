@@ -256,7 +256,10 @@ func collectBrowserInfo(dir, configuredPath string) browserInfo {
 		if info.SystemBrowser == "" {
 			info.Source = "none"
 		}
-		if info.Lock != nil {
+		switch {
+		case info.Lock != nil && !bundled.Supported(runtime.GOOS, runtime.GOARCH):
+			info.Notes = append(info.Notes, fmt.Sprintf("Chrome for Testing has no build for %s/%s; this platform uses the browser the system provides", runtime.GOOS, runtime.GOARCH))
+		case info.Lock != nil:
 			info.Notes = append(info.Notes, fmt.Sprintf("this build has no embedded browser; release builds embed %s %s (build with -tags bundled after `go run ./tools/bundle fetch`)", info.Lock.Name, info.Lock.Version))
 		}
 		return info

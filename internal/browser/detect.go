@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/newfoundcodes/surfmonkey/internal/bundled"
 )
 
 // ErrBrowserNotFound is returned when no Chromium based browser can be located.
@@ -100,6 +102,31 @@ func isExecutable(p string) bool {
 	return st.Mode()&0o111 != 0
 }
 
+// systemBrowserPackage is the command that installs the browser on systems
+// whose release builds cannot embed one. The package puts the executable at
+// /usr/local/bin/chrome, which the lookup above finds.
+func systemBrowserPackage(goos string) string {
+	switch goos {
+	case "freebsd":
+		return "pkg install chromium"
+	case "openbsd":
+		return "pkg_add chromium"
+	}
+	return ""
+}
+
+// noBrowserHint is the advice for ErrBrowserNotFound on a platform.
+func noBrowserHint(goos, goarch string) string {
+	if bundled.Supported(goos, goarch) {
+		return "this build has no embedded browser: use a release build (the browser is inside it), install Chromium or Google Chrome, or point browser.path / SURFMONKEY_BROWSER_PATH at an executable"
+	}
+	msg := "Chrome for Testing has no build for " + goos + "/" + goarch + ", so Surfmonkey runs the browser the system provides: install Chromium"
+	if pkg := systemBrowserPackage(goos); pkg != "" {
+		msg += " (`" + pkg + "` puts it at /usr/local/bin/chrome, where Surfmonkey looks)"
+	}
+	return msg + ", or point browser.path / SURFMONKEY_BROWSER_PATH at an executable"
+}
+
 // StartHint explains common browser start failures in actionable terms. It
 // returns an empty string when the error is not recognised.
 func StartHint(err error) string {
@@ -109,7 +136,7 @@ func StartHint(err error) string {
 	msg := err.Error()
 	switch {
 	case errors.Is(err, ErrBrowserNotFound):
-		return "this build has no embedded browser: use a release build (the browser is inside it), install Chromium or Google Chrome, or point browser.path / SURFMONKEY_BROWSER_PATH at an executable"
+		return noBrowserHint(runtime.GOOS, runtime.GOARCH)
 	case strings.Contains(msg, "error while loading shared libraries") || strings.Contains(msg, "cannot open shared object file"):
 		return "the browser needs Chromium's shared libraries. Debian/Ubuntu: apt install libnss3 libnspr4 libatk1.0-0 libatk-bridge2.0-0 libatspi2.0-0 libdbus-1-3 libexpat1 libgbm1 libglib2.0-0 libudev1 libx11-6 libxcb1 libxcomposite1 libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2 libasound2 fonts-liberation; Fedora/RHEL: dnf install nss nspr atk at-spi2-atk at-spi2-core dbus-libs expat mesa-libgbm glib2 systemd-libs libX11 libxcb libXcomposite libXdamage libXext libXfixes libxkbcommon libXrandr alsa-lib liberation-fonts"
 	case strings.Contains(msg, "Running as root without --no-sandbox"):
