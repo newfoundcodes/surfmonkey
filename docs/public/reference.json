@@ -3533,7 +3533,7 @@
       "flag": "server.cors.allowed-headers",
       "doc": "Request headers allowed for cross-origin requests.",
       "type": "list",
-      "default": "Authorization,Content-Type,X-API-Key,X-Request-ID"
+      "default": "Authorization,Content-Type,Idempotency-Key,X-API-Key,X-Request-ID"
     },
     {
       "path": "server.cors.exposedHeaders",
@@ -3541,7 +3541,7 @@
       "flag": "server.cors.exposed-headers",
       "doc": "Response headers exposed to browsers.",
       "type": "list",
-      "default": "X-Request-ID,X-Surfmonkey-Duration,X-Surfmonkey-Final-URL,X-Surfmonkey-Status,Surfmonkey-Node,RateLimit,RateLimit-Policy"
+      "default": "X-Request-ID,X-Surfmonkey-Duration,X-Surfmonkey-Final-URL,X-Surfmonkey-Status,Surfmonkey-Node,RateLimit,RateLimit-Policy,Retry-After,Location,Content-Disposition,Idempotency-Key,Idempotency-Replayed"
     },
     {
       "path": "server.cors.allowCredentials",

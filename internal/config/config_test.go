@@ -20,6 +20,30 @@ func TestDefaultAddr(t *testing.T) {
 	}
 }
 
+// A page that calls the API (the playground of the documentation, an app) sends
+// the headers the API documents and reads the ones it documents in reply.
+func TestCORSDefaultsServeBrowserClients(t *testing.T) {
+	cors := Default().Server.CORS
+	has := func(list []string, name string) bool {
+		for _, v := range list {
+			if strings.EqualFold(v, name) {
+				return true
+			}
+		}
+		return false
+	}
+	for _, name := range []string{"Authorization", "Content-Type", "X-API-Key", "Idempotency-Key"} {
+		if !has(cors.AllowedHeaders, name) {
+			t.Errorf("request header %s is not allowed by default: %v", name, cors.AllowedHeaders)
+		}
+	}
+	for _, name := range []string{"X-Request-ID", "Retry-After", "Location", "Content-Disposition", "Idempotency-Key", "Idempotency-Replayed"} {
+		if !has(cors.ExposedHeaders, name) {
+			t.Errorf("response header %s is not exposed by default: %v", name, cors.ExposedHeaders)
+		}
+	}
+}
+
 func TestDurationText(t *testing.T) {
 	cases := map[string]time.Duration{
 		"30s":  30 * time.Second,

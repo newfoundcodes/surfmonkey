@@ -144,8 +144,8 @@ server:
   cors:
     enabled: true
     allowedOrigins: ["https://app.example.com"]
-    allowedHeaders: ["Authorization", "Content-Type", "X-API-Key", "X-Request-ID"]
-    exposedHeaders: ["X-Request-ID", "X-Surfmonkey-Duration", "X-Surfmonkey-Final-URL", "X-Surfmonkey-Status", "X-Surfmonkey-Width", "X-Surfmonkey-Height"]
+    allowedHeaders: ["Authorization", "Content-Type", "Idempotency-Key", "X-API-Key", "X-Request-ID"]
+    exposedHeaders: ["X-Request-ID", "X-Surfmonkey-Duration", "X-Surfmonkey-Final-URL", "X-Surfmonkey-Status", "X-Surfmonkey-Width", "X-Surfmonkey-Height", "Retry-After", "Location", "Content-Disposition"]
     allowCredentials: false
     maxAge: 10m
 ```

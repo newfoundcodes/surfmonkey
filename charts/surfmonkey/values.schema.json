@@ -2013,6 +2013,7 @@
                   "default": [
                     "Authorization",
                     "Content-Type",
+                    "Idempotency-Key",
                     "X-API-Key",
                     "X-Request-ID"
                   ],
@@ -2069,7 +2070,12 @@
                     "X-Surfmonkey-Status",
                     "Surfmonkey-Node",
                     "RateLimit",
-                    "RateLimit-Policy"
+                    "RateLimit-Policy",
+                    "Retry-After",
+                    "Location",
+                    "Content-Disposition",
+                    "Idempotency-Key",
+                    "Idempotency-Replayed"
                   ],
                   "description": "Response headers exposed to browsers.",
                   "items": {

@@ -127,13 +127,13 @@ server:
     enabled: true
     allowedOrigins: ["https://app.example.com", "*.staging.example.com"]
     allowedMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
-    allowedHeaders: ["Authorization", "Content-Type", "X-API-Key", "X-Request-ID"]
-    exposedHeaders: ["X-Request-ID", "X-Surfmonkey-Duration", "X-Surfmonkey-Final-URL", "X-Surfmonkey-Status", "X-Surfmonkey-Width", "X-Surfmonkey-Height"]
+    allowedHeaders: ["Authorization", "Content-Type", "Idempotency-Key", "X-API-Key", "X-Request-ID"]
+    exposedHeaders: ["X-Request-ID", "X-Surfmonkey-Duration", "X-Surfmonkey-Final-URL", "X-Surfmonkey-Status", "X-Surfmonkey-Width", "X-Surfmonkey-Height", "Retry-After", "Location", "Content-Disposition"]
     allowCredentials: false
     maxAge: 10m
 ```
 
-Origins match exactly or by `*.suffix`; `*` allows any origin (then `Access-Control-Allow-Origin: *` is sent unless credentials are allowed, in which case the request origin is echoed with `Vary: Origin`). Preflight requests are answered by the middleware with `204`. Disallowed origins receive no CORS headers (`403` on preflight). Remember that a browser-side caller needs an API key, which it cannot hide; prefer calling Surfmonkey from your backend.
+Origins match exactly or by `*.suffix`; `*` allows any origin (then `Access-Control-Allow-Origin: *` is sent unless credentials are allowed, in which case the request origin is echoed with `Vary: Origin`). Preflight requests are answered by the middleware with `204`, including `Access-Control-Allow-Private-Network: true` when the browser asks for it, which it does when a page served from a public address, such as the playground on this site, calls a server on a private one such as `localhost`. Disallowed origins receive no CORS headers (`403` on preflight). A header list you set replaces the default one, so keep `Idempotency-Key` in `allowedHeaders` and `Retry-After`, `Location` and `Content-Disposition` in `exposedHeaders` when browser code uses them. Remember that a browser-side caller needs an API key, which it cannot hide; prefer calling Surfmonkey from your backend.
 
 ## Compression
 
@@ -192,7 +192,7 @@ Stores the responses of `POST /api/v1/sessions`, `POST …/pages`, `POST /api/v1
 | `server.cors.enabled` | `false` |
 | `server.cors.allowedOrigins` | `*` |
 | `server.cors.allowedMethods` | `GET,POST,PUT,PATCH,DELETE,OPTIONS` |
-| `server.cors.allowedHeaders` | `Authorization,Content-Type,X-API-Key,X-Request-ID` |
+| `server.cors.allowedHeaders` | `Authorization,Content-Type,Idempotency-Key,X-API-Key,X-Request-ID` |
 | `server.cors.exposedHeaders` | `X-Request-ID,X-Surfmonkey-Duration,…` |
 | `server.cors.allowCredentials` | `false` |
 | `server.cors.maxAge` | `10m` |
