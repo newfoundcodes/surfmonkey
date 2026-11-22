@@ -1,0 +1,167 @@
+name: Deploy examples
+
+# Checks the deployment examples in deploy/ on every change to them, and to the
+# files they are checked against. Nothing here creates anything in a cloud
+# account: the examples are validated, planned and previewed against nothing,
+# which shows they are well formed and agree with the server, not that an
+# account accepts them (deploy/README.md says so).
+#
+#   terraform   fmt and validate (1.5, the oldest the examples claim, and the
+#               latest), then plans of the accepted and the refused inputs
+#   packer      fmt, init and validate of the AMI template for both
+#               architectures
+#   pulumi      type check, tests against Pulumi's mock engine, and a preview
+#               with the real engine and provider
+#   server      Go tests that compare the examples with the server's own
+#               configuration and API description, the platform
+#               configurations against the parsers and schemas the platforms
+#               publish, and the Terraform and Pulumi cloud-config against each
+#               other
+on:
+  push:
+    branches: [main]
+    paths:
+      - "deploy/**"
+      - "docs/public/openapi.json"
+      - "internal/config/**"
+      - "packaging/docker/config.yaml"
+      - "packaging/linux/surfmonkey.service"
+      - "charts/surfmonkey/values.yaml"
+      - ".github/workflows/release.yml"
+      - ".github/workflows/manifests.yml"
+      - ".github/workflows/deploy.yml"
+  pull_request:
+    paths:
+      - "deploy/**"
+      - "docs/public/openapi.json"
+      - "internal/config/**"
+      - "packaging/docker/config.yaml"
+      - "packaging/linux/surfmonkey.service"
+      - "charts/surfmonkey/values.yaml"
+      - ".github/workflows/release.yml"
+      - ".github/workflows/manifests.yml"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    # bash -eo pipefail
+    shell: bash
+
+jobs:
+  terraform:
+    name: Terraform ${{ matrix.terraform }}, ${{ matrix.example }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        terraform: ["1.5.7", latest]
+        example: [aws-ec2, gcp-cloud-run]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ matrix.terraform }}
+          terraform_wrapper: false
+      - name: Formatting
+        run: terraform fmt -check -diff -recursive deploy/terraform
+      - name: Validate
+        working-directory: deploy/terraform/${{ matrix.example }}
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+      - name: Plan the accepted inputs and refuse the others
+        run: deploy/terraform/check-plans.sh "${{ matrix.example }}"
+
+  packer:
+    name: Packer template
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-packer@v3
+      - name: Formatting
+        run: packer fmt -check -diff deploy/packer/aws
+      - name: Validate, for both architectures
+        working-directory: deploy/packer/aws
+        env:
+          PACKER_GITHUB_API_TOKEN: ${{ github.token }}
+        run: |
+          packer init .
+          packer validate -var surfmonkey_version=1.0.0 .
+          packer validate -var surfmonkey_version=1.0.0 -var architecture=arm64 .
+      - name: The scripts
+        run: shellcheck -x deploy/packer/aws/provision.sh deploy/packer/aws/files/surfmonkey-instance-key
+
+  pulumi:
+    name: Pulumi ${{ matrix.example }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        example: [aws-ec2, gcp-cloud-run]
+    defaults:
+      run:
+        working-directory: deploy/pulumi/${{ matrix.example }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: deploy/pulumi/${{ matrix.example }}/package-lock.json
+      - name: Install the dependencies
+        run: npm ci
+      - name: Type check
+        run: npm run typecheck
+      - name: Tests against Pulumi's mock engine
+        run: npm test
+      - uses: pulumi/actions@v6
+      - name: Preview with the real engine and provider
+        working-directory: deploy/pulumi
+        run: ./preview.sh "${{ matrix.example }}"
+
+  server:
+    name: Agreement with the server
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+      - uses: hashicorp/setup-packer@v3
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: deploy/pulumi/aws-ec2/package-lock.json
+      - name: The examples against the server's configuration and API description
+        run: |
+          go test -count=1 -v ./deploy/... | tee "$RUNNER_TEMP/deploy-tests.log"
+          # The tests that need terraform, packer or shellcheck skip without
+          # them, and here they are all installed: a skip is a failure.
+          if grep -q -- '--- SKIP' "$RUNNER_TEMP/deploy-tests.log"; then
+            echo "::error::a deploy test was skipped"
+            exit 1
+          fi
+      - name: The platform configurations against their own parsers and schemas
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet jsonschema
+          "$RUNNER_TEMP/venv/bin/python" -I deploy/check-platform-configs.py
+      - name: Terraform and Pulumi write the same cloud-config
+        run: |
+          npm ci --prefix deploy/pulumi/aws-ec2
+          deploy/compare-cloud-init.sh
+      - name: The scripts of the examples
+        run: shellcheck -x deploy/*.sh deploy/terraform/*.sh deploy/pulumi/*.sh
