@@ -1,0 +1,130 @@
+name: BSD
+
+# Runs the slim binary and the unit tests on real FreeBSD and OpenBSD systems,
+# in virtual machines (cross-platform-actions). Chrome for Testing has no build
+# for them, so these are the system-browser builds: the VM installs the
+# distribution's Chromium and Surfmonkey takes a screenshot with it.
+#
+# ci.yml has the compile gate every change has to pass; booting a VM and
+# installing Chromium takes minutes, so this runs weekly, on request and when
+# the BSD packaging changes.
+
+on:
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "packaging/bsd/**"
+      - ".github/workflows/bsd.yml"
+      - "scripts/build.sh"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bsd-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GOTOOLCHAIN: auto
+
+jobs:
+  vm:
+    name: ${{ matrix.system }} ${{ matrix.version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: freebsd, version: "14.3" }
+          - { system: openbsd, version: "7.8" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Cross compile the binary and the tests
+        run: |
+          set -euo pipefail
+          export CGO_ENABLED=0 GOOS=${{ matrix.system }} GOARCH=amd64
+          mkdir -p vm/tests
+          go build -trimpath -o vm/surfmonkey ./cmd/surfmonkey
+          # One test binary per package, listed with the directory it runs in:
+          # the tests read their test data relative to it. The VM needs no Go.
+          : > vm/tests/list.txt
+          for pkg in $(go list -f '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}' ./cmd/... ./internal/...); do
+            dir=".${pkg#github.com/newfoundcodes/surfmonkey}"
+            name="$(echo "$dir" | tr -c 'A-Za-z0-9\n' _)"
+            go test -c -o "vm/tests/${name}.test" "$pkg"
+            echo "${name} ${dir}" >> vm/tests/list.txt
+          done
+          echo "$(wc -l < vm/tests/list.txt) test binaries"
+          file vm/surfmonkey
+      - name: Install Chromium, run the binary and the tests on ${{ matrix.system }} ${{ matrix.version }}
+        uses: cross-platform-actions/action@v0.32.0
+        with:
+          operating_system: ${{ matrix.system }}
+          version: ${{ matrix.version }}
+          architecture: x86-64
+          memory: 6G
+          cpu_count: 2
+          shell: sh
+          run: |
+            set -eu
+            root=""
+            for tool in sudo doas; do
+              if command -v "$tool" >/dev/null 2>&1; then root="$tool"; break; fi
+            done
+            uname -a
+            case "$(uname -s)" in
+              FreeBSD) $root pkg install -y chromium ;;
+              OpenBSD) $root pkg_add -I chromium ;;
+            esac
+
+            here="$(pwd)"
+            failed=0
+
+            echo "::group::The binary with the system's Chromium"
+            "$here/vm/surfmonkey" version
+            "$here/vm/surfmonkey" browser info
+            "$here/vm/surfmonkey" doctor || true
+            printf '<h1>Surfmonkey on %s</h1>' "$(uname -s)" > /tmp/smoke.html
+            if "$here/vm/surfmonkey" shot file:///tmp/smoke.html -o /tmp/smoke.png && file /tmp/smoke.png | grep -q 'PNG image data'; then
+              file /tmp/smoke.png
+            else
+              echo "the browser did not take a screenshot"
+              failed=1
+            fi
+            "$here/vm/surfmonkey" serve --server.port 9876 > /tmp/serve.log 2>&1 &
+            server=$!
+            up=0
+            for _ in $(seq 1 60); do
+              if "$here/vm/surfmonkey" health --server.port 9876 >/dev/null 2>&1; then up=1; break; fi
+              sleep 1
+            done
+            if [ "$up" = 1 ]; then
+              "$here/vm/surfmonkey" health --server.port 9876
+            else
+              echo "the server did not come up"
+              cat /tmp/serve.log
+              failed=1
+            fi
+            kill "$server" 2>/dev/null || true
+            echo "::endgroup::"
+
+            echo "::group::Unit tests"
+            export SURFMONKEY_SKIP_BROWSER_TESTS=1
+            while read -r name dir; do
+              [ -n "$name" ] || continue
+              echo "=== $dir"
+              if ! (cd "$dir" && "$here/vm/tests/$name.test" -test.short -test.count=1 -test.timeout=10m); then
+                echo "FAILED: $dir"
+                failed=1
+              fi
+            done < "$here/vm/tests/list.txt"
+            echo "::endgroup::"
+
+            exit "$failed"
