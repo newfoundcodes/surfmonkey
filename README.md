@@ -317,6 +317,19 @@ curl -X POST localhost:9876/api/v1/compare -H 'Content-Type: application/json' \
 # → {"diffPixels":1532,"diffPercent":0.42,"match":false,"boundingBox":{...},"diffImage":"iVBORw0..."}
 ```
 
+### In CI
+
+```yaml
+- uses: newfoundcodes/surfmonkey-action@v1
+  with:
+    task: visual-regression
+    pages: |
+      home=http://localhost:3000/
+    options: '{"fullPage": true, "viewport": {"width": 1280, "height": 800}}'
+```
+
+The [GitHub Action](https://surfmonkey.newfoundcodes.com/guides/github-action/) installs a release on the runner, starts the server with its embedded Chromium and takes screenshots, prints PDFs or checks pages against baselines kept in the repository.
+
 ## API overview
 
 212 operations across 178 paths, grouped by tag. The complete, always current reference is generated from the code and served at `/openapi.json`, `/openapi.yaml` and `/docs`.

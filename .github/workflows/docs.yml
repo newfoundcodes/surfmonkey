@@ -3,9 +3,9 @@ name: Docs
 on:
   push:
     branches: [main]
-    paths: ["docs/**", "tools/apicollections/**", ".github/workflows/docs.yml"]
+    paths: ["docs/**", "tools/apicollections/**", "packaging/github-action/action.yml", ".github/workflows/docs.yml"]
   pull_request:
-    paths: ["docs/**", "tools/apicollections/**", ".github/workflows/docs.yml"]
+    paths: ["docs/**", "tools/apicollections/**", "packaging/github-action/action.yml", ".github/workflows/docs.yml"]
   workflow_dispatch:
 
 permissions:
