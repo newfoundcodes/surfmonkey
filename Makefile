@@ -130,6 +130,14 @@ manifests:
 	@test -n "$(SUMS)" || { echo "usage: make manifests VERSION=1.2.3 SUMS=path/to/SHA256SUMS"; exit 1; }
 	go run ./tools/pkgmanifests -version $(VERSION) -sums $(SUMS) -out $(DIST)/manifests
 
+## manifests-test: Test the manifest generator and the script that pushes them to the tap and the bucket, and check an example rendering against the schemas of Scoop and winget (needs python3 with jsonschema and pyyaml, and network access for the schemas).
+manifests-test:
+	go test ./tools/pkgmanifests
+	packaging/manifests/test-push.sh
+	rm -rf $(DIST)/manifests-example
+	go run ./tools/pkgmanifests -version 1.2.3 -example -out $(DIST)/manifests-example >/dev/null
+	python3 -I packaging/manifests/validate.py $(DIST)/manifests-example 1.2.3 --schemas $(DIST)/manifests-schemas
+
 ## chart-schema: Regenerate charts/surfmonkey/values.schema.json from tools/chartschema/values.schema.tmpl.json and the configuration schema.
 chart-schema:
 	go run ./tools/chartschema
@@ -221,4 +229,4 @@ docs-dev:
 clean:
 	rm -rf bin dist coverage.txt coverage.html docs/dist docs/.astro
 
-.PHONY: help repos-test manifests cli-docs cli-docs-check schema schema-check chart-schema chart-lint chart-test chart-install-test bundle bundle-all bundle-lock bundle-reproduce build build-slim install run cross test test-bundled test-short soak chaos cover fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docs docs-dev clean
+.PHONY: help repos-test manifests manifests-test cli-docs cli-docs-check schema schema-check chart-schema chart-lint chart-test chart-install-test bundle bundle-all bundle-lock bundle-reproduce build build-slim install run cross test test-bundled test-short soak chaos cover fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docs docs-dev clean
