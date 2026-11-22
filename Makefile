@@ -24,6 +24,14 @@ GOARCH ?= $(shell go env GOARCH)
 # windows with browser.headless=false; about 60% larger).
 TAGS := $(if $(SLIM),,-tags bundled)
 FLAVOR ?= chrome-headless-shell
+# The tools that make setup installs with go install. CI takes the latest of each; pin one on the
+# command line (make setup GOLANGCI_LINT_VERSION=v2.15.0) to reproduce a result. WITH_DOCS=0 leaves
+# the documentation toolchain, and so Node.js, out.
+GOLANGCI_LINT_VERSION ?= latest
+NFPM_VERSION ?= latest
+ACTIONLINT_VERSION ?= latest
+WITH_DOCS ?= 1
+GOBIN_DIR = $(or $(shell go env GOBIN),$(shell go env GOPATH)/bin)
 
 .DEFAULT_GOAL := help
 
@@ -182,6 +190,33 @@ playground-test: docs
 	go build -o $(DIST)/surfmonkey-playground-test ./cmd/$(BINARY)
 	docs/scripts/playground-smoke.sh $(DIST)/surfmonkey-playground-test docs/dist
 
+## setup: Prepare a checkout for contributing: golangci-lint, nfpm and actionlint (go install), the git hooks that run what CI runs, and the documentation toolchain (npm ci in docs/; WITH_DOCS=0 skips it). Run it again to upgrade the tools.
+setup: setup-tools setup-hooks $(if $(filter 0,$(WITH_DOCS)),,setup-docs)
+	@echo
+	@echo "Ready. make build, make test-short, make lint and make docs-dev come next; make help lists the rest."
+
+## setup-tools: Install golangci-lint, nfpm and actionlint with go install (GOLANGCI_LINT_VERSION, NFPM_VERSION and ACTIONLINT_VERSION pin a version).
+setup-tools:
+	go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
+	go install github.com/goreleaser/nfpm/v2/cmd/nfpm@$(NFPM_VERSION)
+	go install github.com/rhysd/actionlint/cmd/actionlint@$(ACTIONLINT_VERSION)
+	@case ":$$PATH:" in *":$(GOBIN_DIR):"*) ;; *) echo "note: $(GOBIN_DIR) is not on your PATH, so golangci-lint, nfpm and actionlint will not be found until it is";; esac
+
+## setup-docs: Install the documentation toolchain: npm ci in docs/ (needs Node.js 22 or newer).
+setup-docs:
+	@command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1 || { echo "Node.js 22 or newer is needed for the documentation (https://nodejs.org); everything else is installed, and make setup WITH_DOCS=0 skips this step"; exit 1; }
+	@node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 22 ? 0 : 1)' || { echo "Node.js $$(node --version) is too old for the documentation, which needs 22 or newer"; exit 1; }
+	cd docs && npm ci
+
+## setup-hooks: Install the git hooks (scripts/hooks): with the pre-commit framework when it is installed, otherwise as plain git hooks. scripts/hooks/install.sh --remove takes them out.
+setup-hooks:
+	scripts/hooks/install.sh
+
+## hooks-test: Test the git hooks in repositories on disk (needs git and go; shellcheck and the pre-commit framework are used when installed).
+hooks-test:
+	@if command -v shellcheck >/dev/null 2>&1; then shellcheck -x scripts/hooks/*.sh scripts/hooks/pre-commit scripts/hooks/commit-msg scripts/hooks/pre-push; else echo "shellcheck not installed: skipping the lint"; fi
+	scripts/hooks/test.sh
+
 ## mcp-test: Drive surfmonkey mcp with the official MCP Python SDK, an independent client, in both families of protocol revisions and through --url, against a real browser (needs python3 with `pip install "mcp==2.3.0"` and a browser).
 mcp-test:
 	python3 -m py_compile scripts/mcp-sdk-test.py
@@ -294,4 +329,4 @@ docs-dev:
 clean:
 	rm -rf bin dist coverage.txt coverage.html docs/dist docs/.astro
 
-.PHONY: help repos-test manifests manifests-test collections collections-docs collections-test examples-test playground-test mcp-test action-test cli-docs cli-docs-check schema schema-check chart-schema chart-lint chart-test chart-install-test bundle bundle-all bundle-lock bundle-reproduce build build-slim install run cross test test-bundled test-short soak chaos cover fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docker-slim docker-alpine docker-test docs docs-dev clean
+.PHONY: help repos-test manifests manifests-test collections collections-docs collections-test examples-test playground-test mcp-test action-test setup setup-tools setup-docs setup-hooks hooks-test cli-docs cli-docs-check schema schema-check chart-schema chart-lint chart-test chart-install-test bundle bundle-all bundle-lock bundle-reproduce build build-slim install run cross test test-bundled test-short soak chaos cover fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docker-slim docker-alpine docker-test docs docs-dev clean
