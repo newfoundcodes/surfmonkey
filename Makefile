@@ -163,12 +163,12 @@ collections-docs:
 	rm -rf docs/public/collections
 	SOURCE_DATE_EPOCH="$$(git log -1 --format=%ct 2>/dev/null || echo 0)" go run ./tools/apicollections -spec docs/public/openapi.json -out docs/public/collections -zip-only
 
-## collections-test: Test the exporter, then check the collections with the tools that read them: Postman's schema, Bruno's parser, and newman and bru against a real server (needs python3 with jsonschema, node with newman and bru on the PATH, network access for the schema, and a browser).
+## collections-test: Test the exporter, then check the collections with the tools that read them: Postman's schema, Bruno's parser, and newman and bru against a real server (needs python3 with jsonschema, newman and the Bruno CLI installed globally with npm install --global newman@6 @usebruno/cli@4, network access for the schema, and a browser).
 collections-test:
 	go test ./tools/apicollections
 	$(MAKE) collections
 	python3 -I tools/apicollections/ci/validate-postman.py $(DIST)/collections/surfmonkey.postman_collection.json
-	node tools/apicollections/ci/parse-bruno.js $(DIST)/collections/surfmonkey-bruno
+	NODE_PATH="$$(npm root --global)" node tools/apicollections/ci/parse-bruno.js $(DIST)/collections/surfmonkey-bruno
 	go build -o $(DIST)/surfmonkey-collections-test ./cmd/$(BINARY)
 	tools/apicollections/ci/smoke.sh $(DIST)/collections $(DIST)/surfmonkey-collections-test
 

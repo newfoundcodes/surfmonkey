@@ -3,9 +3,23 @@
 // that has no method or URL.
 //
 //   NODE_PATH=$(npm root -g) node parse-bruno.js surfmonkey-bruno
+//
+// With the Bruno CLI installed globally (npm install --global @usebruno/cli) the parser is
+// the one the CLI itself uses, which npm keeps inside the CLI's own folder.
 const fs = require("node:fs");
 const path = require("node:path");
-const lang = require("@usebruno/lang");
+
+function loadParser() {
+  try {
+    return require("@usebruno/lang");
+  } catch (err) {
+    if (err.code !== "MODULE_NOT_FOUND") throw err;
+  }
+  const cli = path.dirname(require.resolve("@usebruno/cli/package.json"));
+  return require(require.resolve("@usebruno/lang", { paths: [cli] }));
+}
+
+const lang = loadParser();
 
 const root = process.argv[2];
 if (!root) {
