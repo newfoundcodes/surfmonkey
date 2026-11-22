@@ -1,0 +1,180 @@
+name: Surfmonkey
+description: Start a Surfmonkey server with its embedded Chromium on the runner, and take screenshots, print PDFs or check pages against visual baselines.
+author: newfoundcodes
+branding:
+  icon: camera
+  color: blue
+
+inputs:
+  # --- Which Surfmonkey ---
+  version:
+    description: "The release to install: latest, or a version such as 1.2.0 (v1.2.0 works too)."
+    default: latest
+  binary:
+    description: "Path of a Surfmonkey executable to use instead of downloading a release: a build from source in the same job, or a file on an offline runner. The server needs a browser: the embedded one in a release build, otherwise pass args: --browser.source system."
+    default: ""
+  verify-attestation:
+    description: "Also verify the SLSA build provenance of the downloaded archive with gh attestation verify (needs the GitHub CLI, which GitHub-hosted runners have). The SHA-256 from the release's SHA256SUMS is always checked."
+    default: "false"
+  token:
+    description: "Token for gh attestation verify."
+    default: ${{ github.token }}
+  repository:
+    description: "The repository to install releases from, owner/name. Change it to use a fork."
+    default: newfoundcodes/surfmonkey
+  server-url:
+    description: "The GitHub server that has the repository's releases. Change it only for a mirror that keeps GitHub's URL layout."
+    default: https://github.com
+
+  # --- The server ---
+  host:
+    description: "The address the server listens on. The default keeps it to the runner."
+    default: 127.0.0.1
+  port:
+    description: "The port the server listens on; 0 picks a free one."
+    default: "9876"
+  api-key:
+    description: "Require this key (Bearer or X-API-Key). It is masked in the log and exported as SURFMONKEY_API_KEY. Empty means no key, which is fine for a server only the runner can reach."
+    default: ""
+  config:
+    description: "A Surfmonkey configuration file (YAML or JSON) to start the server with."
+    default: ""
+  args:
+    description: "Extra flags for surfmonkey serve, which win over everything else, for example --security.url-policy.block-private-networks false."
+    default: ""
+  startup-timeout:
+    description: "Seconds to wait for the server to answer; the first start unpacks the embedded browser."
+    default: "120"
+
+  # --- What to run ---
+  task:
+    description: "What to run once the server is up: none (leave the server for later steps), screenshot, pdf or visual-regression."
+    default: none
+  pages:
+    description: "The pages for the task, one per line: a URL, or name=URL to choose the file name. Blank lines and lines starting with # are skipped."
+    default: ""
+  options:
+    description: "A JSON object merged into every request, for example {\"fullPage\": true, \"device\": \"iPhone 15\", \"hideSelectors\": [\".ad\"]}. Any option of the screenshot, pdf and compare operations works."
+    default: ""
+  output-dir:
+    description: "Where the files and the report go."
+    default: surfmonkey-output
+  baseline-dir:
+    description: "visual-regression: the folder of baseline images, one <name>.png per page. Commit it."
+    default: .surfmonkey/baselines
+  update-baselines:
+    description: "visual-regression: capture the pages and write them as the baselines instead of comparing."
+    default: "false"
+  fail-on-missing-baseline:
+    description: "visual-regression: fail when a page has no baseline. With false the page is skipped."
+    default: "true"
+  threshold:
+    description: "visual-regression: colour distance from 0 to 1 above which a pixel counts as different. Lower is stricter."
+    default: "0.1"
+  max-diff-percent:
+    description: "visual-regression: the share of pixels that may differ before a page fails, from 0 to 100."
+    default: "0"
+  timeout:
+    description: "Seconds to wait for each request to the server."
+    default: "120"
+  upload:
+    description: "Upload output-dir as an artifact when a task ran, also when it failed."
+    default: "true"
+  artifact-name:
+    description: "The name of that artifact. Set it when the action runs more than once in a job."
+    default: surfmonkey-output
+
+outputs:
+  url:
+    description: "The address of the server, also exported as SURFMONKEY_URL."
+    value: ${{ steps.start.outputs.url }}
+  port:
+    description: "The port of the server."
+    value: ${{ steps.start.outputs.port }}
+  pid:
+    description: "The process id of the server."
+    value: ${{ steps.start.outputs.pid }}
+  log:
+    description: "The file the server writes its log to."
+    value: ${{ steps.start.outputs.log }}
+  version:
+    description: "The release that was installed; empty when binary was used."
+    value: ${{ steps.install.outputs.version }}
+  report:
+    description: "The path of report.json, which lists every page with its result."
+    value: ${{ steps.task.outputs.report }}
+  failed:
+    description: "How many pages failed."
+    value: ${{ steps.task.outputs.failed }}
+
+runs:
+  using: composite
+  steps:
+    - name: Check the runner
+      if: runner.os == 'Windows'
+      shell: bash
+      run: |
+        echo "::error::The Surfmonkey action runs on Linux and macOS runners. On Windows, install the MSI or the zip from the release page and start the server yourself."
+        exit 1
+
+    - name: Install Surfmonkey
+      id: install
+      shell: bash
+      env:
+        INPUT_VERSION: ${{ inputs.version }}
+        INPUT_BINARY: ${{ inputs.binary }}
+        INPUT_VERIFY_ATTESTATION: ${{ inputs.verify-attestation }}
+        INPUT_TOKEN: ${{ inputs.token }}
+        INPUT_REPOSITORY: ${{ inputs.repository }}
+        INPUT_SERVER_URL: ${{ inputs.server-url }}
+      run: python3 "${{ github.action_path }}/surfmonkey_action.py" install
+
+    - name: Start the server
+      id: start
+      shell: bash
+      env:
+        INPUT_BINARY_PATH: ${{ steps.install.outputs.binary }}
+        INPUT_HOST: ${{ inputs.host }}
+        INPUT_PORT: ${{ inputs.port }}
+        INPUT_API_KEY: ${{ inputs.api-key }}
+        INPUT_CONFIG: ${{ inputs.config }}
+        INPUT_ARGS: ${{ inputs.args }}
+        INPUT_STARTUP_TIMEOUT: ${{ inputs.startup-timeout }}
+      run: python3 "${{ github.action_path }}/surfmonkey_action.py" start
+
+    - name: Run ${{ inputs.task }}
+      id: task
+      if: inputs.task != 'none'
+      shell: bash
+      env:
+        SURFMONKEY_URL: ${{ steps.start.outputs.url }}
+        SURFMONKEY_API_KEY: ${{ inputs.api-key }}
+        INPUT_TASK: ${{ inputs.task }}
+        INPUT_PAGES: ${{ inputs.pages }}
+        INPUT_OPTIONS: ${{ inputs.options }}
+        INPUT_OUTPUT_DIR: ${{ inputs.output-dir }}
+        INPUT_BASELINE_DIR: ${{ inputs.baseline-dir }}
+        INPUT_UPDATE_BASELINES: ${{ inputs.update-baselines }}
+        INPUT_FAIL_ON_MISSING_BASELINE: ${{ inputs.fail-on-missing-baseline }}
+        INPUT_THRESHOLD: ${{ inputs.threshold }}
+        INPUT_MAX_DIFF_PERCENT: ${{ inputs.max-diff-percent }}
+        INPUT_TIMEOUT: ${{ inputs.timeout }}
+      run: python3 "${{ github.action_path }}/surfmonkey_action.py" run
+
+    - name: Upload the results
+      if: ${{ always() && inputs.task != 'none' && inputs.upload == 'true' }}
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: ${{ inputs.output-dir }}
+        if-no-files-found: ignore
+
+    - name: Show the server log
+      if: ${{ failure() && steps.start.outputs.log != '' }}
+      shell: bash
+      env:
+        SERVER_LOG: ${{ steps.start.outputs.log }}
+      run: |
+        echo "::group::Surfmonkey server log"
+        tail -n 200 "$SERVER_LOG" || true
+        echo "::endgroup::"
