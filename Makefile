@@ -121,9 +121,10 @@ schema:
 	go run ./cmd/$(BINARY) config schema -o docs/public/config.schema.json
 	go run ./tools/chartschema
 
-## repos-test: Build signed APT and YUM repositories from stand-in packages and check them with apt, rpm and dnf (and the upload with a mock S3 server).
+## repos-test: Build signed APT and YUM repositories from stand-in packages and check them with apt, rpm and dnf (and the upload with a mock S3 server), and test the download of a release's packages.
 repos-test:
 	packaging/repos/test.sh
+	packaging/repos/test-fetch.sh
 
 ## manifests: Render the Homebrew, Scoop, winget and AUR manifests of a release into dist/manifests (VERSION=1.2.3 SUMS=path/to/SHA256SUMS).
 manifests:
