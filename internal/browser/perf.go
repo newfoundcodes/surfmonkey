@@ -286,7 +286,21 @@ func (p *Page) StartRecording(ctx context.Context, o RecordingOptions) error {
 	})
 }
 
-// StopRecording ends the recording and returns the video (WebM).
+// videoType names the container of a recording from its first bytes. Recent Chrome
+// builds write MP4 (AV1) and older ones WebM, so the type is read from the data
+// instead of assumed; anything that is not recognisable keeps the WebM label the API
+// has always used.
+func videoType(data []byte) (contentType, extension string) {
+	switch {
+	case len(data) >= 8 && string(data[4:8]) == "ftyp":
+		return "video/mp4", "mp4"
+	default:
+		return "video/webm", "webm"
+	}
+}
+
+// StopRecording ends the recording and returns the video (MP4 or WebM, as the
+// browser wrote it).
 func (p *Page) StopRecording(ctx context.Context) (*Capture, error) {
 	var out *Capture
 	err := p.Do(ctx, 0, func(ctx context.Context) error {
@@ -315,7 +329,8 @@ func (p *Page) StopRecording(ctx context.Context) (*Capture, error) {
 			}
 		}
 		p.engine.Stats.BytesCaptured.Add(int64(len(data)))
-		out = &Capture{Data: data, ContentType: "video/webm", Extension: "webm", Size: len(data), DurationMs: time.Since(start).Milliseconds()}
+		contentType, extension := videoType(data)
+		out = &Capture{Data: data, ContentType: contentType, Extension: extension, Size: len(data), DurationMs: time.Since(start).Milliseconds()}
 		out.URL, out.Title = p.urlAndTitle()
 		return nil
 	})

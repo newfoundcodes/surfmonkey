@@ -352,7 +352,7 @@ func (s *Server) registerOneShotRoutes(r *Router) {
 		CodeSamples:    curl(`curl -X POST http://localhost:9876/api/v1/pdf/merge -H 'Content-Type: application/json' -d '{"documents":[{"url":"https://example.com"},{"url":"https://example.org"}]}' -o merged.pdf`)})
 	r.Handle("POST", "/api/v1/pdf/info", s.handlePDFInfo, openapi.Op{ID: "pdfInfo", Summary: "Describe a PDF", Description: "Returns the page count, page sizes, version and document information of a PDF posted as base64 JSON or as a raw application/pdf body.", Tags: []string{"Capture"}, Request: PDFInfoRequest{}, Responses: []openapi.Resp{{Status: 200, Description: "Document information.", Body: pdfx.Info{}}}})
 	r.Handle("POST", "/api/v1/mhtml", s.handleMHTML, openapi.Op{ID: "mhtml", Summary: "Archive a URL as MHTML", Description: "Captures the fully rendered page including sub-resources as a single MHTML file.", Tags: []string{"Capture"}, Request: RenderRequest{}, Heavy: true, Responses: []openapi.Resp{{Status: 200, Description: "The archive.", Binary: true, BinaryTypes: []string{"multipart/related"}, Body: CaptureEnvelope{}}}})
-	r.Handle("POST", "/api/v1/record", s.handleRecord, openapi.Op{ID: "record", Summary: "Record a video of a page", Description: "Loads the page and records the viewport for durationMs milliseconds (WebM). Requires a Chromium build with screen recording support.", Tags: []string{"Capture"}, Request: RecordRequest{}, Heavy: true, Responses: []openapi.Resp{{Status: 200, Description: "The video.", Binary: true, BinaryTypes: []string{"video/webm"}, Body: CaptureEnvelope{}}, {Status: 501, Description: "Recording unsupported by the browser.", Body: Problem{}}}})
+	r.Handle("POST", "/api/v1/record", s.handleRecord, openapi.Op{ID: "record", Summary: "Record a video of a page", Description: "Loads the page and records the viewport for durationMs milliseconds. The video is MP4 or WebM, whichever the browser writes (see the Content-Type). Requires a Chromium build with screen recording support.", Tags: []string{"Capture"}, Request: RecordRequest{}, Heavy: true, Responses: []openapi.Resp{{Status: 200, Description: "The video.", Binary: true, BinaryTypes: []string{"video/mp4", "video/webm"}, Body: CaptureEnvelope{}}, {Status: 501, Description: "Recording unsupported by the browser.", Body: Problem{}}}})
 
 	r.Handle("POST", "/api/v1/content", s.handleContent, openapi.Op{ID: "content", Summary: "Get rendered HTML", Description: "Returns the DOM serialized after JavaScript ran, optionally limited to one element.", Tags: []string{"Extract"}, Request: ContentRequest{}, Heavy: true, RequestExample: map[string]any{"url": "https://example.com", "waitUntil": "networkidle"}, Responses: []openapi.Resp{{Status: 200, Description: "Rendered HTML.", Body: ContentResponse{}}}})
 	contentGet := openapi.Op{ID: "contentGet", Summary: "Get rendered HTML (query parameters)", Tags: []string{"Extract"}, Heavy: true, Params: []openapi.Param{{Name: "url", Required: true, Description: "Absolute URL."}, {Name: "selector", Description: "Limit to this element."}, {Name: "waitUntil", Description: "Navigation wait strategy."}}, Responses: []openapi.Resp{{Status: 200, Description: "Rendered HTML.", Body: ContentResponse{}}}}
@@ -1345,6 +1345,8 @@ func (s *Server) registerJobRunners() {
 				ext = "pdf"
 			case strings.Contains(ct, "webm"):
 				ext = "webm"
+			case strings.Contains(ct, "mp4"):
+				ext = "mp4"
 			case strings.Contains(ct, "multipart/related"):
 				ext = "mhtml"
 			}

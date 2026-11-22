@@ -2206,7 +2206,7 @@
           "Capture"
         ],
         "summary": "Record a video of a page",
-        "description": "Loads the page and records the viewport for durationMs milliseconds (WebM). Requires a Chromium build with screen recording support.",
+        "description": "Loads the page and records the viewport for durationMs milliseconds. The video is MP4 or WebM, whichever the browser writes (see the Content-Type). Requires a Chromium build with screen recording support.",
         "operationId": "record",
         "requestBody": {
           "content": {
@@ -2233,6 +2233,12 @@
               }
             },
             "content": {
+              "video/mp4": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
               "video/webm": {
                 "schema": {
                   "type": "string",
@@ -18444,7 +18450,7 @@
         ],
         "responses": {
           "200": {
-            "description": "WebM video.",
+            "description": "The video, MP4 or WebM as the browser wrote it (see the Content-Type).",
             "headers": {
               "X-Request-ID": {
                 "description": "Unique id of the request."
@@ -18457,6 +18463,12 @@
               }
             },
             "content": {
+              "video/mp4": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
               "video/webm": {
                 "schema": {
                   "type": "string",
@@ -18552,7 +18564,7 @@
         },
         "responses": {
           "200": {
-            "description": "WebM video.",
+            "description": "The video, MP4 or WebM as the browser wrote it (see the Content-Type).",
             "headers": {
               "X-Request-ID": {
                 "description": "Unique id of the request."
@@ -18565,6 +18577,12 @@
               }
             },
             "content": {
+              "video/mp4": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
               "video/webm": {
                 "schema": {
                   "type": "string",

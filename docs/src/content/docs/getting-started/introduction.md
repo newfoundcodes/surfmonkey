@@ -12,7 +12,7 @@ Surfmonkey is a server written in Go that launches and supervises headless Chrom
 
 | You want to… | Call |
 | --- | --- |
-| Turn a URL or an HTML string into a PNG, JPEG, WebP, PDF, MHTML archive or WebM recording | `POST /api/v1/screenshot`, `/pdf`, `/mhtml`, `/record` |
+| Turn a URL or an HTML string into a PNG, JPEG, WebP, PDF, MHTML archive or video recording | `POST /api/v1/screenshot`, `/pdf`, `/mhtml`, `/record` |
 | Read a rendered page: HTML, text, metadata, links, images, tables, forms, headings, fonts, JSON-LD, SEO signals | `POST /api/v1/content`, `/text`, `/metadata`, `/links`, … |
 | Scrape repeated structures into JSON records with CSS or XPath selectors | `POST /api/v1/extract` |
 | Run JavaScript inside the page and get the result back | `POST /api/v1/evaluate` |

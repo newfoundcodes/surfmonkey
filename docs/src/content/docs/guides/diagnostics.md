@@ -114,14 +114,16 @@ To test a page *without* its worker, set the emulation option `serviceWorkers: "
 
 ```sh
 curl -X POST localhost:9876/api/v1/record -H 'Content-Type: application/json' \
-  -d '{"url":"https://example.com","durationMs":4000,"frameRate":15,"maxWidth":1280}' -o example.webm
+  -d '{"url":"https://example.com","durationMs":4000,"frameRate":15,"maxWidth":1280}' -OJ
 
 curl -X POST $P/recording/start -H 'Content-Type: application/json' -d '{"frameRate":10}'
 curl -X POST $P/click -H 'Content-Type: application/json' -d '{"selector":".play"}'
-curl -X POST $P/recording/stop -o session.webm
+curl -X POST $P/recording/stop -OJ
 ```
 
-Recording uses Chromium's screen recording protocol feature and produces WebM. It needs a Chromium build that supports the `Page.startScreenRecording` protocol method (recent channels do); older builds fail with a `protocol_error` saying the method was not found, and `GET /api/v1/capabilities` reports the probe result as `browser.recording`. Duration is capped by `limits.maxRecordingDuration` (1 min). For watching a page *live* rather than producing a file, use the [screencast stream](/guides/events/#live-view-screencast).
+`-OJ` saves the video under the name the server suggests in `Content-Disposition`, which carries the right extension: recent Chrome builds write MP4 (AV1) and older ones WebM, and the response says which in its `Content-Type` (`video/mp4` or `video/webm`). Players and `ffmpeg` read either; if you serve the file to a browser's `<video>` element, use the type you were given.
+
+Recording uses Chromium's screen recording protocol feature. It needs a Chromium build that supports the `Page.startScreenRecording` protocol method (recent channels do); older builds fail with a `protocol_error` saying the method was not found, and `GET /api/v1/capabilities` reports the probe result as `browser.recording`. Duration is capped by `limits.maxRecordingDuration` (1 min). For watching a page *live* rather than producing a file, use the [screencast stream](/guides/events/#live-view-screencast).
 
 ## Server-side diagnostics
 

@@ -40,7 +40,7 @@ Building requires Go 1.26 or newer. Dependencies: chromedp and cdproto, `github.
 
 - HTTP/1.1 and HTTP/2 (with TLS) for the API; HTTP/3 is not served.
 - OpenAPI 3.1.0; JSON Schema 2020-12 vocabulary in schemas.
-- RFC 9457 problem details; RFC 3339 timestamps; HAR 1.2 exports; Chrome trace JSON for traces; WebM for recordings; MHTML for archives.
+- RFC 9457 problem details; RFC 3339 timestamps; HAR 1.2 exports; Chrome trace JSON for traces; MP4 or WebM for recordings, as the browser writes them; MHTML for archives.
 - Server-Sent Events per the WHATWG specification with `Last-Event-ID` resumption.
 
 ## Documentation
