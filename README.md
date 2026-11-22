@@ -56,7 +56,7 @@ Browser automation libraries make you write code in one language and ship a brow
 - **Automate** — a JSON step language (74 step types, published as a JSON Schema) that runs against a fresh page or an existing one, batches that execute many operations in one request or stream results as NDJSON, and an asynchronous job queue with priorities, scheduling, deadlines, HMAC-signed webhooks and results kept in memory, on disk or in S3-compatible storage with pre-signed links. Job records, queue order and webhook deliveries survive restarts in an embedded SQLite database, and several nodes can share one queue through Redis Streams with leases, heartbeats and take-over of dead nodes.
 - **Production ready** — named API keys with scopes, expiry and rotation, short-lived tokens, mutual TLS, an audit log, named tenants with their own defaults, allowed hosts, limits and daily/monthly quotas (IETF `RateLimit` headers), token-bucket rate limiting and quota counters optionally shared through Redis, fair per-client browser-slot queuing, strict request validation, URL policy with private-network blocking enforced on redirects and frames, idempotency keys, ETags and conditional requests, gzip/Brotli compression, cursor pagination, CBOR/MessagePack responses, body limits, request IDs, structured logging, Prometheus metrics, health/readiness probes, graceful drain for rolling deploys, session snapshots across restarts, resource guards for disk, `/dev/shm` and browser memory, a per-host circuit breaker, crash recovery with automatic browser restarts, an elastic browser pool with memory- and age-based recycling, TLS, CORS, trusted-proxy support and a documented versioning and deprecation policy.
 - **Clusters without a control plane** — every response names its node (`Surfmonkey-Node`), an optional affinity cookie keeps sticky balancers simple, and `surfmonkey proxy` fronts a few nodes and routes sessions and jobs to the one that holds them, skipping nodes that drain or run short on resources.
-- **Ships everywhere** — `.deb`/`.rpm` with a systemd unit, `.msi` with a Windows service, `.pkg` for Intel, Apple Silicon and Universal macOS with a launchd daemon, a multi-arch Docker image, a Helm chart, signed APT and YUM repositories, Homebrew, Scoop, winget and AUR manifests rendered from each release, a Nix flake and static binaries for Linux, macOS and Windows.
+- **Ships everywhere** — `.deb`/`.rpm` with a systemd unit, `.msi` with a Windows service, `.pkg` for Intel, Apple Silicon and Universal macOS with a launchd daemon, a multi-arch Docker image, a Helm chart, signed APT and YUM repositories, Homebrew, Scoop, winget and AUR manifests rendered from each release, a Nix flake, static binaries for Linux, macOS and Windows, and Terraform, Pulumi and Packer examples for AWS, Cloud Run, Fly.io and Railway.
 
 ## Quick start
 
@@ -490,6 +490,10 @@ helm test surfmonkey --namespace surfmonkey
 
 See the [Helm chart guide](https://newfoundcodes.github.io/surfmonkey/deployment/helm/), or the plain manifests in the [Kubernetes guide](https://newfoundcodes.github.io/surfmonkey/deployment/kubernetes/) (roughly 1 CPU / 1.5 GiB per 4 concurrent browser slots works well).
 
+### Cloud platforms
+
+[`deploy/`](deploy) holds working starting points, each with its own README: Terraform and Pulumi for one EC2 instance and for a Cloud Run service, a Packer template for an Amazon Machine Image whose instances each make their own API key, a `fly.toml` for Fly.io, and a `railway.json` with the steps to publish a Railway template. CI validates, plans and previews them against nothing and compares them with the server's own configuration; none of them has been applied to a real account, so read the plan first. See [Cloud platforms and infrastructure as code](https://newfoundcodes.github.io/surfmonkey/deployment/cloud-platforms/).
+
 ### Behind a reverse proxy
 
 Set `server.publicUrl` so the OpenAPI document and job `Location` headers advertise the right address, `server.trustedProxies` so rate limiting and logs see the real client IP, and disable response buffering for the SSE endpoint (`X-Accel-Buffering: no` is already sent).
@@ -599,6 +603,7 @@ internal/htmltemplate/ server-side HTML templating with contextual escaping
 internal/ratelimit/    token buckets, in-process or shared through Redis
 packaging/             nfpm, systemd, WiX, launchd, Docker assets; Homebrew, Scoop, winget, AUR and Nix templates; the APT/YUM repository scripts
 charts/                the Helm chart and its render tests
+deploy/                Terraform, Pulumi, Packer, Fly.io and Railway examples for AWS and Cloud Run, and the tests that compare them with the server
 flake.nix              Nix flake
 scripts/               cross compilation, the chart's install test
 docs/                  Astro/Starlight documentation site (theme measured on linear.app and polar.sh)

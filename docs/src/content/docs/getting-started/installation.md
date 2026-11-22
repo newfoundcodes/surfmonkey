@@ -119,6 +119,10 @@ Give the container at least 1 GiB of shared memory (`--shm-size`) or Chromium wi
 
 Three more variants exist, each a suffix on every tag: `-distroless` (no shell), `-slim` (Debian's Chromium instead of the embedded one) and `-alpine` (Alpine's Chromium; the embedded browser does not run on musl, see [Alpine and musl](/deployment/alpine-musl/)). The default and `-distroless` images are also tagged by Chromium version, `chromium-158.0` for example; [Docker](/deployment/docker/#four-variants) has the comparison.
 
+## Cloud platforms
+
+To run Surfmonkey on AWS, Google Cloud Run, Fly.io or Railway, the repository has Terraform and Pulumi programs for one EC2 instance and for Cloud Run, a Packer template for an Amazon Machine Image, a `fly.toml` and a Railway configuration in [`deploy/`](https://github.com/newfoundcodes/surfmonkey/tree/main/deploy). [Cloud platforms and infrastructure as code](/deployment/cloud-platforms/) explains each, and what a platform changes for a browser service.
+
 ## Bare binary
 
 ```sh
