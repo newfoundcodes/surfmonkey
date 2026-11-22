@@ -60,6 +60,7 @@ func cmdReproduce(ctx context.Context, args []string) error {
 	flags := flag.NewFlagSet("reproduce", flag.ExitOnError)
 	lockPath := flags.String("lock", defaultLock, "lock file")
 	cache := flags.String("cache", cacheDir(), "download cache directory")
+	fromDir := flags.String("from-dir", os.Getenv("SURFMONKEY_BUNDLE_FROM_DIR"), "use the Chrome for Testing archives in this directory instead of downloading them: no network access (env SURFMONKEY_BUNDLE_FROM_DIR)")
 	flavorList := flags.String("flavors", "", "comma separated builds to rebuild (default: every build in the lock file)")
 	platformList := flags.String("platforms", "", "comma separated <goos>-<goarch> keys to rebuild (default: every platform)")
 	out := flags.String("out", "", "keep the rebuilt archives in this directory (default: a scratch directory that is removed)")
@@ -101,6 +102,7 @@ func cmdReproduce(ctx context.Context, args []string) error {
 		defer func() { _ = os.RemoveAll(scratch) }()
 	}
 
+	src := archiveSource{cache: *cache, fromDir: *fromDir}
 	report := rebuildReport{Name: lock.Name, Version: lock.Version, Channel: lock.Channel, Revision: lock.Revision, Level: defaultLevel}
 	for _, flavor := range flavors {
 		if err := validFlavor(flavor); err != nil {
@@ -118,7 +120,7 @@ func cmdReproduce(ctx context.Context, args []string) error {
 			if *onlyUnpinned && lp.ArchiveSHA256 != "" {
 				continue
 			}
-			zipPath, err := download(ctx, *cache, lock.Version, lp)
+			zipPath, err := src.zip(ctx, lock.Version, lp)
 			if err != nil {
 				return err
 			}

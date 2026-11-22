@@ -11,9 +11,12 @@ import (
 	"io"
 	"io/fs"
 	"math/rand/v2"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -566,4 +569,220 @@ func TestHashesFormatsThePins(t *testing.T) {
 	if err := runHashes(&out, []string{"--lock", lockPath, "--format", "xml"}); err == nil {
 		t.Error("an unknown format must be refused")
 	}
+}
+
+// placeZips copies the archives that fakeCache wrote into a directory in one
+// of the layouts --from-dir understands.
+func placeZips(t *testing.T, lock *bundled.Lock, cache, dir, layout string) {
+	t.Helper()
+	for _, lp := range lock.Platforms {
+		name := zipName(lock.Version, lp)
+		var dest string
+		switch layout {
+		case "flat":
+			dest = filepath.Join(dir, name)
+		case "cache":
+			dest = filepath.Join(dir, lock.Version, name)
+		case "bucket":
+			dest = filepath.Join(dir, lock.Version, lp.Platform, name)
+		default:
+			t.Fatalf("unknown layout %q", layout)
+		}
+		data, err := os.ReadFile(filepath.Join(cache, lock.Version, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(dest, data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// The lock file's URLs of fakeCache cannot be resolved (example.invalid), so
+// a fetch that tried the network would fail; the empty download cache shows
+// that nothing was downloaded either.
+func TestFetchFromDirNeverTouchesTheNetwork(t *testing.T) {
+	quiet(t)
+	ctx := context.Background()
+	for _, layout := range []string{"flat", "cache", "bucket"} {
+		t.Run(layout, func(t *testing.T) {
+			cache, lockPath, lock := fakeCache(t, browserName)
+			mirror, emptyCache, out := t.TempDir(), t.TempDir(), t.TempDir()
+			placeZips(t, lock, cache, mirror, layout)
+			if err := cmdFetch(ctx, []string{"--all", "--lock", lockPath, "--cache", emptyCache, "--out", out, "--from-dir", mirror}); err != nil {
+				t.Fatal(err)
+			}
+			for _, key := range lock.Keys() {
+				if _, err := os.Stat(filepath.Join(out, key, "manifest.json")); err != nil {
+					t.Errorf("%s was not built: %v", key, err)
+				}
+			}
+			if left, _ := os.ReadDir(emptyCache); len(left) != 0 {
+				t.Errorf("the download cache holds %d entries, nothing should have been downloaded", len(left))
+			}
+		})
+	}
+}
+
+func TestFetchFromDirHoldsFilesToTheLock(t *testing.T) {
+	quiet(t)
+	ctx := context.Background()
+	cache, lockPath, lock := fakeCache(t, browserName)
+	emptyCache, out := t.TempDir(), t.TempDir()
+	fetch := func(mirror string) error {
+		return cmdFetch(ctx, []string{"--os", "linux", "--arch", "amd64", "--lock", lockPath, "--cache", emptyCache, "--out", out, "--force", "--from-dir", mirror})
+	}
+	name := zipName(lock.Version, lock.Platforms["linux-amd64"])
+
+	// A file with another checksum (an older version, a damaged copy) is
+	// refused, with both checksums in the message...
+	bad := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bad, name), []byte("not the browser"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	err := fetch(bad)
+	if err == nil || !strings.Contains(err.Error(), "checksum mismatch") || !strings.Contains(err.Error(), lock.Platforms["linux-amd64"].SHA256) {
+		t.Fatalf("a wrong file: got %v", err)
+	}
+	// ...unless the right one is somewhere else in the same directory.
+	placeZips(t, lock, cache, bad, "cache")
+	if err := fetch(bad); err != nil {
+		t.Fatalf("the right file next to a wrong one: %v", err)
+	}
+
+	// An empty directory says what is missing and where to get it.
+	err = fetch(t.TempDir())
+	if err == nil || !strings.Contains(err.Error(), name+" is not in ") || !strings.Contains(err.Error(), lock.Platforms["linux-amd64"].URL) {
+		t.Fatalf("an empty directory: got %v", err)
+	}
+	// A path that is no directory is not mistaken for an empty one.
+	if err := fetch(filepath.Join(t.TempDir(), "missing")); err == nil || !strings.Contains(err.Error(), "not a directory") {
+		t.Fatalf("a missing directory: got %v", err)
+	}
+	// A directory entry named like the archive does not count either.
+	dirs := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dirs, name), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := fetch(dirs); err == nil || !strings.Contains(err.Error(), "is not in") {
+		t.Fatalf("a directory named like the archive: got %v", err)
+	}
+}
+
+func TestFetchFromDirIsAlsoSetByTheEnvironmentAndUsedByReproduce(t *testing.T) {
+	quiet(t)
+	ctx := context.Background()
+	cache, lockPath, lock := fakeCache(t, browserName)
+	mirror, emptyCache, out := t.TempDir(), t.TempDir(), t.TempDir()
+	placeZips(t, lock, cache, mirror, "flat")
+	t.Setenv("SURFMONKEY_BUNDLE_FROM_DIR", mirror)
+
+	// No flag: the variable alone keeps every command off the network.
+	if err := cmdReproduce(ctx, []string{"--update", "--lock", lockPath, "--cache", emptyCache}); err != nil {
+		t.Fatalf("reproduce: %v", err)
+	}
+	if err := cmdFetch(ctx, []string{"--all", "--lock", lockPath, "--cache", emptyCache, "--out", out}); err != nil {
+		t.Fatalf("fetch: %v", err)
+	}
+	if err := cmdVerify([]string{"--lock", lockPath, "--out", out}); err != nil {
+		t.Fatalf("verify of what an offline fetch built: %v", err)
+	}
+	if left, _ := os.ReadDir(emptyCache); len(left) != 0 {
+		t.Errorf("the download cache holds %d entries", len(left))
+	}
+	// The flag wins over the variable.
+	if err := cmdFetch(ctx, []string{"--all", "--force", "--lock", lockPath, "--cache", emptyCache, "--out", out, "--from-dir", t.TempDir()}); err == nil || !strings.Contains(err.Error(), "is not in") {
+		t.Fatalf("--from-dir must override the variable, got %v", err)
+	}
+}
+
+// --download-only on a machine with network access and --from-dir on one
+// without are two halves of the same job: what the first leaves in its cache
+// is exactly what the second needs, and the second gives the same archives as
+// a plain fetch.
+func TestDownloadOnlyThenFromDirGivesTheSameArchives(t *testing.T) {
+	quiet(t)
+	ctx := context.Background()
+	cache, lockPath, lock := fakeCache(t, browserName)
+	var requests atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		http.ServeFile(w, r, filepath.Join(cache, lock.Version, filepath.Base(r.URL.Path)))
+	}))
+	defer srv.Close()
+	for key, lp := range lock.Platforms {
+		lp.URL = srv.URL + "/chrome-for-testing-public/" + lock.Version + "/" + lp.Platform + "/" + zipName(lock.Version, lp)
+		lock.Platforms[key] = lp
+	}
+	if err := writeLock(lockPath, lock); err != nil {
+		t.Fatal(err)
+	}
+	// Pin the archives first, so that the offline build below is held to them.
+	if err := cmdReproduce(ctx, []string{"--update", "--lock", lockPath, "--cache", cache}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := cmdFetch(ctx, []string{"--all", "--download-only", "--from-dir", t.TempDir(), "--lock", lockPath, "--cache", t.TempDir()}); err == nil {
+		t.Fatal("--download-only together with --from-dir must be refused")
+	}
+
+	transfer, assets := t.TempDir(), t.TempDir()
+	if err := cmdFetch(ctx, []string{"--all", "--download-only", "--lock", lockPath, "--cache", transfer, "--out", assets}); err != nil {
+		t.Fatalf("download only: %v", err)
+	}
+	if requests.Load() == 0 {
+		t.Fatal("nothing was downloaded")
+	}
+	if built, _ := os.ReadDir(assets); len(built) != 0 {
+		t.Errorf("--download-only built %d bundles", len(built))
+	}
+	seen := map[string]bool{}
+	for _, lp := range lock.Platforms {
+		name := zipName(lock.Version, lp)
+		if seen[name] {
+			continue
+		}
+		seen[name] = true
+		sum, err := fileSHA256(filepath.Join(transfer, lock.Version, name))
+		if err != nil || sum != lp.SHA256 {
+			t.Errorf("%s in the transfer directory: %v (sha256 %s, lock %s)", name, err, sum, lp.SHA256)
+		}
+	}
+
+	// The connected machine is out of the picture from here on.
+	srv.Close()
+	before := requests.Load()
+	offline, plain := t.TempDir(), t.TempDir()
+	if err := cmdFetch(ctx, []string{"--all", "--lock", lockPath, "--cache", t.TempDir(), "--out", offline, "--from-dir", transfer}); err != nil {
+		t.Fatalf("offline fetch: %v", err)
+	}
+	if err := cmdFetch(ctx, []string{"--all", "--lock", lockPath, "--cache", cache, "--out", plain}); err != nil {
+		t.Fatalf("plain fetch: %v", err)
+	}
+	if requests.Load() != before {
+		t.Error("the offline fetch reached the server")
+	}
+	pinned := mustReadLock(t, lockPath)
+	for _, key := range pinned.Keys() {
+		a, b := readManifest(t, offline, key), readManifest(t, plain, key)
+		if a.ArchiveSHA == "" || a.ArchiveSHA != b.ArchiveSHA || a.ArchiveSHA != pinned.Platforms[key].ArchiveSHA256 {
+			t.Errorf("%s: offline %s, plain %s, pinned %s", key, a.ArchiveSHA, b.ArchiveSHA, pinned.Platforms[key].ArchiveSHA256)
+		}
+	}
+}
+
+func readManifest(t *testing.T, assets, key string) bundled.Manifest {
+	t.Helper()
+	var m bundled.Manifest
+	data, err := os.ReadFile(filepath.Join(assets, key, "manifest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(data, &m); err != nil {
+		t.Fatal(err)
+	}
+	return m
 }

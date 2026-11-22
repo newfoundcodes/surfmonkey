@@ -3,6 +3,8 @@
 //
 //	go run ./tools/bundle fetch --os linux --arch amd64   # download + repack one platform
 //	go run ./tools/bundle fetch --all                     # every platform in browsers.lock.json
+//	go run ./tools/bundle fetch --all --download-only --cache ./mirror  # only download and verify, for a machine that is offline
+//	go run ./tools/bundle fetch --all --from-dir ./mirror # build from downloaded archives, never touching the network
 //	go run ./tools/bundle fetch --flavor chrome           # the full Chrome build instead of the shell
 //	go run ./tools/bundle pack --os linux --arch amd64 --from /path/to/chromium --version 158.0.0.0
 //	go run ./tools/bundle lock [--channel Stable] [--version X.Y.Z.W] [--flavors chrome-headless-shell,chrome]
@@ -24,6 +26,13 @@
 // archive that differs, reproduce rebuilds all of them from scratch (CI runs
 // it on four operating system and architecture combinations) and hashes
 // prints the pins for the release notes.
+//
+// A machine that cannot reach storage.googleapis.com (an air-gapped build
+// host, a package build farm without network access) builds from archives
+// that were downloaded elsewhere: fetch --download-only fills a directory on
+// a connected machine, fetch --from-dir (or SURFMONKEY_BUNDLE_FROM_DIR) reads
+// it on the other one. Every file is checked against the lock file's SHA-256,
+// so a mirror or a copy in transit cannot change what ends up in the binary.
 package main
 
 import (
@@ -176,6 +185,7 @@ func usage() {
 
 commands:
   fetch   download the pinned build (chrome-headless-shell, or chrome with --flavor) and write the embeddable archive
+          (--download-only only downloads it, --from-dir builds from a directory of downloads without network access)
   pack    build an embeddable archive from a local browser directory
   lock    resolve the latest Chrome for Testing version and refresh browsers.lock.json for every flavour
   reproduce  rebuild every archive from the pinned downloads and compare it with the hash pinned in the lock file
@@ -223,6 +233,8 @@ func cmdFetch(ctx context.Context, args []string) error {
 	lockPath := flags.String("lock", defaultLock, "lock file")
 	out := flags.String("out", defaultAssets, "assets directory")
 	cache := flags.String("cache", cacheDir(), "download cache directory")
+	fromDir := flags.String("from-dir", os.Getenv("SURFMONKEY_BUNDLE_FROM_DIR"), "use the Chrome for Testing archives in this directory instead of downloading them: no network access (env SURFMONKEY_BUNDLE_FROM_DIR)")
+	downloadOnly := flags.Bool("download-only", false, "only download and verify the archives into --cache, for copying to a machine that builds with --from-dir")
 	force := flags.Bool("force", false, "rebuild the archive even when it is up to date")
 	level := flags.Int("level", defaultLevel, "zstd level: 1 fastest, 2 default, 3 better, 4 best (only 4 produces the pinned archive)")
 	flavor := flags.String("flavor", envOr("SURFMONKEY_BUNDLE_FLAVOR", browserName), "browser build to embed: chrome-headless-shell (default) or chrome")
@@ -230,6 +242,9 @@ func cmdFetch(ctx context.Context, args []string) error {
 
 	if err := validFlavor(*flavor); err != nil {
 		return err
+	}
+	if *downloadOnly && *fromDir != "" {
+		return errors.New("--download-only downloads archives and --from-dir reads them from a directory: use one of them")
 	}
 	lock, err := readLock(*lockPath)
 	if err != nil {
@@ -243,17 +258,26 @@ func cmdFetch(ctx context.Context, args []string) error {
 	if *all {
 		keys = lock.Keys()
 	}
+	src := archiveSource{cache: *cache, fromDir: *fromDir}
 	for _, key := range keys {
 		lp, ok := plats[key]
 		if !ok {
 			return fmt.Errorf("no entry for %s in %s (supported: %s)", key, *lockPath, strings.Join(lock.Keys(), ", "))
+		}
+		if *downloadOnly {
+			p, err := download(ctx, *cache, lock.Version, lp)
+			if err != nil {
+				return err
+			}
+			logf("%s: %s\n", key, p)
+			continue
 		}
 		dest := filepath.Join(*out, key)
 		if !*force && upToDate(dest, lock, *flavor, lp) {
 			logf("%s: up to date (%s %s)\n", key, *flavor, lock.Version)
 			continue
 		}
-		zipPath, err := download(ctx, *cache, lock.Version, lp)
+		zipPath, err := src.zip(ctx, lock.Version, lp)
 		if err != nil {
 			return err
 		}
@@ -274,7 +298,89 @@ func cmdFetch(ctx context.Context, args []string) error {
 			logf("%s: archive sha256 %s matches the lock file\n", key, built.ArchiveSHA[:12])
 		}
 	}
+	if *downloadOnly {
+		scope := ""
+		if *all {
+			scope = " --all"
+		}
+		logf("downloaded and verified into %s\ncopy %s to the machine that builds and run there: go run ./tools/bundle fetch%s --from-dir %s\n",
+			filepath.Join(*cache, lock.Version), *cache, scope, *cache)
+	}
 	return nil
+}
+
+// archiveSource says where fetch and reproduce get the Chrome for Testing
+// archives from: the network, through the download cache, or, for a machine
+// that cannot reach storage.googleapis.com, a directory that holds them.
+type archiveSource struct {
+	cache   string
+	fromDir string
+}
+
+// zip returns the path of the verified archive for one lock entry.
+func (s archiveSource) zip(ctx context.Context, version string, lp bundled.LockPlatform) (string, error) {
+	if s.fromDir != "" {
+		return findInDir(s.fromDir, version, lp)
+	}
+	return download(ctx, s.cache, version, lp)
+}
+
+// zipName is the file name of the download behind one lock entry.
+func zipName(version string, lp bundled.LockPlatform) string {
+	name := path.Base(lp.URL)
+	if name == "" || name == "." || name == "/" {
+		name = fmt.Sprintf("%s-%s-%s.zip", browserName, version, lp.Platform)
+	}
+	return name
+}
+
+// dirCandidates are the places a downloaded archive may sit in a directory:
+// directly in it, in the layout of the download cache (<version>/<file>, what
+// fetch --download-only writes) and in the layout of the storage bucket
+// (<version>/<platform>/<file>, what mirroring the bucket produces).
+func dirCandidates(dir, version string, lp bundled.LockPlatform) []string {
+	name := zipName(version, lp)
+	return []string{
+		filepath.Join(dir, name),
+		filepath.Join(dir, version, name),
+		filepath.Join(dir, version, lp.Platform, name),
+	}
+}
+
+// findInDir returns the archive of one lock entry from a directory of
+// downloads, after checking it against the lock file. It never touches the
+// network. A file with another checksum is skipped, so one directory can hold
+// the archives of several versions side by side, and is reported when no other
+// file qualifies.
+func findInDir(dir, version string, lp bundled.LockPlatform) (string, error) {
+	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
+		return "", fmt.Errorf("--from-dir %s is not a directory", dir)
+	}
+	candidates := dirCandidates(dir, version, lp)
+	var mismatched []string
+	for _, p := range candidates {
+		if st, err := os.Stat(p); err != nil || st.IsDir() {
+			continue
+		}
+		if lp.SHA256 == "" {
+			logf("using %s (the lock file pins no checksum for it)\n", p)
+			return p, nil
+		}
+		sum, err := fileSHA256(p)
+		if err != nil {
+			return "", err
+		}
+		if strings.EqualFold(sum, lp.SHA256) {
+			logf("using %s\n", p)
+			return p, nil
+		}
+		mismatched = append(mismatched, fmt.Sprintf("%s has sha256 %s", p, sum))
+	}
+	name := zipName(version, lp)
+	if len(mismatched) > 0 {
+		return "", fmt.Errorf("checksum mismatch for %s: %s, the lock file says %s (a damaged copy, or an archive of another version than %s)", name, strings.Join(mismatched, "; "), lp.SHA256, version)
+	}
+	return "", fmt.Errorf("%s is not in %s (looked for %s); download %s on a machine that can reach it and copy the file there (go run ./tools/bundle fetch --download-only does that for every archive)", name, dir, strings.Join(candidates, ", "), lp.URL)
 }
 
 // newManifest returns the manifest of the archive built from one lock entry,
@@ -342,10 +448,7 @@ func download(ctx context.Context, cache, version string, lp bundled.LockPlatfor
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
-	name := path.Base(lp.URL)
-	if name == "" || name == "." || name == "/" {
-		name = fmt.Sprintf("%s-%s-%s.zip", browserName, version, lp.Platform)
-	}
+	name := zipName(version, lp)
 	dest := filepath.Join(dir, name)
 	if st, err := os.Stat(dest); err == nil && st.Size() > 0 {
 		if lp.SHA256 == "" {
