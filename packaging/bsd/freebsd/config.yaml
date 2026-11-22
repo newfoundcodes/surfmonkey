@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=https://newfoundcodes.github.io/surfmonkey/config.schema.json
+# Surfmonkey configuration for FreeBSD: /usr/local/etc/surfmonkey/config.yaml.
+# Run `surfmonkey config env` to list every setting, or `surfmonkey config init`
+# to print a fully commented configuration.
+# Job database and session snapshots live here (the rc.d script creates it).
+dataDir: /var/db/surfmonkey
+server:
+  host: 127.0.0.1
+  port: 9876
+browser:
+  # Chrome for Testing publishes no FreeBSD build, so no browser is embedded:
+  # Surfmonkey runs the one `pkg install chromium` puts at /usr/local/bin/chrome.
+  source: system
+  # Name the executable to run another browser.
+  # path: /usr/local/bin/chrome
+  headless: true
+  disableGpu: true
+  downloadDir: /var/db/surfmonkey/downloads
+security:
+  # Add API keys before exposing the server beyond localhost.
+  apiKeys: []
+  urlPolicy:
+    blockPrivateNetworks: true
+logging:
+  level: info
+  # The rc.d script sends what the server prints to syslog.
+  format: text

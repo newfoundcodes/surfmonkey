@@ -1,0 +1,64 @@
+#!/bin/sh
+#
+# PROVIDE: surfmonkey
+# REQUIRE: LOGIN NETWORKING
+# KEYWORD: shutdown
+#
+# Install as /usr/local/etc/rc.d/surfmonkey (mode 0555) and enable it with
+#
+#   sysrc surfmonkey_enable=YES
+#
+# Optional settings, shown with their defaults:
+#
+#   surfmonkey_user="surfmonkey"            # the account that runs the server
+#   surfmonkey_config="/usr/local/etc/surfmonkey/config.yaml"
+#   surfmonkey_home="/var/db/surfmonkey"    # HOME of the server and its browser
+#   surfmonkey_args=""                      # more arguments for `surfmonkey serve`
+#   surfmonkey_env=""                       # more environment, for example "SURFMONKEY_SERVER_PORT=9000"
+#
+# `service surfmonkey reload` makes the server read its configuration again.
+# What the server prints goes to syslog, tagged "surfmonkey".
+#
+# The settings are surfmonkey_args and surfmonkey_env, not surfmonkey_flags:
+# rc.subr puts the flags in front of the daemon(8) options below.
+
+. /etc/rc.subr
+
+name="surfmonkey"
+rcvar="surfmonkey_enable"
+desc="Headless Chromium as an HTTP API"
+
+load_rc_config "${name}"
+
+: "${surfmonkey_enable:=NO}"
+: "${surfmonkey_user:=surfmonkey}"
+: "${surfmonkey_config:=/usr/local/etc/surfmonkey/config.yaml}"
+: "${surfmonkey_home:=/var/db/surfmonkey}"
+: "${surfmonkey_args:=}"
+: "${surfmonkey_env:=}"
+
+pidfile="/var/run/${name}.pid"
+procname="/usr/local/bin/surfmonkey"
+
+# daemon(8) detaches the server (-c: from the current directory, -S: sends what
+# it prints to syslog under the tag, -u: drops to the service account, -p: writes
+# the server's process ID, which is what `service` signals to stop or reload it).
+command="/usr/sbin/daemon"
+command_args="-c -S -T ${name} -u ${surfmonkey_user} -p ${pidfile} /usr/bin/env HOME=${surfmonkey_home} XDG_CONFIG_HOME=${surfmonkey_home}/.config XDG_CACHE_HOME=${surfmonkey_home}/.cache SURFMONKEY_CONFIG=${surfmonkey_config} ${surfmonkey_env} ${procname} serve ${surfmonkey_args}"
+
+required_files="${surfmonkey_config}"
+extra_commands="reload"
+start_precmd="surfmonkey_prestart"
+
+surfmonkey_prestart()
+{
+	if ! id "${surfmonkey_user}" >/dev/null 2>&1; then
+		err 1 "the user ${surfmonkey_user} does not exist; create it with: pw useradd ${surfmonkey_user} -c Surfmonkey -d ${surfmonkey_home} -s /usr/sbin/nologin"
+	fi
+	if [ ! -x "${procname}" ]; then
+		err 1 "${procname} is not installed"
+	fi
+	install -d -o "${surfmonkey_user}" -g "$(id -gn "${surfmonkey_user}")" -m 0750 "${surfmonkey_home}"
+}
+
+run_rc_command "$1"

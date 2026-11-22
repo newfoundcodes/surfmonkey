@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=https://newfoundcodes.github.io/surfmonkey/config.schema.json
+# Surfmonkey configuration for OpenBSD: /etc/surfmonkey/config.yaml, readable by
+# the _surfmonkey user (`chown root:_surfmonkey` and `chmod 0640`, since API keys
+# go in it).
+# Run `surfmonkey config env` to list every setting, or `surfmonkey config init`
+# to print a fully commented configuration.
+# Job database and session snapshots live here (the home of the _surfmonkey user).
+dataDir: /var/surfmonkey
+server:
+  host: 127.0.0.1
+  port: 9876
+browser:
+  # Chrome for Testing publishes no OpenBSD build, so no browser is embedded:
+  # Surfmonkey runs the one `pkg_add chromium` puts at /usr/local/bin/chrome.
+  # Do not set noSandbox: on OpenBSD that switches off the pledge(2) and
+  # unveil(2) confinement the package gives Chromium.
+  source: system
+  # Name the executable to run another browser.
+  # path: /usr/local/bin/chrome
+  headless: true
+  disableGpu: true
+  downloadDir: /var/surfmonkey/downloads
+security:
+  # Add API keys before exposing the server beyond localhost.
+  apiKeys: []
+  urlPolicy:
+    blockPrivateNetworks: true
+logging:
+  level: info
+  # The rc.d script sends what the server prints to syslog.
+  format: text

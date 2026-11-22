@@ -3,7 +3,9 @@ package main
 import (
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/newfoundcodes/surfmonkey/internal/config"
@@ -13,7 +15,7 @@ import (
 // TestPackagedConfigsValidate loads every packaged configuration and checks it
 // validates, so a packaging change cannot ship a config the server refuses.
 func TestPackagedConfigsValidate(t *testing.T) {
-	for _, rel := range []string{"linux/config.yaml", "macos/config.yaml", "docker/config.yaml", "windows/config.yaml"} {
+	for _, rel := range []string{"linux/config.yaml", "macos/config.yaml", "docker/config.yaml", "windows/config.yaml", "bsd/freebsd/config.yaml", "bsd/openbsd/config.yaml"} {
 		path := filepath.Join("..", "..", "packaging", rel)
 		data, err := os.ReadFile(path)
 		if err != nil {
@@ -37,6 +39,13 @@ func TestPackagedConfigsValidate(t *testing.T) {
 		case "linux/config.yaml", "macos/config.yaml":
 			if cfg.Browser.SandboxFallback {
 				t.Fatalf("%s: packaged installs must not fall back silently", rel)
+			}
+		case "bsd/freebsd/config.yaml", "bsd/openbsd/config.yaml":
+			// No release build embeds a browser on the BSDs, and the sandbox is
+			// the system browser's own (on OpenBSD pledge and unveil, which
+			// browser.noSandbox would switch off).
+			if cfg.Browser.Source != "system" || cfg.Browser.NoSandbox {
+				t.Fatalf("%s: want the system browser with its sandbox, got source %q, noSandbox %v", rel, cfg.Browser.Source, cfg.Browser.NoSandbox)
 			}
 		}
 	}
@@ -109,5 +118,78 @@ func TestSeccompProfile(t *testing.T) {
 		if allowed[deny] {
 			t.Errorf("%s must not be allowed", deny)
 		}
+	}
+}
+
+// TestBSDServiceScripts keeps the rc.d scripts of the BSD archives well formed
+// and in step with the configuration files that ship next to them.
+func TestBSDServiceScripts(t *testing.T) {
+	read := func(rel string) string {
+		t.Helper()
+		data, err := os.ReadFile(filepath.Join("..", "..", "packaging", "bsd", filepath.FromSlash(rel)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	dataDir := func(rel string) string {
+		t.Helper()
+		var doc struct {
+			DataDir string `yaml:"dataDir"`
+		}
+		if err := yaml.Unmarshal([]byte(read(rel)), &doc); err != nil {
+			t.Fatal(err)
+		}
+		return doc.DataDir
+	}
+	for _, rel := range []string{"freebsd/rc.d/surfmonkey", "openbsd/rc.d/surfmonkey"} {
+		info, err := os.Stat(filepath.Join("..", "..", "packaging", "bsd", filepath.FromSlash(rel)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if info.Mode()&0o111 == 0 {
+			t.Errorf("%s must be executable: it is copied into rc.d as it is", rel)
+		}
+		if sh, err := exec.LookPath("sh"); err == nil {
+			if out, err := exec.Command(sh, "-n", filepath.Join("..", "..", "packaging", "bsd", filepath.FromSlash(rel))).CombinedOutput(); err != nil { //nolint:gosec // a fixed script of this repository
+				t.Errorf("%s does not parse: %v\n%s", rel, err, out)
+			}
+		}
+	}
+
+	free := read("freebsd/rc.d/surfmonkey")
+	for _, want := range []string{
+		"# PROVIDE: surfmonkey", "# REQUIRE: LOGIN NETWORKING", "# KEYWORD: shutdown",
+		`rcvar="surfmonkey_enable"`, `: "${surfmonkey_enable:=NO}"`, `command="/usr/sbin/daemon"`, `procname="/usr/local/bin/surfmonkey"`,
+		"-u ${surfmonkey_user}", "-p ${pidfile}", ` serve ${surfmonkey_args}"`, `extra_commands="reload"`, "run_rc_command",
+	} {
+		if !strings.Contains(free, want) {
+			t.Errorf("FreeBSD rc.d script lacks %q", want)
+		}
+	}
+	// rc.subr puts surfmonkey_flags in front of command_args, that is, in front
+	// of daemon(8)'s own options, so the script must not take them there.
+	if strings.Contains(free, "${surfmonkey_flags}") {
+		t.Error("FreeBSD rc.d script passes surfmonkey_flags on; rc.subr would hand them to daemon(8)")
+	}
+	// The defaults point at the files the archive ships.
+	if want := `: "${surfmonkey_config:=/usr/local/etc/surfmonkey/config.yaml}"`; !strings.Contains(free, want) {
+		t.Errorf("FreeBSD rc.d script: want %s", want)
+	}
+	if dir := dataDir("freebsd/config.yaml"); !strings.Contains(free, `: "${surfmonkey_home:=`+dir+`}"`) {
+		t.Errorf("FreeBSD rc.d script: surfmonkey_home must be the dataDir of config.yaml (%s)", dir)
+	}
+
+	open := read("openbsd/rc.d/surfmonkey")
+	for _, want := range []string{
+		`daemon="/usr/local/bin/surfmonkey"`, `daemon_flags="serve --config /etc/surfmonkey/config.yaml"`, `daemon_user="_surfmonkey"`,
+		`daemon_logger="daemon.info"`, ". /etc/rc.d/rc.subr", "rc_bg=YES", "rc_cmd $1",
+	} {
+		if !strings.Contains(open, want) {
+			t.Errorf("OpenBSD rc.d script lacks %q", want)
+		}
+	}
+	if dir := dataDir("openbsd/config.yaml"); dir != "/var/surfmonkey" {
+		t.Errorf("OpenBSD dataDir %q: the docs make it the home of _surfmonkey, /var/surfmonkey", dir)
 	}
 }

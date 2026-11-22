@@ -1,0 +1,29 @@
+#!/bin/ksh
+#
+# Surfmonkey: headless Chromium as an HTTP API.
+#
+# Install as /etc/rc.d/surfmonkey (mode 0555), then
+#
+#   rcctl enable surfmonkey
+#   rcctl start surfmonkey
+#
+# `rcctl reload surfmonkey` makes the server read its configuration again.
+# What the server prints goes to syslog (daemon.info), and
+# `rcctl set surfmonkey flags "serve --config /other/config.yaml"` changes
+# the arguments.
+#
+# rc.subr runs the daemon in the login class named like this script when
+# login.conf has one, and in "daemon" when it has not.
+
+daemon="/usr/local/bin/surfmonkey"
+daemon_flags="serve --config /etc/surfmonkey/config.yaml"
+daemon_user="_surfmonkey"
+daemon_logger="daemon.info"
+
+. /etc/rc.d/rc.subr
+
+# The server does not detach itself: rc.subr starts it in the background and
+# stops it with SIGTERM.
+rc_bg=YES
+
+rc_cmd $1
