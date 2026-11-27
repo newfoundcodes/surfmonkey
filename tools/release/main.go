@@ -6,6 +6,8 @@
 //	                                    that internal/bundled/browsers.lock.json pins
 //	release prepare  -version X.Y.Z     move [Unreleased] under a new heading, name the embedded browser, fix the links
 //	release notes    -version X.Y.Z     write the body of the GitHub release
+//	release assets   -version X.Y.Z     hold the files of a release to what a release has to hold, before and after the
+//	                                    upload
 //	release sync     -version X.Y.Z     give a published release body the changelog's current words
 //	release versions                    list the released versions, newest first
 //
@@ -41,6 +43,7 @@ commands:
   check      hold CHANGELOG.md to its layout and to the browser that the lock file pins
   prepare    turn [Unreleased] into the release of -version
   notes      write the body of the GitHub release of -version
+  assets     hold the files of the release of -version to what a release has to hold
   sync       give a published release body the changelog's current words
   versions   list the released versions, newest first
 
@@ -61,6 +64,8 @@ func run(args []string, stdout, stderr io.Writer) error {
 		return runPrepare(args[1:], stdout, stderr)
 	case "notes":
 		return runNotes(args[1:], stdout, stderr)
+	case "assets":
+		return runAssets(args[1:], stdout, stderr)
 	case "sync":
 		return runSync(args[1:], stdout, stderr)
 	case "versions":
@@ -90,7 +95,15 @@ func load(path string) (*changelog, error) {
 // annotate prints a problem the way GitHub Actions shows it, next to the plain line, when running there.
 func annotate(stderr io.Writer, file, msg string) {
 	if os.Getenv("GITHUB_ACTIONS") == "true" {
-		fmt.Fprintf(stderr, "::error file=%s::%s\n", file, strings.ReplaceAll(msg, "\n", " "))
+		where := ""
+		if file != "" {
+			where = " file=" + file
+		}
+		fmt.Fprintf(stderr, "::error%s::%s\n", where, strings.ReplaceAll(msg, "\n", " "))
+		return
+	}
+	if file == "" {
+		fmt.Fprintln(stderr, msg)
 		return
 	}
 	fmt.Fprintf(stderr, "%s: %s\n", file, msg)
@@ -271,4 +284,47 @@ func runSync(args []string, stdout, stderr io.Writer) error {
 		return err
 	}
 	return os.WriteFile(*out, []byte(text), 0o644)
+}
+
+func runAssets(args []string, stdout, stderr io.Writer) error {
+	fs := newFlags("assets", stderr)
+	dir := fs.String("dir", "release", "the folder with the files of the release")
+	version := fs.String("version", "", "the version of the release (required)")
+	uploaded := fs.String("uploaded", "", "the listing of the assets on the release page (gh api repos/OWNER/NAME/releases/ID/assets --paginate), to compare with the folder; without it the folder alone is checked")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	v := strings.TrimPrefix(*version, "v")
+	if v == "" {
+		return errors.New("-version is required")
+	}
+	var problems []string
+	var err error
+	if *uploaded == "" {
+		problems, err = checkAssets(*dir, v)
+	} else {
+		var f *os.File
+		if f, err = os.Open(*uploaded); err != nil {
+			return err
+		}
+		defer f.Close()
+		problems, err = checkUploaded(*dir, f)
+	}
+	if err != nil {
+		return err
+	}
+	for _, p := range problems {
+		annotate(stderr, "", p)
+	}
+	if len(problems) > 0 {
+		fmt.Fprintf(stderr, "%d problem(s) with the files of the release\n", len(problems))
+		return errReported
+	}
+	if *uploaded != "" {
+		fmt.Fprintf(stdout, "the release page holds the files that were built, with their sizes\n")
+		return nil
+	}
+	files, _, _ := readFolder(*dir)
+	fmt.Fprintf(stdout, "%s holds the %d files of release %s: every kind of asset, an SBOM for every binary, and checksums that cover them all\n", *dir, len(files), v)
+	return nil
 }
