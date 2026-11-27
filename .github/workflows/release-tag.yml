@@ -1,0 +1,59 @@
+name: Tag release
+
+# Tags the merge commit of a release pull request (release-prepare.yml, titled
+# "chore(release): vX.Y.Z"), which starts the Release workflow. A tag pushed
+# with the default token starts no workflow, so this needs a token that can:
+# set the secret RELEASE_TOKEN (a fine-grained personal access token or a
+# GitHub App token with contents write on this repository) and the variable
+# RELEASE_AUTO_TAG to true. Without them the job only says what to run.
+
+on:
+  push:
+    branches: [main]
+    paths: [CHANGELOG.md]
+
+permissions:
+  contents: read
+
+jobs:
+  tag:
+    name: Tag the release
+    if: "startsWith(github.event.head_commit.message, 'chore(release): v')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.RELEASE_TOKEN || github.token }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Tag
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+          AUTO: ${{ vars.RELEASE_AUTO_TAG }}
+          HAVE_TOKEN: ${{ secrets.RELEASE_TOKEN != '' }}
+        run: |
+          set -euo pipefail
+          subject="${MESSAGE%%$'\n'*}"
+          re='^chore\(release\): v([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?)( \(#[0-9]+\))?$'
+          if [[ ! "$subject" =~ $re ]]; then
+            echo "::notice::\"${subject}\" is not the title of a release pull request, so nothing is tagged"
+            exit 0
+          fi
+          V="${BASH_REMATCH[1]}"
+          go run ./tools/release check -version "$V"
+          if git rev-parse -q --verify "refs/tags/v${V}" > /dev/null; then
+            echo "::notice::v${V} is tagged already"
+            exit 0
+          fi
+          if [ "$AUTO" != true ] || [ "$HAVE_TOKEN" != true ]; then
+            echo "::notice::v${V} is ready to be tagged. Run: git tag -a v${V} -m v${V} && git push origin v${V} (or set RELEASE_AUTO_TAG=true and the secret RELEASE_TOKEN to have this job do it)"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "v${V}" -m "v${V}"
+          git push origin "v${V}"
+          echo "Tagged v${V}; the Release workflow takes it from here" >> "$GITHUB_STEP_SUMMARY"

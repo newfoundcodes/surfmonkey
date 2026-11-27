@@ -1,0 +1,93 @@
+name: Release notes
+
+# CHANGELOG.md is where the notes of a release are written. This workflow
+# holds it to its layout and to Semantic Versioning (tools/release check),
+# tests the version bump rules of cliff.toml against git-cliff, shows what the
+# next release would be, and, once a change reaches main, brings the body of
+# every published release back in step with the changelog: a typo fixed in the
+# changelog is fixed on the release page, and what the build wrote (hashes,
+# installation, commits) stays as it was published.
+
+on:
+  pull_request:
+    paths:
+      - "CHANGELOG.md"
+      - "cliff.toml"
+      - "tools/release/**"
+      - "internal/bundled/browsers.lock.json"
+      - ".github/actions/setup-git-cliff/**"
+      - ".github/workflows/release-notes.yml"
+  push:
+    branches: [main]
+    paths:
+      - "CHANGELOG.md"
+      - "cliff.toml"
+      - "tools/release/**"
+      - "internal/bundled/browsers.lock.json"
+      - ".github/actions/setup-git-cliff/**"
+      - ".github/workflows/release-notes.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Changelog and version bump
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: ./.github/actions/setup-git-cliff
+      - name: Test the tool and the bump rules
+        run: go test -count=1 -v -run 'Cliff|Bump|ListOfCommits' ./tools/release/ && go test -count=1 ./tools/release/
+      - name: Hold CHANGELOG.md to its layout
+        run: go run ./tools/release check
+      - name: The next release
+        run: |
+          {
+            echo "### The next release"
+            echo
+            echo "From the conventional commits since the last tag: **$(git cliff --bumped-version)**"
+            echo
+            git cliff --unreleased --strip all
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  sync:
+    name: Bring the published notes in step
+    needs: check
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Update the bodies that differ
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for V in $(go run ./tools/release versions -n 10); do
+            tag="v${V}"
+            # A version that is in the changelog but not published yet has no body to correct.
+            published="$(gh release view "$tag" --json body --jq .body 2> /dev/null | tr -d '\r')" || continue
+            printf '%s\n' "$published" > "$RUNNER_TEMP/published.md"
+            if ! synced="$(go run ./tools/release sync -version "$V" -body "$RUNNER_TEMP/published.md")"; then
+              echo "::warning::the notes of ${tag} were not written by tools/release, so they are left as they are"
+              continue
+            fi
+            if [ "$synced" != "$published" ]; then
+              printf '%s\n' "$synced" > "$RUNNER_TEMP/synced.md"
+              gh release edit "$tag" --notes-file "$RUNNER_TEMP/synced.md"
+              echo "Updated the notes of ${tag} from CHANGELOG.md" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done

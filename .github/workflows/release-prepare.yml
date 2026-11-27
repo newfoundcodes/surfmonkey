@@ -1,0 +1,112 @@
+name: Prepare release
+
+# Opens the pull request that makes the next release: the version from the
+# conventional commits since the last tag (git-cliff, cliff.toml) or the one
+# you give, [Unreleased] of CHANGELOG.md moved under it with the browser it
+# embeds (tools/release), and the generated files brought up to date
+# (make openapi). Merging the pull request is the decision; the tag comes next
+# (release-tag.yml makes it when the repository is set up for that, otherwise
+# `git tag -a vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z`).
+#
+# The pull request is made with the default token, which does not start
+# workflows, so this job starts the checks on its branch itself (the same way
+# browser-update.yml does). The repository setting "Allow GitHub Actions to
+# create and approve pull requests" has to be on.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version without the v prefix (1.2.3, 1.2.3-rc.1), or auto to take it from the conventional commits"
+        required: true
+        default: auto
+      date:
+        description: "Date of the release, YYYY-MM-DD (today, UTC, when empty)"
+        required: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: release-prepare
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Open the release pull request
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: ./.github/actions/setup-git-cliff
+      - name: Work out the version
+        id: version
+        env:
+          INPUT: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [ "$INPUT" = auto ]; then
+            V="$(git cliff --bumped-version)"
+          else
+            V="$INPUT"
+          fi
+          V="${V#v}"
+          if git rev-parse -q --verify "refs/tags/v${V}" > /dev/null; then
+            echo "::error::v${V} is tagged already: there is nothing new to release, or give a newer version"
+            exit 1
+          fi
+          echo "version=${V}" >> "$GITHUB_OUTPUT"
+          echo "Releasing ${V}"
+      - name: Prepare the files
+        env:
+          V: ${{ steps.version.outputs.version }}
+          DATE: ${{ inputs.date }}
+        run: |
+          set -euo pipefail
+          # The commits first, while the tree is the one that was checked out.
+          git cliff --unreleased --tag "v${V}" --strip all > "$RUNNER_TEMP/commits.md"
+          go run ./tools/release prepare -version "$V" ${DATE:+-date "$DATE"}
+          go run ./tools/release check -version "$V"
+          make openapi
+      - name: Open the pull request
+        env:
+          V: ${{ steps.version.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          branch="release/v${V}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add -u
+          git commit -m "chore(release): v${V}"
+          git push origin "$branch"
+          {
+            echo "Release **v${V}**: \`[Unreleased]\` of \`CHANGELOG.md\` moved under \`[${V}]\`, with the browser that \`browsers.lock.json\` pins, and the generated files brought up to date."
+            echo
+            echo "Check the notes in \`CHANGELOG.md\`, then merge. The tag follows the merge: \`release-tag.yml\` makes it when the repository has the variable \`RELEASE_AUTO_TAG\` and the secret \`RELEASE_TOKEN\`, otherwise run"
+            echo
+            echo '```sh'
+            echo "git switch main && git pull && git tag -a v${V} -m v${V} && git push origin v${V}"
+            echo '```'
+            echo
+            echo "The release workflow publishes it from the tag, and \`release-notes.yml\` keeps the notes in step with the changelog afterwards."
+            echo
+            echo "<details><summary>Commits since the last tag</summary>"
+            echo
+            cat "$RUNNER_TEMP/commits.md"
+            echo
+            echo "</details>"
+          } > "$RUNNER_TEMP/body.md"
+          gh pr create --base main --head "$branch" --title "chore(release): v${V}" --body-file "$RUNNER_TEMP/body.md"
+          # A pull request made with the default token starts no workflows.
+          for w in ci.yml docs.yml contract.yml build.yml; do
+            gh workflow run "$w" --ref "$branch" || echo "::warning::could not start $w on $branch"
+          done
