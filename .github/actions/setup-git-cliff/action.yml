@@ -1,0 +1,22 @@
+name: Install git-cliff
+description: >
+  Installs git-cliff from PyPI into a virtual environment and puts it on the PATH. git-cliff reads the
+  conventional commits to work out the next version and to list the commits of a release (see cliff.toml and
+  "Release process and CI" in the docs).
+inputs:
+  version:
+    description: The git-cliff version to install. Bump it here, once, for every workflow that uses it.
+    default: "2.14.2"
+runs:
+  using: composite
+  steps:
+    - name: Install git-cliff
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        python3 -m venv "$RUNNER_TEMP/git-cliff"
+        "$RUNNER_TEMP/git-cliff/bin/pip" install --quiet "git-cliff==${VERSION}"
+        echo "$RUNNER_TEMP/git-cliff/bin" >> "$GITHUB_PATH"
+        "$RUNNER_TEMP/git-cliff/bin/git-cliff" --version
