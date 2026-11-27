@@ -1,0 +1,57 @@
+# git-cliff (https://git-cliff.org) reads the conventional commits of this repository.
+#
+# It does two jobs here and never writes CHANGELOG.md, which is kept by hand in the Keep a Changelog layout:
+#
+#   git cliff --bumped-version          the next version, from the commits since the last tag ([bump] below)
+#   git cliff --latest --strip all      the list of commits that ends the GitHub release body
+#                                       (go run ./tools/release notes -commits)
+#
+# The rules of the version bump are in "Release process and CI" in the docs and are tested by
+# tools/release/cliff_test.go. Commit subjects follow CONTRIBUTING.md: type(scope)!: subject, in one line.
+
+[changelog]
+header = ""
+# The groups come out in the order of the numbers in their names; striptags removes them again.
+body = """
+{% for group, commits in commits | group_by(attribute="group") %}\
+#### {{ group | striptags | trim }}
+
+{% for commit in commits %}\
+- {% if commit.scope %}**{{ commit.scope }}:** {% endif %}{{ commit.message | upper_first }} (`{{ commit.id | truncate(length=7, end="") }}`)
+{% endfor %}
+{% endfor %}\
+"""
+trim = true
+footer = ""
+
+[git]
+conventional_commits = true
+filter_unconventional = true
+split_commits = false
+protect_breaking_commits = true
+filter_commits = false
+# Only the version tags count as releases.
+tag_pattern = "^v[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?$"
+sort_commits = "oldest"
+commit_parsers = [
+  # The commit that prepares a release only moves the changelog.
+  { message = "^chore\\(release\\)", skip = true },
+  { message = "^[a-z]+(\\([^)]*\\))?!:", group = "<!-- 00 -->Breaking changes" },
+  { message = "^feat", group = "<!-- 01 -->Features" },
+  { message = "^fix", group = "<!-- 02 -->Fixes" },
+  { message = "^perf", group = "<!-- 03 -->Performance" },
+  { message = "^revert", group = "<!-- 04 -->Reverts" },
+  { message = "^refactor", group = "<!-- 05 -->Refactoring" },
+  { message = "^docs", group = "<!-- 06 -->Documentation" },
+  { message = "^test", group = "<!-- 07 -->Tests" },
+  { message = "^(build|ci)", group = "<!-- 08 -->Build and CI" },
+  { message = "^(chore|style|lint)", group = "<!-- 09 -->Maintenance" },
+]
+
+# Before 1.0 a breaking change is a new minor version (the major version is a decision to make, not a side effect
+# of a commit), a feature is a minor one and everything else a patch. From 1.0 on, Semantic Versioning applies as
+# written: a breaking change is a major version, a feature a minor one, anything else a patch.
+[bump]
+features_always_bump_minor = true
+breaking_always_bump_major = false
+initial_tag = "v0.1.0"

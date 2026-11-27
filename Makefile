@@ -117,6 +117,14 @@ loadtest-tools:
 mutation-test:
 	tools/mutation/run.sh $(TARGETS)
 
+## release-tools: Test the release tool (put git-cliff on the PATH to run the version bump rules as well).
+release-tools:
+	go test -count=1 ./tools/release/
+
+## release-check: Hold CHANGELOG.md to its layout and to the browser that the lock file pins.
+release-check:
+	go run ./tools/release check
+
 ## mutation-tools: Test the scripts of the mutation run (no gremlins, no Go).
 mutation-tools:
 	python3 -I -W error::ResourceWarning -m unittest discover -s tools/mutation -p 'test_*.py'
@@ -406,4 +414,4 @@ docs-sitecheck-tools:
 clean:
 	rm -rf bin dist coverage.txt coverage.html docs/dist docs/.astro
 
-.PHONY: help repos-test manifests manifests-test collections collections-docs collections-test picker picker-docs picker-test examples-test playground-test mcp-test action-test setup setup-tools setup-docs setup-hooks hooks-test cli-docs cli-docs-check schema schema-check chart-schema chart-lint chart-test chart-install-test bundle bundle-all bundle-lock bundle-reproduce build build-slim install run cross test test-bundled test-short soak chaos cover cover-gate cover-ratchet contract-test contract-test-tools loadtest loadtest-tools mutation-test mutation-tools visual-test visual-update fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docker-slim docker-alpine docker-test docs docs-dev docs-verify-examples docs-verify-examples-tools docs-a11y docs-lighthouse docs-sitecheck-tools clean
+.PHONY: help repos-test manifests manifests-test collections collections-docs collections-test picker picker-docs picker-test examples-test playground-test mcp-test action-test setup setup-tools setup-docs setup-hooks hooks-test cli-docs cli-docs-check schema schema-check chart-schema chart-lint chart-test chart-install-test bundle bundle-all bundle-lock bundle-reproduce build build-slim install run cross test test-bundled test-short soak chaos cover cover-gate cover-ratchet contract-test contract-test-tools loadtest loadtest-tools mutation-test mutation-tools visual-test visual-update fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docker-slim docker-alpine docker-test docs docs-dev docs-verify-examples docs-verify-examples-tools docs-a11y docs-lighthouse docs-sitecheck-tools clean release-tools release-check

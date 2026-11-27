@@ -46,6 +46,7 @@
     "tools/chartschema": 52.8,
     "tools/covergate": 87,
     "tools/picker": 84.9,
-    "tools/pkgmanifests": 87.8
+    "tools/pkgmanifests": 87.8,
+    "tools/release": 85
   }
 }
