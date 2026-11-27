@@ -769,6 +769,15 @@ func TestSyncIssueWithTheWordsOfAnotherRun(t *testing.T) {
 		t.Errorf("calls:\n%s", got)
 	}
 
+	// What the title says is wrong can be put in other words.
+	api = &fakeIssues{}
+	if err := runIssue([]string{"--version", mid, "--status", "failure", "--body-file", "r.md", "--label", "old-system-debian-11", "--subject", "Chromium " + mid + " on Debian 11", "--problem", "does not install or start"}, api, &out, &errOut); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(api.calls, "\n"); !strings.HasSuffix(got, "create old-system-debian-11 | Chromium "+mid+" on Debian 11 does not install or start | r.md") {
+		t.Errorf("calls:\n%s", got)
+	}
+
 	// A label alone gets a plain description, and the version still names what was tried.
 	api = &fakeIssues{}
 	if err := runIssue([]string{"--version", mid, "--status", "failure", "--body-file", "r.md", "--label", "old-glibc"}, api, &out, &errOut); err != nil {

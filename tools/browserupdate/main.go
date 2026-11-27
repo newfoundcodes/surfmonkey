@@ -716,6 +716,7 @@ type issueAPI interface {
 type issueNames struct {
 	Label       string // marks the one open issue
 	Subject     string // what was tried: "Chromium Beta 159.0.1.2"
+	Problem     string // what is wrong when the issue is open, after the subject; empty says it does not pass the tests
 	Description string // of the label, the first time it is made
 }
 
@@ -763,7 +764,11 @@ func syncIssueNamed(api issueAPI, names issueNames, status, bodyFile, runURL str
 		_, err = fmt.Fprintf(log, "closed issue #%d\n", number)
 		return err
 	}
-	title := fmt.Sprintf("%s does not pass the embedded browser tests", names.Subject)
+	problem := names.Problem
+	if problem == "" {
+		problem = "does not pass the embedded browser tests"
+	}
+	title := names.Subject + " " + problem
 	if number != 0 {
 		if err := api.Edit(number, title, bodyFile); err != nil {
 			return err
@@ -851,6 +856,7 @@ func runIssue(args []string, api issueAPI, stdout, stderr io.Writer) error {
 	runURL := fs.String("run-url", "", "link to the workflow run")
 	label := fs.String("label", "", "the label that marks the issue (default chromium-<channel>); another one keeps another issue")
 	subject := fs.String("subject", "", "what was tried, as the title says it (default \"Chromium <channel> <version>\")")
+	problem := fs.String("problem", "", "what the title says of it when it fails (default \"does not pass the embedded browser tests\")")
 	labelDescription := fs.String("label-description", "", "what the label means, for when it is made (default: says it is a build that does not pass the tests)")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -869,6 +875,7 @@ func runIssue(args []string, api issueAPI, stdout, stderr io.Writer) error {
 	if *subject != "" {
 		names.Subject = *subject
 	}
+	names.Problem = *problem
 	if *labelDescription != "" {
 		names.Description = *labelDescription
 	}
