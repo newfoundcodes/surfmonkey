@@ -18,6 +18,8 @@ on:
       seed:
         description: "Seed to replay (a failed night prints it)"
         required: false
+  # The release workflow runs the pull request's run on the commit that is tagged and publishes nothing unless it passes.
+  workflow_call:
 
 permissions:
   contents: read

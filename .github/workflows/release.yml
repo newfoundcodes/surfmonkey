@@ -20,9 +20,76 @@ jobs:
       - id: v
         run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
 
+  # What would fail at the end of an hour fails here, in a minute: a tag that is not on main, a version that
+  # CHANGELOG.md does not have (or that is not its newest, or that names another browser than the lock file does) and an
+  # OpenAPI document that is not the one the code generates.
+  preflight:
+    name: Check the tag
+    needs: version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: The tagged commit is on main
+        run: |
+          set -euo pipefail
+          if git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            exit 0
+          fi
+          # Maintenance branches (release/1.x) are released from too.
+          for b in $(git for-each-ref --format='%(refname)' refs/remotes/origin/release/); do
+            if git merge-base --is-ancestor "$GITHUB_SHA" "$b"; then
+              exit 0
+            fi
+          done
+          echo "::error::${GITHUB_REF_NAME} is on a commit that is neither on main nor on a release/* branch, so it is not released. Merge the commit first, then tag the merge."
+          exit 1
+      - name: CHANGELOG.md is ready for this version
+        run: go run ./tools/release check -version "${{ needs.version.outputs.version }}"
+      - name: The OpenAPI document is the one the code generates
+        run: make openapi-check
+
+  # The gates. Nothing is published, not the release, not the images and not the chart, unless all of them pass on the
+  # commit that is tagged (the Gates job below says which). The checks that run on every pull request run again here
+  # because a release must not depend on what ran when: CI (tests on three systems, the embedded browser, the
+  # OpenAPI document), the contract tests, the build of the documentation, the installers (installed and used on their
+  # platforms) and the rebuilds of the browser archives.
+  ci:
+    name: CI
+    needs: preflight
+    uses: ./.github/workflows/ci.yml
+    secrets: inherit
+    permissions:
+      contents: read
+
+  contract:
+    name: Contract tests
+    needs: preflight
+    uses: ./.github/workflows/contract.yml
+    permissions:
+      contents: read
+
+  docs:
+    name: Build the documentation
+    needs: preflight
+    uses: ./.github/workflows/docs.yml
+    with:
+      gate: true
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+
   installers:
     name: Build installers
-    needs: version
+    needs: [version, preflight]
     uses: ./.github/workflows/build.yml
     with:
       version: ${{ needs.version.outputs.version }}
@@ -32,11 +99,37 @@ jobs:
   # one whose hashes the notes below publish.
   reproducible:
     name: Rebuild the browser archives
+    needs: preflight
     uses: ./.github/workflows/reproducible-bundles.yml
+
+  gates:
+    name: Gates
+    needs: [preflight, ci, contract, docs, installers, reproducible]
+    # A gate that failed, was cancelled or was skipped is not green.
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Every gate has passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          {
+            echo "### Release gates"
+            echo
+            echo "| Gate | Result |"
+            echo "| --- | --- |"
+            jq -r 'to_entries[] | "| \(.key) | \(.value.result) |"' <<< "$NEEDS"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if ! jq -e 'all(.[]; .result == "success")' <<< "$NEEDS" > /dev/null; then
+            jq -r 'to_entries[] | select(.value.result != "success") | "::error::the \(.key) gate is \(.value.result), so nothing is published"' <<< "$NEEDS"
+            exit 1
+          fi
 
   release:
     name: Publish GitHub release
-    needs: [version, installers, reproducible]
+    needs: [version, gates]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -186,18 +279,46 @@ jobs:
           git cliff --latest --strip all > commits.md
           go run ./tools/release notes -version "$V" -hashes browser-hashes.md -commits commits.md -out notes.md
           cat notes.md
-      - name: Create release
+      - name: The files of the release are the files a release has
+        run: |
+          # Every kind of installer and archive, an SBOM for every binary, the signature, and checksums that cover all
+          # of it and nothing else: what is missing or does not belong stops the release here, before anything is
+          # uploaded.
+          go run ./tools/release assets -dir release -version "${{ needs.version.outputs.version }}"
+      # The release is made as a draft, which nobody sees, and published only when everything is on it: the checksums,
+      # their signature and the SBOMs go out together with the files they are about, or not at all.
+      - name: Upload the release as a draft
+        id: draft
         uses: softprops/action-gh-release@v2
         with:
           name: Surfmonkey v${{ needs.version.outputs.version }}
           body_path: notes.md
           files: release/*
-          draft: false
+          draft: true
           prerelease: ${{ contains(needs.version.outputs.version, '-') }}
+          fail_on_unmatched_files: true
+      - name: The draft holds what was built
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ steps.draft.outputs.id }}
+        run: |
+          set -euo pipefail
+          # Names, sizes and SHA-256 digests as GitHub has them, against the files that were signed.
+          gh api "repos/${GITHUB_REPOSITORY}/releases/${RELEASE_ID}/assets" --paginate > uploaded.json
+          go run ./tools/release assets -dir release -version "${{ needs.version.outputs.version }}" -uploaded uploaded.json
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ steps.draft.outputs.id }}
+        run: |
+          set -euo pipefail
+          latest=true
+          case "${{ needs.version.outputs.version }}" in *-*) latest=false ;; esac
+          gh api -X PATCH "repos/${GITHUB_REPOSITORY}/releases/${RELEASE_ID}" -F draft=false -f make_latest="$latest" --jq '.html_url' >> "$GITHUB_STEP_SUMMARY"
 
   docker:
     name: Publish container image
-    needs: version
+    needs: [version, gates]
     uses: ./.github/workflows/docker.yml
     with:
       version: ${{ needs.version.outputs.version }}
@@ -208,7 +329,7 @@ jobs:
   # signed and attested. The same package is attached to the release below.
   chart:
     name: Publish the Helm chart
-    needs: version
+    needs: [version, gates]
     uses: ./.github/workflows/chart.yml
     with:
       version: ${{ needs.version.outputs.version }}

@@ -7,6 +7,14 @@ on:
   pull_request:
     paths: ["docs/**", "tools/apicollections/**", "tools/picker/**", "tools/sitecheck/**", "packaging/github-action/action.yml", ".github/workflows/docs.yml"]
   workflow_dispatch:
+  # The release workflow builds and checks the site of the commit that is tagged and publishes nothing unless it passes;
+  # it deploys nothing.
+  workflow_call:
+    inputs:
+      gate:
+        description: "Build and check the site, publish nothing"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -14,7 +22,8 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  # A gate of a release is its own group, so that it neither waits for a deployment nor replaces one that is waiting.
+  group: ${{ inputs.gate && format('docs-gate-{0}', github.run_id) || 'pages' }}
   cancel-in-progress: false
 
 jobs:
@@ -85,12 +94,13 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
       - uses: actions/upload-pages-artifact@v3
+        if: ${{ !inputs.gate }}
         with:
           path: docs/dist
 
   deploy:
     name: Deploy to GitHub Pages
-    if: github.event_name != 'pull_request'
+    if: ${{ github.event_name != 'pull_request' && !inputs.gate }}
     needs: build
     runs-on: ubuntu-latest
     environment:

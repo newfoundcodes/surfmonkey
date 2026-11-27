@@ -10,6 +10,8 @@ on:
   # which does not start workflows; browser-update.yml starts this one on its
   # branch instead.
   workflow_dispatch:
+  # The release workflow runs it again on the commit that is tagged and publishes nothing unless it passes.
+  workflow_call:
 
 permissions:
   contents: read
