@@ -1,0 +1,48 @@
+name: Cache the browser archives
+description: >
+  Restores the Chrome for Testing downloads that tools/bundle fetch and scripts/build.sh keep in .bundle-cache, and saves
+  them after a job that had to download them. The key is the hash of internal/bundled/browsers.lock.json, so a new pin is
+  a new cache and a cache never holds a build the lock file does not name. What is restored is still checked against the
+  SHA-256 that the lock file pins before it is used (tools/bundle fetch does that), so a cache that was tampered with
+  fails the build instead of reaching a binary.
+
+inputs:
+  scope:
+    description: >
+      What the job downloads, as the part of the key before the hash: one platform as GOOS-GOARCH (linux-amd64),
+      several of the same system (darwin) or all. Empty is the platform of the runner. A flavour other than the default
+      belongs in it (linux-amd64-chrome), so that jobs that download different things do not share a cache that only
+      one of them fills.
+    required: false
+    default: ""
+
+outputs:
+  cache-hit:
+    description: "true when the archives came from a cache, false when the job has to download them"
+    value: ${{ steps.cache.outputs.cache-hit }}
+
+runs:
+  using: composite
+  steps:
+    - name: Name the cache
+      id: name
+      shell: bash
+      env:
+        SCOPE: ${{ inputs.scope }}
+        WORKSPACE: ${{ github.workspace }}
+      run: |
+        set -euo pipefail
+        if [ -z "$SCOPE" ]; then
+          case "$RUNNER_OS" in Linux) os=linux ;; macOS) os=darwin ;; Windows) os=windows ;; *) os="$RUNNER_OS" ;; esac
+          case "$RUNNER_ARCH" in X64) arch=amd64 ;; ARM64) arch=arm64 ;; *) arch="$RUNNER_ARCH" ;; esac
+          SCOPE="${os}-${arch}"
+        fi
+        echo "scope=${SCOPE}" >> "$GITHUB_OUTPUT"
+        # Where tools/bundle keeps what it downloads, for every step after this one.
+        echo "SURFMONKEY_BUNDLE_CACHE=${WORKSPACE}/.bundle-cache" >> "$GITHUB_ENV"
+    - name: Cache the archives
+      id: cache
+      uses: actions/cache@v4
+      with:
+        path: .bundle-cache
+        key: browser-${{ steps.name.outputs.scope }}-${{ hashFiles('internal/bundled/browsers.lock.json') }}

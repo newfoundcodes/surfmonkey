@@ -117,11 +117,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      - name: Cache browser archive
-        uses: actions/cache@v4
-        with:
-          path: .bundle-cache
-          key: browser-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('internal/bundled/browsers.lock.json') }}
+      - uses: ./.github/actions/cache-browsers
       - name: Fetch the pinned Chromium build
         run: go run ./tools/bundle fetch
       - name: Vet with the bundled tag
@@ -180,11 +176,9 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      - name: Cache browser archive
-        uses: actions/cache@v4
+      - uses: ./.github/actions/cache-browsers
         with:
-          path: .bundle-cache
-          key: browser-${{ matrix.goos }}-${{ matrix.goarch }}-${{ hashFiles('internal/bundled/browsers.lock.json') }}
+          scope: ${{ matrix.goos }}-${{ matrix.goarch }}
       - name: Cross compile with the embedded browser
         run: scripts/build.sh "0.0.0-ci+${GITHUB_SHA::7}" ${{ matrix.goos }}/${{ matrix.goarch }}
       - name: Vet for target
@@ -254,11 +248,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      - name: Cache browser archive
-        uses: actions/cache@v4
-        with:
-          path: .bundle-cache
-          key: browser-linux-amd64-${{ hashFiles('internal/bundled/browsers.lock.json') }}
+      - uses: ./.github/actions/cache-browsers
       - name: Build
         run: make build
       - name: doctor

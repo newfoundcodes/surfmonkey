@@ -51,6 +51,7 @@ jobs:
           cache: true
       - uses: browser-actions/setup-chrome@v1
         id: chrome
+      - uses: ./.github/actions/cache-browsers
       - name: Build
         run: make build
       - name: Serve

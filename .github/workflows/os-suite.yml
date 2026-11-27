@@ -76,12 +76,9 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      - name: Cache browser archive
+      - name: Cache the browser archive
         if: matrix.browser == 'bundled'
-        uses: actions/cache@v4
-        with:
-          path: .bundle-cache
-          key: browser-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('internal/bundled/browsers.lock.json') }}
+        uses: ./.github/actions/cache-browsers
       - name: Fetch the pinned Chromium build
         if: matrix.browser == 'bundled'
         run: go run ./tools/bundle fetch

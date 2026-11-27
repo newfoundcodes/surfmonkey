@@ -53,10 +53,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      - uses: actions/cache@v4
-        with:
-          path: .bundle-cache
-          key: browser-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('internal/bundled/browsers.lock.json') }}
+      - uses: ./.github/actions/cache-browsers
       - uses: grafana/setup-k6-action@v1
       # The default install: the binary of a release, with the browser that is embedded in it.
       - name: Build the server

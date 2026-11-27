@@ -54,11 +54,9 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      - name: Cache browser archives
-        uses: actions/cache@v4
+      - uses: ./.github/actions/cache-browsers
         with:
-          path: .bundle-cache
-          key: browser-all-${{ hashFiles('internal/bundled/browsers.lock.json') }}
+          scope: all
       - name: Cross compile all targets (embedded browser)
         env:
           BUILT_BY: github-actions
@@ -166,11 +164,9 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      - name: Cache browser archive
-        uses: actions/cache@v4
+      - uses: ./.github/actions/cache-browsers
         with:
-          path: .bundle-cache
-          key: browser-linux-${{ matrix.arch }}-${{ hashFiles('internal/bundled/browsers.lock.json') }}
+          scope: linux-${{ matrix.arch }}
       - name: Install nfpm
         run: go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest
       - name: Build packages
@@ -225,11 +221,9 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      - name: Cache browser archive
-        uses: actions/cache@v4
+      - uses: ./.github/actions/cache-browsers
         with:
-          path: .bundle-cache
-          key: browser-windows-${{ matrix.goarch }}-${{ hashFiles('internal/bundled/browsers.lock.json') }}
+          scope: windows-${{ matrix.goarch }}
       - name: Build binary (embedded browser)
         shell: bash
         run: scripts/build.sh "${{ needs.version.outputs.version }}" windows/${{ matrix.goarch }}
@@ -287,11 +281,9 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      - name: Cache browser archives
-        uses: actions/cache@v4
+      - uses: ./.github/actions/cache-browsers
         with:
-          path: .bundle-cache
-          key: browser-darwin-${{ hashFiles('internal/bundled/browsers.lock.json') }}
+          scope: darwin
       - name: Build binaries (embedded browsers)
         run: |
           V="${{ needs.version.outputs.version }}"
