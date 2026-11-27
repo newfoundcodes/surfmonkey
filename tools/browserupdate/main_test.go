@@ -626,9 +626,10 @@ func TestRunDispatch(t *testing.T) {
 // tracking issue
 
 type fakeIssues struct {
-	open  int
-	calls []string
-	fail  string // the name of the call that fails
+	open             int
+	calls            []string
+	fail             string // the name of the call that fails
+	labelDescription string // what the label was made with
 }
 
 func (f *fakeIssues) step(name string) error {
@@ -640,6 +641,7 @@ func (f *fakeIssues) step(name string) error {
 
 func (f *fakeIssues) EnsureLabel(name, desc string) error {
 	f.calls = append(f.calls, "label "+name)
+	f.labelDescription = desc
 	return f.step("label")
 }
 
@@ -735,6 +737,45 @@ func TestSyncIssue(t *testing.T) {
 		if err := syncIssue(&fakeIssues{open: 3, fail: step}, "Beta", mid, status, "r.md", "", io.Discard); err == nil || !strings.Contains(err.Error(), step) {
 			t.Errorf("a failing %s: %v", step, err)
 		}
+	}
+}
+
+// Another nightly run keeps an issue of its own, with its own label and words, and the issue of a channel is not touched.
+func TestSyncIssueWithTheWordsOfAnotherRun(t *testing.T) {
+	var out, errOut bytes.Buffer
+	api := &fakeIssues{}
+	args := []string{"--version", mid, "--status", "failure", "--body-file", "r.md", "--label", "chrome-flavour", "--subject", "The full Chrome build " + mid, "--label-description", "The full Chrome build does not pass the tests"}
+	if err := runIssue(args, api, &out, &errOut); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"find chrome-flavour",
+		"label chrome-flavour",
+		"create chrome-flavour | The full Chrome build " + mid + " does not pass the embedded browser tests | r.md",
+	}
+	if strings.Join(api.calls, "\n") != strings.Join(want, "\n") {
+		t.Errorf("calls:\n%s\nwant:\n%s", strings.Join(api.calls, "\n"), strings.Join(want, "\n"))
+	}
+	if got := api.labelDescription; got != "The full Chrome build does not pass the tests" {
+		t.Errorf("the label was made with the description %q", got)
+	}
+
+	// It closes its own issue when the build passes again.
+	api = &fakeIssues{open: 9}
+	if err := runIssue([]string{"--version", mid, "--status", "success", "--label", "chrome-flavour", "--subject", "The full Chrome build " + mid, "--run-url", "https://example.test/run/4"}, api, &out, &errOut); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(api.calls, "\n"); got != "find chrome-flavour\nclose 9 | The full Chrome build "+mid+" passes the tests. https://example.test/run/4" {
+		t.Errorf("calls:\n%s", got)
+	}
+
+	// A label alone gets a plain description, and the version still names what was tried.
+	api = &fakeIssues{}
+	if err := runIssue([]string{"--version", mid, "--status", "failure", "--body-file", "r.md", "--label", "old-glibc"}, api, &out, &errOut); err != nil {
+		t.Fatal(err)
+	}
+	if api.labelDescription != "A build that does not pass the embedded browser tests" || !strings.Contains(strings.Join(api.calls, "\n"), "Chromium Beta "+mid+" does not pass") {
+		t.Errorf("%q %v", api.labelDescription, api.calls)
 	}
 }
 

@@ -712,27 +712,48 @@ type issueAPI interface {
 	Close(number int, comment string) error
 }
 
+// issueNames are the words of a tracking issue: the label that marks it and what it says passes or does not pass.
+type issueNames struct {
+	Label       string // marks the one open issue
+	Subject     string // what was tried: "Chromium Beta 159.0.1.2"
+	Description string // of the label, the first time it is made
+}
+
+// chromiumIssue names the issue of a Chrome for Testing channel, which is the one that the weekly preview keeps.
+func chromiumIssue(channel, version string) issueNames {
+	return issueNames{
+		Label:       "chromium-" + strings.ToLower(channel),
+		Subject:     fmt.Sprintf("Chromium %s %s", channel, version),
+		Description: fmt.Sprintf("A Chromium %s build that does not pass the embedded browser tests", channel),
+	}
+}
+
 // syncIssue keeps one issue per channel in step with the latest dry run: it
 // opens the issue when the build fails and none is open, rewrites it when one
 // is (so that there is never more than one and it names the build that fails
 // now), and closes it when the build passes. A run that was cancelled or
 // skipped says nothing about the build, so it leaves the issue alone.
 func syncIssue(api issueAPI, channel, version, status, bodyFile, runURL string, log io.Writer) error {
-	label := "chromium-" + strings.ToLower(channel)
+	return syncIssueNamed(api, chromiumIssue(channel, version), status, bodyFile, runURL, log)
+}
+
+// syncIssueNamed is syncIssue for an issue with the words of names, so that other nightly runs (the full Chrome
+// build, an old system) keep an issue of their own in the same way.
+func syncIssueNamed(api issueAPI, names issueNames, status, bodyFile, runURL string, log io.Writer) error {
 	if status != "success" && status != "failure" {
 		_, err := fmt.Fprintf(log, "the test step was %q: the issue is left as it is\n", status)
 		return err
 	}
-	number, err := api.FindOpen(label)
+	number, err := api.FindOpen(names.Label)
 	if err != nil {
 		return err
 	}
 	if status == "success" {
 		if number == 0 {
-			_, err = fmt.Fprintf(log, "Chromium %s %s passes and no issue is open\n", channel, version)
+			_, err = fmt.Fprintf(log, "%s passes and no issue is open\n", names.Subject)
 			return err
 		}
-		comment := fmt.Sprintf("Chromium %s %s passes the tests.", channel, version)
+		comment := fmt.Sprintf("%s passes the tests.", names.Subject)
 		if runURL != "" {
 			comment += " " + runURL
 		}
@@ -742,7 +763,7 @@ func syncIssue(api issueAPI, channel, version, status, bodyFile, runURL string, 
 		_, err = fmt.Fprintf(log, "closed issue #%d\n", number)
 		return err
 	}
-	title := fmt.Sprintf("Chromium %s %s does not pass the embedded browser tests", channel, version)
+	title := fmt.Sprintf("%s does not pass the embedded browser tests", names.Subject)
 	if number != 0 {
 		if err := api.Edit(number, title, bodyFile); err != nil {
 			return err
@@ -750,10 +771,10 @@ func syncIssue(api issueAPI, channel, version, status, bodyFile, runURL string, 
 		_, err = fmt.Fprintf(log, "updated issue #%d\n", number)
 		return err
 	}
-	if err := api.EnsureLabel(label, fmt.Sprintf("A Chromium %s build that does not pass the embedded browser tests", channel)); err != nil {
+	if err := api.EnsureLabel(names.Label, names.Description); err != nil {
 		return err
 	}
-	number, err = api.Create(title, bodyFile, label)
+	number, err = api.Create(title, bodyFile, names.Label)
 	if err != nil {
 		return err
 	}
@@ -828,6 +849,9 @@ func runIssue(args []string, api issueAPI, stdout, stderr io.Writer) error {
 	status := fs.String("status", "", "outcome of the test step: success or failure; anything else leaves the issue alone")
 	bodyFile := fs.String("body-file", "", "Markdown file with the report (required unless the build passes)")
 	runURL := fs.String("run-url", "", "link to the workflow run")
+	label := fs.String("label", "", "the label that marks the issue (default chromium-<channel>); another one keeps another issue")
+	subject := fs.String("subject", "", "what was tried, as the title says it (default \"Chromium <channel> <version>\")")
+	labelDescription := fs.String("label-description", "", "what the label means, for when it is made (default: says it is a build that does not pass the tests)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -837,5 +861,16 @@ func runIssue(args []string, api issueAPI, stdout, stderr io.Writer) error {
 	if *status == "failure" && *bodyFile == "" {
 		return errors.New("--body-file is required for a failed build")
 	}
-	return syncIssue(api, *channel, *version, *status, *bodyFile, *runURL, stdout)
+	names := chromiumIssue(*channel, *version)
+	if *label != "" {
+		names.Label = *label
+		names.Description = "A build that does not pass the embedded browser tests"
+	}
+	if *subject != "" {
+		names.Subject = *subject
+	}
+	if *labelDescription != "" {
+		names.Description = *labelDescription
+	}
+	return syncIssueNamed(api, names, *status, *bodyFile, *runURL, stdout)
 }
