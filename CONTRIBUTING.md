@@ -47,7 +47,7 @@ The dev container is the other way to get all of this. In VS Code run *Dev Conta
 2. Fork and create a branch from `main`.
 3. Make focused commits (see below) with tests.
 4. Run `make lint test` and, if endpoints or request/response types changed, `make openapi` and commit the regenerated `docs/public/openapi.json` and `openapi.yaml`.
-5. Update `docs/` when behaviour, configuration or deployment changes, and add a line under *Unreleased* in `CHANGELOG.md`.
+5. Update `docs/` when behaviour, configuration or deployment changes, and add a line under *Unreleased* in `CHANGELOG.md`: it becomes part of the [release notes](docs/src/content/docs/project/release-process.md#the-release-notes).
 6. Open a pull request. CI runs linting, unit and integration tests on Linux, macOS and Windows, the coverage floors of `tools/covergate` (`make cover` runs them; `make cover-ratchet` raises them after you add tests), mutation tests of the URL policy, the rate limiter, the quota counters and the query decoder when one of them changes (`make mutation-test`: a change to the code that no test notices fails the run, and the fix is the test), the curl examples of the documentation against a real server when a page changes (`make docs-verify-examples`), the accessibility (axe-core, both themes) and the Lighthouse budgets of the built documentation site (`make docs-a11y`, `make docs-lighthouse`), fuzzing, CodeQL, vulnerability scanning, OpenAPI linting, package builds and the documentation build.
 
 ## Commit messages
@@ -68,6 +68,8 @@ lint: satisfy errcheck
 ```
 
 Allowed types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`, `lint`. Keep the subject under 100 characters, lower case, no trailing period. Do not add trailers such as `Co-authored-by`. The `commit-msg` hook ([Setup, git hooks and editors](#setup-git-hooks-and-editors)) checks these rules when you commit, the `commitlint` workflow checks every commit in a pull request, and `pr-title` checks the title.
+
+The types decide the next version and the commit list of the release notes: a `feat` makes the next release a minor one, a `!` after the type marks a breaking change (`feat(api)!: remove the legacy endpoint`; a major version from 1.0.0, a minor one before it), and every other type is a patch. [Version numbers](docs/src/content/docs/project/release-process.md#version-numbers) has the table. Write the subject for someone reading the release page.
 
 ## Code guidelines
 
