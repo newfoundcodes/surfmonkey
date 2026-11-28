@@ -47,6 +47,7 @@
     "tools/chartschema": 52.8,
     "tools/covergate": 87,
     "tools/docspreview": 94,
+    "tools/gotoolchain": 96,
     "tools/internal/prcomment": 95,
     "tools/picker": 84.9,
     "tools/pkgmanifests": 87.8,

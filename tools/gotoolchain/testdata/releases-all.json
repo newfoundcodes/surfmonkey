@@ -1,0 +1,11 @@
+[
+ {"version": "go1.27.2", "stable": true, "files": []},
+ {"version": "go1.26.5", "stable": true, "files": []},
+ {"version": "go1.27.1", "stable": true, "files": []},
+ {"version": "go1.26.4", "stable": true, "files": []},
+ {"version": "go1.25.9", "stable": true, "files": []},
+ {"version": "go1.25", "stable": true, "files": []},
+ {"version": "go1.28rc1", "stable": false, "files": []},
+ {"version": "go1.27rc2", "stable": false, "files": []},
+ {"version": "go1.26beta1", "stable": false, "files": []}
+]

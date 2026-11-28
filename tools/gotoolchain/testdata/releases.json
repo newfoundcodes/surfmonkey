@@ -1,0 +1,28 @@
+[
+ {
+  "version": "go1.27.2",
+  "stable": true,
+  "files": [
+   {
+    "filename": "go1.27.2.src.tar.gz",
+    "os": "",
+    "arch": "",
+    "version": "go1.27.2",
+    "kind": "source"
+   }
+  ]
+ },
+ {
+  "version": "go1.26.5",
+  "stable": true,
+  "files": [
+   {
+    "filename": "go1.26.5.src.tar.gz",
+    "os": "",
+    "arch": "",
+    "version": "go1.26.5",
+    "kind": "source"
+   }
+  ]
+ }
+]
