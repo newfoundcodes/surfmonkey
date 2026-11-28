@@ -30,7 +30,7 @@ type Metadata struct {
 	Producer     string            `json:"producer,omitempty" doc:"Application that produced the PDF."`
 	CreationDate *time.Time        `json:"creationDate,omitempty" doc:"Creation timestamp (RFC 3339)."`
 	ModDate      *time.Time        `json:"modDate,omitempty" doc:"Modification timestamp (RFC 3339)."`
-	Custom       map[string]string `json:"custom,omitempty" doc:"Additional Info dictionary entries." example:"{\"Department\":\"Finance\"}"`
+	Custom       map[string]string `json:"custom,omitempty" doc:"Additional Info dictionary entries. A key cannot be empty or hold control characters, spaces or any of /[]<>(){}%#; one that does is a 400. An empty value removes the entry." example:"{\"Department\":\"Finance\"}"`
 }
 
 // ErrInvalidMetadata is what Validate and SetMetadata wrap when an entry that the caller asked for cannot be written.

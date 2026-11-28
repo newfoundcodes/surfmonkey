@@ -44,6 +44,23 @@ func (g *Generator) SchemaOf(v any) *Schema {
 	return g.SchemaFor(reflect.TypeOf(v))
 }
 
+// durationSchema describes a duration written as a string such as 30s or 5m.
+func durationSchema() *Schema {
+	return &Schema{Type: "string", Description: "Duration such as 30s or 5m.", Example: "30s"}
+}
+
+// isConfigDuration reports whether t is the Duration of the configuration, which is a number of
+// nanoseconds in Go and a string such as 30s in JSON.
+func isConfigDuration(t reflect.Type) bool {
+	return t.Kind() == reflect.Int64 && t.Name() == "Duration" && inConfigPackage(t)
+}
+
+// inConfigPackage reports whether t is declared in the configuration package. Its structs are
+// shown as they are encoded when nothing is set: a missing list is null, a missing choice is "".
+func inConfigPackage(t reflect.Type) bool {
+	return strings.HasSuffix(t.PkgPath(), "/internal/config")
+}
+
 // SchemaFor returns the schema for a type, registering named structs as
 // components and returning references to them.
 func (g *Generator) SchemaFor(t reflect.Type) *Schema {
@@ -59,11 +76,14 @@ func (g *Generator) SchemaFor(t reflect.Type) *Schema {
 	case timeType:
 		return &Schema{Type: "string", Format: "date-time"}
 	case durationType:
-		return &Schema{Type: "string", Description: "Duration such as 30s or 5m.", Example: "30s"}
+		return durationSchema()
 	case rawMessageType:
 		return &Schema{Description: "Arbitrary JSON value."}
 	case bytesType:
 		return &Schema{Type: "string", ContentEncoding: "base64"}
+	}
+	if isConfigDuration(t) {
+		return durationSchema()
 	}
 	if t.Implements(reflect.TypeOf((*json.Marshaler)(nil)).Elem()) && t.Kind() == reflect.Struct && t.Name() != "" {
 		// Types with custom marshaling that we do not know are treated as opaque.
@@ -184,6 +204,9 @@ func (g *Generator) addFields(s *Schema, t reflect.Type) {
 			}
 		}
 		prop := g.fieldSchema(f)
+		if inConfigPackage(t) && !omitempty {
+			markUnset(prop, f.Type)
+		}
 		s.Properties.Set(name, prop)
 		required := !omitempty && f.Type.Kind() != reflect.Pointer && f.Type.Kind() != reflect.Map && f.Type.Kind() != reflect.Slice && f.Type.Kind() != reflect.Interface
 		if r := f.Tag.Get("required"); r != "" {
@@ -192,6 +215,36 @@ func (g *Generator) addFields(s *Schema, t reflect.Type) {
 		if required {
 			s.Required = append(s.Required, name)
 		}
+	}
+}
+
+// markUnset widens the schema of a configuration field to what the field encodes as when it is not
+// set: null for a list, a map or a pointer that has nothing, the empty string for a choice that has not
+// been made.
+func markUnset(prop *Schema, t reflect.Type) {
+	switch {
+	case t.Kind() == reflect.Slice && t.Elem().Kind() != reflect.Uint8, t.Kind() == reflect.Map, t.Kind() == reflect.Pointer:
+		allowNull(prop)
+	case t.Kind() == reflect.String && len(prop.Enum) > 0:
+		for _, v := range prop.Enum {
+			if v == "" {
+				return
+			}
+		}
+		prop.Enum = append([]any{""}, prop.Enum...)
+	}
+}
+
+// allowNull lets a schema accept null as well as what it describes.
+func allowNull(prop *Schema) {
+	switch typ := prop.Type.(type) {
+	case string:
+		prop.Type = []string{typ, "null"}
+	case nil:
+		// A reference or a composition: offer it or null.
+		inner := *prop
+		inner.Description = ""
+		*prop = Schema{Description: prop.Description, OneOf: []*Schema{&inner, {Type: "null"}}}
 	}
 }
 

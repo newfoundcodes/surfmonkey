@@ -3,6 +3,7 @@ package openapi
 import (
 	"fmt"
 	"net/http"
+	"reflect"
 	"sort"
 	"strings"
 	"time"
@@ -28,6 +29,9 @@ type Resp struct {
 	Description string
 	// Body is a Go value or reflect.Type describing the JSON body.
 	Body any
+	// OneOf lists the Go values or reflect.Types of a body that has one of several shapes; it is
+	// used when Body is not set.
+	OneOf []any
 	// ContentType overrides application/json; when set and Body is nil the
 	// response is documented as binary.
 	ContentType string
@@ -35,7 +39,19 @@ type Resp struct {
 	Binary bool
 	// BinaryTypes lists the possible binary media types.
 	BinaryTypes []string
-	Headers     map[string]string
+	// Also lists other media types the same status can carry, such as application/x-ndjson for a result
+	// that can be streamed or application/problem+json for a failure that came before the work started.
+	Also    []Alt
+	Headers map[string]string
+}
+
+// Alt is another media type of a response.
+type Alt struct {
+	ContentType string
+	// Body is a Go value or reflect.Type of the body. Without one the media type is documented as text.
+	Body any
+	// Description describes the text of a media type that has no Body.
+	Description string
 }
 
 // Op is the metadata of one route.
@@ -65,6 +81,22 @@ type Op struct {
 	SSE bool
 	// Heavy marks operations that use a browser slot (documented and rate limited).
 	Heavy bool
+	// NoLookup marks an operation whose path names a subject, a host, a key of a map: nothing has to exist
+	// under a name for it to be asked about, so an unknown one is no 404.
+	NoLookup bool
+	// NeedsScope marks an operation that asks for a key with a scope; a key without it is refused with 403.
+	// The server fills it in from the scope it enforces for the operation.
+	NeedsScope bool
+	// Upstream marks a page operation that makes the browser load a URL without taking it from the request
+	// (go back, reload), or that fetches one which the request names in a field of another name (the header
+	// and footer templates of a PDF): the load can fail, which is a 502. Operations outside a session are
+	// taken to load the page they are given, and so is any operation whose request has a url field.
+	Upstream bool
+	// Browser marks an operation of a session that asks the browser for something (its cookies, its storage)
+	// through a page of the session, and opens one of its own when the session has none. A browser that has
+	// died leaves the session with pages that are closed, which is a 409, or with no page to ask through and
+	// none to open, which is a 503. The operations on a page say as much with their path.
+	Browser bool
 	// Idempotent documents that the operation honours an Idempotency-Key
 	// header: a repeated key returns the first response.
 	Idempotent bool
@@ -163,6 +195,38 @@ func errorDescription(status int) string {
 		return "The operation did not finish within the timeout."
 	}
 	return ""
+}
+
+// isProblem reports whether a response body is the problem type of the document, which is sent as
+// application/problem+json.
+func (b *Builder) isProblem(body any) bool {
+	if b.problem == nil || body == nil {
+		return false
+	}
+	return valueType(body) == valueType(b.problem)
+}
+
+// valueType returns the type described by a Go value or a reflect.Type.
+func valueType(v any) reflect.Type {
+	if t, ok := v.(reflect.Type); ok {
+		return t
+	}
+	return reflect.TypeOf(v)
+}
+
+// isStructuredType reports whether a media type carries a JSON or YAML document, which a client
+// reads as an object whatever its serialisation.
+func isStructuredType(mediaType string) bool {
+	switch mediaType {
+	case "application/json", "application/yaml", "application/x-yaml", "text/yaml":
+		return true
+	}
+	return strings.HasSuffix(mediaType, "+json") || strings.HasSuffix(mediaType, "+yaml")
+}
+
+// documentSchema is the schema of a response that is a whole document: an object of any shape.
+func documentSchema() *Schema {
+	return &Schema{Type: "object", AdditionalProperties: true, Description: "A JSON or YAML document."}
 }
 
 func content(mediaType string, schema *Schema, example any) *OrderedMap[*MediaType] {
@@ -275,7 +339,8 @@ func (b *Builder) Add(method, path string, op Op) error {
 			resp.Headers.Set(k, &Header{Description: r.Headers[k], Schema: StringSchema("")})
 		}
 		switch {
-		case op.SSE:
+		case op.SSE && r.Body == nil:
+			// What the stream sends, not what a refusal of it does (a problem document, which has a body of its own).
 			resp.Content = content("text/event-stream", &Schema{Type: "string", Description: "Server-Sent Events stream. Each event has an `event:` type and a JSON `data:` payload."}, nil)
 		case r.Binary:
 			resp.Content = NewOrderedMap[*MediaType]()
@@ -284,34 +349,94 @@ func (b *Builder) Add(method, path string, op Op) error {
 				types = []string{"application/octet-stream"}
 			}
 			for _, ct := range types {
+				if isStructuredType(ct) {
+					resp.Content.Set(ct, &MediaType{Schema: documentSchema()})
+					continue
+				}
 				resp.Content.Set(ct, &MediaType{Schema: &Schema{Type: "string", Format: "binary"}})
 			}
 			resp.Content.Set("text/plain", &MediaType{Schema: &Schema{Type: "string", ContentEncoding: "base64", Description: "Base64 encoded data when encoding=base64 is requested."}})
 			if r.Body != nil {
 				resp.Content.Set("application/json", &MediaType{Schema: b.Gen.SchemaOf(r.Body)})
 			}
-		case r.Body != nil:
+		case len(r.OneOf) > 0 && r.Body == nil:
+			alt := &Schema{}
+			for _, o := range r.OneOf {
+				alt.OneOf = append(alt.OneOf, b.Gen.SchemaOf(o))
+			}
 			ct := r.ContentType
 			if ct == "" {
 				ct = "application/json"
 			}
+			resp.Content = content(ct, alt, nil)
+		case r.Body != nil:
+			ct := r.ContentType
+			if ct == "" {
+				ct = "application/json"
+				if b.isProblem(r.Body) {
+					ct = "application/problem+json"
+				}
+			}
 			resp.Content = content(ct, b.Gen.SchemaOf(r.Body), nil)
+		case r.ContentType != "" && isStructuredType(r.ContentType):
+			resp.Content = content(r.ContentType, documentSchema(), nil)
 		case r.ContentType != "":
 			resp.Content = content(r.ContentType, &Schema{Type: "string"}, nil)
+		}
+		for _, a := range r.Also {
+			if resp.Content == nil {
+				resp.Content = NewOrderedMap[*MediaType]()
+			}
+			if a.Body != nil {
+				resp.Content.Set(a.ContentType, &MediaType{Schema: b.Gen.SchemaOf(a.Body)})
+				continue
+			}
+			resp.Content.Set(a.ContentType, &MediaType{Schema: &Schema{Type: "string", Description: a.Description}})
 		}
 		o.Responses.Set(fmt.Sprint(r.Status), resp)
 	}
 	// Standard error responses.
 	if b.problem != nil {
-		statuses := []int{400, 401, 429, 500}
-		if op.Admin {
-			statuses = append(statuses, 403)
+		statuses := []int{500}
+		if takesInput(op) {
+			// An operation that takes no input has nothing to refuse. An identifier in the path that is
+			// not known is a 404; the ones that are checked for their form say so in their own responses.
+			statuses = append(statuses, 400)
+		}
+		if !op.NoAuth {
+			// A key is asked for, and the rate limit counts the requests that carry one. A key that may
+			// do less than the operation needs is refused, where the operation needs a scope at all.
+			statuses = append(statuses, 401, 429)
+			if op.NeedsScope {
+				statuses = append(statuses, 403)
+			}
 		}
 		if op.Heavy {
-			statuses = append(statuses, 403, 404, 409, 422, 502, 503, 504)
+			statuses = append(statuses, 403, 404, 503, 504)
+			if loadsURL(op, path) {
+				statuses = append(statuses, 502)
+			}
+			if runsScript(op) {
+				// The page's JavaScript threw. Only a request that carries a script of the caller's can make it.
+				statuses = append(statuses, 422)
+			}
 		}
-		if strings.Contains(path, "{") {
-			statuses = append(statuses, 404, 409)
+		if strings.Contains(path, "{") && !op.NoLookup {
+			// What the path names is not there: a session, a page, a job, a request.
+			statuses = append(statuses, 404)
+		}
+		if strings.Contains(path, "{sessionId}") {
+			// Whatever is asked of a page waits for the page, and the page can stay busy for longer than
+			// the request can wait (504). A request that needs a browser slot (503) says so with Heavy.
+			statuses = append(statuses, 504)
+			switch {
+			case strings.Contains(path, "{pageId}"):
+				// A page that closed, or crashed, and has not been forgotten yet answers every operation
+				// on it with a conflict.
+				statuses = append(statuses, 409)
+			case op.Browser:
+				statuses = append(statuses, 409, 503)
+			}
 		}
 		if op.Request != nil {
 			statuses = append(statuses, 413)
@@ -469,4 +594,65 @@ func (s *Spec) Stats() Stats {
 		st.Schemas = s.Components.Schemas.Len()
 	}
 	return st
+}
+
+// takesInput reports whether an operation reads anything from the caller besides the identifiers in its path.
+func takesInput(op Op) bool {
+	if op.Request != nil {
+		return true
+	}
+	for _, p := range op.Params {
+		if p.In != "path" {
+			return true
+		}
+	}
+	return false
+}
+
+// scriptFields are the request fields that hold JavaScript of the caller's. A list of steps can as well (a
+// sequence of actions has an evaluate step), which is what a field of that name is when it is a list: the
+// number of steps a mouse move is cut into is not.
+var scriptFields = map[string]bool{"waitForFunction": true, "expression": true, "function": true, "steps": true}
+
+// runsScript reports whether the request of an operation can carry JavaScript of the caller's: the only way for
+// the page's script to throw into the answer (422). A click that finds no element is a 404 and a navigation that
+// fails a 502; neither runs a script that can throw.
+func runsScript(op Op) bool {
+	return op.Request != nil && hasJSONField(valueType(op.Request), scriptFields, 0)
+}
+
+// hasJSONField reports whether the struct has a field, or embeds a struct that has one, with one of the names.
+func hasJSONField(t reflect.Type, names map[string]bool, depth int) bool {
+	for t != nil && t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	if t == nil || t.Kind() != reflect.Struct || depth > 4 {
+		return false
+	}
+	for i := 0; i < t.NumField(); i++ {
+		f := t.Field(i)
+		name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+		if f.Anonymous && name == "" {
+			if hasJSONField(f.Type, names, depth+1) {
+				return true
+			}
+			continue
+		}
+		if names[name] && (name != "steps" || f.Type.Kind() == reflect.Slice) {
+			return true
+		}
+	}
+	return false
+}
+
+// loadsURL reports whether an operation can fail because a page could not be loaded. A click or a typed key
+// cannot, so the 502 of a failed load is not listed for them.
+func loadsURL(op Op, path string) bool {
+	if op.Upstream {
+		return true
+	}
+	// Under a session a url field can as well filter cookies or name what to wait for, so the page
+	// operations that load say so with Upstream. A one-shot operation loads the page it is given, in
+	// whatever way it names it (a url, the two sides of a comparison, the documents of a merge).
+	return !strings.HasPrefix(path, "/api/v1/sessions")
 }

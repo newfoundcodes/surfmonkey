@@ -224,7 +224,7 @@ func (s *Server) registerQuotaRoutes(r *Router) {
 			return Errorf(http.StatusServiceUnavailable, "quota_unavailable", "%v", err)
 		}
 		return c.OK(resp)
-	}, openapi.Op{ID: "adminQuota", Summary: "Quota usage of a subject", Tags: tag, Admin: true, Responses: []openapi.Resp{{Status: 200, Description: "Usage.", Body: QuotaStatusResponse{}}}})
+	}, openapi.Op{ID: "adminQuota", NoLookup: true, Summary: "Quota usage of a subject", Tags: tag, Admin: true, Responses: []openapi.Resp{{Status: 200, Description: "Usage.", Body: QuotaStatusResponse{}}}})
 	r.Handle("DELETE", "/api/v1/admin/quotas/{subject}", func(c *Ctx) error {
 		if s.quotas == nil {
 			return c.OK(OKResult{OK: true})
@@ -233,5 +233,5 @@ func (s *Server) registerQuotaRoutes(r *Router) {
 			return Errorf(http.StatusServiceUnavailable, "quota_unavailable", "%v", err)
 		}
 		return c.OK(OKResult{OK: true})
-	}, openapi.Op{ID: "adminResetQuota", Summary: "Reset a subject's quota", Description: "Clears the daily and monthly counters of a tenant, key or address, for example after a plan upgrade.", Tags: tag, Admin: true, Responses: []openapi.Resp{{Status: 200, Description: "Reset.", Body: OKResult{}}}})
+	}, openapi.Op{ID: "adminResetQuota", NoLookup: true, Summary: "Reset a subject's quota", Description: "Clears the daily and monthly counters of a tenant, key or address, for example after a plan upgrade.", Tags: tag, Admin: true, Responses: []openapi.Resp{{Status: 200, Description: "Reset.", Body: OKResult{}}}})
 }

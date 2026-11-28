@@ -37,10 +37,34 @@ type specOperation struct {
 	} `json:"requestBody"`
 }
 
+// schemaType is the type of a schema. The document writes one that also accepts null as a list (["array", "null"]);
+// that reads as the type of the value, which is the first one that is not null.
+type schemaType string
+
+func (t *schemaType) UnmarshalJSON(b []byte) error {
+	var one string
+	if err := json.Unmarshal(b, &one); err == nil {
+		*t = schemaType(one)
+		return nil
+	}
+	var list []string
+	if err := json.Unmarshal(b, &list); err != nil {
+		return err
+	}
+	*t = "null"
+	for _, v := range list {
+		if v != "null" {
+			*t = schemaType(v)
+			break
+		}
+	}
+	return nil
+}
+
 type specSchema struct {
 	Ref        string                 `json:"$ref"`
 	AllOf      []specSchema           `json:"allOf"`
-	Type       string                 `json:"type"`
+	Type       schemaType             `json:"type"`
 	Enum       []any                  `json:"enum"`
 	Minimum    *float64               `json:"minimum"`
 	Maximum    *float64               `json:"maximum"`

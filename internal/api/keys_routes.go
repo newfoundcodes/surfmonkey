@@ -153,7 +153,7 @@ func (s *Server) registerKeyRoutes(r *Router) {
 		}
 		s.audit(c, "key.rotate", map[string]any{"key": info.Name, "grace": grace.String()})
 		return c.OK(KeyCreatedResponse{Key: info, Secret: secret})
-	}, openapi.Op{ID: "adminRotateKey", Summary: "Rotate an API key", Description: "Issues a new secret for the key; the old one keeps working for the grace period so clients can switch without downtime.", Tags: tag, Admin: true, Request: KeyRotateRequest{}, RequestOptional: true, Responses: []openapi.Resp{{Status: 200, Description: "The key and its new secret.", Body: KeyCreatedResponse{}}}})
+	}, openapi.Op{ID: "adminRotateKey", Summary: "Rotate an API key", Description: "Issues a new secret for the key; the old one keeps working for the grace period so clients can switch without downtime.", Tags: tag, Admin: true, Request: KeyRotateRequest{}, RequestOptional: true, Responses: []openapi.Resp{{Status: 409, Description: "The key is defined in security.keys: change it in the configuration file and reload.", Body: Problem{}}, {Status: 200, Description: "The key and its new secret.", Body: KeyCreatedResponse{}}}})
 	r.Handle("DELETE", "/api/v1/admin/keys/{name}", func(c *Ctx) error {
 		name := c.Param("name")
 		if err := s.keys.Revoke(name); err != nil {
@@ -161,5 +161,5 @@ func (s *Server) registerKeyRoutes(r *Router) {
 		}
 		s.audit(c, "key.revoke", map[string]any{"key": name})
 		return c.OK(OKResult{OK: true})
-	}, openapi.Op{ID: "adminRevokeKey", Summary: "Revoke an API key", Description: "Deletes a key created through the API; tokens minted with it stop working too.", Tags: tag, Admin: true, Responses: []openapi.Resp{{Status: 200, Description: "Revoked.", Body: OKResult{}}}})
+	}, openapi.Op{ID: "adminRevokeKey", Summary: "Revoke an API key", Description: "Deletes a key created through the API; tokens minted with it stop working too.", Tags: tag, Admin: true, Responses: []openapi.Resp{{Status: 409, Description: "The key is defined in security.keys: change it in the configuration file and reload.", Body: Problem{}}, {Status: 200, Description: "Revoked.", Body: OKResult{}}}})
 }

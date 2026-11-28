@@ -63,14 +63,14 @@ func (s *Server) registerBreakerRoutes(r *Router) {
 			return disabled()
 		}
 		return c.OK(CountResult{Count: b.ResetAll()})
-	}, openapi.Op{ID: "adminBreakerResetAll", Summary: "Close every circuit", Description: "Forgets the failure history of every host.", Tags: tag, Admin: true, Responses: []openapi.Resp{{Status: 200, Description: "Hosts forgotten.", Body: CountResult{}}}})
+	}, openapi.Op{ID: "adminBreakerResetAll", Summary: "Close every circuit", Description: "Forgets the failure history of every host.", Tags: tag, Admin: true, Responses: []openapi.Resp{{Status: 404, Description: "The circuit breaker is disabled (limits.breaker.enabled).", Body: Problem{}}, {Status: 200, Description: "Hosts forgotten.", Body: CountResult{}}}})
 	r.Handle("GET", "/api/v1/admin/breaker/{host}", func(c *Ctx) error {
 		b := s.engine.Breaker()
 		if b == nil {
 			return disabled()
 		}
 		return c.OK(b.Status(c.Param("host")))
-	}, openapi.Op{ID: "adminBreakerHost", Summary: "Circuit state of a host", Tags: tag, Admin: true, Responses: []openapi.Resp{{Status: 200, Description: "Host state (closed with no counters when unknown).", Body: breaker.HostStatus{}}}})
+	}, openapi.Op{ID: "adminBreakerHost", NoLookup: true, Summary: "Circuit state of a host", Tags: tag, Admin: true, Responses: []openapi.Resp{{Status: 404, Description: "The circuit breaker is disabled (limits.breaker.enabled).", Body: Problem{}}, {Status: 200, Description: "Host state (closed with no counters when unknown).", Body: breaker.HostStatus{}}}})
 	r.Handle("DELETE", "/api/v1/admin/breaker/{host}", func(c *Ctx) error {
 		b := s.engine.Breaker()
 		if b == nil {
@@ -78,7 +78,7 @@ func (s *Server) registerBreakerRoutes(r *Router) {
 		}
 		host := c.Param("host")
 		return c.OK(BreakerResetResult{Host: b.Status(host).Host, Known: b.Reset(host)})
-	}, openapi.Op{ID: "adminBreakerReset", Summary: "Close a host's circuit", Description: "Forgets the host's failures so navigations resume at once.", Tags: tag, Admin: true, Responses: []openapi.Resp{{Status: 200, Description: "Reset.", Body: BreakerResetResult{}}}})
+	}, openapi.Op{ID: "adminBreakerReset", NoLookup: true, Summary: "Close a host's circuit", Description: "Forgets the host's failures so navigations resume at once.", Tags: tag, Admin: true, Responses: []openapi.Resp{{Status: 404, Description: "The circuit breaker is disabled (limits.breaker.enabled).", Body: Problem{}}, {Status: 200, Description: "Reset.", Body: BreakerResetResult{}}}})
 	r.Handle("POST", "/api/v1/admin/breaker/{host}/trip", func(c *Ctx) error {
 		b := s.engine.Breaker()
 		if b == nil {
@@ -100,7 +100,7 @@ func (s *Server) registerBreakerRoutes(r *Router) {
 			return Errorf(http.StatusConflict, "conflict", "%v", err)
 		}
 		return c.OK(st)
-	}, openapi.Op{ID: "adminBreakerTrip", Summary: "Open a host's circuit by hand", Description: "Refuses navigations to the host for the given duration, for example to spare a partner site during an incident.", Tags: tag, Admin: true, Request: BreakerTripRequest{}, RequestOptional: true, Responses: []openapi.Resp{{Status: 200, Description: "Host state.", Body: breaker.HostStatus{}}, {Status: 409, Description: "The host is exempt.", Body: Problem{}}}})
+	}, openapi.Op{ID: "adminBreakerTrip", NoLookup: true, Summary: "Open a host's circuit by hand", Description: "Refuses navigations to the host for the given duration, for example to spare a partner site during an incident.", Tags: tag, Admin: true, Request: BreakerTripRequest{}, RequestOptional: true, Responses: []openapi.Resp{{Status: 404, Description: "The circuit breaker is disabled (limits.breaker.enabled).", Body: Problem{}}, {Status: 200, Description: "Host state.", Body: breaker.HostStatus{}}, {Status: 409, Description: "The host is exempt.", Body: Problem{}}}})
 }
 
 // breakerRetryAfter sets Retry-After on host_circuit_open problems.

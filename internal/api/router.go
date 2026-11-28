@@ -88,6 +88,8 @@ var tagOrder = []tagDef{
 // Handle registers a documented route.
 func (r *Router) Handle(method, path string, h HandlerFunc, op openapi.Op) {
 	method = strings.ToUpper(method)
+	// The document says a key can be refused for lacking a scope only where the server asks for one.
+	op.NeedsScope = scopeFor(op, path) != ""
 	if err := r.spec.Add(method, path, op); err != nil {
 		panic(fmt.Sprintf("register %s %s: %v", method, path, err))
 	}

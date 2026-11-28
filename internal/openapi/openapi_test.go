@@ -205,9 +205,15 @@ func TestBuilder(t *testing.T) {
 		t.Fatalf("path param %+v", first)
 	}
 	responses := post["responses"].(map[string]any)
-	for _, code := range []string{"201", "400", "401", "404", "409", "413", "422", "429", "500", "502", "503", "504"} {
+	for _, code := range []string{"201", "400", "401", "404", "413", "429", "500", "502", "503", "504"} {
 		if _, ok := responses[code]; !ok {
 			t.Errorf("missing response %s", code)
+		}
+	}
+	// No page is named and the request carries no script: nothing to conflict with, nothing that can throw.
+	for _, code := range []string{"409", "422"} {
+		if _, ok := responses[code]; ok {
+			t.Errorf("response %s is listed for an operation that cannot send it", code)
 		}
 	}
 	if ext := post["x-surfmonkey-browser-slot"]; ext != true {
@@ -263,5 +269,85 @@ func TestParseLiteral(t *testing.T) {
 	}
 	if v := parseLiteral("x", reflect.TypeOf("")); v != "x" {
 		t.Fatal("string")
+	}
+}
+
+type scripted struct {
+	Embedded
+	URL string `json:"url"`
+}
+
+type Embedded struct {
+	WaitForFunction string `json:"waitForFunction,omitempty"`
+}
+
+type withSteps struct {
+	Steps []string `json:"steps"`
+}
+
+// A mouse move that is cut into steps runs nothing of the caller's.
+type withStepCount struct {
+	Steps int `json:"steps"`
+}
+
+// A status is listed for the operations that can send it: a conflict for what is asked of a page, a thrown
+// script for a request that carries one.
+func TestDefaultStatusesFollowWhatAnOperationCanDo(t *testing.T) {
+	b := NewBuilder(Info{Title: "T", Version: "1"}, problem{})
+	ok := []Resp{{Status: 200, Description: "Done.", Body: result{}}}
+	add := func(method, path string, op Op) {
+		t.Helper()
+		op.Responses = ok
+		if err := b.Add(method, path, op); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add("POST", "/api/v1/sessions/{sessionId}/pages/{pageId}/click", Op{ID: "click", Request: body{}, Heavy: true})
+	add("POST", "/api/v1/sessions/{sessionId}/pages/{pageId}/navigate", Op{ID: "navigate", Request: scripted{}, Heavy: true, Upstream: true})
+	add("POST", "/api/v1/sessions/{sessionId}/pages/{pageId}/actions", Op{ID: "actions", Request: withSteps{}, Heavy: true})
+	add("POST", "/api/v1/sessions/{sessionId}/pages/{pageId}/mouse", Op{ID: "mouse", Request: withStepCount{}, Heavy: true})
+	add("GET", "/api/v1/sessions/{sessionId}", Op{ID: "session"})
+	add("GET", "/api/v1/sessions/{sessionId}/cookies", Op{ID: "cookies", Browser: true})
+	add("GET", "/api/v1/sessions/{sessionId}/pages/{pageId}/url", Op{ID: "url"})
+	add("POST", "/api/v1/shot", Op{ID: "shot", Request: body{}, Heavy: true})
+	add("POST", "/api/v1/eval", Op{ID: "eval", Request: scripted{}, Heavy: true})
+	spec := b.Finish()
+	js, err := spec.JSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Paths map[string]map[string]struct {
+			Responses map[string]any `json:"responses"`
+		} `json:"paths"`
+	}
+	if err := json.Unmarshal(js, &doc); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		method, path string
+		has, lacks   []string
+	}{
+		{"post", "/api/v1/sessions/{sessionId}/pages/{pageId}/click", []string{"409", "504", "404"}, []string{"422", "502"}},
+		{"post", "/api/v1/sessions/{sessionId}/pages/{pageId}/navigate", []string{"409", "422", "502", "504"}, nil},
+		{"post", "/api/v1/sessions/{sessionId}/pages/{pageId}/actions", []string{"409", "422"}, nil},
+		{"post", "/api/v1/sessions/{sessionId}/pages/{pageId}/mouse", []string{"409"}, []string{"422"}},
+		{"get", "/api/v1/sessions/{sessionId}", []string{"504"}, []string{"409", "422", "503"}},
+		{"get", "/api/v1/sessions/{sessionId}/cookies", []string{"409", "503", "504"}, []string{"422"}},
+		{"get", "/api/v1/sessions/{sessionId}/pages/{pageId}/url", []string{"409"}, []string{"422"}},
+		{"post", "/api/v1/shot", []string{"502"}, []string{"409", "422"}},
+		{"post", "/api/v1/eval", []string{"422"}, []string{"409"}},
+	} {
+		got := doc.Paths[c.path][c.method].Responses
+		for _, code := range c.has {
+			if _, ok := got[code]; !ok {
+				t.Errorf("%s %s: %s is not listed", c.method, c.path, code)
+			}
+		}
+		for _, code := range c.lacks {
+			if _, ok := got[code]; ok {
+				t.Errorf("%s %s: %s is listed for an operation that cannot send it", c.method, c.path, code)
+			}
+		}
 	}
 }
