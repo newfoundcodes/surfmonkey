@@ -81,12 +81,33 @@ func (w *wsConn) send(ctx context.Context, v any) error {
 	return w.c.Write(wctx, websocket.MessageText, b)
 }
 
+// isWebSocketUpgrade reports whether the request asks to switch to the WebSocket protocol.
+func isWebSocketUpgrade(r *http.Request) bool {
+	return headerHasToken(r.Header, "Connection", "upgrade") && headerHasToken(r.Header, "Upgrade", "websocket")
+}
+
+// headerHasToken reports whether one of the values of the header, a comma separated list, is the token.
+func headerHasToken(h http.Header, name, token string) bool {
+	for _, v := range h.Values(name) {
+		for _, part := range strings.Split(v, ",") {
+			if strings.EqualFold(strings.TrimSpace(part), token) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // handleSessionWS upgrades the connection and serves commands until the
 // client goes away or the session closes.
 func (s *Server) handleSessionWS(c *Ctx) error {
 	sess, err := c.session()
 	if err != nil {
 		return err
+	}
+	if !isWebSocketUpgrade(c.R) {
+		// Left to Accept, a plain GET gets its own answer (426, as plain text): the document says 400 and a problem.
+		return BadRequest("this is not a WebSocket handshake: send a GET with Connection: Upgrade and Upgrade: websocket")
 	}
 	conn, err := websocket.Accept(c.W, c.R, &websocket.AcceptOptions{OriginPatterns: s.wsOrigins(), CompressionMode: websocket.CompressionContextTakeover})
 	if err != nil {

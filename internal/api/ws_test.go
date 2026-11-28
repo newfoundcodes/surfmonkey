@@ -10,6 +10,18 @@ import (
 	"github.com/coder/websocket"
 )
 
+// A plain GET is not a handshake. The document says what it gets: a 400 and a problem, where the library that
+// upgrades the connection would have answered 426 in plain text.
+func TestAPIWebSocketRefusesARequestThatIsNotAHandshake(t *testing.T) {
+	h := startAPI(t)
+	created := h.json("POST", "/api/v1/sessions", map[string]any{}, 201)
+	sid := created["session"].(map[string]any)["id"].(string)
+	problem := h.json("GET", "/api/v1/sessions/"+sid+"/ws", nil, 400)
+	if problem["code"] != "invalid_argument" || !strings.Contains(problem["detail"].(string), "WebSocket handshake") {
+		t.Fatalf("problem: %v", problem)
+	}
+}
+
 func TestAPIWebSocket(t *testing.T) {
 	h := startAPI(t)
 	created := h.json("POST", "/api/v1/sessions", map[string]any{"url": h.site + "/", "openPage": true}, 201)
