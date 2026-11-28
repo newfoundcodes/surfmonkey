@@ -113,7 +113,7 @@ executable    /var/cache/surfmonkey/browser/chrome-headless-shell-158.0.8127.36-
 
 A change that alters the bytes shows up twice: the golden test `TestArchiveGolden` fails (a new zstd release, a different tar layout, a different encoder setting) and so does `reproduce`. When the change is intended, `go run ./tools/bundle reproduce --update --accept` pins the new hashes in the same pull request, where they can be reviewed.
 
-This covers the browser archive. The executable around it embeds its build time and is not claimed to be bit-for-bit reproducible; its provenance is the SLSA attestation described in [Verifying releases](/deployment/verifying-releases/).
+This covers the browser archive. The executable around it is reproducible too: the date it carries is the time of its commit and not of its build, so the same commit built with the same Go release is the same bytes, and the [*Reproducible build* workflow](/project/release-process/#reproducible-builds) checks it. [Rebuilding a binary](/deployment/verifying-releases/#rebuilding-a-binary) shows how to compare a release with a build of your own; who built the release is what the SLSA attestation described in [Verifying releases](/deployment/verifying-releases/) says.
 
 ## Run time
 

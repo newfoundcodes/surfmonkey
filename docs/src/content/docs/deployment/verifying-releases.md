@@ -103,11 +103,29 @@ jq -r '.platforms["linux-amd64"] | .archiveSha256, .sha256' surfmonkey-1.2.0.bro
 
 The first command is what is inside the binary you run, the second what the release pinned: both lists must be equal. The release workflow does this comparison itself for the Linux amd64 binary, rebuilds every archive from scratch on Linux (amd64 and arm64), macOS and Windows before it publishes anything, and builds all other platforms with `tools/bundle fetch`, which fails on an archive that is not the pinned one. [Reproducible archives](/concepts/embedded-browser/#reproducible-archives) explains what makes the archive reproducible and how to rebuild it yourself.
 
+## Rebuilding a binary
+
+The signatures and the attestations say who built a file. Rebuilding says what is in it: the same commit built with the same Go release gives the same bytes, so a binary that differs from the one that its source gives has something in it that the source does not say. The date inside it is the time of the commit and not of the build, `-trimpath` keeps the folder out of it and nothing is compiled with C, so the folder, the time zone and the machine (a Mac, a Windows PC, an arm64 server) do not matter, and any platform can be built on any of them.
+
+```sh
+git clone https://github.com/newfoundcodes/surfmonkey && cd surfmonkey
+git checkout v1.2.0
+# The Go release that built the binary: the line of `surfmonkey version`, or `go version surfmonkey`.
+BUILT_BY=github-actions scripts/build.sh 1.2.0 linux/amd64
+tar -xzf surfmonkey-1.2.0-linux-amd64.tar.gz surfmonkey
+sha256sum surfmonkey dist/surfmonkey-linux-amd64/surfmonkey
+```
+
+The two hashes have to be the same. The script downloads the browser and checks it against the hash of the lock file, as the release does; the version (`1.2.0`) and `BUILT_BY` are stamped into the binary and so have to be the ones of the release, and `SLIM=1`, which leaves the browser out, makes a different binary from the one that the release ships. When `SOURCE_DATE_EPOCH` is set, as the build systems of the distributions do, its value is the date of the binary. If the hashes differ, `go version -m` on both says which build settings do (a Go release other than the one that the binary names is the usual cause).
+
+The project checks this itself: the [*Reproducible build* workflow](/project/release-process/#reproducible-builds) builds every commit that touches the build twice, in two folders, and on Linux, macOS and Windows, and fails when two builds are not the same. `make repro` does the first of these on your machine. The archives, packages and installers around a binary are not claimed to be reproducible, the binary inside them is.
+
 ## What is checked before a release is cut
 
 - `go mod verify` confirms that every module in the module cache matches `go.sum` on the runner that cuts the release, and CI fails on an untidy `go.mod`.
 - [govulncheck](https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck) and Trivy run on every push and daily; Dependabot and dependency review gate pull requests.
 - The embedded browser archive is verified against the SHA-256 pinned in `browsers.lock.json` at build time and again at unpack time on every start, and every archive is rebuilt from scratch on four operating system and CPU combinations, which must all produce the pinned bytes, before a release is published.
+- The binaries are [reproducible](#rebuilding-a-binary): every change to the build is built twice, and on four kinds of machine, and the hashes have to be the same.
 - Workflows run with the least permissions they need; the release job alone holds `id-token: write` (for Sigstore) and `attestations: write`.
 
 The [threat model](/concepts/threat-model/) places these controls among the others; report a supply-chain concern as described in the [security policy](/project/security/).
