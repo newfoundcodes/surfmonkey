@@ -1,0 +1,218 @@
+/**
+ * Printing a page, or turning it into a PDF with Surfmonkey's own /pdf.
+ *
+ * What a person who prints a page wants is the page, on white, in a reading size: no header, no sidebar, no search, and
+ * no footer, with every code block and table in one piece where there is room and the target of each external link
+ * written out where the reader cannot click it. The handbook (scripts/handbook.mjs) prints every page of the site into
+ * one PDF the same way, so this file is the print stylesheet of both.
+ *
+ * Starlight's own print.css (`print:hidden`, the wrapping of code and the breaks around headings and tables) comes
+ * first; this one adds what the theme needs.
+ */
+
+@media print {
+	/*
+	 * The light palette, whatever the theme of the screen is. It is the block of theme.css that is picked by
+	 * data-theme='light', written out again because a media query cannot be a part of a selector: src/print.test.mjs
+	 * fails when the two differ. Dark panels that a theme draws on purpose (the code blocks, see below) keep their own colours.
+	 */
+	:root {
+
+		--sm-bg: #ffffff;
+		--sm-bg-level-1: #fafafa;
+		--sm-bg-level-2: #f5f5f5;
+		--sm-bg-level-3: #f0f0f0;
+		--sm-bg-secondary: #f3f4f6;
+		--sm-bg-tertiary: #e5e7eb;
+		--sm-bg-translucent: rgba(0, 0, 0, 0.04);
+		--sm-bg-hover: rgba(0, 0, 0, 0.035);
+		--sm-bg-active: rgba(0, 0, 0, 0.06);
+		--sm-bg-code: #fafafa;
+		--sm-border: #eeeeee;
+		--sm-border-strong: #dedede;
+		--sm-border-stronger: #cecece;
+		--sm-border-translucent: rgba(0, 0, 0, 0.08);
+		--sm-border-faint: #eeeeee;
+		--sm-text: #161616;
+		--sm-text-secondary: #3e3e3e;
+		--sm-text-muted: #6f6f6f;
+		--sm-text-faint: #707070;
+		--sm-brand: #7070ff;
+		--sm-accent: #7170ff;
+		--sm-accent-hover: #8989f0;
+		--sm-accent-tint: #f1f1ff;
+		--sm-accent-text: #5e6ad2;
+		--sm-link: #161616;
+		--sm-link-underline: #9e9e9e;
+		--sm-success: #009767;
+		--sm-warning: #b75000;
+		--sm-danger: #e40014;
+		--sm-info: #1b74e4;
+		--sm-orange: #dd7400;
+		/* Darker than the colours above, so that they are 4.5:1 as text on a 10% tint of themselves. */
+		--sm-success-text: #00714d;
+		--sm-warning-text: #9c4400;
+		--sm-danger-text: #c20011;
+		--sm-info-text: #165db6;
+		--sm-selection: color-mix(in lch, #7070ff, transparent 64%);
+		--sm-header-bg: rgba(255, 255, 255, 0.8);
+		--sm-header-border: rgba(0, 0, 0, 0.08);
+		--sm-btn-primary-bg: #161616;
+		--sm-btn-primary-text: #ffffff;
+		--sm-btn-primary-hover: #000000;
+		--sm-btn-primary-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+		--sm-btn-secondary-bg: #ffffff;
+		--sm-btn-secondary-hover: #f5f5f5;
+		--sm-btn-secondary-shadow: inset 0 0 0 1px #e5e5e5, 0 1px 2px rgba(0, 0, 0, 0.04);
+		--sm-scrollbar: rgba(0, 0, 0, 0.1);
+		--sm-shadow-float: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 7px 24px rgba(0, 0, 0, 0.06), 0 3px 12px rgba(0, 0, 0, 0.09);
+		--sm-frame-bezel: #f2f2f2;
+
+		--sl-color-white: var(--sm-text);
+		--sl-color-gray-1: var(--sm-text-secondary);
+		--sl-color-gray-2: var(--sm-text-secondary);
+		--sl-color-gray-3: var(--sm-text-muted);
+		--sl-color-gray-4: var(--sm-text-faint);
+		--sl-color-gray-5: var(--sm-border-strong);
+		--sl-color-gray-6: var(--sm-bg-level-2);
+		--sl-color-gray-7: var(--sm-bg-level-1);
+		--sl-color-black: var(--sm-bg);
+
+		--sl-color-accent-low: var(--sm-accent-tint);
+		--sl-color-accent: var(--sm-brand);
+		--sl-color-accent-high: var(--sm-accent-text);
+
+		--sl-color-text: var(--sm-text-secondary);
+		--sl-color-text-accent: var(--sm-text);
+		--sl-color-text-invert: #ffffff;
+		--sl-color-bg: var(--sm-bg);
+		--sl-color-bg-nav: var(--sm-header-bg);
+		--sl-color-bg-sidebar: var(--sm-bg);
+		--sl-color-bg-inline-code: var(--sm-bg-translucent);
+		--sl-color-bg-accent: var(--sm-btn-primary-bg);
+		--sl-color-hairline-light: var(--sm-border);
+		--sl-color-hairline: var(--sm-border);
+		--sl-color-hairline-shade: var(--sm-border);
+		--sl-color-backdrop-overlay: rgba(255, 255, 255, 0.75);
+
+		--sl-color-blue-low: #eef5ff;
+		--sl-color-blue: var(--sm-info);
+		--sl-color-blue-high: #0b3d80;
+		--sl-color-green-low: #ecfdf5;
+		--sl-color-green: var(--sm-success);
+		--sl-color-green-high: #004e3b;
+		--sl-color-orange-low: #fffbeb;
+		--sl-color-orange: var(--sm-warning);
+		--sl-color-orange-high: #7b3306;
+		--sl-color-red-low: #fef2f2;
+		--sl-color-red: var(--sm-danger);
+		--sl-color-red-high: #82181a;
+		--sl-color-purple-low: var(--sm-accent-tint);
+		--sl-color-purple: var(--sm-accent);
+		--sl-color-purple-high: #312c85;
+
+		--sl-shadow-sm: none;
+		--sl-shadow-md: none;
+		--sl-shadow-lg: none;
+	}
+}
+
+/* A sheet: the margins are the page's own when the request does not give any. */
+@page {
+	margin: 16mm 14mm;
+}
+
+@media print {
+	html {
+		background: var(--sm-bg);
+		color-scheme: light;
+	}
+
+	/* Chrome keeps the background of an element when this is on, even where the person turned "Background graphics" off. */
+	.expressive-code .frame,
+	.expressive-code .frame .header,
+	.expressive-code .frame pre,
+	.sm-method,
+	.sm-tag,
+	.sm-required {
+		-webkit-print-color-adjust: exact;
+		print-color-adjust: exact;
+	}
+
+	/* What only works on a screen. */
+	.sm-footer,
+	.sl-anchor-link,
+	.sm-copy-page,
+	.sm-shortcuts,
+	.sm-tryit,
+	.sm-mermaid::after,
+	.sm-mermaid-expand,
+	.sm-lightbox {
+		display: none !important;
+	}
+
+	/* A closed disclosure is a part of the page that a reader of paper cannot open. */
+	details::details-content {
+		content-visibility: visible;
+	}
+
+	/* Where a reader cannot click, say where the link goes. */
+	.sl-markdown-content :is(p, li, dd, blockquote) a[href^='http']:not(.sm-same-url)::after {
+		content: ' (' attr(href) ')';
+		color: var(--sm-text-muted);
+		font-size: 0.85em;
+		overflow-wrap: anywhere;
+	}
+
+	/*
+	 * A diagram is on one sheet, and a tall one (the architecture of the server is taller than it is wide) is drawn smaller
+	 * to be: it is a picture, and a picture that a sheet cuts in two is of no use to anybody. On a screen the figure
+	 * scrolls and a button opens the diagram at full size, which paper has neither of. The height leaves room for the
+	 * heading that goes with the figure.
+	 */
+	.sm-mermaid {
+		break-inside: avoid;
+		overflow: visible;
+	}
+	.sm-mermaid svg {
+		max-height: 200mm;
+	}
+
+	/*
+	 * A table on paper is a table: as wide as the text and no wider (on a screen it is a block that scrolls, and a block
+	 * that scrolls is cut off by the edge of the sheet), with the header cells and the code in it wrapping where they have
+	 * to. Words break where they must and not before, which Starlight's `anywhere` did not do: it made every column of a
+	 * wide table a few letters wide. Code has no spaces to break at, so it may break anywhere.
+	 */
+	.sl-markdown-content table:not(:where(.not-content *)) {
+		display: table;
+		width: 100%;
+		overflow: visible;
+	}
+	.sl-markdown-content table:not(:where(.not-content *)) thead th {
+		white-space: normal;
+	}
+	.sl-markdown-content :is(th, td):not(:where(.not-content *)),
+	.sl-markdown-content :is(th, td) *:not(:where(.not-content *)) {
+		overflow-wrap: break-word;
+	}
+	.sl-markdown-content table:not(:where(.not-content *)) code {
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+
+	/* A table goes over a page break between its rows, never through one, and says its columns again on the next page. */
+	.sl-markdown-content thead {
+		display: table-header-group;
+	}
+	.sl-markdown-content tr,
+	.sl-markdown-content img,
+	.sm-details > summary {
+		break-inside: avoid;
+	}
+	/* The wrapper that Starlight puts around a heading is what is followed by the next block, so it is the one that must stay with it. */
+	.sl-markdown-content .sl-heading-wrapper,
+	.sm-details > summary {
+		break-after: avoid;
+	}
+}

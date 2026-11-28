@@ -91,7 +91,10 @@ schemes, as they do on docs.polar.sh.
    a palette change needs no other edit.
 2. Keep the Starlight remap block in sync when adding a token that a built-in
    component should use.
-3. Run `npm run dev` and compare against the reference sites — Surfmonkey can
+3. A light token is in `src/styles/print.css` too, which is the palette of
+   paper and has no theme attribute to read. Change it in both; `npm test`
+   says when they differ.
+4. Run `npm run dev` and compare against the reference sites — Surfmonkey can
    take the screenshots for you:
 
    ```sh
@@ -105,5 +108,5 @@ schemes, as they do on docs.polar.sh.
      -o linear-docs.png
    ```
 
-4. `npm run check` type-checks the components and `npm run build` must finish
+5. `npm run check` type-checks the components and `npm run build` must finish
    without warnings; CI builds the site on every pull request.

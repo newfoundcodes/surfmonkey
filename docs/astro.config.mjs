@@ -142,6 +142,7 @@ export default defineConfig({
 				'@fontsource-variable/inter',
 				'@fontsource-variable/geist-mono',
 				'./src/styles/theme.css',
+				'./src/styles/print.css',
 			],
 			expressiveCode: {
 				// One dark theme in both colour schemes: docs.polar.sh renders dark

@@ -1762,13 +1762,6 @@ details.sm-details table {
 	}
 }
 
-@media print {
-	.sm-mermaid::after,
-	.sm-copy-page {
-		display: none;
-	}
-}
-
 /* ------------------------------------------------------------------------------------------------
  * Keyboard shortcuts (Shortcuts.astro) and the "copy link" feedback of the headings
  * ---------------------------------------------------------------------------------------------- */
@@ -1860,10 +1853,4 @@ details.sm-details table {
 	line-height: 1.4;
 	white-space: nowrap;
 	pointer-events: none;
-}
-
-@media print {
-	.sm-shortcuts {
-		display: none;
-	}
 }
