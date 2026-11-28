@@ -1,0 +1,78 @@
+name: Contract
+
+# The OpenAPI document is the contract of the HTTP API. tools/contract/run.sh holds a real server with a
+# real browser to it: every response matches its declared status, content type and schema, and every
+# documented status can be reached. Pull requests replay the same requests (a fixed seed); the night
+# draws a new seed and runs the long phases, which is where new defects turn up.
+
+on:
+  push:
+    branches: [main]
+    paths: ["internal/**", "cmd/**", "docs/public/openapi.json", "tools/contract/**", "examples/fixture/**", ".github/workflows/contract.yml"]
+  pull_request:
+    paths: ["internal/**", "cmd/**", "docs/public/openapi.json", "tools/contract/**", "examples/fixture/**", ".github/workflows/contract.yml"]
+  schedule:
+    - cron: "37 3 * * *"
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: "Seed to replay (a failed night prints it)"
+        required: false
+
+permissions:
+  contents: read
+
+env:
+  GOTOOLCHAIN: auto
+  SCHEMATHESIS_VERSION: "4.34.2"
+
+jobs:
+  tools:
+    name: Scripts of the run
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install Schemathesis
+        # The tests of the probe that hold a body to a schema need the validator that comes with it.
+        run: pip install --quiet "schemathesis==${SCHEMATHESIS_VERSION}"
+      - name: Tests
+        run: make contract-test-tools
+
+  contract:
+    name: ${{ github.event_name == 'schedule' && 'Nightly' || 'Pull request' }} run
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: browser-actions/setup-chrome@v1
+        id: chrome
+      - name: Install Schemathesis
+        run: pip install --quiet "schemathesis==${SCHEMATHESIS_VERSION}"
+      - name: The document is fresh
+        run: make openapi-check
+      - name: Run
+        env:
+          SURFMONKEY_BROWSER_PATH: ${{ steps.chrome.outputs.chrome-path }}
+          CONTRACT_SEED: ${{ github.event.inputs.seed }}
+        run: tools/contract/run.sh ${{ github.event_name == 'schedule' && 'nightly' || 'pr' }}
+      - name: Keep what the run wrote
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: contract-${{ github.run_id }}
+          path: |
+            tools/contract/out/reachability.txt
+            tools/contract/out/schemathesis-*.txt
+            tools/contract/out/server-*.log
+          if-no-files-found: ignore
+          retention-days: 14
