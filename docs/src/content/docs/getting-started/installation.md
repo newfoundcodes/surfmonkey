@@ -42,6 +42,12 @@ The packages depend on the shared libraries Chromium links against (`libnss3`, `
 
 The service reads `/etc/surfmonkey/config.yaml` and the environment file `/etc/default/surfmonkey`. It runs as the unprivileged `surfmonkey` user with a restricted filesystem view (`ProtectSystem=strict`, `PrivateTmp`, `NoNewPrivileges`, `CacheDirectory=surfmonkey`); downloads and the browser profile live under `/var/lib/surfmonkey`. On Ubuntu 24.04 and later the shipped AppArmor profile `/etc/apparmor.d/surfmonkey-browser` lets the unpacked browser create the user namespaces its sandbox needs. See [Linux with systemd](/deployment/linux-systemd/).
 
+### Which Linux systems
+
+The packages and the binary are for 64-bit Linux with glibc 2.31 or newer: **Debian 11 and Ubuntu 20.04 are the oldest systems that are tried**, and anything newer is expected to work. The embedded browser itself asks for less (the Chrome for Testing build of this release needs glibc 2.25), but the packages are held to those two systems, because every night the *Canary* workflow installs the `.deb` on both with `apt` resolving its dependencies from the release's own repositories, starts the browser as the service user and renders a page. Ubuntu 18.04, Debian 10 and RHEL 8 and its relatives are older, not tried and not supported. RPM-based systems with glibc 2.31 or newer (RHEL 9 and later, Fedora) have the same libraries; only the `.deb` is installed by the canary, and only on amd64. Alpine and other musl systems run the system's Chromium instead, see [Alpine and musl](/deployment/alpine-musl/).
+
+If a new Chromium raises its glibc requirement above 2.31, the canary fails and opens an issue before a user finds out, and moving the floor is a decision that goes into the changelog. `surfmonkey doctor` shows what a system is missing.
+
 ## Package managers
 
 Instead of downloading a file you can install from a package manager, which then keeps Surfmonkey current:
