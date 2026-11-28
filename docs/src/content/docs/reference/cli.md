@@ -70,7 +70,7 @@ surfmonkey upgrade --check --pre                 # count release candidates
 ```text
 installed  surfmonkey 1.0.0, embedded browser chrome-headless-shell 158.0.8127.36
 latest     surfmonkey 1.1.0 (2026-12-01), embedded browser chrome-headless-shell 159.0.8200.4
-           https://surfmonkey.newfoundcodes.com/project/changelog/#110-2026-12-01
+           https://surfmonkey.newfoundcodes.com/project/changelog/#110---2026-12-01
 
 A newer release is available.
 To update: sudo apt install --only-upgrade surfmonkey (Debian, Ubuntu) or sudo dnf upgrade surfmonkey (Fedora, RHEL), after fetching the new package from https://github.com/newfoundcodes/surfmonkey/releases
