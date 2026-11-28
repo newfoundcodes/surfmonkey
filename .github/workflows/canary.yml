@@ -1,0 +1,208 @@
+name: Canary
+
+# Two things that no pull request exercises, tried every night so that a change under them is known the next morning and
+# not from a user:
+#
+#  - The full Chrome build, the embedded browser that is not the default (make build FLAVOR=chrome). The lock file pins
+#    it at the version of the headless shell, but only the shell is tested on every change.
+#  - The oldest systems the packages are meant for, Debian 11 and Ubuntu 20.04 (glibc 2.31). Google builds the browser
+#    against a system of its choosing, and a Chrome that needs a newer glibc breaks those systems without any change here.
+#
+# A night that fails opens an issue (labels chrome-flavour, old-system-debian-11 and old-system-ubuntu-20.04), which is
+# rewritten while it keeps failing and closed by the first night that passes, and fails the run. A pull request that
+# changes this file runs both jobs and opens nothing.
+
+on:
+  schedule:
+    - cron: "43 2 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/canary.yml"
+      - "scripts/old-system-smoke.sh"
+      - "tools/browserupdate/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: canary-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GOTOOLCHAIN: auto
+
+jobs:
+  chrome-flavour:
+    name: The full Chrome build
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: ./.github/actions/cache-browsers
+        with:
+          scope: linux-amd64-chrome
+      - name: Version under test
+        id: version
+        run: echo "version=$(jq -r .version internal/bundled/browsers.lock.json)" >> "$GITHUB_OUTPUT"
+      - name: Fetch it, build with it and start it
+        id: build
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          go run ./tools/bundle fetch --flavor chrome
+          go build -tags bundled -o "$RUNNER_TEMP/surfmonkey" ./cmd/surfmonkey
+          "$RUNNER_TEMP/surfmonkey" browser info | tee "$RUNNER_TEMP/info.txt"
+          # It is the full build that is under test, not the shell.
+          grep -E '^embedded browser +chrome ' "$RUNNER_TEMP/info.txt"
+          "$RUNNER_TEMP/surfmonkey" browser verify
+          "$RUNNER_TEMP/surfmonkey" doctor
+      - name: Browser tests with it
+        id: test
+        if: steps.build.outcome == 'success'
+        continue-on-error: true
+        env:
+          SURFMONKEY_BROWSER_SOURCE: bundled
+        run: |
+          set -o pipefail
+          # The goldens of the visual tests are the headless shell's, kept per major version of Chromium.
+          go test -json -tags bundled -count=1 -timeout 40m -skip '^TestVisual' ./internal/bundled/ ./internal/browser/ ./internal/api/ 2>&1 \
+            | tee "$RUNNER_TEMP/test.json" \
+            | jq -Rr 'fromjson? | select(.Test == null and (.Action == "pass" or .Action == "fail" or .Action == "skip")) | "\(.Action)\t\(.Package // .ImportPath)"'
+      - name: Report
+        id: report
+        if: ${{ !cancelled() }}
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          BUILD: ${{ steps.build.outcome }}
+          TEST: ${{ steps.test.outcome }}
+        run: |
+          set -euo pipefail
+          status="$TEST"
+          if [ "$BUILD" != success ]; then status=failure; fi
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          go run ./tools/browserupdate report --channel "Stable (full Chrome build)" --from "$VERSION" --to "$VERSION" \
+            --results "$RUNNER_TEMP/test.json" --status "$status" --run-url "$RUN_URL" > "$RUNNER_TEMP/report.md"
+          cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the test output
+        if: ${{ !cancelled() && steps.report.outputs.status == 'failure' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: chrome-flavour-test-output
+          path: ${{ runner.temp }}/test.json
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Open, update or close the issue
+        if: ${{ !cancelled() && steps.report.outcome == 'success' && github.event_name != 'pull_request' }}
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          STATUS: ${{ steps.report.outputs.status }}
+        run: |
+          go run ./tools/browserupdate issue --version "$VERSION" --status "$STATUS" --body-file "$RUNNER_TEMP/report.md" --run-url "$RUN_URL" \
+            --label chrome-flavour --subject "The full Chrome build $VERSION" \
+            --label-description "The full Chrome build does not pass the embedded browser tests"
+      - name: A night that failed is a failed run
+        if: ${{ !cancelled() && steps.report.outputs.status == 'failure' }}
+        run: |
+          echo "::error::the full Chrome build does not pass: see the report in the summary of the run"
+          exit 1
+
+  old-system:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Debian 11 (glibc 2.31)
+            short: Debian 11
+            slug: debian-11
+            image: debian:11
+          - name: Ubuntu 20.04 (glibc 2.31)
+            short: Ubuntu 20.04
+            slug: ubuntu-20.04
+            image: ubuntu:20.04
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: ./.github/actions/cache-browsers
+      - name: Version under test
+        id: version
+        run: echo "version=$(jq -r .version internal/bundled/browsers.lock.json)" >> "$GITHUB_OUTPUT"
+      # The package of this commit, the one that a release carries: its dependencies are part of what is tried.
+      - name: Build the package
+        run: make deb VERSION=0.0.0-canary ARCH=amd64
+      - name: Install it and start the browser on the old system
+        id: smoke
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          docker run --rm \
+            -v "$PWD/dist:/dist:ro" \
+            -v "$PWD/scripts/old-system-smoke.sh:/smoke.sh:ro" \
+            "${{ matrix.image }}" bash /smoke.sh /dist 2>&1 | tee "$RUNNER_TEMP/smoke.log"
+      - name: Report
+        id: report
+        if: ${{ !cancelled() }}
+        env:
+          SHORT: ${{ matrix.short }}
+          OUTCOME: ${{ steps.smoke.outcome }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          status="$OUTCOME"
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Chromium ${VERSION} on ${SHORT}"
+            echo
+            if [ "$status" = success ]; then
+              echo "**Result: passed.** The package installs and the embedded browser starts and renders. [Workflow run](${RUN_URL})."
+            else
+              echo "**Result: failed.** The package of the commit does not install, or the embedded browser does not start or render, on ${SHORT}. [Workflow run](${RUN_URL})."
+              echo
+              echo "The end of what the container printed:"
+              echo
+              echo '```text'
+              tail -n 60 "$RUNNER_TEMP/smoke.log" 2>/dev/null || echo "(nothing)"
+              echo '```'
+            fi
+          } > "$RUNNER_TEMP/report.md"
+          cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Open, update or close the issue
+        if: ${{ !cancelled() && steps.report.outcome == 'success' && github.event_name != 'pull_request' }}
+        env:
+          SHORT: ${{ matrix.short }}
+          SLUG: ${{ matrix.slug }}
+          VERSION: ${{ steps.version.outputs.version }}
+          STATUS: ${{ steps.report.outputs.status }}
+        run: |
+          go run ./tools/browserupdate issue --version "$VERSION" --status "$STATUS" --body-file "$RUNNER_TEMP/report.md" --run-url "$RUN_URL" \
+            --label "old-system-${SLUG}" --subject "Chromium ${VERSION} on ${SHORT}" --problem "does not install or start" \
+            --label-description "The package does not install, or the embedded browser does not start, on ${SHORT}"
+      - name: A night that failed is a failed run
+        if: ${{ !cancelled() && steps.report.outputs.status == 'failure' }}
+        run: |
+          echo "::error::the package does not install or the browser does not start on ${{ matrix.short }}: see the report in the summary of the run"
+          exit 1
