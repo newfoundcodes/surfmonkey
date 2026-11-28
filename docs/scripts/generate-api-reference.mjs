@@ -428,6 +428,7 @@ async function generateEndpoints() {
 		body.push(`description: ${yaml(tag.description ?? `${tagName} endpoints of the Surfmonkey API.`)}`);
 		body.push(`sidebar:\n  order: ${order}\n  badge:\n    text: "${ops.length}"\n    variant: note`);
 		body.push('generated: openapi');
+		body.push('editUrl: false');
 		body.push(`keywords: [${['rest api', 'endpoint', tagName.toLowerCase(), ...ops.map((o) => o.op.operationId.toLowerCase())].map((k) => yaml(k)).join(', ')}]`);
 		body.push('tableOfContents:\n  minHeadingLevel: 2\n  maxHeadingLevel: 2');
 		body.push('---');
@@ -480,6 +481,7 @@ function page({ title, description, order, keywords = [], body }) {
 		`description: ${yaml(description)}`,
 		`sidebar:\n  order: ${order}`,
 		'generated: reference',
+		'editUrl: false',
 		`keywords: [${keywords.map((k) => yaml(k)).join(', ')}]`,
 		'---',
 		'',
@@ -830,6 +832,7 @@ async function generateProject() {
 			`title: ${yaml(entry.title)}`,
 			`description: ${yaml(entry.description)}`,
 			`sidebar:\n  order: ${entry.order}`,
+			`editUrl: ${yaml(`https://github.com/newfoundcodes/surfmonkey/edit/main/${entry.source}`)}`,
 			`keywords: [${entry.keywords.map((k) => yaml(k)).join(', ')}]`,
 			'---',
 			'',
