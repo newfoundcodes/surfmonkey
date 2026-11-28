@@ -14,6 +14,7 @@ import { mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { canTry } from './playground-data.mjs';
+import { REPOSITORY, whatsNew } from './whats-new.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const publicDir = path.join(root, 'public');
@@ -793,6 +794,8 @@ const PROJECT_FILES = [
 	{ source: 'CODE_OF_CONDUCT.md', file: 'code-of-conduct.md', title: 'Code of conduct', description: 'Standards for participating in the Surfmonkey community.', order: 30, keywords: ['code of conduct', 'community'] },
 	{ source: 'LICENSE', file: 'license.md', title: 'License', description: 'Surfmonkey is released under the MIT License.', order: 40, keywords: ['license', 'mit'] },
 	{ source: 'ROADMAP.md', file: 'roadmap.md', title: 'Roadmap', description: 'Known rough edges, planned features and improvements across the engine, API, security, operations, packaging, tooling, tests and documentation, with priorities and suggested milestones.', order: 5, keywords: ['roadmap', 'backlog', 'planned features', 'known issues', 'milestones'] },
+	// Derived from the changelog rather than mirrored: scripts/whats-new.mjs turns its highlights into a page.
+	{ source: 'CHANGELOG.md', file: 'whats-new.md', title: "What's new", description: 'The highlights of each Surfmonkey release, with a link to everything that changed.', order: 9, keywords: ["what's new", 'release notes', 'highlights', 'new features'], derive: whatsNew },
 ];
 
 const LINK_REWRITES = [
@@ -818,26 +821,38 @@ async function generateProject() {
 			console.warn(`[generate] ${entry.source} not found, skipping`);
 			continue;
 		}
-		// Drop the first level-one heading; the page title replaces it.
-		text = text.replace(/^# .*\r?\n+/, '');
-		for (const [re, to] of LINK_REWRITES) text = text.replace(re, to);
 		let body;
+		let note = `This page mirrors [\`${entry.source}\`](${REPOSITORY}/blob/main/${entry.source}) in the repository and is regenerated on every build.`;
+		if (entry.derive) {
+			const page = entry.derive(text);
+			for (const warning of page.warnings) console.warn(`[generate] ${entry.source}: ${warning}`);
+			if (page.problems.length > 0) {
+				throw new Error(`${entry.source} cannot be turned into ${entry.file}:\n- ${page.problems.join('\n- ')}`);
+			}
+			text = page.body;
+			note = `This page is generated from [\`${entry.source}\`](${REPOSITORY}/blob/main/${entry.source}) on every build: a release's highlights are the \`### Highlights\` list at the top of its section. [How to write them](/project/release-process/#highlights).`;
+		} else {
+			// Drop the first level-one heading; the page title replaces it.
+			text = text.replace(/^# .*\r?\n+/, '');
+		}
+		for (const [re, to] of LINK_REWRITES) text = text.replace(re, to);
 		if (entry.source === 'LICENSE') {
 			body = ['```text', text.trim(), '```'];
 		} else {
 			body = [text.trim()];
 		}
+		// A copy has no file of its own in the repository: its edit link goes to the file that it is made from.
 		const content = [
 			'---',
 			`title: ${yaml(entry.title)}`,
 			`description: ${yaml(entry.description)}`,
 			`sidebar:\n  order: ${entry.order}`,
-			`editUrl: ${yaml(`https://github.com/newfoundcodes/surfmonkey/edit/main/${entry.source}`)}`,
+			`editUrl: ${yaml(`${REPOSITORY}/edit/main/${entry.source}`)}`,
 			`keywords: [${entry.keywords.map((k) => yaml(k)).join(', ')}]`,
 			'---',
 			'',
 			`:::note[Source]`,
-			`This page mirrors [\`${entry.source}\`](https://github.com/newfoundcodes/surfmonkey/blob/main/${entry.source}) in the repository and is regenerated on every build.`,
+			note,
 			':::',
 			'',
 			...body,
