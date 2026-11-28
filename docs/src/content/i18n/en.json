@@ -74,6 +74,7 @@
 	"sm.sidebar.api.clients": "Client examples",
 	"sm.sidebar.api.collections": "Postman, Insomnia and Bruno",
 	"sm.sidebar.api.endpoints": "Endpoints",
+	"sm.sidebar.concepts.decisions": "Decisions",
 	"sm.sidebar.openapi": "OpenAPI document",
 	"sm.sidebar.issue": "Report an issue",
 	"sm.hero.operations": "API operations",
