@@ -208,6 +208,10 @@ func (p *Page) screenshot(ctx context.Context, o ScreenshotOptions) (*Capture, e
 		}
 	}
 
+	// A tab that is not in front gets no frames from the compositor, and the capture of one can wait for ever: a popup takes
+	// the front from the page that opened it, and a page that is brought to the front takes it back. A capture asks for
+	// its own tab first, as Puppeteer does. A browser that cannot do it says so when it captures.
+	_, _ = call(ctx, p, page.BringToFront, cdp.Empty{})
 	res, err := call(ctx, p, page.CaptureScreenshot, params)
 	if err != nil {
 		return nil, WrapError(CodeInternal, err, "capture screenshot")
