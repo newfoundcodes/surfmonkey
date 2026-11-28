@@ -1,0 +1,20 @@
+# The server of the docs preview (tools/docspreview/run.sh).
+#
+# It renders a site that a pull request built, and so a site that can say anything: it may only reach the machine that
+# it is on. The one host of the policy is the address that the site is served at (run.sh gives the port), loopback is
+# allowed because it is the one place that is wanted, and the private networks stay blocked, which is what keeps a page of
+# the preview from asking for the metadata service of the runner.
+server:
+  host: 127.0.0.1
+  # A full page of the documentation is a few seconds of work when the server is warm.
+  requestTimeout: 60s
+browser:
+  noSandbox: true # the runners do not let Chrome make its own sandbox
+  proxy: direct:// # no proxy of this machine reaches the site, which is on it
+security:
+  urlPolicy:
+    allowLocalhost: true
+    blockPrivateNetworks: true
+    allowedHosts:
+      - 127.0.0.1
+      - localhost

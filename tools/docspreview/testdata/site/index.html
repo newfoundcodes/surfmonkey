@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fixture site</title>
+<script>
+  // What docs/src/components/ThemeProvider.astro does: dark on a first visit, and the choice of a reader (kept in
+  // localStorage) afterwards.
+  (() => {
+    let stored = null;
+    try {
+      stored = localStorage.getItem('starlight-theme');
+      if (stored === null) {
+        stored = 'dark';
+        localStorage.setItem('starlight-theme', stored);
+      }
+    } catch {}
+    document.documentElement.dataset.theme =
+      stored === 'light' || stored === 'dark' ? stored : matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  })();
+</script>
+<style>
+  body { margin: 0; font: 16px/1.5 sans-serif; }
+  html[data-theme='light'] body { background: #ffffff; color: #111111; }
+  html[data-theme='dark'] body { background: #101010; color: #eeeeee; }
+  h1 { margin: 0; height: 60px; line-height: 60px; font-size: 24px; }
+  /* A diagram is drawn by a script some time after the page has loaded: yellow until it is, red when it is. */
+  .sm-mermaid { margin: 0; }
+  .mermaid { display: block; margin: 0; height: 100px; background: #ffff00; }
+  .mermaid[data-processed] { background: #cc0000; }
+</style>
+</head>
+<body>
+<h1>Fixture site</h1>
+<figure class="sm-mermaid"><pre class="mermaid">graph TD; a--&gt;b</pre></figure>
+<p>A page of the fixture site of the docs preview.</p>
+<script>
+  // Later than the page needs to be quiet for a browser to call it idle, so that only waiting for the diagram shows it drawn.
+  setTimeout(() => document.querySelector('.sm-mermaid .mermaid').setAttribute('data-processed', 'true'), 1500);
+</script>
+</body>
+</html>
