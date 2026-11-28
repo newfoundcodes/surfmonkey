@@ -13,12 +13,20 @@ name: Embedded browser update
 #          and Reproducible bundles on the pull request's branch: with a token
 #          that may start workflows they start on their own, with the default
 #          token this job starts them (a pull request made with GITHUB_TOKEN
-#          does not trigger any, except through workflow_dispatch).
+#          does not trigger any, except through workflow_dispatch). The tests
+#          include the visual ones (internal/browser, TestVisual*): a new patch
+#          of the major version that is pinned is held to the golden
+#          screenshots and printed documents of that version, and a new major
+#          version gets a set of goldens that goes into the pull request, with
+#          how far each is from the one before in its description.
 # preview  Dry run for a channel that is ahead of Stable (Beta every week). It
 #          fetches the newest build, runs the same tests, writes the result to
 #          the run's summary and keeps one issue per channel (chromium-beta)
 #          open while the build fails them, so that a change in Chromium shows
-#          up weeks before it reaches Stable. Nothing is pinned or committed.
+#          up weeks before it reaches Stable. Nothing is pinned or committed;
+#          the visual goldens the build gets are written to the checkout and
+#          thrown away, and how far they are from the pinned version's goes to
+#          the run's summary.
 #
 # Optional secret BROWSER_UPDATE_TOKEN: a fine-grained personal access token or
 # a GitHub App token with contents and pull requests write access to this
@@ -115,6 +123,8 @@ jobs:
         continue-on-error: true
         env:
           SURFMONKEY_BROWSER_SOURCE: bundled
+          # Hold the browser to the goldens of its major version, or write them when it has none.
+          SURFMONKEY_VISUAL: auto
         run: |
           set -o pipefail
           go run ./tools/bundle fetch
@@ -139,12 +149,30 @@ jobs:
           go run ./tools/browserupdate report --pull-request --channel Stable --from "$BEFORE" --to "$AFTER" \
             --results "$RUNNER_TEMP/test.json" --status "$STATUS" --run-url "$RUN_URL" > "$RUNNER_TEMP/body.md"
           cat "$RUNNER_TEMP/body.md" >> "$GITHUB_STEP_SUMMARY"
+      # The visual tests logged how far each golden of a new major version is from the one before (and which are new);
+      # that goes into the description of the pull request, where the goldens are, so that a person looks at the
+      # pictures that changed and not at all of them.
+      - name: How far the visual goldens moved
+        if: ${{ !cancelled() && steps.test.outcome != 'skipped' && steps.before.outputs.version != steps.after.outputs.version }}
+        run: |
+          jq -Rr 'fromjson? | select(.Action == "output") | .Output | select(test("against chrome-|new golden|the same as in chrome-"))' "$RUNNER_TEMP/test.json" | sed 's/^[[:space:]]*//' | grep -v '^$' > "$RUNNER_TEMP/visual.txt" || true
+          if [ -s "$RUNNER_TEMP/visual.txt" ]; then
+            { echo; echo "### Visual goldens"; echo; echo "A new major version of Chromium gets a set of goldens in \`internal/browser/testdata/visual\`; this is how far each is from the set before it:"; echo; echo '```'; cat "$RUNNER_TEMP/visual.txt"; echo '```'; } | tee -a "$RUNNER_TEMP/body.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Keep the full test output
         if: ${{ !cancelled() && steps.test.outcome != 'skipped' }}
         uses: actions/upload-artifact@v4
         with:
           name: browser-update-test-output
           path: ${{ runner.temp }}/test.json
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Keep the pictures of a visual test that failed
+        if: ${{ !cancelled() && steps.test.outcome == 'failure' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-update-visual-differences
+          path: internal/browser/testdata/visual/_out
           if-no-files-found: ignore
           retention-days: 14
       # When nothing changed this finds no difference and closes a pull request
@@ -213,6 +241,8 @@ jobs:
         continue-on-error: true
         env:
           SURFMONKEY_BROWSER_SOURCE: bundled
+          # Hold the browser to the goldens of its major version, or write them when it has none.
+          SURFMONKEY_VISUAL: auto
         run: |
           set -o pipefail
           go run ./tools/bundle fetch
@@ -237,12 +267,27 @@ jobs:
           go run ./tools/browserupdate report --channel "$CHANNEL" --from "$BEFORE" --to "$AFTER" \
             --results "$RUNNER_TEMP/test.json" --status "$STATUS" --run-url "$RUN_URL" > "$RUNNER_TEMP/report.md"
           cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: How far the visual goldens moved
+        if: ${{ !cancelled() && steps.test.outcome != 'skipped' && steps.before.outputs.version != steps.after.outputs.version }}
+        run: |
+          jq -Rr 'fromjson? | select(.Action == "output") | .Output | select(test("against chrome-|new golden|the same as in chrome-"))' "$RUNNER_TEMP/test.json" | sed 's/^[[:space:]]*//' | grep -v '^$' > "$RUNNER_TEMP/visual.txt" || true
+          if [ -s "$RUNNER_TEMP/visual.txt" ]; then
+            { echo "### Visual goldens: how far this build's output is from the pinned version's"; echo; echo '```'; cat "$RUNNER_TEMP/visual.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Keep the full test output
         if: ${{ !cancelled() && steps.test.outcome != 'skipped' }}
         uses: actions/upload-artifact@v4
         with:
           name: browser-preview-test-output
           path: ${{ runner.temp }}/test.json
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Keep the pictures of a visual test that failed
+        if: ${{ !cancelled() && steps.test.outcome == 'failure' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-preview-visual-differences
+          path: internal/browser/testdata/visual/_out
           if-no-files-found: ignore
           retention-days: 14
       # One issue per channel: opened when the build fails the tests, rewritten
