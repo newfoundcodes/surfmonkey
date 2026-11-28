@@ -469,7 +469,7 @@ export async function main(argv, { io, env = process.env, where = {} } = {}) {
     err(`${e.message}\n${USAGE}`);
     return 2;
   }
-  const { site, base, host, url: siteUrl } = siteOf(env);
+  const { base, host, url: siteUrl } = siteOf(env);
 
   try {
     if (args.check) {
