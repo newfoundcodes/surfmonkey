@@ -259,7 +259,7 @@ func Lookup(name string) (Device, bool) {
 // Search returns devices whose name, vendor or category contains q.
 func Search(q, category string) []Device {
 	q = strings.ToLower(strings.TrimSpace(q))
-	var out []Device
+	out := []Device{}
 	for _, d := range all {
 		if category != "" && !strings.EqualFold(d.Category, category) {
 			continue

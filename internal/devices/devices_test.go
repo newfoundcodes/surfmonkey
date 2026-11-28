@@ -1,6 +1,8 @@
 package devices
 
-import "testing"
+import (
+	"testing"
+)
 
 func TestLookup(t *testing.T) {
 	for _, name := range []string{"iPhone 14 Pro", "iphone 14 pro", "iphone-14-pro", "IPHONE-14-PRO"} {
@@ -69,5 +71,16 @@ func TestNetworkPresets(t *testing.T) {
 	}
 	if len(NetworkPresets()) < 10 {
 		t.Fatal("expected several presets")
+	}
+}
+
+// The list is a JSON array in the API, so a search that finds nothing is an empty list and not nil.
+func TestSearchWithoutAMatchIsAnEmptyList(t *testing.T) {
+	got := Search("no such device anywhere", "")
+	if got == nil || len(got) != 0 {
+		t.Fatalf("want an empty list that is not nil, got %#v", got)
+	}
+	if got := Search("", "no-such-category"); got == nil || len(got) != 0 {
+		t.Fatalf("want an empty list that is not nil, got %#v", got)
 	}
 }
