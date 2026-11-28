@@ -1,0 +1,24 @@
+# What a pull request is held to: one line per benchmark, with the package below the repository root, the name of the
+# benchmark without the word Benchmark, and hot or cold.
+#
+#   hot   what a request, a scrape or a comparison goes through. A change that makes one of these more than 10 % slower,
+#         or makes it allocate more, is commented on the pull request.
+#   cold  built once at start-up, or only to write a document. It is measured and shown in the report of the run, and
+#         never commented on.
+#
+# The tests of tools/benchgate fail for a benchmark that is not listed here and for a line that names a benchmark that
+# has gone, so a new benchmark has to be called one or the other.
+
+internal/api        DecodeQuery          hot   # every request that is a GET with a query
+internal/api        ToProblem            hot   # every error response
+internal/api        ServerConstruction   cold  # start-up
+internal/browser    GlobMatch            hot   # every request that a page makes, against the intercept rules
+internal/browser    JSCall               hot   # every element query
+internal/browser    ImageSize            hot   # every screenshot
+internal/imagediff  Compare              hot   # every visual comparison
+internal/metrics    CounterInc           hot   # every request
+internal/metrics    HistogramObserve     hot   # every request
+internal/metrics    Exposition           hot   # every scrape
+internal/openapi    SchemaGeneration     cold  # start-up
+internal/openapi    SpecJSON             cold  # start-up
+internal/urlpolicy  Check                hot   # every URL that is given to a render

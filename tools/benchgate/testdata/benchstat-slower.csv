@@ -1,0 +1,24 @@
+goos: linux
+goarch: amd64
+pkg: github.com/newfoundcodes/surfmonkey/internal/metrics
+cpu: Intel(R) Xeon(R) Processor @ 2.10GHz
+,base.txt,,head.txt,,,
+,sec/op,CI,sec/op,CI,vs base,P
+CounterInc-2,3.8095000000000003e-07,11%,5.1425e-07,7%,+34.99%,p=0.002 n=6
+HistogramObserve-2,2.2090000000000003e-07,16%,2.2245e-07,25%,~,p=0.818 n=6
+Exposition-2,0.00018966800000000001,26%,0.0001906575,10%,~,p=0.937 n=6
+geomean,2.5177885420564387e-06,,2.7939601112309614e-06,,+10.97%,
+
+,base.txt,,head.txt,,,
+,B/op,CI,B/op,CI,vs base,P
+CounterInc-2,120,0%,240,0%,+100.00%,p=0.002 n=6
+HistogramObserve-2,40,0%,40,0%,~,p=1.000 n=6
+Exposition-2,82263,0%,82263,0%,~,p=1.000 n=6
+geomean,733.6381836311534,,924.3261905635312,,+25.99%,
+
+,base.txt,,head.txt,,,
+,allocs/op,CI,allocs/op,CI,vs base,P
+CounterInc-2,7,0%,10,0%,+42.86%,p=0.002 n=6
+HistogramObserve-2,3,0%,3,0%,~,p=1.000 n=6
+Exposition-2,2571,0%,2571,0%,~,p=1.000 n=6
+geomean,37.795531511759535,,42.56713725535869,,+12.62%,

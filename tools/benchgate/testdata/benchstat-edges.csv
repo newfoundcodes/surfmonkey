@@ -1,0 +1,46 @@
+goos: linux
+goarch: amd64
+pkg: example.com/a
+cpu: X
+,base.txt,,head.txt,,,
+,sec/op,CI,sec/op,CI,vs base,P
+Zero-2,1.02e-08,∞,1.32e-08,∞,+29.41%,p=0.008 n=5
+Gone-2,1e-08,∞
+Faster-2,2.02e-08,∞,1.02e-08,∞,-49.50%,p=0.008 n=5
+Sub/a=1-2,2.02e-08,∞,3.015e-08,∞,~,p=0.016 n=5+4
+New-2,,,1e-08,∞
+geomean,1.4283206914237215e-08,,1.4194344938399849e-08,,-0.83%,
+
+,base.txt,,head.txt,,,
+,B/op,CI,B/op,CI,vs base,P
+Zero-2,0,∞,16,∞,?,p=0.008 n=5
+Gone-2,0,∞
+Faster-2,8,∞,4,∞,-50.00%,p=0.008 n=5
+Sub/a=1-2,8,∞,8,∞,~,p=1.000 n=5+4
+New-2,,,0,∞
+geomean,,,,,?,
+
+,base.txt,,head.txt,,,
+,allocs/op,CI,allocs/op,CI,vs base,P
+Zero-2,0,∞,1,∞,?,p=0.008 n=5
+Gone-2,0,∞
+Faster-2,1,∞,1,∞,~,p=1.000 n=5
+Sub/a=1-2,1,∞,1,∞,~,p=1.000 n=5+4
+New-2,,,0,∞
+geomean,,,,,?,
+
+pkg: example.com/b
+,base.txt,,head.txt,,,
+,sec/op,CI,sec/op,CI,vs base,P
+Zero-2,5.0200000000000006e-08,∞,5.0200000000000006e-08,∞,~,p=1.000 n=5
+geomean,5.0199999999999966e-08,,5.0199999999999966e-08,,+0.00%,
+
+,base.txt,,head.txt,,,
+,B/op,CI,B/op,CI,vs base,P
+Zero-2,0,∞,0,∞,~,p=1.000 n=5
+geomean,,,,,+0.00%,
+
+,base.txt,,head.txt,,,
+,allocs/op,CI,allocs/op,CI,vs base,P
+Zero-2,0,∞,0,∞,~,p=1.000 n=5
+geomean,,,,,+0.00%,
