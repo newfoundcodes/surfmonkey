@@ -1,7 +1,12 @@
 package api
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
+	"html"
+	"image/png"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -56,6 +61,47 @@ func TestDocsPageHeaders(t *testing.T) {
 	rec = do(t, h2, "GET", "/docs", "", nil)
 	if !strings.Contains(rec.Body.String(), `src="https://assets.internal/scalar/standalone.js" integrity="sha384-abc"`) || !strings.Contains(rec.Header().Get("Content-Security-Policy"), "script-src https://assets.internal/scalar/standalone.js") {
 		t.Fatalf("self-hosted bundle: %s %s", rec.Header().Get("Content-Security-Policy"), rec.Body.String())
+	}
+}
+
+// TestDocsPageIcon holds the favicon of the page to what it is meant to be: the icon of Surfmonkey, a PNG of 64 by 64
+// pixels in a data: URI that the policy of the page lets through. The tile is the colour of the icon at the middle of
+// its left edge, and the corners of the rounded tile are transparent.
+func TestDocsPageIcon(t *testing.T) {
+	rec := do(t, newTestServer(t, nil).Handler(), "GET", "/docs", "", nil)
+	if rec.Code != 200 {
+		t.Fatalf("docs: %d", rec.Code)
+	}
+	link := regexp.MustCompile(`<link rel="icon" type="image/png" sizes="64x64" href="data:image/png;base64,([^"]+)">`).FindStringSubmatch(rec.Body.String())
+	if link == nil {
+		t.Fatalf("the page names no PNG icon of 64 pixels in a data: URI:\n%s", rec.Body.String())
+	}
+	// html/template writes the '+' of base64 as an entity, which a browser reads back.
+	raw, err := base64.StdEncoding.DecodeString(html.UnescapeString(link[1]))
+	if err != nil {
+		t.Fatalf("the icon is not base64: %v", err)
+	}
+	if !bytes.Equal(raw, docsIconPNG) {
+		t.Errorf("the page carries %d bytes of icon, the binary embeds %d", len(raw), len(docsIconPNG))
+	}
+	img, err := png.Decode(bytes.NewReader(raw))
+	if err != nil {
+		t.Fatalf("the icon is not a PNG: %v", err)
+	}
+	if b := img.Bounds(); b.Dx() != 64 || b.Dy() != 64 {
+		t.Fatalf("the icon is %dx%d, want 64x64", b.Dx(), b.Dy())
+	}
+	// Scaling can leave a trace of alpha where the picture has none.
+	if _, _, _, a := img.At(0, 0).RGBA(); a>>8 > 8 {
+		t.Errorf("the corner of the icon is not transparent (alpha %d of 255): the tile is rounded", a>>8)
+	}
+	// The colour of the tile of the icon is #00C5FF; the middle of its left edge has nothing but the tile.
+	r, g, b, a := img.At(4, 32).RGBA()
+	if a != 0xffff || r>>8 > 2 || g>>8 < 195 || g>>8 > 199 || b>>8 < 253 {
+		t.Errorf("the middle of the left edge is rgba(%d, %d, %d, %d), want the cyan tile", r>>8, g>>8, b>>8, a>>8)
+	}
+	if csp := rec.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "img-src 'self' data:") {
+		t.Errorf("the policy does not let a data: icon through: %s", csp)
 	}
 }
 

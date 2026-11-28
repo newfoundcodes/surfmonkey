@@ -2,6 +2,8 @@ package api
 
 import (
 	"bytes"
+	_ "embed"
+	"encoding/base64"
 	"encoding/json"
 	"html/template"
 	"net/http"
@@ -26,6 +28,16 @@ const (
 	scalarIntegrity = "sha384-3llXraiLKrfG/eL4517CCzYH4wdaQ+bXhZeTcZKnEyJUu2vwIdsFBOVMa3m5lD4h"
 )
 
+// docsIconPNG is the icon of Surfmonkey at 64 by 64 pixels: the favicon of the page. docs/scripts/icons.mjs makes it from
+// docs/src/assets/icon.png, and docs/scripts/icons.test.mjs holds it to that picture. It goes into the page as a data: URI
+// (the policy's img-src allows data:), so the page needs no request for it and the server no route of its own.
+//
+//go:embed docs_icon.png
+var docsIconPNG []byte
+
+// docsIconURL is docsIconPNG as the data: URI that the page names.
+var docsIconURL = template.URL("data:image/png;base64," + base64.StdEncoding.EncodeToString(docsIconPNG)) //nolint:gosec // the icon embedded in the binary, not input
+
 var docsTemplate = template.Must(template.New("docs").Parse(`<!doctype html>
 <html lang="en">
 <head>
@@ -34,7 +46,7 @@ var docsTemplate = template.Must(template.New("docs").Parse(`<!doctype html>
 <meta name="referrer" content="no-referrer">
 <title>{{.Title}} – API reference</title>
 <meta name="description" content="Interactive API reference for {{.Title}}.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%235e6ad2'/%3E%3Ctext x='16' y='22' font-size='18' text-anchor='middle' fill='white' font-family='sans-serif'%3ES%3C/text%3E%3C/svg%3E">
+<link rel="icon" type="image/png" sizes="64x64" href="{{.Icon}}">
 <style>body{margin:0;background:#0b0c10;color:#e6e6e6;font-family:system-ui,sans-serif}</style>
 </head>
 <body>
@@ -121,6 +133,7 @@ func (s *Server) handleDocs(c *Ctx) error {
 		"Config":        string(config),
 		"Script":        script,
 		"IntegrityAttr": integrityAttr(integrity),
+		"Icon":          docsIconURL,
 	}); err != nil {
 		return err
 	}
