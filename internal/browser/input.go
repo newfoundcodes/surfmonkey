@@ -951,12 +951,27 @@ type ClipboardContent struct {
 	Types       []string `json:"types" doc:"MIME types present on the clipboard."`
 }
 
+// grantClipboard lets the origin of the page use the clipboard.
+func (p *Page) grantClipboard(ctx context.Context) error {
+	return clipboardGrantError(p.grantPermissions(ctx, []string{"clipboard-read", "clipboard-write"}))
+}
+
+// clipboardGrantError tells the page that has no clipboard from the request that asked for something that cannot be
+// done. An origin that cannot hold a permission (a blank page, a data: URL) has no clipboard to ask for, which is the
+// state of the page, as it is for a document that has no clipboard API, and not a mistake of the caller.
+func clipboardGrantError(err error) error {
+	if err != nil && strings.Contains(err.Error(), "opaque origin") {
+		return WrapError(CodeJSException, err, "the page has no clipboard: its origin cannot be granted permissions")
+	}
+	return err
+}
+
 // ClipboardWrite sets the clipboard of the page's browser context. Headless
 // Chromium keeps an in-memory clipboard, so pasting with Control+V and
 // scripts reading navigator.clipboard both see the value.
 func (p *Page) ClipboardWrite(ctx context.Context, text, html string) error {
 	return p.Do(ctx, 0, func(ctx context.Context) error {
-		if err := p.grantPermissions(ctx, []string{"clipboard-read", "clipboard-write"}); err != nil {
+		if err := p.grantClipboard(ctx); err != nil {
 			return err
 		}
 		args := map[string]any{"op": "write", "text": text}
@@ -972,7 +987,7 @@ func (p *Page) ClipboardWrite(ctx context.Context, text, html string) error {
 func (p *Page) ClipboardRead(ctx context.Context) (*ClipboardContent, error) {
 	var out ClipboardContent
 	err := p.Do(ctx, 0, func(ctx context.Context) error {
-		if err := p.grantPermissions(ctx, []string{"clipboard-read", "clipboard-write"}); err != nil {
+		if err := p.grantClipboard(ctx); err != nil {
 			return err
 		}
 		return p.callJSInto(ctx, jsClipboard, map[string]any{"op": "read"}, &out)

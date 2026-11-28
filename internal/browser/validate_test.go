@@ -117,3 +117,20 @@ func TestEmulationFieldsOnlyTakeTheValuesTheyDocument(t *testing.T) {
 		t.Errorf("an empty value means no override and must be accepted: %v", err)
 	}
 }
+
+// A page whose origin cannot hold a permission has no clipboard, as a page that has no clipboard API has none: 422.
+// Any other failure of the grant is what it was.
+func TestAClipboardThatTheOriginOfThePageCannotHaveIsTheStateOfThePage(t *testing.T) {
+	opaque := WrapError(CodeInvalidArgument, errors.New("Permission can't be granted to opaque origins. (-32602)"), "grant permission %q", "clipboard-read")
+	var be *Error
+	if err := clipboardGrantError(opaque); !errors.As(err, &be) || be.Code != CodeJSException || be.HTTPStatus() != 422 {
+		t.Fatalf("an opaque origin was reported as %v", err)
+	}
+	other := WrapError(CodeInvalidArgument, errors.New("some other refusal"), "grant permission %q", "clipboard-read")
+	if err := clipboardGrantError(other); !errors.Is(err, other) {
+		t.Fatalf("another refusal was changed into %v", err)
+	}
+	if err := clipboardGrantError(nil); err != nil {
+		t.Fatalf("no error became %v", err)
+	}
+}
