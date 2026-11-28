@@ -154,13 +154,18 @@ func (p *Policy) Check(ctx context.Context, raw string) error {
 	if !p.schemeAllowed(scheme) {
 		return p.deny(raw, "scheme", "scheme "+scheme+" is not allowed")
 	}
-	host := strings.ToLower(u.Hostname())
-	if host == "" {
+	hostname := u.Hostname()
+	if hostname == "" {
 		return p.deny(raw, "no_host", "url has no host")
 	}
-	host = strings.TrimSuffix(host, ".")
 	if u.User != nil && u.User.String() != "" {
 		return p.deny(raw, "credentials", "credentials in the url are not allowed; use the credentials option")
+	}
+	// The policy decides on the host that the browser connects to: 2130706433, 0x7f.1 and １２７．０．０．１ are 127.0.0.1,
+	// and a name in Unicode is the name in Punycode. A host that the browser could not open is refused here.
+	host, ip, err := parseHost(hostname)
+	if err != nil {
+		return p.deny(raw, "malformed", "host is not valid")
 	}
 	for _, pat := range c.DeniedHosts {
 		if hostMatch(pat, host) {
@@ -186,9 +191,13 @@ func (p *Policy) Check(ctx context.Context, raw string) error {
 			}
 			return p.deny(raw, "localhost", "localhost is not allowed")
 		}
-		ips, err := p.resolve(ctx, host)
-		if err != nil {
-			return p.deny(raw, "unresolvable", "host could not be resolved")
+		// An address is not looked up: what a resolver would say about it is not what the browser does with it.
+		ips := []net.IP{ip}
+		if ip == nil {
+			ips, err = p.resolve(ctx, host)
+			if err != nil {
+				return p.deny(raw, "unresolvable", "host could not be resolved")
+			}
 		}
 		for _, ip := range ips {
 			if reason := privateReason(ip); reason != "" {
@@ -211,6 +220,8 @@ func (p *Policy) schemeAllowed(scheme string) bool {
 	return false
 }
 
+var errNoAddresses = errors.New("the answer has no addresses")
+
 // resolve returns the addresses of a host with a short cache.
 func (p *Policy) resolve(ctx context.Context, host string) ([]net.IP, error) {
 	if ip := net.ParseIP(strings.Trim(host, "[]")); ip != nil {
@@ -231,6 +242,10 @@ func (p *Policy) resolve(ctx context.Context, host string) ([]net.IP, error) {
 	ips := make([]net.IP, 0, len(addrs))
 	for _, a := range addrs {
 		ips = append(ips, a.IP)
+	}
+	if len(ips) == 0 {
+		// An answer with no address says nothing about where the browser will end up, and is not kept.
+		return nil, errNoAddresses
 	}
 	p.mu.Lock()
 	if len(p.cache) > 4096 {
@@ -283,13 +298,23 @@ func privateReason(ip net.IP) string {
 		if ip[0] == 0x20 && ip[1] == 0x01 && ip[2] == 0x0d && ip[3] == 0xb8 { // 2001:db8::/32 documentation
 			return "documentation"
 		}
-		if ip[0] == 0 && ip[1] == 0x64 && ip[2] == 0xff && ip[3] == 0x9b { // 64:ff9b::/96 NAT64 - check embedded IPv4
-			if v4 := net.IPv4(ip[12], ip[13], ip[14], ip[15]); privateReason(v4) != "" {
-				return "nat64-" + privateReason(v4)
-			}
+		if v4 := nat64Embedded(ip); v4 != nil && privateReason(v4) != "" { // 64:ff9b::/96 NAT64: the embedded IPv4 address
+			return "nat64-" + privateReason(v4)
 		}
 	}
 	return ""
+}
+
+// nat64Embedded returns the IPv4 address that an address of the NAT64 prefix (64:ff9b::/96) carries, and nil for any
+// other address.
+func nat64Embedded(ip net.IP) net.IP {
+	if len(ip) != net.IPv6len || ip.To4() != nil {
+		return nil
+	}
+	if ip[0] == 0 && ip[1] == 0x64 && ip[2] == 0xff && ip[3] == 0x9b && ip[4]|ip[5]|ip[6]|ip[7]|ip[8]|ip[9]|ip[10]|ip[11] == 0 {
+		return net.IPv4(ip[12], ip[13], ip[14], ip[15])
+	}
+	return nil
 }
 
 // HostAllowed reports whether host matches one of the glob patterns (see
@@ -298,7 +323,12 @@ func HostAllowed(patterns []string, host string) bool {
 	if len(patterns) == 0 {
 		return true
 	}
-	host = strings.ToLower(strings.TrimSpace(host))
+	host = strings.TrimSpace(host)
+	if name, _, err := parseHost(host); err == nil {
+		host = name
+	} else {
+		host = strings.ToLower(host)
+	}
 	for _, pat := range patterns {
 		if hostMatch(pat, host) {
 			return true
@@ -318,10 +348,15 @@ func CheckHosts(raw string, patterns []string) error {
 		hostDenials.Add("malformed")
 		return &DeniedError{URL: truncate(raw), Reason: "malformed url", Kind: "malformed"}
 	}
-	host := strings.ToLower(u.Hostname())
-	if host == "" {
+	hostname := u.Hostname()
+	if hostname == "" {
 		// Schemes without a host (data:, about:) carry no host to restrict.
 		return nil
+	}
+	host, _, err := parseHost(hostname)
+	if err != nil {
+		hostDenials.Add("malformed")
+		return &DeniedError{URL: truncate(raw), Reason: "malformed url", Kind: "malformed"}
 	}
 	if !HostAllowed(patterns, host) {
 		hostDenials.Add("key_allow_list")
@@ -333,7 +368,7 @@ func CheckHosts(raw string, patterns []string) error {
 // hostMatch matches a host against a glob such as *.example.com. The
 // pattern *.example.com also matches example.com itself.
 func hostMatch(pattern, host string) bool {
-	pattern = strings.ToLower(strings.TrimSpace(pattern))
+	pattern = canonicalPattern(pattern)
 	if pattern == "" {
 		return false
 	}
@@ -346,10 +381,15 @@ func hostMatch(pattern, host string) bool {
 	if ok, err := path.Match(pattern, host); err == nil && ok {
 		return true
 	}
-	// Allow CIDR patterns for IP hosts.
+	// Allow CIDR patterns for IP hosts. An address of the NAT64 prefix is the IPv4 address that it carries for the
+	// network that translates it.
 	if _, cidr, err := net.ParseCIDR(pattern); err == nil {
 		if ip := net.ParseIP(host); ip != nil {
-			return cidr.Contains(ip)
+			if cidr.Contains(ip) {
+				return true
+			}
+			v4 := nat64Embedded(ip)
+			return v4 != nil && cidr.Contains(v4)
 		}
 	}
 	return pattern == host
@@ -370,7 +410,10 @@ func (p *Policy) CheckCallback(ctx context.Context, raw string, allowed []string
 		if err != nil {
 			return p.deny(raw, "malformed", "malformed url")
 		}
-		host := strings.ToLower(u.Hostname())
+		host, _, err := parseHost(u.Hostname())
+		if err != nil {
+			return p.deny(raw, "malformed", "malformed url")
+		}
 		for _, pat := range allowed {
 			if hostMatch(pat, host) {
 				return nil
