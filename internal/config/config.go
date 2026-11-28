@@ -76,7 +76,6 @@ func (d *Duration) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-// hostRuleRe validates Chromium --host-resolver-rules entries.
 var tenantNameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 
 var (
@@ -86,7 +85,26 @@ var (
 	cookieNameRe = regexp.MustCompile(`^[A-Za-z0-9!#$%&'*+.^_` + "`" + `|~-]+$`)
 )
 
-var hostRuleRe = regexp.MustCompile(`(?i)^(MAP\s+\S+\s+\S+|EXCLUDE\s+\S+)$`)
+// hostRuleRe validates Chromium --host-resolver-rules entries.
+//
+// Chromium reads the flag as rules separated by commas and words separated by white space, so a word may
+// hold neither: a comma inside a rule would end it and start another one nobody validated.
+var hostRuleRe = regexp.MustCompile(`(?i)^(MAP[ \t]+[^\s,[:cntrl:]]+[ \t]+[^\s,[:cntrl:]]+|EXCLUDE[ \t]+[^\s,[:cntrl:]]+)$`)
+
+// ValidHostRule reports whether a browser.hostRules entry has the form Chromium takes: MAP host target[:port]
+// or EXCLUDE pattern.
+func ValidHostRule(rule string) bool {
+	return hostRuleRe.MatchString(strings.TrimSpace(rule))
+}
+
+// HostRulesFlag is the value of the --host-resolver-rules flag for the configured rules.
+func HostRulesFlag(rules []string) string {
+	trimmed := make([]string, len(rules))
+	for i, r := range rules {
+		trimmed[i] = strings.TrimSpace(r)
+	}
+	return strings.Join(trimmed, ", ")
+}
 
 // Config is the root configuration document.
 type Config struct {
@@ -999,7 +1017,7 @@ func (c *Config) Validate() error {
 		add("jobs.queue.backend must be memory or redis")
 	}
 	for i, rule := range c.Browser.HostRules {
-		if !hostRuleRe.MatchString(strings.TrimSpace(rule)) {
+		if !ValidHostRule(rule) {
 			add("browser.hostRules[%d] must look like MAP host target[:port] or EXCLUDE pattern", i)
 		}
 	}

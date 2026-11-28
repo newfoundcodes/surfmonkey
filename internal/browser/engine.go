@@ -466,7 +466,7 @@ func (e *Engine) allocatorOptions(instance int) []chromedp.ExecAllocatorOption {
 		}
 	}
 	if len(e.cfg.HostRules) > 0 {
-		opts = append(opts, chromedp.Flag("host-resolver-rules", strings.Join(e.cfg.HostRules, ", ")))
+		opts = append(opts, chromedp.Flag("host-resolver-rules", config.HostRulesFlag(e.cfg.HostRules)))
 	}
 	if e.cfg.UserDataDir != "" {
 		dir := e.cfg.UserDataDir
