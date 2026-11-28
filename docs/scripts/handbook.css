@@ -1,0 +1,238 @@
+/*
+ * The look of the handbook that scripts/handbook.mjs prints: its cover, its contents, the title page of each part and
+ * the head of each chapter. The articles keep the look that the site gives them (the site's own style sheets are in the
+ * page, and src/styles/print.css turns them into paper), so this file only has what a book has and a page does not.
+ *
+ * Lengths are in millimetres and points because it is only ever printed. The sheet is A4 with 16 mm at the sides and
+ * 16 mm and 20 mm above and below (the footer is in the lower margin): 178 mm by 261 mm of page.
+ */
+
+html.sm-handbook,
+.sm-handbook body {
+	background: #ffffff;
+	margin: 0;
+	padding: 0;
+	max-width: none;
+}
+
+.sm-handbook main {
+	display: block;
+	max-width: none;
+	margin: 0;
+	padding: 0;
+}
+
+/* The cover: one sheet, the mark, the name, what it is, and when and where it is from. */
+.sm-cover {
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	height: 250mm;
+	break-after: page;
+}
+.sm-cover-mark {
+	display: block;
+	width: 18mm;
+	height: 18mm;
+	margin: 0 0 16mm;
+}
+.sm-cover-kicker {
+	margin: 0 0 3mm;
+	font-size: 12pt;
+	font-weight: 590;
+	letter-spacing: 0.16em;
+	text-transform: uppercase;
+	color: var(--sm-accent-text);
+}
+.sm-cover-title {
+	margin: 0;
+	font-size: 68pt;
+	font-weight: 680;
+	line-height: 1;
+	letter-spacing: -0.035em;
+	color: var(--sm-text);
+}
+.sm-cover-lede {
+	max-width: 135mm;
+	margin: 12mm 0 0;
+	font-size: 14pt;
+	line-height: 1.5;
+	color: var(--sm-text-muted);
+}
+.sm-cover-facts {
+	display: grid;
+	grid-template-columns: max-content 1fr;
+	gap: 2.5mm 9mm;
+	margin: 26mm 0 0;
+	font-size: 10pt;
+}
+.sm-cover-facts > div {
+	display: contents;
+}
+.sm-cover-facts dt {
+	color: var(--sm-text-muted);
+}
+.sm-cover-facts dd {
+	margin: 0;
+	color: var(--sm-text);
+}
+.sm-cover-facts a {
+	color: inherit;
+	text-decoration: none;
+}
+
+/* The contents and the list of a part: a title, dots, the number of the page. */
+.sm-toc {
+	break-before: page;
+}
+.sm-toc h1 {
+	margin: 0 0 9mm;
+	font-size: 28pt;
+	font-weight: 680;
+	letter-spacing: -0.025em;
+	color: var(--sm-text);
+}
+.sm-toc-part {
+	margin: 0 0 6mm;
+}
+.sm-toc-part-title {
+	margin: 0 0 1.5mm;
+	font-size: 11pt;
+	font-weight: 680;
+	color: var(--sm-text);
+	break-after: avoid;
+}
+.sm-toc-list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	font-size: 9pt;
+}
+.sm-toc-list li {
+	margin: 0;
+	padding: 0;
+	break-inside: avoid;
+}
+.sm-toc-group {
+	margin-top: 2.5mm !important;
+	font-size: 7.5pt;
+	font-weight: 590;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--sm-text-muted);
+	break-after: avoid;
+}
+.sm-toc a,
+.sm-part a {
+	display: flex;
+	align-items: baseline;
+	gap: 2mm;
+	color: inherit;
+	line-height: 1.6;
+	text-decoration: none;
+}
+/*
+ * The line between a title and its page is a solid hairline and not dots. Chrome writes a dotted border into the PDF as
+ * one small rectangle per dot and repeats the dots of every leader on every sheet (some forty thousand rectangles a
+ * sheet, half of the size of the file), and a gradient of dots is worse: the book was 130 MB with it.
+ */
+.sm-toc-dots {
+	flex: 1;
+	min-width: 4mm;
+	height: 0;
+	border-bottom: 0.2mm solid var(--sm-border-strong);
+	transform: translateY(-0.7mm);
+}
+.sm-toc-page {
+	min-width: 4ch;
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+	color: var(--sm-text-muted);
+}
+
+/* A part: a sheet of its own with its name low enough on it to be a divider, and the list of its chapters. */
+.sm-part {
+	break-before: page;
+}
+.sm-part h1 {
+	margin: 38mm 0 14mm;
+	font-size: 42pt;
+	font-weight: 680;
+	line-height: 1.05;
+	letter-spacing: -0.03em;
+	color: var(--sm-text);
+}
+.sm-part .sm-toc-list {
+	max-width: 150mm;
+	font-size: 10pt;
+}
+
+/* A chapter: starts on a sheet of its own, with the section that it is in above its title. */
+.sm-chapter {
+	break-before: page;
+}
+.sm-chapter-head {
+	margin: 0 0 8mm;
+	padding-bottom: 5mm;
+	border-bottom: 0.3mm solid var(--sm-border-strong);
+}
+.sm-chapter-eyebrow {
+	margin: 0 0 2.5mm;
+	font-size: 8.5pt;
+	font-weight: 590;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+	color: var(--sm-accent-text);
+}
+.sm-chapter-head h2 {
+	margin: 0;
+	font-size: 26pt;
+	font-weight: 680;
+	line-height: 1.12;
+	letter-spacing: -0.025em;
+	color: var(--sm-text);
+	break-after: avoid;
+}
+.sm-chapter-lead {
+	margin: 4mm 0 0;
+	font-size: 11.5pt;
+	line-height: 1.5;
+	color: var(--sm-text-muted);
+}
+.sm-chapter-online {
+	margin: 3mm 0 0;
+	font-family: var(--sm-font-mono);
+	font-size: 7.5pt;
+	color: var(--sm-text-faint);
+}
+
+/* Tabs are one panel after the other, each under its label. */
+.sm-tab-label {
+	margin: 5mm 0 1.5mm !important;
+	font-size: 10pt;
+	font-weight: 680;
+	color: var(--sm-text);
+	break-after: avoid;
+}
+
+/*
+ * A heading that wraps keeps the space where it broke, so that its bookmark in the PDF reads "with JavaScript" and not
+ * "withJavaScript" (Chrome writes a bookmark from the lines of the heading). The text of a heading has one space between
+ * its words (handbook.mjs sees to that), so nothing else changes.
+ */
+.sm-handbook :is(h1, h2, h3, h4, h5, h6) {
+	white-space: pre-wrap;
+}
+
+/*
+ * Code in a table breaks at its dots, underscores and hyphens (handbook.mjs puts a <wbr> there), and not at any letter as
+ * it does when a page is printed on its own. A table that is still wider than the sheet is marked by the page, and in it
+ * every word may break anywhere.
+ */
+.sm-handbook .sl-markdown-content table:not(:where(.not-content *)):not(.sm-squeeze) code {
+	overflow-wrap: break-word;
+}
+.sm-handbook table.sm-squeeze :is(th, td),
+.sm-handbook table.sm-squeeze :is(th, td) * {
+	overflow-wrap: anywhere;
+}
