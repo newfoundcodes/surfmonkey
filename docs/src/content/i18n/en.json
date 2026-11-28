@@ -78,6 +78,7 @@
 	"sm.sidebar.api.endpoints": "Endpoints",
 	"sm.sidebar.concepts.decisions": "Decisions",
 	"sm.sidebar.openapi": "OpenAPI document",
+	"sm.sidebar.handbook": "Handbook (PDF)",
 	"sm.sidebar.issue": "Report an issue",
 	"sm.hero.operations": "API operations",
 	"sm.hero.devices": "device presets",

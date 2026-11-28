@@ -78,6 +78,7 @@
 	"sm.sidebar.api.endpoints": "Endpoints",
 	"sm.sidebar.concepts.decisions": "Decisiones",
 	"sm.sidebar.openapi": "Documento OpenAPI",
+	"sm.sidebar.handbook": "Manual (PDF, en inglés)",
 	"sm.sidebar.issue": "Informar de un problema",
 	"sm.hero.operations": "operaciones de la API",
 	"sm.hero.devices": "perfiles de dispositivo",

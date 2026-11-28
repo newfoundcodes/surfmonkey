@@ -60,16 +60,18 @@ jobs:
       - name: Test the generators and the playground logic
         working-directory: docs
         run: npm test
-      # Every page has a social card, the image that a link to it shows, and Surfmonkey draws them (docs/scripts/og-images.mjs):
-      # the server is built from this commit and uses the Chrome of the runner. A card that cannot be drawn fails the build,
-      # and so does a page that is published without one.
-      - name: Build the server that draws the social cards
+      # Every page has a social card, the image that a link to it shows, and Surfmonkey draws them (docs/scripts/og-images.mjs);
+      # the whole of the documentation is one PDF, the handbook, and Surfmonkey prints it (docs/scripts/handbook.mjs). The
+      # server is built from this commit and uses the Chrome of the runner. A card that cannot be drawn fails the build, and
+      # so does a page that is published without one, a handbook that cannot be printed and a diagram that Mermaid cannot draw.
+      - name: Build the server that draws the social cards and prints the handbook
         run: go build -o "$RUNNER_TEMP/surfmonkey" ./cmd/surfmonkey
       - name: Build
         working-directory: docs
         env:
           SURFMONKEY: ${{ runner.temp }}/surfmonkey
           DOCS_OG_REQUIRE: "1"
+          DOCS_HANDBOOK_REQUIRE: "1"
         run: npm run build
       - name: Verify generated SEO assets
         working-directory: docs
@@ -80,6 +82,7 @@ jobs:
           grep -q "<loc>" dist/sitemap.xml
           ls dist/**/*.md | head -5
           node scripts/og-images.mjs --check dist --strict
+          node scripts/handbook.mjs --check
       # The site is held to axe-core and to Lighthouse budgets in the Chrome of the runner before it is published: a
       # build that fails them does not reach the deploy job. tools/sitecheck has what these steps run.
       - name: Install the accessibility and Lighthouse checks
