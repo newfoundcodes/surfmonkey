@@ -14,13 +14,15 @@ import (
 
 // workflow is the part of a workflow file that these tests read.
 type workflow struct {
+	On   map[string]any    `yaml:"on"`
 	Env  map[string]string `yaml:"env"`
 	Jobs map[string]job    `yaml:"jobs"`
 }
 
 type job struct {
-	Uses  string `yaml:"uses"`
-	Steps []step `yaml:"steps"`
+	Uses     string         `yaml:"uses"`
+	Steps    []step         `yaml:"steps"`
+	Strategy map[string]any `yaml:"strategy"`
 }
 
 type step struct {
@@ -89,7 +91,7 @@ const cacheAction = "./.github/actions/cache-browsers"
 
 // fetches matches what downloads the archive of the embedded browser: the tool that fetches it, the script that builds
 // every target with it and the make targets that go through either.
-var fetches = regexp.MustCompile(`tools/bundle fetch|scripts/build\.sh|make (build|install|bundle|bundle-all)(\s|$)`)
+var fetches = regexp.MustCompile(`tools/bundle fetch|scripts/build\.sh|make (build|install|bundle|bundle-all|deb|rpm)(\s|$)`)
 
 // commands is the script of a step without the lines that only talk about commands.
 func commands(script string) string {
@@ -246,5 +248,55 @@ func TestTheBundleCacheFolderIsTheSameEverywhere(t *testing.T) {
 	}
 	if action := readFile(t, ".github/actions/cache-browsers/action.yml"); !strings.Contains(action, `"SURFMONKEY_BUNDLE_CACHE=${WORKSPACE}/.bundle-cache"`) {
 		t.Error("the cache action does not tell the steps after it where the folder is")
+	}
+}
+
+// matrixValues lists the values that the entries of a job's matrix give to key.
+func matrixValues(j job, key string) []string {
+	matrix, _ := j.Strategy["matrix"].(map[string]any)
+	include, _ := matrix["include"].([]any)
+	var values []string
+	for _, e := range include {
+		if entry, ok := e.(map[string]any); ok {
+			if v, ok := entry[key].(string); ok {
+				values = append(values, v)
+			}
+		}
+	}
+	return values
+}
+
+// The canary is the only thing that tries the full Chrome build and the oldest systems, and a nightly job that has
+// lost its schedule, its flavour or one of its systems goes on being green.
+func TestTheCanaryTriesTheFullChromeBuildAndTheOldestSystems(t *testing.T) {
+	w, ok := workflows(t)["canary.yml"]
+	if !ok {
+		t.Fatal("there is no canary.yml")
+	}
+	if _, ok := w.On["schedule"]; !ok {
+		t.Error("the canary does not run on a schedule")
+	}
+
+	flavour := false
+	for _, s := range w.Jobs["chrome-flavour"].Steps {
+		flavour = flavour || strings.Contains(commands(s.Run), "tools/bundle fetch --flavor chrome")
+	}
+	if !flavour {
+		t.Error("the job chrome-flavour does not fetch the chrome flavour")
+	}
+
+	images := matrixValues(w.Jobs["old-system"], "image")
+	docs := readFile(t, "docs/src/content/docs/getting-started/installation.md")
+	for _, want := range []struct{ image, name string }{{"debian:11", "Debian 11"}, {"ubuntu:20.04", "Ubuntu 20.04"}} {
+		found := false
+		for _, image := range images {
+			found = found || image == want.image
+		}
+		if !found {
+			t.Errorf("the job old-system does not try %s (it tries %v)", want.image, images)
+		}
+		if !strings.Contains(docs, want.name) {
+			t.Errorf("the installation page does not say that %s is the oldest system that is tried", want.name)
+		}
 	}
 }
