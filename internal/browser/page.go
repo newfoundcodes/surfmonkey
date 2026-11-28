@@ -591,6 +591,11 @@ func (p *Page) classify(ctx, opCtx context.Context, timeout time.Duration, err e
 	if ctx != nil && ctx.Err() != nil && opCtx.Err() != nil {
 		return WrapError(CodeTimeout, err, "operation aborted")
 	}
+	if TargetGone(err) && p.inst.healthy.Load() {
+		// The browser ended the tab without the context of the page ending with it, as a popup that closes
+		// itself does. Nothing else tells the server, so the first command that finds out says so for all.
+		p.markDead("closed by the page")
+	}
 	if p.dead.Load() || p.ctx.Err() != nil || !p.inst.healthy.Load() {
 		var typed *Error
 		if errors.As(err, &typed) && typed.Code == CodeSessionClosed {

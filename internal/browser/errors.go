@@ -99,7 +99,18 @@ func WrapError(code string, cause error, format string, args ...any) *Error {
 	if code == CodeProtocol && errors.As(cause, &pe) && pe.Code == invalidParamsCode {
 		code = CodeInvalidArgument
 	}
-	return &Error{Code: code, Message: fmt.Sprintf(format, args...), cause: cause}
+	message := fmt.Sprintf(format, args...)
+	if (code == CodeProtocol || code == CodeInternal) && TargetGone(cause) {
+		// The browser ended the tab (a popup that closed itself, say): the page is closed, as it is for every
+		// other operation, and not a protocol error of this one.
+		code, message = CodeSessionClosed, message+": the page is no longer available"
+	}
+	return &Error{Code: code, Message: message, cause: cause}
+}
+
+// TargetGone reports whether err says that the browser has ended the tab that a command was sent to.
+func TargetGone(err error) bool {
+	return errors.Is(err, chromedp.ErrTargetDetached) || errors.Is(err, chromedp.ErrNoTarget)
 }
 
 // WithDetails attaches structured details.
