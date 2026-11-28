@@ -49,6 +49,7 @@ type Policy struct {
 	mu       sync.Mutex
 	cache    map[string]cacheEntry
 	now      func() time.Time
+	dial     func(ctx context.Context, network, addr string) (net.Conn, error)
 	denials  sync.Map // kind -> *atomic.Int64
 }
 
@@ -92,7 +93,7 @@ type cacheEntry struct {
 
 // New creates a policy from configuration.
 func New(cfg config.URLPolicyConfig) *Policy {
-	p := &Policy{resolver: net.DefaultResolver, cache: map[string]cacheEntry{}, now: time.Now}
+	p := &Policy{resolver: net.DefaultResolver, cache: map[string]cacheEntry{}, now: time.Now, dial: (&net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}).DialContext}
 	p.cfg.Store(&cfg)
 	return p
 }
@@ -209,6 +210,46 @@ func (p *Policy) Check(ctx context.Context, raw string) error {
 		}
 	}
 	return nil
+}
+
+// DialContext opens a connection for a fetch that the server makes itself, which the interception of the browser does
+// not see. With the private networks blocked the host is resolved through the cache that Check reads, every address
+// of the answer is held to the same rule as in Check, and the connection goes to an address that was judged and
+// never to the name, so that a later answer of the DNS cannot send it somewhere else. With them open there is
+// nothing to judge, and the name is dialled as it is. It can be the DialContext of an http.Transport.
+func (p *Policy) DialContext(ctx context.Context, network, addr string) (net.Conn, error) {
+	c := p.cfg.Load()
+	if !c.BlockPrivateNetworks {
+		return p.dial(ctx, network, addr)
+	}
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return nil, err
+	}
+	name, ip, err := parseHost(host)
+	if err != nil {
+		return nil, p.deny(addr, "malformed", "host is not valid")
+	}
+	ips := []net.IP{ip}
+	if ip == nil {
+		if ips, err = p.resolve(ctx, name); err != nil {
+			return nil, p.deny(addr, "unresolvable", "host could not be resolved")
+		}
+	}
+	for _, ip := range ips {
+		if reason := privateReason(ip); reason != "" && (!c.AllowLocalhost || !ip.IsLoopback()) {
+			return nil, p.deny(addr, "private_network", fmt.Sprintf("host resolves to %s address %s", reason, ip))
+		}
+	}
+	var last error
+	for _, ip := range ips {
+		conn, err := p.dial(ctx, network, net.JoinHostPort(ip.String(), port))
+		if err == nil {
+			return conn, nil
+		}
+		last = err
+	}
+	return nil, last
 }
 
 func (p *Policy) schemeAllowed(scheme string) bool {
