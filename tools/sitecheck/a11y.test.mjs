@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { covers, coversPage, findChrome, flatten, isRedirect, loadPolicy, pagesOf, policyProblems, report, review } from './a11y.mjs';
+import { choose, covers, coversPage, findChrome, flatten, isCopy, isRedirect, loadPolicy, pagesOf, policyProblems, report, review, scan } from './a11y.mjs';
 
 function site(files) {
   const root = mkdtempSync(path.join(os.tmpdir(), 'sitecheck-a11y-'));
@@ -32,6 +32,43 @@ test('the pages of a site are its index pages and the 404 page, not its redirect
   });
   try {
     assert.deepEqual(pagesOf(root), ['/', '/404.html', '/guides/', '/guides/pdf/']);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+const canonical = (href) => `<!doctype html><html lang="es"><title>A page</title><link rel="canonical" href="${href}"><h1>A page</h1>`;
+
+test('a page is a copy when it names another address as its own', () => {
+  assert.equal(isCopy(canonical('https://example.com/guides/pdf/'), '/es/guides/pdf/'), true, 'not translated: the English page is the canonical address');
+  assert.equal(isCopy(canonical('https://example.com/es/guides/pdf/'), '/es/guides/pdf/'), false, 'translated');
+  assert.equal(isCopy(canonical('https://example.com/'), '/'), false);
+  assert.equal(isCopy(canonical('https://example.com/docs/guides/pdf/'), '/guides/pdf/'), false, 'a site under a base path names the base in the address');
+  assert.equal(isCopy(canonical('https://example.com/docs/guides/pdf/'), '/es/guides/pdf/'), true);
+  assert.equal(isCopy('<!doctype html><link href="/x/" rel=canonical><h1>x</h1>', '/es/x/'), true, 'attributes in either order, unquoted');
+  assert.equal(isCopy(PAGE, '/es/guides/pdf/'), false, 'a page that names no address is its own');
+  assert.equal(isCopy(canonical('https://example.com/404/'), '/404.html'), false, 'the 404 page is never a copy');
+  assert.equal(isCopy(canonical('::not a url::'), '/es/x/'), true, 'a relative address that does not end with the page is another page');
+});
+
+test('the copies are found among the pages, and left out of the checks but the ones that the policy keeps', () => {
+  const root = site({
+    'index.html': canonical('https://example.com/'),
+    'es/index.html': canonical('https://example.com/es/'),
+    'guides/pdf/index.html': canonical('https://example.com/guides/pdf/'),
+    'es/guides/pdf/index.html': canonical('https://example.com/guides/pdf/'),
+    'es/guides/jobs/index.html': canonical('https://example.com/guides/jobs/'),
+    '404.html': canonical('https://example.com/404/'),
+  });
+  try {
+    const { pages, copies } = scan(root);
+    assert.deepEqual(pages, ['/', '/404.html', '/es/', '/es/guides/jobs/', '/es/guides/pdf/', '/guides/pdf/']);
+    assert.deepEqual(copies, ['/es/guides/jobs/', '/es/guides/pdf/']);
+    assert.deepEqual(pagesOf(root), pages, 'pagesOf lists every page, copies included');
+    assert.deepEqual(choose({ all: pages, copies }), ['/', '/404.html', '/es/', '/guides/pdf/']);
+    assert.deepEqual(choose({ all: pages, copies, keep: ['/es/guides/pdf/'] }), ['/', '/404.html', '/es/', '/es/guides/pdf/', '/guides/pdf/']);
+    assert.deepEqual(choose({ all: pages, copies, only: ['/es/guides/jobs/'] }), ['/es/guides/jobs/'], 'a page that is asked for is checked whatever it is');
+    assert.deepEqual(choose({ all: pages, copies: [], keep: ['/es/guides/pdf/'] }), pages, 'with no copies nothing is left out');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

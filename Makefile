@@ -440,7 +440,7 @@ docs-preview-tools:
 docs-a11y:
 	cd tools/sitecheck && (test -d node_modules || npm ci) && node a11y.mjs $(ARGS)
 
-## docs-lighthouse: Hold six pages of the built site to the Lighthouse budgets of tools/sitecheck/lighthouserc.cjs. Needs node and a Chrome (CHROME_PATH).
+## docs-lighthouse: Hold eight pages of the built site to the Lighthouse budgets of tools/sitecheck/lighthouserc.cjs. Needs node and a Chrome (CHROME_PATH).
 docs-lighthouse:
 	cd tools/sitecheck && (test -d node_modules || npm ci) && npm run lighthouse
 

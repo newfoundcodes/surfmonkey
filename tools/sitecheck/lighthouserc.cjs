@@ -1,7 +1,8 @@
 /**
  * Lighthouse CI for a few pages of the built documentation site, one for each kind of page the site has: the
  * landing page, a page of prose, a page with a diagram (Mermaid is the one big script of the site), the largest
- * page of generated endpoint tables, a reference table and the playground.
+ * page of generated endpoint tables, a reference table, the playground, and the landing page and a page of prose of
+ * the translation.
  *
  *   npm run lighthouse        (from tools/sitecheck, after `npm run build` in docs)
  *
@@ -31,6 +32,9 @@ const PAGES = {
   '/api/endpoints/capture/': { script: 60_000, stylesheet: 33_000, font: 90_000, document: 56_000, total: 2_150_000 },
   '/reference/error-codes/': { script: 46_000, stylesheet: 29_000, font: 90_000, document: 25_000, total: 2_000_000 },
   '/guides/playground/': { script: 48_000, stylesheet: 33_000, font: 90_000, document: 27_000, total: 1_900_000 },
+  // The translation: the same scripts, styles and fonts, and a document about 4% larger (measured 17.4 and 24.0 KB).
+  '/es/': { script: 45_000, stylesheet: 35_000, font: 90_000, document: 20_000, total: 330_000 },
+  '/es/getting-started/quick-start/': { script: 48_000, stylesheet: 33_000, font: 90_000, document: 28_000, total: 1_900_000 },
 };
 
 const error = (value) => ['error', value];

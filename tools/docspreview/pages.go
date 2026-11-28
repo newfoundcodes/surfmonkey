@@ -20,8 +20,8 @@ var mirrored = map[string]string{
 
 // What every page is made of: a change to one of these shows on the pages that stand for the rest.
 var (
-	lookPrefixes = []string{"docs/src/components/", "docs/src/styles/", "docs/src/plugins/", "docs/src/pages/", "docs/src/assets/", "docs/src/integrations/", "docs/public/"}
-	lookFiles    = []string{"docs/astro.config.mjs", "docs/src/routeData.ts", "docs/src/site.ts", "docs/src/content.config.ts"}
+	lookPrefixes = []string{"docs/src/components/", "docs/src/styles/", "docs/src/plugins/", "docs/src/pages/", "docs/src/assets/", "docs/src/integrations/", "docs/src/shortcuts/", "docs/src/content/i18n/", "docs/public/"}
+	lookFiles    = []string{"docs/astro.config.mjs", "docs/src/routeData.ts", "docs/src/site.ts", "docs/src/i18n.mjs", "docs/src/content.config.ts"}
 	// samples are one page of each kind: the front page, a guide, a page of the API reference.
 	samples = []string{"/", "/getting-started/quick-start/", "/api/overview/"}
 )

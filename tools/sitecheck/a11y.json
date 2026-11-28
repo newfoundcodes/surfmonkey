@@ -16,10 +16,14 @@
     "height": 844,
     "pages": [
       "/",
+      "/es/",
       "/getting-started/quick-start/",
       "/guides/jobs/"
     ]
   },
+  "copies": [
+    "/es/guides/screenshots/"
+  ],
   "ignore": [
     {
       "rule": "landmark-unique",

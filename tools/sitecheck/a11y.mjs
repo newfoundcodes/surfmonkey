@@ -29,22 +29,64 @@ export const THEMES = ['dark', 'light'];
 export const isRedirect = (html) => /<meta[^>]+http-equiv=["']?refresh/i.test(html.slice(0, 2048));
 
 /**
- * The pages of a built site: the address of every index.html that a reader can stay on, and of the 404 page. A
- * redirect is left out because the browser leaves it at once; the page it points to is checked in its place.
+ * Whether a built page is a copy of another page's text. A page that is not translated yet is served under its language
+ * with the English text, and names the English page as its canonical address; it is the same text at another address,
+ * with the notice on top and the words of the language around it. `page` is the address of the page in the build.
  */
-export function pagesOf(dist, sub = '') {
-  const out = [];
+export function isCopy(html, page) {
+  if (page.endsWith('.html')) return false;
+  const tag = /<link\b[^>]*\brel=["']?canonical["']?[^>]*>/i.exec(html.slice(0, 30000))?.[0];
+  const href = tag && /\bhref=["']?([^"'\s>]+)/i.exec(tag)?.[1];
+  if (!href) return false;
+  let pathname;
+  try {
+    pathname = new URL(href, 'https://site.invalid').pathname;
+  } catch {
+    return false;
+  }
+  // A site under a base path names /base/guides/x/ for the page that the build has at /guides/x/.
+  return !pathname.endsWith(page);
+}
+
+/**
+ * The pages of a built site: the address of every index.html that a reader can stay on, and of the 404 page, and which of
+ * them are copies of another page. A redirect is left out because the browser leaves it at once; the page it points to is
+ * checked in its place.
+ */
+export function scan(dist, sub = '') {
+  const pages = [];
+  const copies = [];
   for (const entry of readdirSync(path.join(dist, sub), { withFileTypes: true })) {
     const rel = sub ? `${sub}/${entry.name}` : entry.name;
     if (entry.isDirectory()) {
       // what the build makes for tools and downloads, not for readers
       if (entry.name.startsWith('_')) continue;
-      out.push(...pagesOf(dist, rel));
+      const inner = scan(dist, rel);
+      pages.push(...inner.pages);
+      copies.push(...inner.copies);
     } else if (entry.name === 'index.html') {
-      if (!isRedirect(readFileSync(path.join(dist, rel), 'utf8'))) out.push(sub ? `/${sub}/` : '/');
-    } else if (!sub && entry.name === '404.html') out.push('/404.html');
+      const html = readFileSync(path.join(dist, rel), 'utf8');
+      if (isRedirect(html)) continue;
+      const page = sub ? `/${sub}/` : '/';
+      pages.push(page);
+      if (isCopy(html, page)) copies.push(page);
+    } else if (!sub && entry.name === '404.html') pages.push('/404.html');
   }
-  return out.sort();
+  return { pages: pages.sort(), copies: copies.sort() };
+}
+
+/** Every page of a built site that a reader can stay on, copies included. */
+export const pagesOf = (dist) => scan(dist).pages;
+
+/**
+ * The pages to check. The copies of another page's text are left out, because their text is checked at its own address;
+ * the ones that the policy names stay, since they are what a copy adds (the notice, the sidebar of the language). A page
+ * that is asked for by name is checked whatever it is.
+ */
+export function choose({ all, copies, keep = [], only = [] }) {
+  const copy = new Set(copies);
+  const kept = new Set(keep);
+  return all.filter((page) => (only.length ? only.includes(page) : !copy.has(page) || kept.has(page)));
 }
 
 /** Whether an entry of the policy covers a page: no page means all of them, a trailing * a prefix. */
@@ -232,8 +274,9 @@ async function main(argv) {
   const wrong = policyProblems(policy, ruleIds);
 
   if (!existsSync(path.join(args.dist, 'index.html'))) throw new Error(`no built site in ${args.dist}: run \`make docs\` (or \`npm run build\` in docs) first`);
-  const all = pagesOf(args.dist);
-  const pages = all.filter((p) => !args.only.length || args.only.includes(p));
+  const { pages: all, copies } = scan(args.dist);
+  const pages = choose({ all, copies, keep: policy.copies, only: args.only });
+  const left = all.length - pages.length;
   const mobile = new Set((policy.mobile?.pages ?? []).filter((p) => pages.includes(p)));
   const jobs = [];
   for (const page of pages) {
@@ -244,7 +287,7 @@ async function main(argv) {
   }
   if (args.list) {
     for (const j of jobs) console.log(`${j.page}\t${j.theme}\t${j.viewport}`);
-    console.log(`${jobs.length} checks of ${pages.length} pages`);
+    console.log(`${jobs.length} checks of ${pages.length} pages${left ? `, and ${left} copies of other pages that are not checked` : ''}`);
     return 0;
   }
   if (!pages.length) throw new Error(`no page to check in ${args.dist}${args.only.length ? ` for ${args.only.join(', ')}` : ''}: build the site first`);
@@ -277,6 +320,7 @@ async function main(argv) {
   const stale = [];
   if (!args.only.length && args.themes.length === THEMES.length) {
     for (const [i, entry] of (policy.ignore ?? []).entries()) if (!used.has(i)) stale.push(`ignore #${i + 1} (${entry.rule}${entry.page ? ` on ${entry.page}` : ''}): matches nothing`);
+    for (const page of policy.copies ?? []) if (!copies.includes(page)) stale.push(`copies: ${page} is not a copy of another page in this build`);
   }
   if (args.json) {
     mkdirSync(path.dirname(args.json), { recursive: true });
@@ -285,7 +329,7 @@ async function main(argv) {
   const text = report(unexpected);
   if (text) console.log(text);
   const allowed = found.length - unexpected.length;
-  console.log(`${jobs.length} checks of ${pages.length} pages in ${Math.round((Date.now() - began) / 1000)} s: ${unexpected.length} elements fail, ${allowed} are allowed by the policy, ${errors.length} checks could not be made`);
+  console.log(`${jobs.length} checks of ${pages.length} pages${left ? ` (${left} copies of other pages are not checked)` : ''} in ${Math.round((Date.now() - began) / 1000)} s: ${unexpected.length} elements fail, ${allowed} are allowed by the policy, ${errors.length} checks could not be made`);
   for (const e of errors) console.log(`error: ${e}`);
   for (const p of [...wrong, ...stale]) console.log(`policy: ${p}`);
   if (errors.length) return 2;

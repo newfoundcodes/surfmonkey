@@ -12,20 +12,22 @@ import (
 
 func TestWhichPageAFileIs(t *testing.T) {
 	for file, want := range map[string]string{
-		"docs/src/content/docs/getting-started/installation.md": "/getting-started/installation/",
-		"docs/src/content/docs/api/overview.mdx":                "/api/overview/",
-		"docs/src/content/docs/index.mdx":                       "/",
-		"docs/src/content/docs/guides/index.md":                 "/guides/",
-		"ROADMAP.md":                                            "/project/roadmap/",
-		"LICENSE":                                               "/project/license/",
-		"docs/src/content/docs/guides/image.png":                "",
-		"docs/src/content/docs/guides/a b.md":                   "",
-		"docs/src/content/docs/guides/a`b.md":                   "",
-		"docs/src/content/docs/guides/é.md":                     "",
-		"docs/src/content/docs/guides/[...slug].md":             "",
-		"docs/src/components/Header.astro":                      "",
-		"internal/api/server.go":                                "",
-		"README.md":                                             "",
+		"docs/src/content/docs/getting-started/installation.md":   "/getting-started/installation/",
+		"docs/src/content/docs/api/overview.mdx":                  "/api/overview/",
+		"docs/src/content/docs/index.mdx":                         "/",
+		"docs/src/content/docs/guides/index.md":                   "/guides/",
+		"docs/src/content/docs/es/index.mdx":                      "/es/",
+		"docs/src/content/docs/es/getting-started/quick-start.md": "/es/getting-started/quick-start/",
+		"ROADMAP.md":                                "/project/roadmap/",
+		"LICENSE":                                   "/project/license/",
+		"docs/src/content/docs/guides/image.png":    "",
+		"docs/src/content/docs/guides/a b.md":       "",
+		"docs/src/content/docs/guides/a`b.md":       "",
+		"docs/src/content/docs/guides/é.md":         "",
+		"docs/src/content/docs/guides/[...slug].md": "",
+		"docs/src/components/Header.astro":          "",
+		"internal/api/server.go":                    "",
+		"README.md":                                 "",
 	} {
 		got, ok := pageOf(file)
 		if got != want || ok != (want != "") {
@@ -88,6 +90,9 @@ func TestWhichPagesToRender(t *testing.T) {
 		{"what every page is made of, and the pages that changed", []string{"docs/src/styles/custom.css", "docs/src/content/docs/a.md"}, everything, 10, "/a/ / /getting-started/quick-start/ /api/overview/", 0},
 		{"what every page is made of, with room for one", []string{"docs/astro.config.mjs", "docs/src/content/docs/a.md"}, everything, 2, "/a/ /", 0},
 		{"a change to the site that no page is", []string{"docs/package.json"}, everything, 10, "/ /getting-started/quick-start/ /api/overview/", 0},
+		{"the words of the components in a language", []string{"docs/src/content/i18n/es.json"}, everything, 10, "/ /getting-started/quick-start/ /api/overview/", 0},
+		{"the languages of the site", []string{"docs/src/i18n.mjs", "docs/src/content/docs/es/index.mdx"}, everything, 10, "/es/ / /getting-started/quick-start/ /api/overview/", 0},
+		{"the keyboard shortcuts", []string{"docs/src/shortcuts/mount.js"}, everything, 10, "/ /getting-started/quick-start/ /api/overview/", 0},
 		{"the generator of the pages", []string{"docs/scripts/generate-cookbook.mjs"}, everything, 10, "/ /getting-started/quick-start/ /api/overview/", 0},
 		{"a test of the generator", []string{"docs/scripts/generate-cookbook.test.mjs"}, everything, 10, "/ /getting-started/quick-start/ /api/overview/", 0}, // docs/ is touched and no page is, so the samples
 		{"an example, which the cookbook is made from", []string{"examples/screenshot.sh"}, everything, 10, "/ /getting-started/quick-start/ /api/overview/", 0},

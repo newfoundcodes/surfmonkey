@@ -28,7 +28,7 @@ const REDIRECT = '<!doctype html><title>Redirecting</title><meta http-equiv="ref
 function run(dist, policy, ...more) {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'sitecheck-run-'));
   const policyPath = path.join(dir, 'policy.json');
-  writeFileSync(policyPath, JSON.stringify({ ...JSON.parse(readFileSync(policyFile, 'utf8')), ignore: [], mobile: { width: 390, height: 844, pages: [] }, ...policy }));
+  writeFileSync(policyPath, JSON.stringify({ ...JSON.parse(readFileSync(policyFile, 'utf8')), ignore: [], copies: [], mobile: { width: 390, height: 844, pages: [] }, ...policy }));
   const result = spawnSync(process.execPath, ['a11y.mjs', '--dist', dist, '--policy', policyPath, '--json', path.join(dir, 'report.json'), '--concurrency', '2', ...more], { cwd: here, encoding: 'utf8', env: process.env, timeout: 180_000 });
   const report = (() => {
     try {
@@ -107,6 +107,37 @@ test('what the policy allows passes, and an entry that matches nothing fails a r
     const mute = run(dist, { ignore: [{ rule: 'image-alt', reason: 'no page named' }, ...allowing.slice(1)] });
     assert.equal(mute.status, 1, mute.out);
     assert.match(mute.out, /switch the rule off for the whole site/);
+  } finally {
+    rmSync(dist, { recursive: true, force: true });
+  }
+});
+
+// A page that is not translated is the English page under the language: the same text, named as a copy by its canonical address.
+const copy = (canonicalHref, body) => page('Copy', body).replace('<head>', `<head><link rel="canonical" href="${canonicalHref}">`);
+const WITH_COPIES = {
+  ...GOOD,
+  'es/clean/index.html': copy('https://example.com/clean/', '<img src="data:image/gif;base64,R0lGODlhAQABAAAAACw="><p>Nothing wrong.</p>'),
+  'es/other/index.html': copy('https://example.com/other/', '<img src="data:image/gif;base64,R0lGODlhAQABAAAAACw="><p>Another.</p>'),
+};
+
+test('the copies of another page are not looked at again, except the ones that the policy names', { skip: SKIP }, () => {
+  const dist = fixture(WITH_COPIES);
+  try {
+    const listed = run(dist, {}, '--list');
+    assert.equal(listed.status, 0, listed.out);
+    assert.match(listed.out, /6 checks of 3 pages, and 2 copies of other pages that are not checked/);
+    const result = run(dist, {});
+    assert.equal(result.status, 0, 'the copies have a problem that the pages they copy do not, and are not looked at: ' + result.out);
+    assert.match(result.out, /6 checks of 3 pages \(2 copies of other pages are not checked\)/);
+    const named = run(dist, { copies: ['/es/clean/'] });
+    assert.equal(named.status, 1, named.out);
+    assert.match(named.out, /image-alt \(critical\)/);
+    assert.ok(named.report.unexpected.every((f) => f.page === '/es/clean/'), 'only the copy that is named');
+    const asked = run(dist, {}, '--only', '/es/other/');
+    assert.equal(asked.status, 1, 'a page that is asked for is looked at whatever it is: ' + asked.out);
+    const wrong = run(dist, { copies: ['/clean/'] });
+    assert.equal(wrong.status, 1, wrong.out);
+    assert.match(wrong.out, /policy: copies: \/clean\/ is not a copy of another page in this build/);
   } finally {
     rmSync(dist, { recursive: true, force: true });
   }
