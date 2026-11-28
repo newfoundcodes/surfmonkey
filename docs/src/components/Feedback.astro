@@ -1,0 +1,143 @@
+---
+/**
+ * "Was this page helpful?" at the foot of a page, and the carrier of the settings that the statistics of the search use.
+ *
+ * Nothing of it is rendered unless the site was built for a collector (DOCS_FEEDBACK_URL, see tools/docsfeedback): without
+ * one the page has no buttons, loads no script for them and says nothing of them. With one, the buttons are hidden until the
+ * script has found that the browser does not say Do Not Track or Global Privacy Control, so a page without JavaScript and a
+ * reader who has asked not to be tracked see none either. src/feedback/logic.js decides what is sent and mount.js sends it;
+ * this renders what they work with, in the words of the language of the page.
+ */
+import { feedbackEndpoint } from '../feedback/logic.js';
+import { link } from '../site';
+
+const endpoint = feedbackEndpoint(process.env.DOCS_FEEDBACK_URL);
+const t = Astro.locals.t as (key: string) => string;
+const { locale, entry } = Astro.locals.starlightRoute;
+// The landing page has nothing to be helpful about; its search is counted all the same.
+const asking = entry.data.template !== 'splash';
+---
+
+{endpoint && (
+	<div class="sm-feedback not-content" data-sm-feedback data-endpoint={endpoint} data-pagefind-ignore hidden>
+		{asking && (
+			<section aria-labelledby="sm-feedback-question">
+				<div class="sm-feedback-ask">
+					<p id="sm-feedback-question">{t('sm.feedback.question')}</p>
+					<button type="button" class="sm-button-secondary" data-vote="yes">{t('sm.feedback.yes')}</button>
+					<button type="button" class="sm-button-secondary" data-vote="no">{t('sm.feedback.no')}</button>
+					<a class="sm-feedback-privacy" href={link('/project/privacy/', locale)}>{t('sm.feedback.privacy')}</a>
+				</div>
+				<form class="sm-feedback-comment" hidden>
+					<label for="sm-feedback-text">{t('sm.feedback.missing')}</label>
+					<textarea id="sm-feedback-text" rows="3" maxlength="500" autocomplete="off"></textarea>
+					<p class="sm-feedback-note">{t('sm.feedback.optional')}</p>
+					<div class="sm-feedback-actions">
+						<button type="submit" class="sm-button-primary">{t('sm.feedback.send')}</button>
+						<button type="button" class="sm-button-secondary" data-skip>{t('sm.feedback.skip')}</button>
+					</div>
+				</form>
+				<p
+					class="sm-feedback-status"
+					role="status"
+					aria-live="polite"
+					tabindex="-1"
+					data-thanks={t('sm.feedback.thanks')}
+					data-failed={t('sm.feedback.failed')}
+				></p>
+				<button type="button" class="sm-button-secondary sm-feedback-retry" data-retry hidden>{t('sm.feedback.retry')}</button>
+			</section>
+		)}
+	</div>
+	<script>
+		import { mount } from '../feedback/mount.js';
+		mount();
+	</script>
+)}
+
+<style>
+	.sm-feedback {
+		margin-top: 2.5rem;
+		padding-top: 1.25rem;
+		border-top: 1px solid var(--sm-border);
+		font-size: var(--sl-text-sm);
+		color: var(--sm-text-muted);
+	}
+	.sm-feedback[hidden],
+	.sm-feedback [hidden] {
+		display: none;
+	}
+	.sm-feedback p {
+		margin: 0;
+	}
+	.sm-feedback-ask {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem 0.75rem;
+	}
+	.sm-feedback-ask p {
+		color: var(--sm-text);
+		font-weight: var(--sm-weight-medium);
+		margin-inline-end: 0.25rem;
+	}
+	.sm-feedback-ask button[disabled] {
+		opacity: 0.55;
+		cursor: default;
+	}
+	.sm-feedback-ask button[aria-pressed='true'] {
+		background: var(--sm-bg-hover);
+	}
+	.sm-feedback-privacy {
+		margin-inline-start: auto;
+		color: var(--sm-text-faint);
+		text-decoration: underline;
+		text-decoration-color: var(--sm-border-strong);
+		text-underline-offset: 0.2em;
+	}
+	.sm-feedback-privacy:hover {
+		color: var(--sm-text);
+	}
+	.sm-feedback-comment {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+		max-width: 36rem;
+		margin-top: 1rem;
+	}
+	.sm-feedback-comment label {
+		color: var(--sm-text);
+		font-weight: var(--sm-weight-medium);
+	}
+	.sm-feedback-comment textarea {
+		width: 100%;
+		box-sizing: border-box;
+		resize: vertical;
+		padding: 0.625rem 0.75rem;
+		font: inherit;
+		color: var(--sm-text);
+		background: var(--sm-bg-level-1);
+		border: 1px solid var(--sm-border-strong);
+		border-radius: var(--sm-radius-8);
+	}
+	.sm-feedback-note {
+		color: var(--sm-text-faint);
+	}
+	.sm-feedback-actions {
+		display: flex;
+		gap: 0.5rem;
+	}
+	.sm-feedback-status {
+		margin-top: 0.75rem;
+		color: var(--sm-text);
+	}
+	.sm-feedback-status:empty {
+		display: none;
+	}
+	.sm-feedback-status:focus {
+		outline: none;
+	}
+	.sm-feedback-retry {
+		margin-top: 0.5rem;
+	}
+</style>

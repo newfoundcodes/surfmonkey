@@ -285,8 +285,8 @@ export function sync(id, dir = docsDir) {
 
 const placeholders = (text) => [...text.matchAll(/\{\{\s*([\w.]+)\s*\}\}/g)].map((m) => m[1]).sort();
 const tags = (text) => [...text.matchAll(/<\/?([a-z][a-z0-9]*)[^>]*>/gi)].map((m) => m[0].toLowerCase());
-/** Strings that are the same in every language on purpose: a name or an acronym. */
-export const SAME_IN_EVERY_LANGUAGE = new Set(['sm.nav.docs', 'sm.section.api', 'sm.sidebar.api.endpoints']);
+/** Strings that are the same in every language on purpose: a name, an acronym or a word that is spelled the same. */
+export const SAME_IN_EVERY_LANGUAGE = new Set(['sm.nav.docs', 'sm.section.api', 'sm.sidebar.api.endpoints', 'sm.feedback.no']);
 
 /** The source files of the site that may ask for a string, as { file, text }. */
 function sourceFiles(dir = sourceDir) {
