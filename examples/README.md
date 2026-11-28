@@ -31,6 +31,12 @@ python3 examples/fixture/server.py
 examples/screenshot.sh
 ```
 
+The fixture site also serves what the tests of the server need: `/slow?seconds=30` holds the
+connection (at most two minutes), `/status/418` answers with the status in the path, and
+`--tls` serves HTTPS with a certificate it makes for the occasion (for `example.com`,
+`example.org`, what is under them and `127.0.0.1`; it needs `openssl`). The contract test of
+the API maps `example.com` to it, so that nothing leaves the machine.
+
 Point a recipe at a real page with `URL`:
 
 ```sh

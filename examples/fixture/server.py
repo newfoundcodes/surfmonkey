@@ -2,6 +2,7 @@
 """A small site for trying the recipes on without touching a real one.
 
     python3 examples/fixture/server.py            # http://127.0.0.1:8099
+    python3 examples/fixture/server.py --tls      # https://127.0.0.1:8099, self-signed
     surfmonkey serve --profile development        # lets the browser open localhost
 
 It has what the recipes need: a login, a feed that loads more posts as you scroll,
@@ -11,6 +12,10 @@ a page full of trackers and two versions of one page. Standard library only.
 import argparse
 import html
 import json
+import os
+import ssl
+import subprocess
+import tempfile
 import threading
 import time
 import urllib.parse
@@ -330,6 +335,20 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, PNG, "image/png")
         if route == "/visual":
             return self.send(200, visual(query.get("v", ["1"])[0]))
+        if route == "/slow":
+            # Holds the connection, for the tests of timeouts: /slow?seconds=30 (at most two minutes).
+            try:
+                seconds = float(query.get("seconds", ["30"])[0])
+            except ValueError:
+                seconds = 30.0
+            time.sleep(max(0.0, min(seconds, 120.0)))
+            return self.send(200, page("Slow", "<h1>Slow</h1>"))
+        if route.startswith("/status/"):
+            # Answers with the status in the path, for the tests of how a page that fails is reported.
+            code = route.rsplit("/", 1)[1]
+            if code.isdigit() and 200 <= int(code) <= 599:
+                body = "" if int(code) in (204, 205, 304) else page(f"Status {code}", f"<h1>Status {code}</h1>")
+                return self.send(int(code), body)
         return self.send(404, page("Not found", "<h1>Not found</h1>"))
 
     def do_POST(self):
@@ -345,13 +364,36 @@ class Handler(BaseHTTPRequestHandler):
         return self.send(404, page("Not found", "<h1>Not found</h1>"))
 
 
+def self_signed_context():
+    """An SSL context with a certificate made for the occasion: a fixture is not a place to keep a key."""
+    folder = tempfile.mkdtemp(prefix="surfmonkey-fixture-")
+    cert, key = os.path.join(folder, "cert.pem"), os.path.join(folder, "key.pem")
+    names = "DNS:localhost,DNS:example.com,DNS:*.example.com,DNS:example.org,DNS:*.example.org,IP:127.0.0.1"
+    subprocess.run(
+        ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", key, "-out", cert,
+         "-days", "2", "-subj", "/CN=example.com", "-addext", "subjectAltName=" + names],
+        check=True, capture_output=True,
+    )
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(cert, key)
+    for name in (cert, key):
+        os.remove(name)
+    os.rmdir(folder)
+    return context
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8099)
+    parser.add_argument("--tls", action="store_true", help="serve HTTPS with a self-signed certificate (needs openssl)")
     args = parser.parse_args()
     server = ThreadingHTTPServer((args.host, args.port), Handler)
-    print(f"fixture site on http://{args.host}:{args.port}", flush=True)
+    scheme = "http"
+    if args.tls:
+        server.socket = self_signed_context().wrap_socket(server.socket, server_side=True)
+        scheme = "https"
+    print(f"fixture site on {scheme}://{args.host}:{args.port}", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
