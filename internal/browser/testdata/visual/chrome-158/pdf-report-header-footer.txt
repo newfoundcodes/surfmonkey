@@ -1,0 +1,335 @@
+pages 5
+
+page 1 595.92x842.88
+(48,91) Survey report: third quarter
+(48,119) Fieldnotes survey office · Prepared for the regional board
+(48,151) The survey teams logged every reading twice, once on the instrument and once in
+(48,169) the paper book that stays in the hut. Where the two disagreed the team lead went
+(48,187) back to the station and read the dial again before anything was filed. Readings
+(48,205) that came in late were kept apart from the rest, so that a slow radio link could
+(48,223) never pass for a quiet week. The office compares each station with its two nearest
+(48,241) neighbours and flags any reading that sits outside their range.
+(61,279) In short. Stations reported on time in most weeks, the gaps have known
+(61,297) causes, and the figures below are the ones that were filed.
+(48,351) Coast stations
+(48,381) The survey teams logged every reading twice, once on the instrument and once in
+(48,399) the paper book that stays in the hut. Where the two disagreed the team lead went
+(48,417) back to the station and read the dial again before anything was filed. Readings
+(48,435) that came in late were kept apart from the rest, so that a slow radio link could
+(48,453) never pass for a quiet week.
+(48,486) Readings
+(55,515) Station
+(175,515) Readings
+(313,515) Gaps
+(401,515) Note
+(55,541) coast-01
+(175,541) 400
+(313,541) 0
+(401,541) on time
+(55,566) coast-02
+(175,566) 437
+(313,566) 3
+(401,566) late radio
+(55,592) coast-03
+(175,592) 474
+(313,592) 6
+(401,592) power loss
+(55,617) coast-04
+(175,617) 511
+(313,617) 2
+(401,617) recalibrated
+(55,643) coast-05
+(175,643) 548
+(313,643) 5
+(401,643) on time
+(55,668) coast-06
+(175,668) 585
+(313,668) 1
+(401,668) relocated
+(55,694) coast-07
+(175,694) 622
+(313,694) 4
+(401,694) on time
+(55,719) coast-08
+(175,719) 659
+(313,719) 0
+(401,719) on time
+(55,745) coast-09
+(175,745) 696
+(313,745) 3
+(401,745) late radio
+(55,770) coast-10
+(175,770) 733
+(313,770) 6
+(401,770) power loss
+
+page 2 595.92x842.88
+(55,85) Station
+(175,85) Readings
+(313,85) Gaps
+(401,85) Note
+(55,111) coast-11
+(175,111) 770
+(313,111) 2
+(401,111) recalibrated
+(55,136) coast-12
+(175,136) 807
+(313,136) 5
+(401,136) on time
+(55,162) coast-13
+(175,162) 844
+(313,162) 1
+(401,162) relocated
+(55,187) coast-14
+(175,187) 881
+(313,187) 4
+(401,187) on time
+(55,213) coast-15
+(175,213) 918
+(313,213) 0
+(401,213) on time
+(55,238) coast-16
+(175,238) 955
+(313,238) 3
+(401,238) late radio
+(48,276) The office compares each station with its two nearest neighbours and flags any
+(48,294) reading that sits outside their range. Most flags turned out to be real weather: a
+(48,312) squall line, a cold pool in a valley, a river that rose overnight. A handful were
+(48,330) faults, and a fault is repaired before the next quarter begins, not after the next
+(48,348) storm. Every table in this report is built from the filed readings alone; nothing is
+(48,366) estimated to fill a gap.
+(48,398) Maintenance
+(65,421) Instruments recalibrated: 4
+(65,439) Batteries replaced: 7
+(65,457) Visits to the hut: 12
+(48,487) A handful were faults, and a fault is repaired before the next quarter begins, not
+(48,505) after the next storm. Every table in this report is built from the filed readings
+(48,523) alone; nothing is estimated to fill a gap. Gaps are shown as gaps, with the cause
+(48,541) beside them, because a number that hides a gap is worse than none.
+(48,587) Estuary stations
+(48,617) Readings that came in late were kept apart from the rest, so that a slow radio link
+(48,635) could never pass for a quiet week. The office compares each station with its two
+(48,653) nearest neighbours and flags any reading that sits outside their range. Most flags
+(48,671) turned out to be real weather: a squall line, a cold pool in a valley, a river that rose
+(48,689) overnight.
+(48,722) Readings
+(55,751) Station
+(173,751) Readings
+(311,751) Gaps
+(400,751) Note
+(55,777) delta-01
+(173,777) 400
+(311,777) 0
+(400,777) on time
+
+page 3 595.92x842.88
+(55,85) Station
+(173,85) Readings
+(311,85) Gaps
+(400,85) Note
+(55,111) delta-02
+(173,111) 437
+(311,111) 3
+(400,111) late radio
+(55,136) delta-03
+(173,136) 474
+(311,136) 6
+(400,136) power loss
+(55,162) delta-04
+(173,162) 511
+(311,162) 2
+(400,162) recalibrated
+(55,187) delta-05
+(173,187) 548
+(311,187) 5
+(400,187) on time
+(55,213) delta-06
+(173,213) 585
+(311,213) 1
+(400,213) relocated
+(55,238) delta-07
+(173,238) 622
+(311,238) 4
+(400,238) on time
+(55,264) delta-08
+(173,264) 659
+(311,264) 0
+(400,264) on time
+(55,289) delta-09
+(173,289) 696
+(311,289) 3
+(400,289) late radio
+(55,315) delta-10
+(173,315) 733
+(311,315) 6
+(400,315) power loss
+(55,340) delta-11
+(173,340) 770
+(311,340) 2
+(400,340) recalibrated
+(55,366) delta-12
+(173,366) 807
+(311,366) 5
+(400,366) on time
+(55,391) delta-13
+(173,391) 844
+(311,391) 1
+(400,391) relocated
+(55,417) delta-14
+(173,417) 881
+(311,417) 4
+(400,417) on time
+(55,442) delta-15
+(173,442) 918
+(311,442) 0
+(400,442) on time
+(55,468) delta-16
+(173,468) 955
+(311,468) 3
+(400,468) late radio
+(55,493) delta-17
+(173,493) 992
+(311,493) 6
+(400,493) power loss
+(55,519) delta-18
+(173,519) 429
+(311,519) 2
+(400,519) recalibrated
+(55,544) delta-19
+(173,544) 466
+(311,544) 5
+(400,544) on time
+(55,570) delta-20
+(173,570) 503
+(311,570) 1
+(400,570) relocated
+(48,607) A handful were faults, and a fault is repaired before the next quarter begins, not
+(48,625) after the next storm. Every table in this report is built from the filed readings
+(48,643) alone; nothing is estimated to fill a gap. Gaps are shown as gaps, with the cause
+(48,661) beside them, because a number that hides a gap is worse than none. The survey
+(48,679) teams logged every reading twice, once on the instrument and once in the paper
+(48,697) book that stays in the hut.
+(48,730) Maintenance
+(65,752) Instruments recalibrated: 5
+(65,770) Batteries replaced: 6
+
+page 4 595.92x842.88
+(65,82) Visits to the hut: 15
+(48,112) Every table in this report is built from the filed readings alone; nothing is
+(48,130) estimated to fill a gap. Gaps are shown as gaps, with the cause beside them,
+(48,148) because a number that hides a gap is worse than none. The survey teams logged
+(48,166) every reading twice, once on the instrument and once in the paper book that stays
+(48,184) in the hut.
+(48,231) Highlands stations
+(48,262) Most flags turned out to be real weather: a squall line, a cold pool in a valley, a
+(48,280) river that rose overnight. A handful were faults, and a fault is repaired before the
+(48,298) next quarter begins, not after the next storm. Every table in this report is built
+(48,316) from the filed readings alone; nothing is estimated to fill a gap.
+(48,348) Readings
+(55,377) Station
+(186,377) Readings
+(320,377) Gaps
+(405,377) Note
+(55,403) upland-01
+(186,403) 400
+(320,403) 0
+(405,403) on time
+(55,428) upland-02
+(186,428) 437
+(320,428) 3
+(405,428) late radio
+(55,454) upland-03
+(186,454) 474
+(320,454) 6
+(405,454) power loss
+(55,479) upland-04
+(186,479) 511
+(320,479) 2
+(405,479) recalibrated
+(55,505) upland-05
+(186,505) 548
+(320,505) 5
+(405,505) on time
+(55,530) upland-06
+(186,530) 585
+(320,530) 1
+(405,530) relocated
+(55,556) upland-07
+(186,556) 622
+(320,556) 4
+(405,556) on time
+(55,581) upland-08
+(186,581) 659
+(320,581) 0
+(405,581) on time
+(55,607) upland-09
+(186,607) 696
+(320,607) 3
+(405,607) late radio
+(55,632) upland-10
+(186,632) 733
+(320,632) 6
+(405,632) power loss
+(55,658) upland-11
+(186,658) 770
+(320,658) 2
+(405,658) recalibrated
+(55,683) upland-12
+(186,683) 807
+(320,683) 5
+(405,683) on time
+(55,709) upland-13
+(186,709) 844
+(320,709) 1
+(405,709) relocated
+(55,734) upland-14
+(186,734) 881
+(320,734) 4
+(405,734) on time
+(55,760) upland-15
+(186,760) 918
+(320,760) 0
+(405,760) on time
+
+page 5 595.92x842.88
+(55,85) Station
+(186,85) Readings
+(320,85) Gaps
+(405,85) Note
+(55,111) upland-16
+(186,111) 955
+(320,111) 3
+(405,111) late radio
+(48,148) Gaps are shown as gaps, with the cause beside them, because a number that
+(48,166) hides a gap is worse than none. The survey teams logged every reading twice,
+(48,184) once on the instrument and once in the paper book that stays in the hut. Where
+(48,202) the two disagreed the team lead went back to the station and read the dial again
+(48,220) before anything was filed. Readings that came in late were kept apart from the
+(48,238) rest, so that a slow radio link could never pass for a quiet week.
+(48,271) Maintenance
+(65,293) Instruments recalibrated: 6
+(65,311) Batteries replaced: 5
+(65,329) Visits to the hut: 18
+(48,359) Gaps are shown as gaps, with the cause beside them, because a number that
+(48,377) hides a gap is worse than none. The survey teams logged every reading twice,
+(48,395) once on the instrument and once in the paper book that stays in the hut. Where
+(48,413) the two disagreed the team lead went back to the station and read the dial again
+(48,431) before anything was filed.
+(48,478) Outlook
+(48,508) Where the two disagreed the team lead went back to the station and read the dial
+(48,526) again before anything was filed. Readings that came in late were kept apart from
+(48,544) the rest, so that a slow radio link could never pass for a quiet week. The office
+(48,562) compares each station with its two nearest neighbours and flags any reading that
+(48,580) sits outside their range. Most flags turned out to be real weather: a squall line, a
+(48,598) cold pool in a valley, a river that rose overnight.
+(48,627) Most flags turned out to be real weather: a squall line, a cold pool in a valley, a
+(48,645) river that rose overnight. A handful were faults, and a fault is repaired before the
+(48,663) next quarter begins, not after the next storm. Every table in this report is built
+(48,681) from the filed readings alone; nothing is estimated to fill a gap.
+
+document
+pages: 5
+tagged: false
+outlines: false
+size: 595.92x842.88
+title: Survey report

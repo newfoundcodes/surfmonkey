@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shapes</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  html { background: transparent; }
+  body { padding: 28px; }
+  .grid { display: grid; grid-template-columns: repeat(4, 280px); gap: 24px; }
+  .tile { position: relative; height: 170px; border-radius: 14px; overflow: hidden; background: #ffffff; border: 1px solid var(--line); }
+  .tile small { position: absolute; left: 12px; bottom: 8px; font-size: 12px; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
+  .linear { background: linear-gradient(120deg, #ff7a59 0%, #ffd166 50%, #06d6a0 100%); }
+  .radial { background: radial-gradient(circle at 30% 30%, #ffffff 0, #7aa7ff 35%, #1f3fa0 100%); }
+  .conic { background: conic-gradient(from 20deg, #ff595e, #ffca3a, #8ac926, #1982c4, #6a4c93, #ff595e); }
+  .stripes { background: repeating-linear-gradient(45deg, #1d2433 0 14px, #2f3b57 14px 28px); }
+  .shadow::before { content: ""; position: absolute; left: 50px; top: 36px; width: 180px; height: 80px; border-radius: 40px; background: #fff; box-shadow: 0 14px 28px rgba(0, 0, 0, .35), 0 0 0 6px rgba(31, 95, 209, .35); }
+  .rotate::before { content: ""; position: absolute; left: 90px; top: 40px; width: 100px; height: 100px; background: #e63946; transform: rotate(23deg) skewX(-8deg); border-radius: 12px; }
+  .blur::before { content: ""; position: absolute; left: 60px; top: 40px; width: 160px; height: 80px; background: #2a9d8f; filter: blur(6px); }
+  .blur::after { content: ""; position: absolute; left: 100px; top: 70px; width: 80px; height: 60px; background: #e9c46a; filter: blur(1px) saturate(1.4); }
+  .blend { background: #f4a261; }
+  .blend::before, .blend::after { content: ""; position: absolute; width: 130px; height: 130px; border-radius: 50%; mix-blend-mode: multiply; }
+  .blend::before { left: 40px; top: 22px; background: #2a9df4; }
+  .blend::after { left: 110px; top: 22px; background: #e83e8c; }
+  .clip { background: linear-gradient(#264653, #2a9d8f); }
+  .clip::before { content: ""; position: absolute; inset: 20px 50px; background: #e9c46a; clip-path: polygon(50% 0, 100% 38%, 82% 100%, 18% 100%, 0 38%); }
+  .opacity { background: #264653; }
+  .opacity i { position: absolute; top: 30px; width: 90px; height: 90px; border-radius: 50%; background: #fff; }
+  .opacity i:nth-child(1) { left: 30px; opacity: 1; } .opacity i:nth-child(2) { left: 95px; opacity: .6; } .opacity i:nth-child(3) { left: 160px; opacity: .3; }
+  .text { padding: 14px 16px; background: #101624; color: #fff; font-size: 13px; line-height: 1.35; }
+  .text b { font-size: 30px; display: block; letter-spacing: .5px; }
+  .text s { color: #ff8fa3; }
+  .svgtile svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .border { background: #fff; }
+  .border::before { content: ""; position: absolute; left: 24px; top: 24px; width: 230px; height: 100px; border: 8px double #1f5fd1; border-radius: 24px 4px 24px 4px; outline: 3px dashed #e63946; outline-offset: 6px; }
+</style>
+</head>
+<body>
+<div class="grid">
+  <div class="tile linear"><small>linear-gradient</small></div>
+  <div class="tile radial"><small>radial-gradient</small></div>
+  <div class="tile conic"><small>conic-gradient</small></div>
+  <div class="tile stripes"><small>repeating</small></div>
+  <div class="tile shadow" style="background:#c9d6ee"><small style="color:#1d2433;text-shadow:none">box-shadow</small></div>
+  <div class="tile rotate" style="background:#f1f5ff"><small style="color:#1d2433;text-shadow:none">transform</small></div>
+  <div class="tile blur" style="background:#e9eef7"><small style="color:#1d2433;text-shadow:none">filter</small></div>
+  <div class="tile blend"><small>mix-blend-mode</small></div>
+  <div class="tile clip"><small>clip-path</small></div>
+  <div class="tile opacity"><i></i><i></i><i></i><small>opacity</small></div>
+  <div class="tile text"><b>Aa Gg 123</b>The quick brown fox jumps over the lazy dog — <s>struck</s> and <u>underlined</u>, <code>code</code>, <kbd>Ctrl</kbd>.</div>
+  <div class="tile svgtile"><svg viewBox="0 0 280 170"><defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#ffd166"/><stop offset="1" stop-color="#ef476f"/></linearGradient></defs><rect width="280" height="170" fill="#073b4c"/><path d="M20 140 C70 20, 120 20, 140 90 S220 160, 262 40" fill="none" stroke="url(#g)" stroke-width="10" stroke-linecap="round"/><circle cx="140" cy="90" r="18" fill="#06d6a0" stroke="#fff" stroke-width="3"/></svg></div>
+  <div class="tile border"><small style="color:#1d2433;text-shadow:none">border / outline</small></div>
+</div>
+</body>
+</html>

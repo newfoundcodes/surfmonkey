@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Quarterly field notes</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .top { display: flex; align-items: center; justify-content: space-between; height: 64px; padding: 0 40px; background: var(--ink); color: #fff; }
+  .brand { display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 20px; }
+  .brand i { display: block; width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(135deg, #5ea0ff, #1f5fd1); }
+  .nav { display: flex; gap: 28px; font-size: 15px; }
+  .nav a { color: #dfe6f5; text-decoration: none; }
+  .nav a.current { color: #fff; border-bottom: 2px solid #5ea0ff; padding-bottom: 4px; }
+  main { width: 1000px; margin: 0 auto; padding: 48px 0 32px; }
+  .lead { font-size: 20px; color: var(--muted); max-width: 720px; margin: 0 0 36px; }
+  #cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-bottom: 44px; }
+  .card { border: 1px solid var(--line); border-radius: 12px; padding: 20px 22px; background: var(--wash); box-shadow: 0 2px 6px rgba(29, 36, 51, .08); }
+  .card b { display: block; font-size: 34px; color: var(--accent); }
+  .card span { color: var(--muted); font-size: 14px; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-bottom: 44px; }
+  p { margin: 0 0 1em; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+  th { background: var(--wash); font-weight: 700; }
+  td.n, th.n { text-align: right; }
+  pre { margin: 0 0 1em; padding: 14px 16px; border-radius: 8px; background: #101624; color: #d7e3ff; font-size: 13px; line-height: 1.45; overflow: hidden; }
+  pre .k { color: #7fd1a0; }
+  #signup { display: grid; grid-template-columns: 160px 1fr; gap: 14px 20px; align-items: center; padding: 24px; border: 1px solid var(--line); border-radius: 12px; }
+  #signup label { font-weight: 700; font-size: 14px; }
+  #signup input[type=text], #signup select, #signup textarea { width: 100%; padding: 8px 10px; border: 1px solid #9aa5ba; border-radius: 6px; background: #fff; }
+  #signup textarea { height: 76px; resize: none; }
+  #signup button { grid-column: 2; justify-self: start; padding: 10px 22px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; font-weight: 700; }
+  .row { display: flex; gap: 18px; align-items: center; }
+  footer { display: flex; justify-content: space-between; margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+  .clock { padding: 2px 8px; border-radius: 4px; background: #e6edff; font-family: "Fixture Mono", monospace; }
+  .only-print { display: none; }
+  @media print {
+    .top, #signup { display: none; }
+    .only-print { display: block; padding: 8px 12px; border: 1px solid var(--ink); margin-bottom: 1em; }
+    main { width: auto; padding-top: 0; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><i></i> Fieldnotes</div>
+  <nav class="nav"><a class="current" href="#">Overview</a><a href="#">Sites</a><a href="#">Reports</a><a href="#">Settings</a></nav>
+</header>
+<main>
+  <h1>Quarterly field notes</h1>
+  <p class="lead">What the survey teams saw in the third quarter, from the harbour towns to the upland stations, and what the numbers say about the season to come.</p>
+  <p class="only-print">Printed copy: the signup form and the navigation are left out.</p>
+
+  <section id="cards">
+    <div class="card"><b>1,284</b><span>Observations logged</span></div>
+    <div class="card"><b>86%</b><span>Stations reporting on time</span></div>
+    <div class="card"><b>12.4 mm</b><span>Median weekly rainfall</span></div>
+  </section>
+
+  <section class="cols">
+    <div>
+      <h2>The harbour towns</h2>
+      <p>Tides ran higher than the tables predicted for six weeks of the quarter, and the teams on the quay kept a second log of the marks left on the pilings. The two logs agree to within a few centimetres.</p>
+      <p>Fishing boats came in earlier than usual, which the crews put down to the warm water and the fish moving shallow. Nothing in the data contradicts them: the catch per trip rose in every town on the list.</p>
+    </div>
+    <div>
+      <h2>The upland stations</h2>
+      <p>Snow arrived two weeks late and left on schedule, so the season was short. Three stations lost their power to the first storm and reported by radio for nine days.</p>
+      <pre><span class="k">station</span> <span class="k">upland-07</span>
+  readings: 412
+  gaps:     3 (power)
+  status:   restored</pre>
+    </div>
+  </section>
+
+  <h2>Readings by station</h2>
+  <table id="metrics">
+    <thead><tr><th>Station</th><th>Region</th><th class="n">Readings</th><th class="n">Gaps</th></tr></thead>
+    <tbody>
+      <tr><td>harbour-01</td><td>Coast</td><td class="n">1,204</td><td class="n">0</td></tr>
+      <tr><td>harbour-02</td><td>Coast</td><td class="n">1,187</td><td class="n">2</td></tr>
+      <tr><td>delta-04</td><td>Estuary</td><td class="n">968</td><td class="n">5</td></tr>
+      <tr><td>upland-07</td><td>Highlands</td><td class="n">412</td><td class="n">3</td></tr>
+      <tr><td>upland-09</td><td>Highlands</td><td class="n">398</td><td class="n">9</td></tr>
+    </tbody>
+  </table>
+
+  <h2 style="margin-top: 44px">Rainfall</h2>
+  <svg id="chart" width="1000" height="180" viewBox="0 0 1000 180" role="img" aria-label="Weekly rainfall">
+    <rect x="0" y="0" width="1000" height="180" rx="12" fill="#f3f5f9"/>
+    <g stroke="#d6dbe5" stroke-width="1"><path d="M40 40H960M40 90H960M40 140H960"/></g>
+    <polyline fill="none" stroke="#1f5fd1" stroke-width="3" stroke-linejoin="round" points="40,120 120,100 200,110 280,70 360,84 440,52 520,66 600,40 680,60 760,92 840,78 920,104"/>
+    <g fill="#1f5fd1"><circle cx="40" cy="120" r="5"/><circle cx="280" cy="70" r="5"/><circle cx="600" cy="40" r="5"/><circle cx="920" cy="104" r="5"/></g>
+    <text x="40" y="168" font-family="Fixture Sans" font-size="13" fill="#5b667a">week 1</text>
+    <text x="880" y="168" font-family="Fixture Sans" font-size="13" fill="#5b667a">week 12</text>
+  </svg>
+
+  <h2 style="margin-top: 44px">Join the mailing list</h2>
+  <form id="signup" onsubmit="return false">
+    <label for="name">Name</label><input id="name" type="text" value="Ada Marsh">
+    <label for="region">Region</label>
+    <select id="region"><option>Coast</option><option selected>Highlands</option><option>Estuary</option></select>
+    <label>Format</label>
+    <div class="row"><label><input type="radio" name="fmt" checked> Weekly digest</label><label><input type="radio" name="fmt"> Monthly</label><label><input type="checkbox" checked> Include maps</label></div>
+    <label for="note">Note</label><textarea id="note">Send the upland reports first.</textarea>
+    <button type="submit">Subscribe</button>
+  </form>
+
+  <footer><span>Fieldnotes survey office</span><span>Report generated at <span class="clock" id="clock">12:34:56</span></span></footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,23 @@
+/* Shared by the pages of the visual tests. Everything on these pages is fixed: the fonts are the subsets in fonts/,
+   nothing is animated, nothing comes from the network, and no date or random value is drawn. */
+@font-face { font-family: "Fixture Sans"; src: url(fonts/fixture-sans.woff) format("woff"); font-weight: 400; font-style: normal; font-display: block; }
+@font-face { font-family: "Fixture Sans"; src: url(fonts/fixture-sans-bold.woff) format("woff"); font-weight: 700; font-style: normal; font-display: block; }
+@font-face { font-family: "Fixture Mono"; src: url(fonts/fixture-mono.woff) format("woff"); font-weight: 400; font-style: normal; font-display: block; }
+
+:root {
+  --ink: #1d2433;
+  --muted: #5b667a;
+  --line: #d6dbe5;
+  --accent: #1f5fd1;
+  --paper: #ffffff;
+  --wash: #f3f5f9;
+}
+
+* { box-sizing: border-box; }
+html { font: 16px/1.5 "Fixture Sans", sans-serif; color: var(--ink); background: var(--paper); }
+body { margin: 0; }
+button, input, select, textarea { font: inherit; color: inherit; }
+code, pre, kbd { font-family: "Fixture Mono", monospace; }
+::-webkit-scrollbar { display: none; }
+h1, h2, h3 { line-height: 1.2; margin: 0 0 .5em; }
+a { color: var(--accent); }

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Theme</title>
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="style.css">
+<style>
+  :root { --bg: #ffffff; --fg: #1d2433; --panel: #f3f5f9; --edge: #d6dbe5; --hi: #1f5fd1; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #11151f; --fg: #e8ecf5; --panel: #1b2230; --edge: #2c3548; --hi: #7fb0ff; } }
+  html { background: var(--bg); color: var(--fg); }
+  body { padding: 48px 64px; }
+  .panel { max-width: 640px; padding: 24px 28px; border: 1px solid var(--edge); border-radius: 14px; background: var(--panel); }
+  .panel h1 { font-size: 30px; }
+  .pill { display: inline-block; padding: 2px 12px; border-radius: 999px; background: var(--hi); color: var(--bg); font-weight: 700; font-size: 13px; }
+  .swatches { display: flex; gap: 12px; margin-top: 20px; }
+  .swatches i { width: 56px; height: 56px; border-radius: 10px; border: 1px solid var(--edge); }
+  .swatches i:nth-child(1) { background: var(--bg); } .swatches i:nth-child(2) { background: var(--panel); } .swatches i:nth-child(3) { background: var(--hi); } .swatches i:nth-child(4) { background: var(--fg); }
+  input { margin-top: 20px; width: 100%; padding: 8px 10px; border: 1px solid var(--edge); border-radius: 6px; background: var(--bg); }
+</style>
+</head>
+<body>
+<div class="panel">
+  <h1>Night shift</h1>
+  <p>This page follows the colour scheme of the browser. <span class="pill">auto</span></p>
+  <div class="swatches"><i></i><i></i><i></i><i></i></div>
+  <input type="text" value="A native control in either scheme">
+</div>
+</body>
+</html>
