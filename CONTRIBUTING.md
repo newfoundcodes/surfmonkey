@@ -119,6 +119,8 @@ The site is translated into Spanish, a page at a time, and a page that is not tr
 
 A decision that is expensive to reverse, or that the code alone does not explain, gets a record in `docs/adr/`: copy `docs/adr/template.md`, and [docs/adr/README.md](docs/adr/README.md) says how it is written, numbered and replaced. The site shows the records in the Concepts section, and `node scripts/adr.mjs --check` in `docs/` holds them to their format and their links.
 
+A term that readers meet on several pages belongs in the [glossary](docs/src/content/docs/reference/glossary.md), one paragraph in the form `**Term** — what it means.`: the site links the first use of it on every page. A word that is too common to link, such as page or session, ends its entry with `<!-- not linked: an everyday word -->` and is defined without being linked. The highlights of a release go in a `### Highlights` list at the top of its section of `CHANGELOG.md`, and the *What's new* page is made from them ([how they are written](docs/src/content/docs/project/release-process.md#highlights)).
+
 ## Reporting bugs
 
 Use the bug report template and include `surfmonkey version`, the request that fails, the `application/problem+json` response and relevant log lines (`logging.level=debug` is verbose but helpful). Security issues are handled privately, see [SECURITY.md](SECURITY.md).
