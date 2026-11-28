@@ -69,14 +69,14 @@ func TestTheReproducibleBuildRunsWhenWhatItBuildsWithChanges(t *testing.T) {
 			t.Errorf("the path filter %q matches nothing: %v", p, err)
 		}
 	}
-	required := []string{
-		"scripts/build.sh", "scripts/source-date.sh", "tools/repro/**", "go.mod", "go.sum", ".gitattributes",
-		".github/workflows/" + reproWorkflow,
-	}
 	// Every script that the build runs is something that a change to can make it differ.
-	for _, m := range regexp.MustCompile(`scripts/[a-z0-9_.-]+\.sh`).FindAllString(commands(readFile(t, "scripts/build.sh")), -1) {
-		required = append(required, m)
-	}
+	scripts := regexp.MustCompile(`scripts/[a-z0-9_.-]+\.sh`).FindAllString(commands(readFile(t, "scripts/build.sh")), -1)
+	required := make([]string, 0, 7+len(scripts))
+	required = append(required,
+		"scripts/build.sh", "scripts/source-date.sh", "tools/repro/**", "go.mod", "go.sum", ".gitattributes",
+		".github/workflows/"+reproWorkflow,
+	)
+	required = append(required, scripts...)
 	for _, p := range required {
 		if !have[p] {
 			t.Errorf("a change to %s does not start the workflow; its filters are %v", p, push)
