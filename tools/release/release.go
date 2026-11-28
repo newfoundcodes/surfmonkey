@@ -114,7 +114,7 @@ func (c *changelog) check(o checkOptions) []string {
 	if o.Version != "" {
 		if _, err := parseSemver(o.Version); err != nil {
 			add("%v", err)
-		} else if _, _, ok := c.find(o.Version); !ok {
+		} else if _, ok := c.find(o.Version); !ok {
 			add("there is no section [%s]: run \"release prepare -version %s\" and merge the result before tagging", o.Version, o.Version)
 		} else if len(released) > 0 && released[0].Version != o.Version {
 			add("[%s] is not the newest release in the changelog, which is [%s]", o.Version, released[0].Version)
@@ -202,7 +202,7 @@ func (c *changelog) prepare(version, date, browser, repo string) error {
 	if !regexp.MustCompile(`^[a-z][a-z0-9-]*\s+\d+(\.\d+){1,3}$`).MatchString(browser) {
 		return fmt.Errorf("%q is not a browser written \"name version\", like chrome-headless-shell 158.0.8127.36", browser)
 	}
-	if _, _, ok := c.find(version); ok {
+	if _, ok := c.find(version); ok {
 		return fmt.Errorf("[%s] is already in the changelog", version)
 	}
 	released := c.released()
@@ -263,7 +263,7 @@ func (c *changelog) notes(o notesOptions) (string, error) {
 	if _, err := parseSemver(o.Version); err != nil {
 		return "", err
 	}
-	s, _, ok := c.find(o.Version)
+	s, ok := c.find(o.Version)
 	if !ok || s.Version == unreleased {
 		return "", fmt.Errorf("the changelog has no section [%s]", o.Version)
 	}
@@ -329,7 +329,7 @@ const browserHeading = "\n### Embedded browser\n"
 // install and verify, the commits) stays as it was published, since only the build that made the release can
 // say it.
 func (c *changelog) resync(version, published string) (string, error) {
-	s, _, ok := c.find(version)
+	s, ok := c.find(version)
 	if !ok || s.Version == unreleased {
 		return "", fmt.Errorf("the changelog has no section [%s]", version)
 	}

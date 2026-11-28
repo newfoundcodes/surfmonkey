@@ -125,13 +125,13 @@ func (c *changelog) render() string {
 }
 
 // find returns the section of a version.
-func (c *changelog) find(version string) (section, int, bool) {
-	for i, s := range c.Sections {
+func (c *changelog) find(version string) (section, bool) {
+	for _, s := range c.Sections {
 		if s.Version == version {
-			return s, i, true
+			return s, true
 		}
 	}
-	return section{}, -1, false
+	return section{}, false
 }
 
 // released lists the sections that carry a version, newest first as the file has them.

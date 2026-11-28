@@ -166,7 +166,7 @@ func runPrepare(args []string, stdout, stderr io.Writer) error {
 		return err
 	}
 	if *dry {
-		s, _, _ := c.find(v)
+		s, _ := c.find(v)
 		fmt.Fprintf(stdout, "## [%s] - %s\n\n%s\n", s.Version, s.Date, s.Body)
 		return nil
 	}
