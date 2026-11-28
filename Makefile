@@ -110,6 +110,15 @@ cover:
 	go test -race -count=1 -timeout 15m -coverprofile=coverage.txt -covermode=atomic ./...
 	go tool cover -html=coverage.txt -o coverage.html
 
+## visual-test: Hold the screenshots and printed documents of the fixture pages to the goldens of the browser's major version (a version that has none is skipped; TAGS=bundled uses the embedded browser).
+visual-test:
+	go test -count=1 ./internal/golden
+	go test $(if $(TAGS),-tags '$(TAGS)') -count=1 -run '^TestVisual' -v ./internal/browser
+
+## visual-update: Write the goldens for the major version of the browser in use, with how far each is from the version before (look at the pictures before committing them).
+visual-update:
+	SURFMONKEY_VISUAL=update go test $(if $(TAGS),-tags '$(TAGS)') -count=1 -run '^TestVisual' -v ./internal/browser
+
 ## fuzz: Run every fuzz target for FUZZTIME (default 30s) each.
 fuzz:
 	@set -e; for pkg in $$(go list ./...); do \
@@ -352,4 +361,4 @@ docs-dev:
 clean:
 	rm -rf bin dist coverage.txt coverage.html docs/dist docs/.astro
 
-.PHONY: help repos-test manifests manifests-test collections collections-docs collections-test picker picker-docs picker-test examples-test playground-test mcp-test action-test setup setup-tools setup-docs setup-hooks hooks-test cli-docs cli-docs-check schema schema-check chart-schema chart-lint chart-test chart-install-test bundle bundle-all bundle-lock bundle-reproduce build build-slim install run cross test test-bundled test-short soak chaos cover contract-test contract-test-tools fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docker-slim docker-alpine docker-test docs docs-dev clean
+.PHONY: help repos-test manifests manifests-test collections collections-docs collections-test picker picker-docs picker-test examples-test playground-test mcp-test action-test setup setup-tools setup-docs setup-hooks hooks-test cli-docs cli-docs-check schema schema-check chart-schema chart-lint chart-test chart-install-test bundle bundle-all bundle-lock bundle-reproduce build build-slim install run cross test test-bundled test-short soak chaos cover contract-test contract-test-tools visual-test visual-update fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docker-slim docker-alpine docker-test docs docs-dev clean
