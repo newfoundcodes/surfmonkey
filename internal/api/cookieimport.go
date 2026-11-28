@@ -3,6 +3,7 @@ package api
 import (
 	"bufio"
 	"encoding/json"
+	"math"
 	"strconv"
 	"strings"
 
@@ -81,11 +82,18 @@ func parseNetscapeCookies(text string) ([]browser.Cookie, error) {
 				return nil, BadRequest("netscape cookies: line %d has %d fields, expected 7", lineNo, len(fields))
 			}
 		}
+		// ParseFloat reads "inf" and "nan" as numbers; an expiry is a time, so neither is one.
 		expires, err := strconv.ParseFloat(fields[4], 64)
-		if err != nil {
+		if err != nil || math.IsNaN(expires) || math.IsInf(expires, 0) {
 			return nil, BadRequest("netscape cookies: line %d has an invalid expiry %q", lineNo, fields[4])
 		}
 		domain := fields[0]
+		if strings.Trim(domain, ".") == "" {
+			return nil, BadRequest("netscape cookies: line %d has no domain", lineNo)
+		}
+		if fields[5] == "" {
+			return nil, BadRequest("netscape cookies: line %d has no cookie name", lineNo)
+		}
 		if strings.EqualFold(fields[1], "TRUE") && !strings.HasPrefix(domain, ".") {
 			domain = "." + domain
 		}
@@ -135,6 +143,9 @@ func parseBrowserExport(raw json.RawMessage) ([]browser.Cookie, error) {
 			return nil, BadRequest("browserExport[%d]: name is required", i)
 		}
 		c := browser.Cookie{Name: bc.Name, Value: bc.Value, Domain: bc.Domain, Path: bc.Path, HTTPOnly: bc.HTTPOnly, Secure: bc.Secure, URL: bc.URL}
+		if strings.Trim(c.Domain, ".") == "" {
+			c.Domain = "" // a dot is no domain; the url, if there is one, says where the cookie lives
+		}
 		if c.Path == "" && c.URL == "" {
 			c.Path = "/"
 		}
