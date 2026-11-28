@@ -488,3 +488,39 @@ func TestTheDocsPreviewKeepsRenderingApartFromCommenting(t *testing.T) {
 		t.Errorf("the comment job downloads %d artifacts, and only the manifest is what it takes", downloads)
 	}
 }
+
+// go-toolchain.yml writes to the repository: it opens a pull request. It does that on a schedule (or when a person starts it),
+// never from something a pull request did, and what it puts into the pull request is go.mod and nothing else, whatever else the
+// job left in the checkout.
+func TestTheGoToolchainWorkflowChangesNothingButGoMod(t *testing.T) {
+	w, ok := workflows(t)["go-toolchain.yml"]
+	if !ok {
+		t.Fatal("there is no go-toolchain.yml")
+	}
+	for trigger := range w.On {
+		if trigger != "schedule" && trigger != "workflow_dispatch" {
+			t.Errorf("go-toolchain.yml is started by %s: it has the right to write, so only a schedule or a person may start it", trigger)
+		}
+	}
+	if writes(w.Permissions) {
+		t.Errorf("the workflow gives every job the permissions %v: the job that opens the pull request asks for its own", w.Permissions)
+	}
+	pullRequests := 0
+	for jobName, j := range w.Jobs {
+		for _, s := range j.Steps {
+			if !strings.HasPrefix(s.Uses, "peter-evans/create-pull-request@") {
+				continue
+			}
+			pullRequests++
+			if got, _ := s.With["add-paths"].(string); strings.TrimSpace(got) != "go.mod" {
+				t.Errorf("%s opens a pull request with add-paths %q: it must be go.mod, which is all that the job is meant to change", jobName, got)
+			}
+			if token, _ := s.With["token"].(string); !strings.Contains(token, "github.token") {
+				t.Errorf("%s opens a pull request with the token %q, which has no fallback to the default token", jobName, token)
+			}
+		}
+	}
+	if pullRequests != 1 {
+		t.Errorf("the workflow opens %d pull requests, and should open one", pullRequests)
+	}
+}

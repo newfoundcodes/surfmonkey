@@ -1,0 +1,132 @@
+name: Go toolchain
+
+# Keeps the Go that this repository is built and tested with on the newest release of its series.
+#
+# go.mod says the least Go that the module needs (go 1.26.0) and nothing about the Go that builds it, so setup-go, which every
+# workflow runs with go-version-file: go.mod, installs that very release: the first of the series, without the fixes of the
+# ones after it (the standard library's, which is what govulncheck reports on, and which go into every binary that is built).
+# The toolchain line of go.mod names the release to build with, and the go command, setup-go and the tools follow it.
+#
+# Every week tools/gotoolchain asks go.dev for the newest release of the module's series. When the toolchain line is behind it,
+# or is not there, this opens (or refreshes) one pull request, chore/go-toolchain, that moves it; when nothing is behind it
+# closes the pull request that is still open from an earlier week. The checks of the pull request are CI, the installers, the
+# reproducible bundles (the bytes of the archives are what a Go release can change, and TestArchiveGolden says so when they do)
+# and the suite on Windows and macOS. A person merges it.
+#
+# Two things are only reported, in the summary of the run:
+#
+# - A newer series than the module's (go 1.27 while go.mod needs go 1.26). The least Go that the module needs, and with it the
+#   images of the Dockerfiles and of the dev container, is a decision, and a pull request would make it for a person.
+# - A series that Go no longer supports (go.dev lists no release of it). The run fails, and that is the report.
+#
+# Optional secret GO_TOOLCHAIN_TOKEN: a fine-grained personal access token or a GitHub App token with contents and pull requests
+# write access to this repository. A pull request opened with it starts the checks on its own; with the default token this job
+# starts them (a pull request made with GITHUB_TOKEN does not trigger any, except through workflow_dispatch).
+#
+# Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests" has to be on for the default token
+# to open the pull request.
+
+on:
+  schedule:
+    - cron: "23 4 * * 3"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bump:
+    name: Move the toolchain line to the newest release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    concurrency:
+      group: go-toolchain
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BRANCH: chore/go-toolchain
+      # The workflows that a pull request would start; see the header.
+      DISPATCH: ci.yml build.yml reproducible-bundles.yml os-suite.yml
+      HAS_PR_TOKEN: ${{ secrets.GO_TOOLCHAIN_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          # Nothing here is worth a cache entry: the job builds one small program.
+          cache: false
+      - name: Where go.mod stands
+        id: state
+        run: |
+          set -euo pipefail
+          go run ./tools/gotoolchain check -output "$GITHUB_OUTPUT" > "$RUNNER_TEMP/state.txt"
+          cat "$RUNNER_TEMP/state.txt"
+          { echo "### Go toolchain"; echo; echo '```'; cat "$RUNNER_TEMP/state.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Report a newer series
+        if: steps.state.outputs.new-series != ''
+        env:
+          SERIES: ${{ steps.state.outputs.series }}
+          NEW_SERIES: ${{ steps.state.outputs.new-series }}
+          NEWEST: ${{ steps.state.outputs.newest }}
+        run: echo "::notice title=A newer series of Go is out::${NEWEST} is out and go.mod needs ${SERIES}. Moving to ${NEW_SERIES} (go.mod, the Dockerfiles, the dev container) is for a person to decide."
+      - name: Move the toolchain line
+        if: steps.state.outputs.behind == 'true'
+        run: go run ./tools/gotoolchain bump
+      - name: Describe the change
+        env:
+          BEHIND: ${{ steps.state.outputs.behind }}
+          CURRENT: ${{ steps.state.outputs.current }}
+          LATEST: ${{ steps.state.outputs.latest }}
+        run: |
+          set -euo pipefail
+          if [ "$BEHIND" != true ]; then
+            echo "go.mod builds with ${CURRENT}, the newest release of its series." > "$RUNNER_TEMP/body.md"
+            exit 0
+          fi
+          {
+            echo "Go **${LATEST}** is out. \`go.mod\` builds with \`${CURRENT}\`; this moves its \`toolchain\` line to \`${LATEST}\`."
+            echo
+            echo "\`go.mod\` says the least Go that the module needs, and \`actions/setup-go\` (\`go-version-file: go.mod\`) builds with the release that the \`toolchain\` line names, or with the first of the series when there is none. A newer release of the series brings the fixes of the ones after it into everything that CI builds and tests and the release ships."
+            echo
+            echo "- [Release notes of ${LATEST}](https://go.dev/doc/devel/release#${LATEST})"
+            echo "- The pull request is checked by CI, the installers, the reproducible bundles and the suite on Windows and macOS. If \`TestArchiveGolden\` or \`reproduce\` fails because the bytes of an archive changed with the toolchain, \`go run ./tools/bundle reproduce --update --accept\` pins the new ones; commit them to this branch."
+            echo "- The images of the Dockerfiles and of the dev container follow the series (\`golang:1.26\`) and take the newest release without a commit."
+            echo
+            echo "Opened by the *Go toolchain* workflow, which runs every week."
+          } > "$RUNNER_TEMP/body.md"
+      # When go.mod is not behind this finds no difference and closes the pull request that is still open from an earlier week,
+      # deleting its branch.
+      - name: Open or update the pull request
+        id: pr
+        if: ${{ !cancelled() && steps.state.outcome == 'success' && steps.state.outputs.unsupported != 'true' }}
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GO_TOOLCHAIN_TOKEN || github.token }}
+          branch: ${{ env.BRANCH }}
+          delete-branch: true
+          add-paths: go.mod
+          commit-message: "chore(deps): bump the go toolchain to ${{ steps.state.outputs.latest }}"
+          title: "chore(deps): bump the go toolchain to ${{ steps.state.outputs.latest }}"
+          labels: dependencies
+          body-path: ${{ runner.temp }}/body.md
+      - name: Start the workflows the default token does not start
+        if: ${{ env.HAS_PR_TOKEN != 'true' && (steps.pr.outputs.pull-request-operation == 'created' || steps.pr.outputs.pull-request-operation == 'updated') }}
+        run: |
+          for workflow in $DISPATCH; do
+            echo "starting $workflow on $BRANCH"
+            gh workflow run "$workflow" --ref "$BRANCH"
+          done
+      # The failure is the report; the step that opens the pull request is skipped in that case.
+      - name: A series that Go no longer supports
+        if: steps.state.outputs.unsupported == 'true'
+        env:
+          SERIES: ${{ steps.state.outputs.series }}
+          NEWEST: ${{ steps.state.outputs.newest }}
+        run: |
+          echo "::error title=Go no longer supports ${SERIES}::go.dev lists no release of ${SERIES} (the newest release is ${NEWEST}). Move go.mod, the Dockerfiles and the dev container to a series that is supported."
+          exit 1
