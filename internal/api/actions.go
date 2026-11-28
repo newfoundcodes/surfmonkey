@@ -883,7 +883,7 @@ func schemaNameFor(step string) string {
 // non-optional step; the error is returned together with the results so far.
 func (s *Server) runSteps(ctx context.Context, p *browser.Page, steps []Step, timeout time.Duration) ([]StepResult, error) {
 	if len(steps) > s.limits().MaxActionsPerRequest {
-		return nil, BadRequest("at most %d steps are allowed", s.limits().MaxActionsPerRequest)
+		return []StepResult{}, BadRequest("at most %d steps are allowed", s.limits().MaxActionsPerRequest)
 	}
 	defs := s.stepDefs()
 	results := make([]StepResult, 0, len(steps))

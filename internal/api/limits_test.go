@@ -116,3 +116,21 @@ func TestStreamWriteDeadline(t *testing.T) {
 		t.Fatal("the stalled events client was not disconnected")
 	}
 }
+
+// A script that has more steps than the limit is refused before it runs. The body of the refusal is the result of a
+// script, as the document says of a script that fails, and its list of step results is empty and not null.
+func TestAPIAScriptOverTheStepLimitAnswersWithAnEmptyListOfResults(t *testing.T) {
+	h := startAPI(t)
+	created := h.json("POST", "/api/v1/sessions", map[string]any{}, 201)
+	sid := created["session"].(map[string]any)["id"].(string)
+	pid := h.json("POST", "/api/v1/sessions/"+sid+"/pages", map[string]any{}, 201)["page"].(map[string]any)["id"].(string)
+	steps := make([]map[string]any, h.srv.limits().MaxActionsPerRequest+1)
+	for i := range steps {
+		steps[i] = map[string]any{"type": "wait", "ms": 1}
+	}
+	got := h.json("POST", "/api/v1/sessions/"+sid+"/pages/"+pid+"/actions", map[string]any{"steps": steps}, 400)
+	list, ok := got["steps"].([]any)
+	if !ok || len(list) != 0 || got["ok"] != false {
+		t.Fatalf("the body of the refusal: %v", got)
+	}
+}
