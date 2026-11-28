@@ -472,6 +472,15 @@ func (p *Page) deadReason() string {
 	return p.deadMsg
 }
 
+// crashed reports whether the page died without anyone asking for it to be closed.
+func (p *Page) crashed() bool {
+	switch p.deadReason() {
+	case "browser process exited", "renderer crashed", "page context ended":
+		return true
+	}
+	return false
+}
+
 func (p *Page) markDead(reason string) {
 	if !p.dead.CompareAndSwap(false, true) {
 		return
@@ -586,6 +595,11 @@ func (p *Page) classify(ctx, opCtx context.Context, timeout time.Duration, err e
 		var typed *Error
 		if errors.As(err, &typed) && typed.Code == CodeSessionClosed {
 			return err
+		}
+		if p.dead.Load() && p.inst.healthy.Load() && !p.crashed() {
+			// Someone closed the page or its session while the operation ran: that is a conflict with
+			// that request, not a browser that went away.
+			return WrapError(CodeSessionClosed, err, "page was closed during the operation: %s", p.deadReason())
 		}
 		return WrapError(CodeBrowserUnavailable, err, "the browser process hosting the page exited during the operation")
 	}
