@@ -3,9 +3,9 @@ name: Docs
 on:
   push:
     branches: [main]
-    paths: ["docs/**", "tools/apicollections/**", "tools/picker/**", "tools/sitecheck/**", "packaging/github-action/action.yml", ".github/workflows/docs.yml"]
+    paths: ["docs/**", "tools/apicollections/**", "tools/picker/**", "tools/sitecheck/**", "tools/docsversions/**", "packaging/github-action/action.yml", ".github/workflows/docs.yml"]
   pull_request:
-    paths: ["docs/**", "tools/apicollections/**", "tools/picker/**", "tools/sitecheck/**", "packaging/github-action/action.yml", ".github/workflows/docs.yml"]
+    paths: ["docs/**", "tools/apicollections/**", "tools/picker/**", "tools/sitecheck/**", "tools/docsversions/**", "packaging/github-action/action.yml", ".github/workflows/docs.yml"]
   workflow_dispatch:
   # The release workflow builds and checks the site of the commit that is tagged and publishes nothing unless it passes;
   # it deploys nothing.
@@ -27,8 +27,98 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The site is the development documentation at its root and, from the first release on, the documentation of each release in a
+  # folder of its own (/v1/, /v2/, …) with /latest/ going to the newest (tools/docsversions, docs/src/content/docs/project/versions.md).
+  # A run that publishes (a push to main, a manual run) looks at the tags and plans which releases that is; a pull request and the gate
+  # of a release publish nothing and plan none, so they build the root alone, as they did before there were versions.
+  plan:
+    name: Plan the versions
+    runs-on: ubuntu-latest
+    outputs:
+      publishing: ${{ steps.plan.outputs.publishing }}
+      plan: ${{ steps.plan.outputs.plan }}
+      versions: ${{ steps.plan.outputs.versions }}
+      count: ${{ steps.plan.outputs.count }}
+      settings: ${{ steps.plan.outputs.settings }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the tags are what the versions are
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - id: plan
+        env:
+          PUBLISHING: ${{ github.event_name != 'pull_request' && !inputs.gate }}
+          DOCS_FEEDBACK_URL: ${{ vars.DOCS_FEEDBACK_URL }}
+        run: |
+          if [ "$PUBLISHING" = true ]; then
+            go run ./tools/docsversions plan > "$RUNNER_TEMP/plan.json"
+          else
+            echo '{"versions":[],"key":""}' > "$RUNNER_TEMP/plan.json"
+          fi
+          cat "$RUNNER_TEMP/plan.json"
+          {
+            echo "publishing=$PUBLISHING"
+            echo "plan=$(jq -c . "$RUNNER_TEMP/plan.json")"
+            echo "versions=$(jq -c .versions "$RUNNER_TEMP/plan.json")"
+            echo "count=$(jq '.versions | length' "$RUNNER_TEMP/plan.json")"
+            # What else the pages of a release are built with, which the cache of a build has to know about.
+            echo "settings=$(printf '%s' "$DOCS_FEEDBACK_URL" | sha256sum | cut -c1-12)"
+          } >> "$GITHUB_OUTPUT"
+
+  # One build for each release that the plan names, in parallel, each from the commit of its tag with the make docs that the tag
+  # has (docs/scripts/build-snapshot.sh). What was built is kept by the commit it was built from, so a release is built once, and
+  # again only when the script that builds it changes or when its tag moves to a newer release of the same major version. The job is
+  # skipped when the plan names none (an empty matrix would fail).
+  snapshots:
+    name: Build ${{ matrix.version.id }}
+    needs: plan
+    if: ${{ needs.plan.outputs.count != '0' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ${{ fromJSON(needs.plan.outputs.versions) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the commit of the tag is built in a worktree of this checkout
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Restore the documentation of this release, if it was built before
+        id: built
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/snapshot
+          key: docs-snapshot-${{ matrix.version.id }}-${{ matrix.version.sha }}-${{ hashFiles('docs/scripts/build-snapshot.sh') }}-${{ needs.plan.outputs.settings }}
+      - name: Build the documentation of this release
+        if: ${{ steps.built.outputs.cache-hit != 'true' }}
+        env:
+          ID: ${{ matrix.version.id }}
+          COMMIT: ${{ matrix.version.sha }}
+          DOCS_FEEDBACK_URL: ${{ vars.DOCS_FEEDBACK_URL }}
+        run: docs/scripts/build-snapshot.sh "$ID" "$COMMIT" "$RUNNER_TEMP/snapshot"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: docs-${{ matrix.version.id }}
+          path: ${{ runner.temp }}/snapshot
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
   build:
     name: Build site
+    needs: [plan, snapshots]
+    # Skipped is a result too: a run that plans no release builds none.
+    if: ${{ !cancelled() && needs.plan.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.snapshots.result) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -72,6 +162,8 @@ jobs:
           SURFMONKEY: ${{ runner.temp }}/surfmonkey
           DOCS_OG_REQUIRE: "1"
           DOCS_HANDBOOK_REQUIRE: "1"
+          # The pages of the site that is published have the list of versions (it stays hidden until there is a release).
+          DOCS_VERSIONS: ${{ needs.plan.outputs.publishing == 'true' && '1' || '' }}
           # The collector of the "Was this page helpful?" buttons and the search statistics (tools/docsfeedback), once someone runs
           # one: the repository variable of this name holds its address. Empty, the site has no buttons and sends nothing.
           DOCS_FEEDBACK_URL: ${{ vars.DOCS_FEEDBACK_URL }}
@@ -108,10 +200,31 @@ jobs:
           path: tools/sitecheck/out
           if-no-files-found: ignore
           retention-days: 14
+      # The site that is published: the build above is its root, the releases that the plan names are folders of it, and /latest/ and
+      # versions.json are written. The assembled site is held to what its pages rely on before it is uploaded.
+      - name: Download the documentation of the releases
+        if: ${{ needs.plan.outputs.count != '0' }}
+        uses: actions/download-artifact@v4
+        with:
+          pattern: docs-v*
+          path: ${{ runner.temp }}/downloads
+      - name: Put the versions together
+        if: ${{ needs.plan.outputs.publishing == 'true' }}
+        env:
+          PLAN: ${{ needs.plan.outputs.plan }}
+        run: |
+          printf '%s' "$PLAN" > "$RUNNER_TEMP/plan.json"
+          mkdir -p "$RUNNER_TEMP/builds"
+          for dir in "$RUNNER_TEMP"/downloads/docs-v*; do
+            [ -d "$dir" ] || continue
+            mv "$dir" "$RUNNER_TEMP/builds/${dir##*/docs-}"
+          done
+          go run ./tools/docsversions assemble -root docs/dist -plan "$RUNNER_TEMP/plan.json" -snapshots "$RUNNER_TEMP/builds" -out "$RUNNER_TEMP/site"
+          go run ./tools/docsversions check -site "$RUNNER_TEMP/site"
       - uses: actions/upload-pages-artifact@v3
         if: ${{ !inputs.gate }}
         with:
-          path: docs/dist
+          path: ${{ needs.plan.outputs.publishing == 'true' && format('{0}/site', runner.temp) || 'docs/dist' }}
 
   deploy:
     name: Deploy to GitHub Pages
