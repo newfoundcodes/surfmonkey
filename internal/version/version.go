@@ -51,25 +51,31 @@ func Get() Info {
 		Compiler:  runtime.Compiler,
 	}
 	if bi, ok := debug.ReadBuildInfo(); ok {
-		if info.Version == "0.0.0-dev" && bi.Main.Version != "" && bi.Main.Version != "(devel)" {
-			info.Version = bi.Main.Version
-		}
-		for _, s := range bi.Settings {
-			switch s.Key {
-			case "vcs.revision":
-				if info.Commit == "unknown" && s.Value != "" {
-					info.Commit = s.Value
-				}
-			case "vcs.time":
-				if info.Date == "unknown" && s.Value != "" {
-					if t, err := time.Parse(time.RFC3339, s.Value); err == nil {
-						info.Date = t.UTC().Format(time.RFC3339)
-					}
+		applyBuildInfo(&info, bi)
+	}
+	return info
+}
+
+// applyBuildInfo fills in what the linker did not set from the information that the go command embeds in a binary:
+// the version of the module for a "go install", and the commit and its time for a build in a git checkout.
+func applyBuildInfo(info *Info, bi *debug.BuildInfo) {
+	if info.Version == "0.0.0-dev" && bi.Main.Version != "" && bi.Main.Version != "(devel)" {
+		info.Version = bi.Main.Version
+	}
+	for _, s := range bi.Settings {
+		switch s.Key {
+		case "vcs.revision":
+			if info.Commit == "unknown" && s.Value != "" {
+				info.Commit = s.Value
+			}
+		case "vcs.time":
+			if info.Date == "unknown" && s.Value != "" {
+				if t, err := time.Parse(time.RFC3339, s.Value); err == nil {
+					info.Date = t.UTC().Format(time.RFC3339)
 				}
 			}
 		}
 	}
-	return info
 }
 
 // String returns a one-line human readable description of the build.
