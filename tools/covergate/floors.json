@@ -41,6 +41,7 @@
     "internal/upgrade": 95.3,
     "internal/urlpolicy": 75.7,
     "tools/apicollections": 88.4,
+    "tools/benchgate": 92,
     "tools/browserupdate": 91,
     "tools/bundle": 67.8,
     "tools/chartschema": 52.8,
