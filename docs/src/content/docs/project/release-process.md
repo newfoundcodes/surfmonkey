@@ -210,6 +210,23 @@ The notes of a release have one author, `CHANGELOG.md`, and `tools/release` buil
 
 GitHub's own generated notes are not added: the list of commits replaces them.
 
+### Highlights
+
+A release is easier to take in when its section opens with what it is for. Put a `### Highlights` list at the top of the section of `CHANGELOG.md`, under the `Embedded browser:` line that `release prepare` writes, and the same words are used in two places: they are the first thing on the release page, since the notes begin with the section, and they are what the [What's new](/project/whats-new/) page of this site shows for the release, newest first, with a link to everything else in the [changelog](/project/changelog/).
+
+```md
+## [Unreleased]
+
+### Highlights
+
+- **Screenshots of one element.** `selector` crops to a node and waits for it to be stable.
+- A second item, in a line or two.
+
+### Added
+```
+
+Write them while the release takes shape: *Unreleased* collects them, and `release prepare` moves them with the rest of the section. They are a flat list of one to eight items, each a line or two of Markdown (a bold lead-in, code and links are fine), with no nested lists, headings or code blocks in it. A section without highlights is not an error: the page then names the areas of its changes (the `####` headings) with the number of entries of each, and the build of the documentation says which release has none. A list that the page cannot show as written (text between the items, a list inside the list) stops that build and names the line to fix; more than eight items, or an item longer than 320 characters, is only a warning. `release check` does not look at them: the layout of the changelog is the release tool's, what a reader sees on the page is the build's.
+
 A correction after the release is a change to `CHANGELOG.md`. When it reaches `main`, the *Release notes* workflow brings the published notes of the ten newest releases back in step: it replaces what comes before *Embedded browser* with the changelog's current words and leaves the hashes, the installation notes and the commits as they were published. A body that the tool did not write is left alone, with a warning. The workflow also runs on every pull request that touches the changelog and fails when it breaks the layout (*Unreleased* first, released versions newest first with valid and non-increasing dates, no empty section, a well-formed browser line, and the newest release naming the browser of the lock file).
 
 `go run ./tools/release` has the commands behind these workflows: `check`, `prepare`, `notes`, `sync` and `versions`, each with `-h`.
