@@ -4,7 +4,7 @@ description: Qué es Surfmonkey, qué problemas resuelve y cómo encajan sus pie
 sidebar:
   order: 1
 keywords: [introducción, resumen, navegador headless, chromium, api rest]
-sourceDigest: c566c488747c
+sourceDigest: 02d171b14924
 ---
 
 Surfmonkey es un servidor escrito en Go que lanza y supervisa Chromium headless y expone todo lo que el navegador puede hacer como una API HTTP. Ejecutas un solo binario (o un solo contenedor) —el navegador va incrustado y no hay que instalar nada más— y le hablas con peticiones JSON sencillas desde cualquier lenguaje.
@@ -36,6 +36,8 @@ Las bibliotecas de automatización de navegadores como Puppeteer y Playwright so
 - **Fronteras operativas.** Chromium es un proceso grande, que consume mucha memoria y que de vez en cuando se cuelga. Ejecutarlo detrás de un servicio supervisado, con comprobaciones de salud, recursos acotados y reinicios automáticos, lo mantiene fuera del espacio de procesos de tu aplicación.
 - **Uso declarativo.** La mayoría de las tareas de renderizado y de extracción caben en un solo documento JSON. El modelo de peticiones de Surfmonkey (navegar, emular, esperar, actuar, capturar) las cubre sin escribir código.
 - **Sin navegador que gestionar.** Los binarios de las versiones incorporan una compilación fijada de Chrome for Testing que se descomprime en el primer arranque y se verifica con una suma de comprobación. No hay versión que hacer coincidir, ni paquete que instalar en el equipo, ni descarga en tiempo de ejecución; consulta [Navegador integrado](/es/concepts/embedded-browser/).
+
+¿Ya usas otro servicio para esto, como Browserless, Gotenberg, urlbox, ScreenshotOne o un servidor de Playwright? [Migración](/es/migrating/) pone sus peticiones junto a las de Surfmonkey y dice qué no se traslada.
 
 ## Cómo está construido
 
