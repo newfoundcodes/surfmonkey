@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -511,6 +512,9 @@ func (p *Page) historyStep(ctx context.Context, delta int, entryID int64, waitUn
 				return NewError(CodeConflict, "no history entry in that direction")
 			}
 			id = hist.Entries[idx].ID
+		} else if !slices.ContainsFunc(hist.Entries, func(e *page.NavigationEntry) bool { return e.ID == id }) {
+			// An id the page never had is a mistake of the caller, and not a navigation that failed.
+			return NewError(CodeNotFound, "the page has no history entry %d", id)
 		}
 		before := p.currentLoaderID()
 		if _, err := call(ctx, p, page.NavigateToHistoryEntry, page.NavigateToHistoryEntryParams{EntryID: id}); err != nil {

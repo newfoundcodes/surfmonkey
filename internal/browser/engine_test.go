@@ -375,6 +375,25 @@ func TestIntegrationInputAndWaits(t *testing.T) {
 	if err != nil || len(hist) < 2 {
 		t.Fatalf("history: %+v %v", hist, err)
 	}
+	// An entry that is in the history can be gone to, and one that never was is not found: the caller's
+	// mistake, not a navigation that failed.
+	var current int64
+	for _, e := range hist {
+		if e.Current {
+			current = e.ID
+		}
+	}
+	if _, err := pg.GoToHistoryEntry(ctx, hist[0].ID, "load", 0); err != nil {
+		t.Fatalf("go to an entry of the history: %v", err)
+	}
+	if _, err := pg.GoToHistoryEntry(ctx, current, "load", 0); err != nil {
+		t.Fatalf("go back to where the test was: %v", err)
+	}
+	if _, err := pg.GoToHistoryEntry(ctx, 987654321, "load", 0); err == nil {
+		t.Fatal("expected an error for an entry that is not in the history")
+	} else if got := AsError(err); got.Code != CodeNotFound || got.HTTPStatus() != 404 {
+		t.Fatalf("an unknown history entry is %s (%d): %v", got.Code, got.HTTPStatus(), err)
+	}
 	if _, err := pg.Reload(ctx, true, "load", 0); err != nil {
 		t.Fatalf("reload: %v", err)
 	}
