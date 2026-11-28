@@ -23,6 +23,9 @@ const links = [
 		label: t('sm.sidebar.handbook'),
 		href: '/surfmonkey-handbook.pdf',
 		external: true,
+		// The site prefetches every link that scrolls into view (astro.config.mjs), and the handbook is 30 MB: it is fetched
+		// when somebody follows the link and not with every page that shows it.
+		prefetch: false,
 		icon: 'M6 2h8l6 6v14H6zM14 2v6h6M9 13h8M9 17h8',
 	},
 	{
@@ -84,7 +87,7 @@ const links = [
 	<ul>
 		{links.map((l) => (
 			<li>
-				<a href={withBase(l.href)} {...(l.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
+				<a href={withBase(l.href)} data-astro-prefetch={l.prefetch === false ? 'false' : undefined} {...(l.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
 					<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={l.icon} /></svg>
 					<span>{l.label}</span>
 					{l.external && (
