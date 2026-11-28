@@ -17,6 +17,8 @@ keywords: [ci, github actions, release, workflows, artifacts, installers]
 | **Tag release** (`release-tag.yml`) | pushes to `main` that touch `CHANGELOG.md` | When the commit is a merged `chore(release): vX.Y.Z` pull request: checks the changelog, and tags the commit when the repository has the secret `RELEASE_TOKEN` and the variable `RELEASE_AUTO_TAG` (the tag starts the Release workflow); otherwise says in its log which commands to run |
 | **Release notes** (`release-notes.yml`) | changes to `CHANGELOG.md`, `cliff.toml`, `tools/release/` or the lock file; manual | Checks the layout of the changelog (`go run ./tools/release check`), tests the release tool against git-cliff, including the [version rules](#version-numbers), and writes the version the commits so far would make to the run summary. On `main` it also brings the notes of the ten newest published releases back in step with the changelog ([a correction after the release](#the-release-notes)) |
 | **Embedded browser update** (`browser-update.yml`) | weekly, manual (update or preview, exact version or channel) | Two jobs. *update* runs `tools/bundle lock` against Chrome for Testing's Stable channel, pins the hashes of the archives built from the new downloads (`tools/bundle reproduce --update`), adds an *Embedded Chromium updated from … to …* line with links to the Chromium release notes to the changelog, builds and tests Linux with the new browser and opens or refreshes the one `chore: update embedded Chromium to …` pull request (branch `chore/embedded-browser-update`) with the lock file, the changelog line and a test report. A build that fails the tests still gets its pull request, as a draft, and the run fails. The tests include the visual ones, so a new major version of Chromium brings a set of goldens into the pull request, with how far each is from the one before. The pull request's checks (CI, Build installers, Reproducible bundles, Full suite on Windows and macOS) are started by the job when the pull request was made with the default token. *preview* tries the Beta channel the same way without pinning anything, writes the result to the run summary and keeps one `chromium-beta` issue open while that build fails the tests |
+| **Go toolchain** (`go-toolchain.yml`) | weekly, manual | Asks go.dev for the newest release of the Go series that `go.mod` needs (`go run ./tools/gotoolchain check`) and, when the `toolchain` line of `go.mod` is behind it or is not there, opens or refreshes the one `chore(deps): bump the go toolchain to …` pull request (branch `chore/go-toolchain`) that changes that line and nothing else. A newer series is reported in the run summary; a series that go.dev no longer lists fails the run ([below](#dependency-updates)). It starts the checks of the pull request itself when it was made with the default token |
+| **Dependabot auto-merge** (`dependabot-automerge.yml`) | pull requests of Dependabot, once the repository has the variable `AUTOMERGE_PATCH_UPDATES` | Reads the metadata of the pull request and, when it brings patch updates to Go modules, to the documentation's npm packages or to GitHub Actions and to nothing else, turns on auto-merge. Checks nothing out and runs nothing that the pull request holds ([below](#dependency-updates)) |
 | **Canary** (`canary.yml`) | nightly; pull requests that change it; manual | Two jobs that no pull request exercises. *The full Chrome build* fetches the `chrome` flavour that the lock file pins, builds with it, checks that `browser info` says it is the full build, runs `browser verify` and `doctor`, and runs the browser tests of `internal/bundled`, `internal/browser` and `internal/api` against it (without the visual ones, whose goldens are the headless shell's). *Old systems* builds the `.deb` of the commit and installs it in a `debian:11` and an `ubuntu:20.04` container (glibc 2.31) with `scripts/old-system-smoke.sh`: `apt` resolves the dependencies from the release's repositories, the post-install script unpacks and verifies the browser, and `surfmonkey doctor` launches it, renders a page and takes a screenshot as the service user. A failing night opens an issue per job ([below](#the-nightly-canaries)) |
 | **Reproducible bundles** (`reproducible-bundles.yml`) | changes to `tools/bundle` or the lock file, weekly, before every release, manual | Downloads every pinned browser again and rebuilds its archive from scratch on Linux amd64 and arm64, macOS and Windows; each archive has to be the one pinned in `browsers.lock.json`, and the four reports have to be identical |
 | **Docker** (`docker.yml`) | push to `main`, release, pull requests that touch a Dockerfile | Tests the image helpers (`make docker-test`), then builds four variants in parallel (default, `-distroless`, `-slim`, `-alpine`): multi-arch images to `ghcr.io/newfoundcodes/surfmonkey` with `latest`, semver, `edge` and `sha-*` tags (each with the variant's suffix) and, for the two that embed the browser, `chromium-<major.minor>` and `chromium-<version>` tags read from `browsers.lock.json`. Every variant is built with BuildKit provenance and SBOM attestations, signed with cosign, with a CycloneDX SBOM attestation and GitHub build provenance pushed to the registry. Pull requests build all four for amd64 and start each one with the seccomp profile (`packaging/docker/smoke-test.sh`) |
@@ -51,7 +53,7 @@ keywords: [ci, github actions, release, workflows, artifacts, installers]
 | **Markdown** (`markdown.yml`) | Markdown changes | markdownlint and link checking |
 | **Dependency review**, **PR title**, **Commit messages**, **Labeler**, **Stale**, **Scorecard** | pull requests / schedule | Supply-chain review, conventional titles and commits, path based labels, stale issue handling, OpenSSF Scorecard |
 
-Dependabot keeps Go modules, npm packages (docs), GitHub Actions and the Docker base image current with grouped weekly pull requests.
+Dependabot keeps every manifest of the repository current with grouped weekly pull requests, and the Go toolchain follows the releases of its series ([how](#dependency-updates)).
 
 ### What the browser update workflow needs
 
@@ -60,6 +62,58 @@ Dependabot keeps Go modules, npm packages (docs), GitHub Actions and the Docker 
 - **A draft stays a draft.** When a week's build fails the tests the pull request is converted to a draft; when the next one passes it is left as it is, so mark it ready for review after reading the report.
 - **The `chromium-beta` issue** (`chromium-dev` and `chromium-canary` for the other channels, created on first use) is opened when the preview build fails the tests, rewritten while it keeps failing and closed when a later build passes. It lists the failing tests with the end of their output, so a change in Chromium is known weeks before it reaches Stable. Run the job by hand for another channel from the *Actions* tab: mode *preview*, channel *Beta*, *Dev* or *Canary*.
 - The preview tests Linux only. macOS and Windows meet a new Chromium in the update pull request.
+
+## Dependency updates
+
+Three things keep what the repository is built with current: Dependabot for the dependencies, a weekly workflow for the Go toolchain, and an opt-in workflow that lets Dependabot's patch updates merge themselves.
+
+### Dependabot
+
+`.github/dependabot.yml` has an entry for each place that a package manager reads, and a test (`tools/ciconfig`) fails when a manifest has none or an entry looks where there is nothing to update:
+
+| Ecosystem | Where | Commit prefix |
+| --- | --- | --- |
+| Go modules | `/` | `chore(deps)` |
+| npm | `/docs` (the site), `/tools/sitecheck` (the checks of the built site), `/deploy/pulumi/*` | `chore(deps)`, `chore(deps-dev)` |
+| GitHub Actions | the workflows, `/.github/actions/*` and `/packaging/github-action` | `ci(deps)` |
+| Docker | the Dockerfiles at the root, `/.devcontainer`, `/deploy/railway` | `build(deps)` |
+| Dev container | the features of `.devcontainer/devcontainer.json` | `build(deps)` |
+| Terraform | `/deploy/terraform/*` | `chore(deps)` |
+
+Every entry is checked on Mondays and works the same way:
+
+- **Patch and minor updates are grouped, apart from each other.** One pull request of patch updates (`go-patch`, `docs-patch`, …) and one of minor updates (`go-minor`, …) a week and entry, so a week of small updates is two reviews. They are two groups, and not one, so that a pull request of patch updates only holds patch updates: that is what the auto-merge below relies on.
+- **A major update is never grouped.** It is a breaking change by definition, gets its own pull request, and is never merged by itself. A test fails when a group takes `major` updates or does not name its update type (a group takes every type that it does not name).
+- **A new release waits.** A patch or minor release is proposed three days after it came out, a major one after two weeks (`cooldown`), so that a release that is pulled because it was broken or hijacked is usually gone before it reaches a pull request. Security updates do not wait.
+- The pull request titles follow the [commit convention](/project/contributing/#commit-messages), which the commit-message and PR title checks hold them to.
+
+Four manifests have no entry because there is nothing in them to update, and the test checks that this is still so: `docker-compose.yml` (its one image is this project's own, at `latest`), the Helm chart (no dependencies), `.pre-commit-config.yaml` (local hooks only) and `flake.nix` (no lock file is tracked).
+
+### Merging patch updates by themselves
+
+`dependabot-automerge.yml` is off until the repository sets the variable `AUTOMERGE_PATCH_UPDATES` to `true` (*Settings, Secrets and variables, Actions, Variables*). Then, for each pull request of Dependabot, it reads the metadata with `dependabot/fetch-metadata` and, when the highest update in the pull request is a patch one and it is for Go modules, for the npm packages of `/docs` or `/tools/sitecheck`, or for GitHub Actions, turns on auto-merge with the method that the repository allows (squash, else rebase, else a merge commit). The pull request then merges when its required checks pass.
+
+What it leaves for a person, on purpose: every minor and major update; and the Docker images, the dev container, the Terraform modules and the Pulumi programs, because nothing in CI builds an image from them or deploys them, so a green check says little about them. The list is the variable `AUTOMERGE` of the job, and a test keeps it to manifests that Dependabot has an entry for.
+
+It needs three settings that a workflow cannot make for itself:
+
+- **Settings, General, "Allow auto-merge"**, and a branch protection rule or ruleset on `main` that **requires the checks**. Auto-merge waits for the required checks and merges when they pass; with none required there is nothing for it to wait for.
+- **Reviews are not given by it.** When the rule requires an approval, the pull request waits for a person to approve it, which is the usual way to work with this: the review is the one click.
+- **Optionally, the Dependabot secret `AUTOMERGE_TOKEN`** (a fine-grained personal access token or a GitHub App token that may write contents and pull requests). Without it the default token turns auto-merge on, and what that token does starts no workflows; with it, the merge is made for the token's owner. It has to be a *Dependabot* secret (*Settings, Secrets and variables, Dependabot*), because the runs that Dependabot's pull requests start cannot read the Actions secrets.
+
+The workflow runs on `pull_request`, with no checkout: nothing that the pull request changed is run by a job that may write, and nothing it names (title, branch) is put into a script. To stop merging by themselves, delete the variable.
+
+### The Go toolchain
+
+`go.mod` says the least Go that the module needs (`go 1.26.0`), and nothing about the Go that builds it. Every workflow sets Go up with `go-version-file: go.mod`, which installs exactly that release: the first of the series, without the fixes of the ones after it (the standard library's, which `govulncheck` reports on, go into every binary that is built). The `toolchain` line of `go.mod` names the release to build with, and `setup-go` and the `go` command follow it.
+
+`go-toolchain.yml` keeps that line current. Every week `tools/gotoolchain check` reads the list of releases from `https://go.dev/dl/?mode=json` and, when the line is behind the newest release of the module's series or is not there, `bump` writes the release into it and the workflow opens or refreshes the one pull request (`chore/go-toolchain`), which changes nothing but `go.mod`. A person merges it, after CI, the installers, the reproducible bundles and the suite on Windows and macOS have run on it: the bytes of the browser archives are what a Go release can change, and `TestArchiveGolden` says so when they do (`go run ./tools/bundle reproduce --update --accept` pins the new ones). When nothing is behind, a pull request left over from an earlier week is closed.
+
+- **A newer series is only reported.** When go.dev lists Go 1.27 and `go.mod` needs Go 1.26, the run says so in its summary and with a notice, and does nothing else: the least Go that the module needs, with the images of the Dockerfiles and of the dev container (`golang:1.26`, which take the newest release of the series without a commit), is a decision.
+- **A series that Go no longer supports fails the run.** go.dev lists the two newest series; when the module's is not among them there is no release to move to, and the failed run is the report.
+- **The pull request is made with the default token** unless the repository has the secret `GO_TOOLCHAIN_TOKEN` (the same kind of token as `BROWSER_UPDATE_TOKEN`); the job then starts the workflows of the pull request itself, like the embedded browser update.
+
+By hand: `go run ./tools/gotoolchain check` says where `go.mod` stands (`-json` and `-output FILE` give it to scripts), `bump` writes the line, and `-releases FILE` reads a list that you saved instead of asking go.dev.
 
 ## The GitHub Action
 

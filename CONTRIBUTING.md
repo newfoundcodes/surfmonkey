@@ -41,6 +41,10 @@ The dev container is the other way to get all of this. In VS Code run *Dev Conta
 
 `internal/bundled/browsers.lock.json` pins the Chrome for Testing version with per platform URLs and SHA-256 checksums, and the SHA-256 of the reproducible archive built from each download. `make bundle-lock` (or the *Embedded browser update* workflow, which runs weekly and opens one pull request that also carries the changelog line with the Chromium release notes and a test report) refreshes it to the current stable release and pins the archive hashes; `go run ./tools/bundle lock --version 158.0.8127.36` pins a specific version. `make bundle-reproduce` rebuilds every archive from scratch and compares it with the pins. A change to `tools/bundle`, to the zstd dependency or to the Go toolchain that alters the archive bytes fails `TestArchiveGolden` and `reproduce`; if that is intended, run `go run ./tools/bundle reproduce --update --accept` and commit the new hashes with the change. Never edit checksums by hand. The same workflow tries the Beta channel every week without pinning it and keeps a `chromium-beta` issue open while that build fails the tests.
 
+### Dependency updates
+
+Dependabot opens its pull requests on Mondays: one of patch updates and one of minor updates per ecosystem, and every major update on its own. `go-toolchain.yml` opens one every week that moves the `toolchain` line of `go.mod` to the newest release of the Go series (`go run ./tools/gotoolchain check` says where `go.mod` stands, and `bump` writes the line). Review them like any change. When you add a manifest (a `package.json`, a Dockerfile, a Terraform folder, a composite action), give it an entry in `.github/dependabot.yml`: `go test ./tools/ciconfig/` fails until you do. Patch updates can merge themselves once the repository opts in; the *Dependency updates* section of the Release process page says how.
+
 ## Workflow
 
 1. Open an issue first for anything larger than a small fix so the design can be discussed. [ROADMAP.md](ROADMAP.md) lists known gaps with priorities if you are looking for something to work on; mention the entry in the issue.
