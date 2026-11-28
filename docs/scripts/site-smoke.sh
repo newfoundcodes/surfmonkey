@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Uses the built documentation in a real browser: what the pages do for the person who reads them.
 #
-#   site-smoke.sh SURFMONKEY_BINARY [DIST_DIR]
+#   site-smoke.sh SURFMONKEY_BINARY [DIST_DIR [DOCSFEEDBACK_BINARY]]
 #
 # The built site (DIST_DIR, default docs/dist) is served on one port and a Surfmonkey server drives it, in its own browser, with
 # steps that press keys, click and assert what is on the page. It is the same way the playground is checked
@@ -14,12 +14,19 @@
 #               English page as its canonical address
 #   glossary    a term of the glossary is linked once on a page, with an underline that is not the colour alone, and the link
 #               lands on its entry, which is marked while it is the target of the address
+#   feedback    only for a site that was built for a collector on this machine (DOCS_FEEDBACK_URL=http://127.0.0.1:PORT) and
+#               with the binary of tools/docsfeedback as the third argument, which the script starts on that port: the buttons
+#               and the search send what they should, in the language of the page, a tab that is left for a moment does not
+#               close the box of a comment, a "no" is sent when the page is left, a browser that says Global Privacy Control sees
+#               no buttons and sends nothing, and what the collector kept is what the readers did and no more
 #
-# The binary needs a browser it can find (SURFMONKEY_BROWSER_PATH, or Chrome in its usual place). Nothing leaves the machine.
+# The binary needs a browser it can find (SURFMONKEY_BROWSER_PATH, or Chrome in its usual place). Nothing leaves the machine: a
+# site that was built for a collector somewhere else is driven by a browser that says Global Privacy Control, so what the checks
+# type into its search is not sent.
 set -euo pipefail
 
 if [ "$#" -lt 1 ]; then
-  sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//' >&2
+  sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//' >&2
   exit 2
 fi
 here=$(cd "$(dirname "$0")" && pwd)
@@ -29,6 +36,10 @@ dist=$(cd "${2:-$here/../dist}" && pwd)
   echo "$dist has no built documentation (run npm run build in docs/)" >&2
   exit 1
 }
+collector=''
+if [ -n "${3:-}" ]; then collector=$(cd "$(dirname "$3")" && pwd)/$(basename "$3"); fi
+# The collector that the site was built for, if it was (DOCS_FEEDBACK_URL): its address is in the markup of every page.
+endpoint=$(sed -n 's/.*data-endpoint="\([^"]*\)".*/\1/p' "$dist/guides/screenshots/index.html" | head -n 1)
 
 work=$(mktemp -d)
 pids=()
@@ -76,10 +87,23 @@ failures=0
 # for closed. So after a key or a click that changes page, a wait for the address (the server follows it, and does not run in the page)
 # and for the load comes first, or, when the address is not known beforehand, a short sleep.
 
+# A browser that says Global Privacy Control is shown no feedback buttons and sends nothing to a collector, so a site that was built
+# for one (and not for one on this machine) does not hear what the checks type into its search. The checks of the feedback
+# themselves are the ones that take the signal off (privacy_signal='') for a while.
+privacy_signal="Object.defineProperty(Navigator.prototype, 'globalPrivacyControl', {get: () => true, configurable: true});"
+
+# Set while a section of checks does not apply: drive then reads its steps and sends nothing.
+skipping=''
+
 # drive NAME: runs the steps on stdin in the browser of the server; a failed step prints what it said.
 drive() {
   local name=$1 request report code
-  request=$(sed -e "s|__API__|$API|g" -e "s|__DOCS__|$DOCS|g")
+  if [ -n "$skipping" ]; then
+    cat >/dev/null
+    return 0
+  fi
+  request=$(sed -e "s|__API__|$API|g" -e "s|__DOCS__|$DOCS|g" -e "s|__API_FEEDBACK__|$endpoint|g" |
+    jq -c --arg script "$privacy_signal" '. + {injectScripts: ((.injectScripts // []) + (if $script == "" then [] else [$script] end))}')
   report="$work/$name.json"
   code=$(curl -s -m 240 -o "$report" -w '%{http_code}' -X POST "$API/api/v1/automate" \
     -H 'Content-Type: application/json' --data-binary "$request" || true)
@@ -238,6 +262,170 @@ drive glossary <<'EOF'
   ]
 }
 EOF
+
+# The feedback buttons and the statistics of the search, for a site that was built for a collector on this machine: the collector
+# (tools/docsfeedback) is started on the port that the site was built for, the buttons and the search are used in the browser, and
+# what the collector kept is read at the end with its own report. These checks send, so they take the privacy signal off; the one
+# that tries it puts it back. Every request is written down by the page itself (window.__sent), so that what was sent is checked
+# as well as what was kept: the collector would drop what it should not have been sent, which is not a reason for a page to send it.
+feedback=''
+case "$endpoint" in
+  '') echo "skip  feedback (the site was not built for a collector: DOCS_FEEDBACK_URL)" ;;
+  http://127.0.0.1:[0-9]*)
+    if [ -z "$collector" ]; then
+      echo "skip  feedback (the binary of tools/docsfeedback was not given)"
+    else
+      feedback=${endpoint##*:}
+    fi
+    ;;
+  *) echo "skip  feedback (the site was built for $endpoint, which is not on this machine)" ;;
+esac
+if [ -n "$feedback" ]; then
+  "$collector" serve -addr "127.0.0.1:$feedback" -db "$work/feedback.db" -origin "$DOCS" -rate 600 >"$work/feedback.log" 2>&1 &
+  collector_pid=$!
+  pids+=("$collector_pid")
+  { wait_for "$endpoint/healthz" && kill -0 "$collector_pid" 2>/dev/null; } || {
+    echo "the collector did not come up on port $feedback:" >&2
+    cat "$work/feedback.log" >&2
+    exit 1
+  }
+  privacy_signal=''
+else
+  skipping=1
+fi
+
+# A "yes" is sent at once, with the path of the page, the answer and the language, and nothing else; the focus goes to the thanks.
+drive feedback-yes <<'EOF'
+{
+  "url": "__DOCS__/guides/pdf/",
+  "viewport": {"width": 1280, "height": 900},
+  "injectScripts": ["window.__sent = []; const nativeFetch = window.fetch; window.fetch = function (input, init) { if (String(input).includes('/v1/')) window.__sent.push(String(input) + ' ' + String((init && init.body) || '')); return nativeFetch.apply(this, arguments); };"],
+  "steps": [
+    {"type": "wait", "function": "(() => { const box = document.querySelector('[data-sm-feedback]'); return box !== null && !box.hidden; })()", "timeout": 15000},
+    {"type": "assert", "message": "the foot of the page does not ask in English whether it helped, with a Yes, a No and a link to what is kept",
+     "expression": "document.getElementById('sm-feedback-question').textContent === 'Was this page helpful?' && [...document.querySelectorAll('[data-vote]')].map((b) => b.textContent.trim()).join() === 'Yes,No' && new URL(document.querySelector('.sm-feedback-privacy').href).pathname === '/project/privacy/'"},
+    {"type": "click", "selector": "[data-vote=yes]"},
+    {"type": "wait", "function": "document.querySelector('.sm-feedback-status').textContent === 'Thank you. Your answer was sent.'", "timeout": 10000},
+    {"type": "assert", "message": "after the answer its buttons can still be used, or the focus is not on the thanks, where a reader of the screen is told",
+     "expression": "[...document.querySelectorAll('[data-vote]')].every((b) => b.disabled) && document.activeElement === document.querySelector('.sm-feedback-status')"},
+    {"type": "assert", "message": "the answer was not sent once, as the page, the answer and the language of the page and nothing else",
+     "expression": "window.__sent.length === 1 && window.__sent[0] === '__API_FEEDBACK__/v1/feedback {\"page\":\"/guides/pdf/\",\"helpful\":true,\"lang\":\"en\"}'"}
+  ]
+}
+EOF
+
+# A "no" opens a box that holds it: nothing is sent while a person writes, and a tab that is left for a moment does not close the
+# box (the page is not left), so what is written is sent with Send, with the comment, in the language of the page.
+drive feedback-no-es <<'EOF'
+{
+  "url": "__DOCS__/es/getting-started/quick-start/",
+  "viewport": {"width": 1280, "height": 900},
+  "injectScripts": ["window.__sent = []; const nativeFetch = window.fetch; window.fetch = function (input, init) { if (String(input).includes('/v1/')) window.__sent.push(String(input) + ' ' + String((init && init.body) || '')); return nativeFetch.apply(this, arguments); };"],
+  "steps": [
+    {"type": "wait", "function": "(() => { const box = document.querySelector('[data-sm-feedback]'); return box !== null && !box.hidden; })()", "timeout": 15000},
+    {"type": "assert", "message": "the Spanish page does not ask in Spanish, or its link to what is kept does not stay under /es/",
+     "expression": "document.getElementById('sm-feedback-question').textContent === '¿Te ha servido esta página?' && [...document.querySelectorAll('[data-vote]')].map((b) => b.textContent.trim()).join() === 'Sí,No' && new URL(document.querySelector('.sm-feedback-privacy').href).pathname === '/es/project/privacy/'"},
+    {"type": "click", "selector": "[data-vote=no]"},
+    {"type": "wait", "function": "!document.querySelector('.sm-feedback-comment').hidden", "timeout": 5000},
+    {"type": "assert", "message": "the box of the comment did not take the cursor, or something was sent before the person said anything",
+     "expression": "document.activeElement === document.getElementById('sm-feedback-text') && window.__sent.length === 0 && [...document.querySelectorAll('[data-vote]')].every((b) => b.disabled)"},
+    {"type": "type", "text": "Falta el ejemplo de margenes"},
+    {"type": "evaluate", "expression": "Object.defineProperty(document, 'visibilityState', {configurable: true, get: () => 'hidden'}); document.dispatchEvent(new Event('visibilitychange')); delete document.visibilityState; true"},
+    {"type": "assert", "message": "a tab that was left for a moment sent the answer, or closed the box, or lost what was written",
+     "expression": "window.__sent.length === 0 && !document.querySelector('.sm-feedback-comment').hidden && document.getElementById('sm-feedback-text').value === 'Falta el ejemplo de margenes'"},
+    {"type": "click", "selector": ".sm-feedback-comment button[type=submit]"},
+    {"type": "wait", "function": "document.querySelector('.sm-feedback-status').textContent === 'Gracias. Tu respuesta se ha enviado.'", "timeout": 10000},
+    {"type": "assert", "message": "the answer was not sent once, with its comment and the language of the page, or the box stayed open",
+     "expression": "window.__sent.length === 1 && window.__sent[0] === '__API_FEEDBACK__/v1/feedback {\"page\":\"/es/getting-started/quick-start/\",\"helpful\":false,\"lang\":\"es\",\"comment\":\"Falta el ejemplo de margenes\"}' && document.querySelector('.sm-feedback-comment').hidden"}
+  ]
+}
+EOF
+
+# A "no" that is not answered further is a vote all the same: it goes with the page that is left, without the words that were half written.
+drive feedback-leave <<'EOF'
+{
+  "url": "__DOCS__/guides/screenshots/",
+  "viewport": {"width": 1280, "height": 900},
+  "steps": [
+    {"type": "wait", "function": "(() => { const box = document.querySelector('[data-sm-feedback]'); return box !== null && !box.hidden; })()", "timeout": 15000},
+    {"type": "click", "selector": "[data-vote=no]"},
+    {"type": "wait", "function": "!document.querySelector('.sm-feedback-comment').hidden", "timeout": 5000},
+    {"type": "type", "text": "half typed words that are never sent"},
+    {"type": "navigate", "url": "__DOCS__/guides/waiting/"},
+    {"type": "sleep", "ms": 1500}
+  ]
+}
+EOF
+
+# The search: what was asked and how many results it showed are sent once the person has stopped typing and the results have settled,
+# the same words are not sent twice, and words that look private (an address of e-mail) are not sent at all. The words that find
+# nothing are put into the field at once: typed a letter at a time, the search box can end up showing the results of a shorter word
+# under a message about the whole word (it does not drop a search that a newer one has replaced), which the reader would see too and
+# the statistics would take as it was shown, but which is not a thing to assert on.
+drive feedback-search <<'EOF'
+{
+  "url": "__DOCS__/guides/pdf/",
+  "viewport": {"width": 1280, "height": 900},
+  "injectScripts": ["window.__sent = []; const nativeFetch = window.fetch; window.fetch = function (input, init) { if (String(input).includes('/v1/')) window.__sent.push(String(input) + ' ' + String((init && init.body) || '')); return nativeFetch.apply(this, arguments); };"],
+  "steps": [
+    {"type": "wait", "function": "(() => { const box = document.querySelector('[data-sm-feedback]'); return box !== null && !box.hidden; })()", "timeout": 15000},
+    {"type": "press", "key": "/"},
+    {"type": "wait", "function": "document.querySelector('site-search dialog').open && document.activeElement && document.activeElement.matches('.pagefind-ui__search-input')", "timeout": 15000},
+    {"type": "type", "text": "pdf margins"},
+    {"type": "wait", "function": "window.__sent.length === 1", "timeout": 15000},
+    {"type": "evaluate", "expression": "const f = document.activeElement; f.value = 'xqzjvkwpqzjvk'; f.dispatchEvent(new Event('input', {bubbles: true})); true"},
+    {"type": "wait", "function": "window.__sent.length === 2", "timeout": 15000},
+    {"type": "evaluate", "expression": "const f = document.activeElement; f.value = 'someone@example.com'; f.dispatchEvent(new Event('input', {bubbles: true})); true"},
+    {"type": "sleep", "ms": 3500},
+    {"type": "evaluate", "expression": "const f = document.activeElement; f.value = 'pdf margins'; f.dispatchEvent(new Event('input', {bubbles: true})); true"},
+    {"type": "sleep", "ms": 3500},
+    {"type": "assert", "message": "the searches that were sent are not the two that were made, once each, with what they showed and the language of the page (an address of e-mail and a repeat are not sent)",
+     "expression": "(() => { const sent = window.__sent.map((x) => ({url: x.slice(0, x.indexOf(' ')), body: JSON.parse(x.slice(x.indexOf(' ') + 1))})); return sent.length === 2 && sent.every((x) => x.url === '__API_FEEDBACK__/v1/search' && x.body.lang === 'en') && sent[0].body.query === 'pdf margins' && sent[0].body.results > 0 && sent[1].body.query === 'xqzjvkwpqzjvk' && sent[1].body.results === 0; })()"}
+  ]
+}
+EOF
+
+# A browser that says Global Privacy Control is shown no buttons, and its search sends nothing.
+privacy_signal="Object.defineProperty(Navigator.prototype, 'globalPrivacyControl', {get: () => true, configurable: true});"
+drive feedback-refused <<'EOF'
+{
+  "url": "__DOCS__/guides/pdf/",
+  "viewport": {"width": 1280, "height": 900},
+  "injectScripts": ["window.__sent = []; const nativeFetch = window.fetch; window.fetch = function (input, init) { if (String(input).includes('/v1/')) window.__sent.push(String(input) + ' ' + String((init && init.body) || '')); return nativeFetch.apply(this, arguments); };"],
+  "steps": [
+    {"type": "wait", "function": "window.__smShortcuts === true && document.querySelector('site-search button[data-open-modal]:not([disabled])') !== null", "timeout": 15000},
+    {"type": "sleep", "ms": 1500},
+    {"type": "assert", "message": "a browser that says Global Privacy Control was shown the feedback buttons",
+     "expression": "navigator.globalPrivacyControl === true && document.querySelector('[data-sm-feedback]').hidden === true && document.querySelector('[data-sm-feedback]').getClientRects().length === 0"},
+    {"type": "press", "key": "/"},
+    {"type": "wait", "function": "document.querySelector('site-search dialog').open && document.activeElement && document.activeElement.matches('.pagefind-ui__search-input')", "timeout": 15000},
+    {"type": "type", "text": "browser pool"},
+    {"type": "wait", "function": "document.querySelectorAll('.pagefind-ui__result:not(.pagefind-ui__loading)').length > 0", "timeout": 15000},
+    {"type": "sleep", "ms": 3500},
+    {"type": "assert", "message": "a browser that says Global Privacy Control sent a search to the collector", "expression": "window.__sent.length === 0"}
+  ]
+}
+EOF
+skipping=''
+
+# What the collector kept is what the readers did, and no more: the answers, the one comment that was sent (not the words that were
+# half written), the two searches (not the address of e-mail, not the repeat, not what a browser that refused typed).
+if [ -n "$feedback" ]; then
+  report=$("$collector" report -db "$work/feedback.db" -days 1 -min-votes 1 -json)
+  kept() { # description, and a jq filter of the report that has to be true
+    if printf '%s' "$report" | jq -e "$2" >/dev/null 2>&1; then
+      echo "ok    $1"
+    else
+      echo "FAIL  $1"
+      printf '%s' "$report" | jq -c '{votes, helpful, pages, comments, searches, noResults}' 2>/dev/null | head -c 1500 | sed 's/^/      /'
+      echo
+      failures=$((failures + 1))
+    fi
+  }
+  kept feedback-kept-votes '.votes == 3 and .helpful == 1 and ([.pages[] | select(.page == "/guides/pdf/" and .yes == 1 and .no == 0)] | length) == 1 and ([.pages[] | select(.page == "/es/getting-started/quick-start/" and .no == 1)] | length) == 1 and ([.pages[] | select(.page == "/guides/screenshots/" and .no == 1)] | length) == 1'
+  kept feedback-kept-comment '(.comments | length) == 1 and .comments[0].page == "/es/getting-started/quick-start/" and .comments[0].lang == "es" and .comments[0].text == "Falta el ejemplo de margenes"'
+  kept feedback-kept-searches '([.searches[].query] | sort) == ["pdf margins", "xqzjvkwpqzjvk"] and ([.noResults[].query] == ["xqzjvkwpqzjvk"]) and ([.searches[] | select(.query == "pdf margins")][0].count == 1)'
+fi
 
 if [ "$failures" -ne 0 ]; then
   echo "$failures check(s) failed" >&2

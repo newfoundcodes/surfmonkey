@@ -71,4 +71,6 @@ The numbers are what the reader was shown, not what the index holds. A search co
 
 The page sends to the address that the site was built with. Set `DOCS_FEEDBACK_URL` for the build (in the workflow, the repository variable of the same name) to the address of the collector, for example `https://feedback.example.com`. Without it the site has no buttons and sends nothing, and nothing in the page refers to the collector. The page then sends to `${DOCS_FEEDBACK_URL}/v1/feedback` and `${DOCS_FEEDBACK_URL}/v1/search`.
 
+The checks that use it in a browser are in `docs/scripts/site-smoke.sh`: the playground workflow builds the site with `DOCS_FEEDBACK_URL=http://127.0.0.1:39199`, builds this tool, and the script starts it on that port, uses the buttons and the search, and reads back what was kept with `report -json`. The same script drives a site that was built for another collector with a browser that says Global Privacy Control, so it sends nothing to it.
+
 The page tells the reader what it does, and so does [the privacy page of the documentation](../../docs/src/content/docs/project/privacy.md). A change to what this tool keeps changes that page in the same commit.
