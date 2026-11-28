@@ -14,15 +14,18 @@ import (
 
 // workflow is the part of a workflow file that these tests read.
 type workflow struct {
-	On   map[string]any    `yaml:"on"`
-	Env  map[string]string `yaml:"env"`
-	Jobs map[string]job    `yaml:"jobs"`
+	Name        string            `yaml:"name"`
+	On          map[string]any    `yaml:"on"`
+	Permissions any               `yaml:"permissions"`
+	Env         map[string]string `yaml:"env"`
+	Jobs        map[string]job    `yaml:"jobs"`
 }
 
 type job struct {
-	Uses     string         `yaml:"uses"`
-	Steps    []step         `yaml:"steps"`
-	Strategy map[string]any `yaml:"strategy"`
+	Uses        string         `yaml:"uses"`
+	Permissions any            `yaml:"permissions"`
+	Steps       []step         `yaml:"steps"`
+	Strategy    map[string]any `yaml:"strategy"`
 }
 
 type step struct {
@@ -297,6 +300,103 @@ func TestTheCanaryTriesTheFullChromeBuildAndTheOldestSystems(t *testing.T) {
 		}
 		if !strings.Contains(docs, want.name) {
 			t.Errorf("the installation page does not say that %s is the oldest system that is tried", want.name)
+		}
+	}
+}
+
+// writes reports whether a permissions block (a map of scopes, or write-all) gives any write access.
+func writes(permissions any) bool {
+	switch p := permissions.(type) {
+	case string:
+		return p == "write-all"
+	case map[string]any:
+		for _, level := range p {
+			if level == "write" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// A workflow_run workflow runs from the default branch with a token that may write, after a run that may have been of a
+// pull request from a fork. If it checked out what that run built, or put what it names (a branch name is written by
+// whoever opened the pull request) into a script, the pull request would run with that token.
+func TestNoWorkflowRunWorkflowRunsWhatThePullRequestWrote(t *testing.T) {
+	followers := 0
+	for name, w := range workflows(t) {
+		if _, ok := w.On["workflow_run"]; !ok {
+			continue
+		}
+		followers++
+		for jobName, j := range w.Jobs {
+			for _, s := range j.Steps {
+				where := name + " " + jobName + " " + s.Name
+				if strings.HasPrefix(s.Uses, "actions/checkout") {
+					ref, _ := s.With["ref"].(string)
+					repository, _ := s.With["repository"].(string)
+					if strings.Contains(ref+repository, "workflow_run") || strings.Contains(ref, "pull_request") {
+						t.Errorf("%s checks out what the run that it follows built: ref %q, repository %q", where, ref, repository)
+					}
+				}
+				for _, text := range []string{s.Run, s.Name} {
+					for _, field := range []string{"head_branch", "head_repository", "head_commit", "display_title", "pull_requests"} {
+						if strings.Contains(text, "workflow_run."+field) {
+							t.Errorf("%s uses workflow_run.%s, which the author of the pull request chooses, in a script", where, field)
+						}
+					}
+				}
+				for key, value := range s.Env {
+					if strings.Contains(value, "workflow_run.head_branch") || strings.Contains(value, "workflow_run.head_repository") {
+						t.Errorf("%s puts %s, which the author of the pull request chooses, into the variable %s", where, value, key)
+					}
+				}
+			}
+		}
+	}
+	if followers == 0 {
+		t.Skip("no workflow follows another")
+	}
+}
+
+// bench.yml runs the benchmarks of a pull request, which is to say its code: it can only read, and it has no secret to give.
+// What it found goes to the pull request through bench-comment.yml, which follows it.
+func TestTheBenchmarksOfAPullRequestRunWithNoRightToWrite(t *testing.T) {
+	all := workflows(t)
+	bench, ok := all["bench.yml"]
+	if !ok {
+		t.Fatal("there is no bench.yml")
+	}
+	if _, ok := bench.On["pull_request"]; !ok {
+		t.Error("the benchmarks do not run on pull requests")
+	}
+	if _, ok := bench.On["pull_request_target"]; ok {
+		t.Error("pull_request_target runs the workflow of the base with a token that may write: the code of a pull request must not run in it")
+	}
+	if writes(bench.Permissions) {
+		t.Errorf("bench.yml may write: %v", bench.Permissions)
+	}
+	for name, j := range bench.Jobs {
+		if writes(j.Permissions) {
+			t.Errorf("the job %s of bench.yml may write: %v", name, j.Permissions)
+		}
+	}
+	if text := readFile(t, ".github/workflows/bench.yml"); strings.Contains(text, "secrets.") {
+		t.Error("bench.yml uses a secret, and it runs the code of pull requests from forks")
+	}
+
+	comment, ok := all["bench-comment.yml"]
+	if !ok {
+		t.Fatal("there is no bench-comment.yml")
+	}
+	run, _ := comment.On["workflow_run"].(map[string]any)
+	followed, _ := run["workflows"].([]any)
+	if len(followed) != 1 || followed[0] != bench.Name {
+		t.Errorf("bench-comment.yml follows %v, not the workflow named %q", followed, bench.Name)
+	}
+	for _, j := range comment.Jobs {
+		if p, ok := j.Permissions.(map[string]any); !ok || p["pull-requests"] != "write" || p["contents"] == "write" {
+			t.Errorf("the comment job has the permissions %v: it needs pull-requests: write and nothing that writes code", j.Permissions)
 		}
 	}
 }
