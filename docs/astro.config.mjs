@@ -53,6 +53,7 @@ const sidebar = [
 	{ ...labelled('sm.section.guides', 'Guides'), items: [{ autogenerate: { directory: 'guides' } }] },
 	// Generated from examples/*.sh by scripts/generate-cookbook.mjs; the sidebar reads the same headers.
 	{ ...labelled('sm.section.cookbook', 'Cookbook'), items: cookbookSidebar() },
+	{ ...labelled('sm.section.migrating', 'Migrating'), items: [{ autogenerate: { directory: 'migrating' } }] },
 	{ ...labelled('sm.section.concepts', 'Concepts'), items: [{ autogenerate: { directory: 'concepts' } }] },
 	{ ...labelled('sm.section.configuration', 'Configuration'), items: [{ autogenerate: { directory: 'configuration' } }] },
 	{ ...labelled('sm.section.deployment', 'Deployment'), items: [{ autogenerate: { directory: 'deployment' } }] },
@@ -273,6 +274,7 @@ export default defineConfig({
 						{ label: 'Getting started', description: 'Installation, first requests and core ideas.', paths: ['getting-started/**'] },
 						{ label: 'Guides', description: 'Task oriented guides for every feature.', paths: ['guides/**'] },
 						{ label: 'Cookbook', description: 'Twenty runnable shell recipes for the most common tasks: screenshots, PDFs, scraping, logins, visual regression, recordings and monitoring.', paths: ['cookbook/**'] },
+						{ label: 'Migrating', description: 'What maps to what when moving from Browserless, Gotenberg, urlbox, ScreenshotOne or a Playwright or Puppeteer server to Surfmonkey, with request translations.', paths: ['migrating/**'] },
 						{ label: 'Concepts and architecture', description: 'How the server, the embedded browser, the browser pool, sessions, pages and interception work.', paths: ['concepts/**'] },
 						{ label: 'Configuration', description: 'Every configuration option and how to set it.', paths: ['configuration/**', 'reference/configuration'] },
 						{ label: 'Deployment', description: 'systemd, apt and dnf repositories and other package managers, Docker, Kubernetes and its Helm chart, Windows, macOS and reverse proxies.', paths: ['deployment/**', 'operations/**'] },

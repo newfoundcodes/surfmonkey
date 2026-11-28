@@ -24,7 +24,7 @@ const prompt = encodeURIComponent(
 	`Read ${markdownUrl} (the Markdown version of "${title}" from the Surfmonkey documentation at ${pageUrl}) so I can ask questions about it.`,
 );
 const section = stripLocale(entry.id).split('/')[0] ?? '';
-const eyebrow = ['getting-started', 'guides', 'cookbook', 'concepts', 'configuration', 'deployment', 'operations', 'api', 'reference', 'project'].includes(section)
+const eyebrow = ['getting-started', 'guides', 'cookbook', 'migrating', 'concepts', 'configuration', 'deployment', 'operations', 'api', 'reference', 'project'].includes(section)
 	? t(`sm.section.${section}` as 'sm.section.guides')
 	: undefined;
 const generatedLabel =
