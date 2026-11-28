@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/chromedp/cdproto"
 	"github.com/chromedp/chromedp"
 )
 
@@ -87,8 +88,17 @@ func NewError(code, format string, args ...any) *Error {
 	return &Error{Code: code, Message: fmt.Sprintf(format, args...)}
 }
 
-// WrapError wraps cause in an Error with code.
+// invalidParamsCode is the code of the protocol's "Invalid params" error.
+const invalidParamsCode = -32602
+
+// WrapError wraps cause in an Error with code. A protocol command that the browser refuses because of
+// its parameters is the caller's mistake, whatever the code the call site expected to need: the values
+// of those parameters come from the request.
 func WrapError(code string, cause error, format string, args ...any) *Error {
+	var pe *cdproto.Error
+	if code == CodeProtocol && errors.As(cause, &pe) && pe.Code == invalidParamsCode {
+		code = CodeInvalidArgument
+	}
 	return &Error{Code: code, Message: fmt.Sprintf(format, args...), cause: cause}
 }
 
