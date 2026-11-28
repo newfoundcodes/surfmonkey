@@ -934,7 +934,9 @@ async function generateAssets() {
 	];
 	const written = [];
 	for (const [name, svg, size] of jobs) {
-		const img = sharp(Buffer.from(svg), { density: size ? Math.round((size / 32) * 72) : 96 });
+		// An SVG is drawn at 72 dpi as it is sized: the icons are made to a size from their 32 pixel viewBox, and the card is
+		// 1200 by 630, which is the size that the head of every page says it is.
+		const img = sharp(Buffer.from(svg), { density: size ? Math.round((size / 32) * 72) : 72 });
 		await img.png({ compressionLevel: 9 }).toFile(path.join(publicDir, name));
 		written.push(`public/${name}`);
 	}
