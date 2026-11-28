@@ -36,6 +36,8 @@ Browser automation libraries such as Puppeteer and Playwright are excellent when
 - **Declarative use.** Most rendering and scraping tasks fit in a single JSON document. Surfmonkey's request model (navigate, emulate, wait, act, capture) covers them without writing code.
 - **No browser to manage.** Release binaries embed a pinned Chrome for Testing build that is unpacked on first start and verified against a checksum. There is no version to match, no package to install on the host and no download at run time; see [Embedded browser](/concepts/embedded-browser/).
 
+Already running another service for this, such as Browserless, Gotenberg, urlbox, ScreenshotOne or a Playwright server? [Migrating](/migrating/) puts its requests next to Surfmonkey's and says what does not carry over.
+
 ## How it is built
 
 ```mermaid

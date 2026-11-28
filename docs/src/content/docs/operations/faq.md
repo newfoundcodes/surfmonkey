@@ -10,6 +10,12 @@ keywords: [faq, questions, comparison, puppeteer, playwright, browserless]
 
 For many tasks, yes: rendering, capturing, scraping, emulation and scripted flows are covered by HTTP calls from any language. Puppeteer and Playwright remain better when you need to write intricate, highly dynamic automation in JavaScript/Python with full access to every browser API in-process. Surfmonkey's raw CDP endpoint closes much of the gap for one-off needs.
 
+A Playwright or Puppeteer client cannot attach to Surfmonkey, though: a script is rewritten as a request, as a list of steps or as a session. [From a Playwright or Puppeteer server](/migrating/playwright-puppeteer/) maps each call to its step.
+
+## Can I move over from Browserless, Gotenberg, urlbox or ScreenshotOne?
+
+Yes, and [Migrating](/migrating/) is for that. There is a page for each product with its request next to the Surfmonkey request that does the same job, a table that maps every option to a field (held to the OpenAPI document by a test), the defaults and units that differ, and a plain list of what has no counterpart, such as Office documents, PDF/A and CAPTCHA solving.
+
 ## Do I need to install Chrome?
 
 No. Release binaries, installers and the container image embed Chrome for Testing's `chrome-headless-shell`, which is unpacked from the executable on first start and verified against a pinned checksum. On Linux the host only needs Chromium's shared libraries and fonts (the packages declare them). See [Embedded browser](/concepts/embedded-browser/). Only a *slim* build (`go install …@latest`, `make build-slim`) relies on an installed browser.
