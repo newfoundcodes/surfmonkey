@@ -110,6 +110,17 @@ A few rules keep the system predictable. They show up again and again in the fol
 6. **Errors are classified once.** Browser and protocol failures become `*browser.Error` values with a code; the HTTP layer maps codes to statuses and problem documents, and jobs and batches reuse the same mapping.
 7. **The OpenAPI document is derived, never written by hand.** Handlers register their types; the generator produces schemas; tests and CI check that the committed copy matches.
 
+## Design decisions
+
+Four decisions shape how the pieces above fit together. Each has a short record that says what the situation was, what was decided, what else could have been done and what it costs:
+
+- [0001. Embed Chromium in the release binary](/concepts/decisions/0001-embedded-browser/) — why a release carries the browser it runs and nothing is downloaded at run time.
+- [0002. Embed the headless shell by default and offer full Chrome as a flavour](/concepts/decisions/0002-headless-shell-by-default/) — which Chromium build goes in, and what the other one is for.
+- [0003. Stream events over SSE and keep the WebSocket for interactive control](/concepts/decisions/0003-sse-and-websocket/) — one-way streams over plain HTTP, and a socket for clients that act many times a second.
+- [0004. Run jobs in the server, with SQLite behind them and Redis only for clusters](/concepts/decisions/0004-in-memory-jobs/) — where the queue lives, what survives a restart and when a service of its own is needed.
+
+The [architecture decision records](/concepts/decisions/) page lists them all and says how a new one is written and how one that no longer holds is replaced.
+
 ## Reading order
 
 - [Request lifecycle](/concepts/request-lifecycle/) — what happens between `accept()` and the last byte of a one-shot response.

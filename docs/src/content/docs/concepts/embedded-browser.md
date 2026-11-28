@@ -10,6 +10,8 @@ Surfmonkey does not depend on a browser being installed. Release binaries contai
 
 ## Why chrome-headless-shell
 
+The decisions behind this page are recorded in [0001](/concepts/decisions/0001-embedded-browser/), for putting a browser into the binary at all, and [0002](/concepts/decisions/0002-headless-shell-by-default/), for the shell as the default and the full Chrome as a flavour.
+
 Google publishes two automation-oriented Chromium builds per version under the [Chrome for Testing](https://developer.chrome.com/blog/chrome-for-testing) programme: the full `chrome` binary (what Puppeteer and Playwright call "new headless") and `chrome-headless-shell`, the dedicated headless implementation. Surfmonkey embeds the shell because it
 
 - is what a rendering server needs: screenshots, PDFs, DOM access, emulation, interception and the complete DevTools Protocol 1.3, without any desktop integration;

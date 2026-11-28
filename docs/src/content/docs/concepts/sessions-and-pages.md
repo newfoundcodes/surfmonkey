@@ -81,6 +81,8 @@ Console, network and dialog records live in fixed-size ring buffers (`sessions.m
 
 ### SSE fan-out
 
+[0003](/concepts/decisions/0003-sse-and-websocket/) records why events are Server-Sent Events and what the session WebSocket is for.
+
 `Subscribe` returns a buffered channel (`sessions.eventBufferSize`); at most `sessions.maxEventSubscribers` per page. `publish` does a non-blocking send to every subscriber and drops events for slow consumers rather than slowing the listener. When the page closes, channels are closed and the handler emits the `closed` event. The HTTP handler adds a `hello` event, optional replay from the buffers and 15-second keep-alive comments. [Streaming events](/guides/events/) covers the client side.
 
 ### Serialising operations

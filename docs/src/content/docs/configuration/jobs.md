@@ -89,6 +89,8 @@ Several Surfmonkey instances can share one bucket (job ids are unique per instan
 
 ## Persistence
 
+[0004](/concepts/decisions/0004-in-memory-jobs/) records why the queue lives in the server's memory, with SQLite behind it and Redis only for a cluster.
+
 `persistence.backend: sqlite` (the default) writes every job record, its queue position and every webhook delivery attempt to an embedded database at `persistence.path` (default `<dataDir>/jobs.db`, see [`dataDir`](/configuration/overview/#data-directory)). After a restart:
 
 - queued and scheduled jobs are back on the queue in their original order;

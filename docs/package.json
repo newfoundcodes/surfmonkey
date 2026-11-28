@@ -7,7 +7,8 @@
   "scripts": {
     "dev": "npm run generate && astro dev",
     "start": "astro dev",
-    "generate": "node scripts/generate-api-reference.mjs && node scripts/generate-cookbook.mjs && node scripts/generate-playground.mjs",
+    "generate": "node scripts/generate-api-reference.mjs && node scripts/generate-cookbook.mjs && node scripts/generate-playground.mjs && node scripts/adr.mjs",
+    "adr": "node scripts/adr.mjs",
     "build": "npm run generate && astro build",
     "preview": "astro preview",
     "check": "astro check",

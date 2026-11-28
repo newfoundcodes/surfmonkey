@@ -102,4 +102,6 @@ Operations marked as browser-slot operations in the OpenAPI document (`x-surfmon
 | Tail events of a page from a server | [SSE](/guides/events/) with `Last-Event-ID` resumption |
 | Human-in-the-loop control, a live viewer, many small steps with low latency | The session WebSocket |
 
+[0003](/concepts/decisions/0003-sse-and-websocket/) records why the events are SSE and the socket is a second transport of the same operations.
+
 The frames are described formally in the [AsyncAPI document](/api/openapi/#asyncapi) at `/asyncapi.json`, including the JSON Schemas of command, result and event frames.
