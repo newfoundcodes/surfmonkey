@@ -708,7 +708,7 @@ func TestSyncIssue(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			api := &fakeIssues{open: c.open}
 			var log bytes.Buffer
-			if err := syncIssue(api, "Beta", mid, c.status, "report.md", "https://example.test/run/3", &log); err != nil {
+			if err := syncIssueNamed(api, chromiumIssue("Beta", mid), c.status, "report.md", "https://example.test/run/3", &log); err != nil {
 				t.Fatal(err)
 			}
 			if strings.Join(api.calls, "\n") != strings.Join(c.calls, "\n") {
@@ -722,19 +722,19 @@ func TestSyncIssue(t *testing.T) {
 
 	// One label per channel, so that a Canary problem never closes a Beta issue.
 	api := &fakeIssues{}
-	if err := syncIssue(api, "Canary", mid, "failure", "r.md", "", io.Discard); err != nil || !strings.Contains(strings.Join(api.calls, "\n"), "chromium-canary") {
+	if err := syncIssueNamed(api, chromiumIssue("Canary", mid), "failure", "r.md", "", io.Discard); err != nil || !strings.Contains(strings.Join(api.calls, "\n"), "chromium-canary") {
 		t.Errorf("canary: %v %v", err, api.calls)
 	}
 
 	// An error from GitHub stops the run and is returned, whichever call it is.
 	for _, step := range []string{"find", "label", "create"} {
-		if err := syncIssue(&fakeIssues{fail: step}, "Beta", mid, "failure", "r.md", "", io.Discard); err == nil || !strings.Contains(err.Error(), step) {
+		if err := syncIssueNamed(&fakeIssues{fail: step}, chromiumIssue("Beta", mid), "failure", "r.md", "", io.Discard); err == nil || !strings.Contains(err.Error(), step) {
 			t.Errorf("a failing %s: %v", step, err)
 		}
 	}
 	for _, step := range []string{"edit", "close"} {
 		status := map[string]string{"edit": "failure", "close": "success"}[step]
-		if err := syncIssue(&fakeIssues{open: 3, fail: step}, "Beta", mid, status, "r.md", "", io.Discard); err == nil || !strings.Contains(err.Error(), step) {
+		if err := syncIssueNamed(&fakeIssues{open: 3, fail: step}, chromiumIssue("Beta", mid), status, "r.md", "", io.Discard); err == nil || !strings.Contains(err.Error(), step) {
 			t.Errorf("a failing %s: %v", step, err)
 		}
 	}

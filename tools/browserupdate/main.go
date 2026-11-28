@@ -729,17 +729,10 @@ func chromiumIssue(channel, version string) issueNames {
 	}
 }
 
-// syncIssue keeps one issue per channel in step with the latest dry run: it
-// opens the issue when the build fails and none is open, rewrites it when one
-// is (so that there is never more than one and it names the build that fails
-// now), and closes it when the build passes. A run that was cancelled or
-// skipped says nothing about the build, so it leaves the issue alone.
-func syncIssue(api issueAPI, channel, version, status, bodyFile, runURL string, log io.Writer) error {
-	return syncIssueNamed(api, chromiumIssue(channel, version), status, bodyFile, runURL, log)
-}
-
-// syncIssueNamed is syncIssue for an issue with the words of names, so that other nightly runs (the full Chrome
-// build, an old system) keep an issue of their own in the same way.
+// syncIssueNamed keeps one issue per run in step with the latest dry run, whichever words it is in (chromiumIssue has those of a
+// channel; the nightly canaries have their own): it opens the issue when the build fails and none is open, rewrites it when one
+// is (so that there is never more than one and it names the build that fails now), and closes it when the build passes. A run
+// that was cancelled or skipped says nothing about the build, so it leaves the issue alone.
 func syncIssueNamed(api issueAPI, names issueNames, status, bodyFile, runURL string, log io.Writer) error {
 	if status != "success" && status != "failure" {
 		_, err := fmt.Fprintf(log, "the test step was %q: the issue is left as it is\n", status)
