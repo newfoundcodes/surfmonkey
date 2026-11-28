@@ -98,8 +98,8 @@ func sortedKeys[V any](m map[string]V) []string {
 const cacheAction = "./.github/actions/cache-browsers"
 
 // fetches matches what downloads the archive of the embedded browser: the tool that fetches it, the script that builds
-// every target with it and the make targets that go through either.
-var fetches = regexp.MustCompile(`tools/bundle fetch|scripts/build\.sh|make (build|install|bundle|bundle-all|deb|rpm)(\s|$)`)
+// every target with it, the make targets that go through either and the check that builds with the script, with the browser.
+var fetches = regexp.MustCompile(`tools/bundle fetch|scripts/build\.sh|make (build|install|bundle|bundle-all|deb|rpm)(\s|$)|tools/repro (check|build)\b[^\n]*-bundled`)
 
 // commands is the script of a step without the lines that only talk about commands.
 func commands(script string) string {

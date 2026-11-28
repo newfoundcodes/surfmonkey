@@ -1,0 +1,152 @@
+name: Reproducible build
+
+# The binaries that a release ships are meant to be rebuilt by anyone, from the commit and the Go release that the release notes
+# name, to the same bytes: a hash in SHA256SUMS that a stranger's build does not reproduce says either that the build holds
+# something that is not the source (a clock, a folder, a machine) or that the release is not what it claims to be.
+#
+# Three jobs say whether that holds, with tools/repro:
+#
+#  - twice: the commit is cloned twice, into folders that differ in name and depth, and built with scripts/build.sh for the six
+#    platforms of a release in each: with a build cache of its own, in another time zone and locale, a few seconds apart. Every
+#    binary has to be the same in both. When one is not, the run says where in the file the first byte differs and what is
+#    around it, and keeps both builds as an artifact.
+#  - host: the same commit built by a runner of each of four kinds (Linux on amd64 and on arm64, macOS, Windows), all six
+#    platforms on every one of them, and compare: the hash of every binary has to be the same on all four. The build is a cross
+#    compile and uses no C, so the machine that it runs on is not meant to matter, and this is where that is shown.
+#  - bundled (weekly and by hand, not on changes): the same as twice for the Linux amd64 binary that has the browser embedded.
+#    It downloads the browser, which the other builds do not, and the archive it embeds is the one that the Reproducible
+#    bundles workflow rebuilds and compares with the lock file.
+#
+# It is not a release gate. The release builds once, and a failing check here is a reason to look before the next release, not a
+# reason to hold this one back. Weekly runs find what a new Go release changes. What is built here carries the time of its commit
+# as its date (scripts/source-date.sh) and the version 0.0.0-repro+ and the first characters of the commit, so that it is not
+# mistaken for a release.
+
+on:
+  schedule:
+    - cron: "37 6 * * 4"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/build.sh"
+      - "scripts/source-date.sh"
+      - "tools/repro/**"
+      - "internal/version/**"
+      - "go.mod"
+      - "go.sum"
+      - ".gitattributes"
+      - ".github/workflows/reproducible-build.yml"
+  pull_request:
+    paths:
+      - "scripts/build.sh"
+      - "scripts/source-date.sh"
+      - "tools/repro/**"
+      - "internal/version/**"
+      - "go.mod"
+      - "go.sum"
+      - ".gitattributes"
+      - ".github/workflows/reproducible-build.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reproducible-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GOTOOLCHAIN: auto
+
+jobs:
+  twice:
+    name: One commit, built twice
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          # Every build here has a build cache of its own, so a restored one would not be used.
+          cache: false
+      - name: Build twice and compare
+        run: go run ./tools/repro check -summary "$GITHUB_STEP_SUMMARY" -keep "$RUNNER_TEMP/repro"
+      - name: Keep the binaries that differ
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: builds-that-differ
+          path: ${{ runner.temp }}/repro/**/dist/surfmonkey-*/surfmonkey*
+          retention-days: 7
+          if-no-files-found: warn
+
+  host:
+    name: Build on ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { id: linux-amd64, name: Linux amd64, runner: ubuntu-latest }
+          - { id: linux-arm64, name: Linux arm64, runner: ubuntu-24.04-arm }
+          - { id: macos-arm64, name: macOS arm64, runner: macos-latest }
+          - { id: windows-amd64, name: Windows amd64, runner: windows-latest }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Build the six platforms
+        shell: bash
+        run: go run ./tools/repro build -out "$RUNNER_TEMP/report"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-${{ matrix.id }}
+          path: ${{ runner.temp }}/report/report.json
+          retention-days: 7
+          if-no-files-found: error
+
+  same:
+    name: Every host built the same binaries
+    needs: host
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: build-*
+          path: reports
+      - name: Compare the reports
+        run: go run ./tools/repro compare -summary "$GITHUB_STEP_SUMMARY" reports/*/report.json
+
+  bundled:
+    name: With the browser embedded, built twice
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      # The download is checked against the hash that the lock file pins whether it comes from the cache or not.
+      - uses: ./.github/actions/cache-browsers
+      - name: Build twice and compare
+        run: go run ./tools/repro check -bundled -targets linux/amd64 -summary "$GITHUB_STEP_SUMMARY" -keep "$RUNNER_TEMP/repro"
+      - name: Keep the binaries that differ
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bundled-builds-that-differ
+          path: ${{ runner.temp }}/repro/**/dist/surfmonkey-*/surfmonkey*
+          retention-days: 7
+          if-no-files-found: warn
