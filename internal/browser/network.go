@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"math"
 	"strings"
 	"time"
 
@@ -280,7 +281,7 @@ func (p *Page) ExportHAR(ctx context.Context, includeBodies bool, version string
 	p.evMu.Lock()
 	title, url := p.title, p.url
 	p.evMu.Unlock()
-	har := &HAR{Log: HARLog{Version: "1.2", Creator: HARCreator{Name: "Surfmonkey", Version: version}}}
+	har := &HAR{Log: HARLog{Version: "1.2", Creator: HARCreator{Name: "Surfmonkey", Version: version}, Entries: []HAREntry{}}}
 	start := p.CreatedAt
 	if len(entries) > 0 {
 		start = entries[0].StartedAt
@@ -298,31 +299,55 @@ func (p *Page) ExportHAR(ctx context.Context, includeBodies bool, version string
 		}
 	}
 	for _, e := range entries {
-		req := HARRequest{Method: e.Method, URL: e.URL, HTTPVersion: firstNonEmpty(e.Protocol, "HTTP/1.1"), Cookies: []any{}, Headers: toHARHeaders(e.RequestHeaders), QueryString: queryPairs(e.URL), HeadersSize: -1, BodySize: len(e.PostData)}
-		if e.PostData != "" {
-			req.PostData = &HARPost{MimeType: firstNonEmpty(e.RequestHeaders["Content-Type"], e.RequestHeaders["content-type"]), Text: e.PostData}
-		}
-		resp := HARResponse{Status: e.Status, StatusText: e.StatusText, HTTPVersion: firstNonEmpty(e.Protocol, "HTTP/1.1"), Cookies: []any{}, Headers: toHARHeaders(e.ResponseHeaders), Content: HARContent{Size: e.EncodedDataLength, MimeType: e.MimeType}, RedirectURL: firstNonEmpty(e.ResponseHeaders["Location"], e.ResponseHeaders["location"]), HeadersSize: -1, BodySize: e.EncodedDataLength, Error: e.ErrorText}
-		if b, ok := bodies[e.RequestID]; ok {
-			resp.Content.Text = b.Body
-			resp.Content.Size = int64(b.Size)
-			if b.Base64 {
-				resp.Content.Encoding = "base64"
-			}
-		}
-		entry := HAREntry{PageRef: "page_1", StartedDateTime: e.StartedAt.UTC().Format(time.RFC3339Nano), Time: e.DurationMs, Request: req, Response: resp, Cache: map[string]any{}, Timings: map[string]float64{"blocked": -1, "dns": -1, "connect": -1, "ssl": -1, "send": 0, "wait": e.DurationMs, "receive": 0}, ServerIPAddress: e.RemoteIP, ResourceType: e.ResourceType, Raw: e.Timing}
-		if e.FromCache {
-			entry.Cache["afterRequest"] = map[string]any{"hitCount": 1}
-		}
+		var frames []WebSocketFrame
 		if e.ResourceType == "WebSocket" {
-			entry.ResourceType = "websocket"
 			if ws, ok := p.WebSocket(e.RequestID, WebSocketFilter{}); ok {
-				entry.WebSocketMessages = harWebSocketMessages(ws.Frames)
+				frames = ws.Frames
 			}
 		}
-		har.Log.Entries = append(har.Log.Entries, entry)
+		har.Log.Entries = append(har.Log.Entries, harEntryFor(e, bodies[e.RequestID], frames))
 	}
 	return har, nil
+}
+
+// harEntryFor converts one captured request into a HAR entry. body is the response body when it was
+// fetched and frames are the messages of a WebSocket connection. Everything in e came from the page and
+// from the servers it talked to, so nothing about it is assumed.
+func harEntryFor(e NetworkEntry, body *ResponseBody, frames []WebSocketFrame) HAREntry {
+	ms := harMillis(e.DurationMs)
+	req := HARRequest{Method: e.Method, URL: e.URL, HTTPVersion: firstNonEmpty(e.Protocol, "HTTP/1.1"), Cookies: []any{}, Headers: toHARHeaders(e.RequestHeaders), QueryString: queryPairs(e.URL), HeadersSize: -1, BodySize: len(e.PostData)}
+	if e.PostData != "" {
+		req.PostData = &HARPost{MimeType: firstNonEmpty(e.RequestHeaders["Content-Type"], e.RequestHeaders["content-type"]), Text: e.PostData}
+	}
+	resp := HARResponse{Status: e.Status, StatusText: e.StatusText, HTTPVersion: firstNonEmpty(e.Protocol, "HTTP/1.1"), Cookies: []any{}, Headers: toHARHeaders(e.ResponseHeaders), Content: HARContent{Size: e.EncodedDataLength, MimeType: e.MimeType}, RedirectURL: firstNonEmpty(e.ResponseHeaders["Location"], e.ResponseHeaders["location"]), HeadersSize: -1, BodySize: e.EncodedDataLength, Error: e.ErrorText}
+	if body != nil {
+		resp.Content.Text = body.Body
+		resp.Content.Size = int64(body.Size)
+		if body.Base64 {
+			resp.Content.Encoding = "base64"
+		}
+	}
+	entry := HAREntry{PageRef: "page_1", StartedDateTime: e.StartedAt.UTC().Format(time.RFC3339Nano), Time: ms, Request: req, Response: resp, Cache: map[string]any{}, Timings: map[string]float64{"blocked": -1, "dns": -1, "connect": -1, "ssl": -1, "send": 0, "wait": ms, "receive": 0}, ServerIPAddress: e.RemoteIP, ResourceType: e.ResourceType}
+	if json.Valid(e.Timing) { // raw JSON that is not JSON would make the whole document unwritable
+		entry.Raw = e.Timing
+	}
+	if e.FromCache {
+		entry.Cache["afterRequest"] = map[string]any{"hitCount": 1}
+	}
+	if e.ResourceType == "WebSocket" {
+		entry.ResourceType = "websocket"
+		entry.WebSocketMessages = harWebSocketMessages(frames)
+	}
+	return entry
+}
+
+// harMillis is a duration for a HAR field. A document with a value that is not a number cannot be written
+// as JSON, and a negative time is not one the format allows, so both count as no time at all.
+func harMillis(v float64) float64 {
+	if math.IsNaN(v) || math.IsInf(v, 0) || v < 0 {
+		return 0
+	}
+	return v
 }
 
 func toHARHeaders(h map[string]string) []HARHeader {
@@ -333,15 +358,14 @@ func toHARHeaders(h map[string]string) []HARHeader {
 	return out
 }
 
+// queryPairs lists the parameters of a URL: what follows the first ? of the part before the #, since a ? in the
+// fragment starts nothing.
 func queryPairs(raw string) []HARHeader {
 	out := []HARHeader{}
-	i := strings.IndexByte(raw, '?')
-	if i < 0 {
+	raw, _, _ = strings.Cut(raw, "#")
+	_, q, found := strings.Cut(raw, "?")
+	if !found {
 		return out
-	}
-	q := raw[i+1:]
-	if j := strings.IndexByte(q, '#'); j >= 0 {
-		q = q[:j]
 	}
 	for _, part := range strings.Split(q, "&") {
 		if part == "" {
