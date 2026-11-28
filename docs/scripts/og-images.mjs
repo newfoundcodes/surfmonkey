@@ -41,6 +41,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TRANSLATIONS, localeOf, pagePath, stripLocale } from '../src/i18n.mjs';
 import { OG, ogCard } from '../src/og.mjs';
+import { versionSettings } from '../src/versions/config.mjs';
 import { frontBlock, splitFrontMatter } from './i18n.mjs';
 import { startServer as startAny, waitHealthy, withServer as withAny } from './surfmonkey-server.mjs';
 
@@ -181,7 +182,8 @@ export function loadFonts() {
 /** Where the site is: the host and the base path that its cards show, from the same variables as astro.config.mjs. */
 export function siteOf(env = process.env) {
   const site = (env.SITE_URL || 'https://surfmonkey.newfoundcodes.com').replace(/\/+$/, '');
-  const base = (env.SITE_BASE ?? '/').replace(/\/+$/, '');
+  // The base is the one that the pages are built for, which is /v1 for the documentation of a release (DOCS_VERSION).
+  const { base } = versionSettings({ env });
   return { site, base, host: new URL(site).host, url: `${site}${base}` };
 }
 

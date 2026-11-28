@@ -13,13 +13,20 @@ import { seoAssets } from './src/integrations/seo-assets.mjs';
 import reference from './public/reference.json' with { type: 'json' };
 import { cookbookSidebar } from './scripts/cookbook.mjs';
 import { localeCodes, starlightLocales } from './src/i18n.mjs';
+import { versionSettings } from './src/versions/config.mjs';
 
 // The site is served from the root of its own domain, surfmonkey.newfoundcodes.com
 // (GitHub Pages with a custom domain; docs/public/CNAME names it). SITE_URL and
 // SITE_BASE override both for previews and forks: a fork published as a
 // project site needs SITE_URL=https://<user>.github.io SITE_BASE=/<repository>.
+//
+// The root of the site is the development documentation. The documentation of a
+// release is another build of the same pages, from the tag of the release, served
+// under /v1/, /v2/, … (DOCS_VERSION=v1, which puts the base there); see
+// src/versions/config.mjs and tools/docsversions.
 const site = process.env.SITE_URL || 'https://surfmonkey.newfoundcodes.com';
-const base = (process.env.SITE_BASE ?? '/').replace(/\/+$/, '') || '/';
+const version = versionSettings();
+const base = version.base || '/';
 const siteUrl = `${site.replace(/\/+$/, '')}${base === '/' ? '' : base}`;
 /** The page that defines the terms of the documentation, which the pages link to (src/glossary.mjs). */
 const glossaryFile = new URL('./src/content/docs/reference/glossary.md', import.meta.url);
@@ -225,7 +232,8 @@ export default defineConfig({
 				{ tag: 'meta', attrs: { name: 'theme-color', content: '#ffffff', media: '(prefers-color-scheme: light)' } },
 				{ tag: 'meta', attrs: { name: 'color-scheme', content: 'dark light' } },
 				{ tag: 'meta', attrs: { name: 'author', content: 'Nathanne Isip' } },
-				{ tag: 'meta', attrs: { name: 'robots', content: 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1' } },
+				// The documentation of a release is a copy of the pages of the development documentation as they were: it is read, and not found.
+				{ tag: 'meta', attrs: { name: 'robots', content: version.noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1' } },
 				{ tag: 'meta', attrs: { name: 'application-name', content: 'Surfmonkey Docs' } },
 				{ tag: 'meta', attrs: { name: 'apple-mobile-web-app-title', content: 'Surfmonkey' } },
 				// The image of a page for social cards is in the head that src/routeData.ts makes: the card of the page, or /og.png.

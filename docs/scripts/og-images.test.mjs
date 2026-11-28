@@ -235,6 +235,9 @@ test('the host and the base of the site are the ones that astro.config.mjs reads
   assert.deepEqual(og.siteOf({}), { site: 'https://surfmonkey.newfoundcodes.com', base: '', host: 'surfmonkey.newfoundcodes.com', url: 'https://surfmonkey.newfoundcodes.com' });
   assert.deepEqual(og.siteOf({ SITE_URL: 'https://me.github.io/', SITE_BASE: '/surfmonkey/' }), { site: 'https://me.github.io', base: '/surfmonkey', host: 'me.github.io', url: 'https://me.github.io/surfmonkey' });
   assert.equal(og.siteOf({ SITE_BASE: '/' }).base, '');
+  // The documentation of a release is served under its id, and its cards and its handbook say so.
+  assert.deepEqual(og.siteOf({ DOCS_VERSION: 'v1' }), { site: 'https://surfmonkey.newfoundcodes.com', base: '/v1', host: 'surfmonkey.newfoundcodes.com', url: 'https://surfmonkey.newfoundcodes.com/v1' });
+  assert.equal(og.siteOf({ DOCS_VERSION: 'v2', SITE_BASE: '/surfmonkey/v2' }).base, '/surfmonkey/v2');
 });
 
 test('the size of a PNG is read from its header, and what is not one has none', () => {
