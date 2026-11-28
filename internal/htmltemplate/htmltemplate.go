@@ -2,6 +2,10 @@
 // engine so callers can send a template plus JSON data instead of
 // assembling markup themselves. Output is contextually escaped; the
 // safeHTML function opts a value out of escaping on purpose.
+//
+// A template is code that a caller wrote, so a rendering has a budget (see
+// Options.MaxSteps and Options.MaxBuilt): Go's engine has no limit of its own
+// on how long a template runs or how much its functions build.
 package htmltemplate
 
 import (
@@ -10,10 +14,16 @@ import (
 	"fmt"
 	"html/template"
 	"math"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
+
+// maxValueBytes bounds a string that repeat, replace, join or printf builds
+// from a few small arguments in one call.
+const maxValueBytes = 8 << 20
 
 // Options tune rendering.
 type Options struct {
@@ -22,6 +32,13 @@ type Options struct {
 	Strict bool
 	// MaxOutput bounds the rendered size in bytes (0 = 8 MiB).
 	MaxOutput int
+	// MaxSteps bounds the work of the rendering: every list of actions that
+	// runs, every function call and every KiB of text given to a function
+	// counts as steps (0 = 2 million).
+	MaxSteps int
+	// MaxBuilt bounds the bytes that the functions of the rendering build in
+	// total, whether or not they reach the output (0 = 256 MiB).
+	MaxBuilt int
 }
 
 // ErrTooLarge is returned when the rendered output exceeds the limit.
@@ -38,7 +55,8 @@ func Render(src string, data any, opts Options) (string, error) {
 		}
 		data = v
 	}
-	t := template.New("page").Funcs(Funcs())
+	m := newMeter(opts)
+	t := template.New("page").Funcs(m.metered(Funcs()))
 	if opts.Strict {
 		t = t.Option("missingkey=error")
 	} else {
@@ -48,6 +66,11 @@ func Render(src string, data any, opts Options) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("template: %w", err)
 	}
+	for _, tpl := range t.Templates() {
+		if tpl.Tree != nil {
+			countSteps(tpl.Tree.Root)
+		}
+	}
 	limit := opts.MaxOutput
 	if limit <= 0 {
 		limit = 8 << 20
@@ -56,6 +79,9 @@ func Render(src string, data any, opts Options) (string, error) {
 	if err := t.Execute(w, data); err != nil {
 		if errors.Is(err, ErrTooLarge) {
 			return "", ErrTooLarge
+		}
+		if errors.Is(err, ErrTooMuchWork) {
+			return "", ErrTooMuchWork
 		}
 		return "", fmt.Errorf("template: %w", err)
 	}
@@ -83,16 +109,24 @@ func Funcs() template.FuncMap {
 		"lower":     strings.ToLower,
 		"title":     titleCase,
 		"trim":      strings.TrimSpace,
-		"replace":   strings.ReplaceAll,
+		"replace":   replace,
 		"contains":  strings.Contains,
 		"hasPrefix": strings.HasPrefix,
 		"hasSuffix": strings.HasSuffix,
 		"split":     strings.Split,
-		"join":      func(sep string, items []any) string { return joinAny(items, sep) },
-		"repeat":    func(n int, s string) string { return strings.Repeat(s, clampInt(n, 0, 10000)) },
-		"default":   defaultValue,
-		"coalesce":  coalesce,
-		"json":      toJSON,
+		"join":      joinAny,
+		"repeat":    repeat,
+		// The builtins that build text from their arguments are replaced by
+		// the functions they are, so that the meter can see them.
+		"printf":   printf,
+		"print":    fmt.Sprint,
+		"println":  fmt.Sprintln,
+		"html":     template.HTMLEscaper,
+		"js":       template.JSEscaper,
+		"urlquery": template.URLQueryEscaper,
+		"default":  defaultValue,
+		"coalesce": coalesce,
+		"json":     toJSON,
 		// The safe* helpers mark a value as trusted and skip escaping; that
 		// is their documented purpose, for HTML the template author built.
 		"safeHTML": func(s string) template.HTML { return template.HTML(s) }, //nolint:gosec // deliberate escape hatch
@@ -165,12 +199,94 @@ func titleCase(s string) string {
 	return strings.Join(words, " ")
 }
 
-func joinAny(items []any, sep string) string {
-	parts := make([]string, 0, len(items))
-	for _, it := range items {
-		parts = append(parts, fmt.Sprint(it))
+var errValueTooLarge = fmt.Errorf("a template function would build a value of more than %d bytes", maxValueBytes)
+
+func joinAny(sep string, items []any) (string, error) {
+	if len(items) > 1 && len(sep) > maxValueBytes/(len(items)-1) {
+		return "", errValueTooLarge
 	}
-	return strings.Join(parts, sep)
+	parts := make([]string, 0, len(items))
+	size := 0
+	for _, it := range items {
+		part := fmt.Sprint(it)
+		if size += len(part); size > maxValueBytes {
+			return "", errValueTooLarge
+		}
+		parts = append(parts, part)
+	}
+	return strings.Join(parts, sep), nil
+}
+
+func repeat(n int, s string) (string, error) {
+	n = clampInt(n, 0, 10000)
+	if n == 0 || s == "" {
+		return "", nil
+	}
+	if len(s) > maxValueBytes/n {
+		return "", errValueTooLarge
+	}
+	return strings.Repeat(s, n), nil
+}
+
+func replace(s, old, new string) (string, error) {
+	count := strings.Count(s, old) // an empty old counts one more than the runes of s
+	if old == "" {
+		count = utf8.RuneCountInString(s) + 1
+	}
+	if size := int64(len(s)) + int64(count)*int64(len(new)-len(old)); size > maxValueBytes {
+		return "", errValueTooLarge
+	}
+	return strings.ReplaceAll(s, old, new), nil
+}
+
+// printf is the builtin of the same name with a bound on the width and precision of what it prints: "%1000000d"
+// is one megabyte, and a format string can hold thousands of them.
+func printf(format string, args ...any) (string, error) {
+	if err := checkPrintfSpace(format); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf(format, args...), nil
+}
+
+// checkPrintfSpace adds up the widths and precisions that the verbs of a format ask for.
+func checkPrintfSpace(format string) error {
+	total := 0
+	for i := 0; i < len(format); i++ {
+		if format[i] != '%' {
+			continue
+		}
+		i++
+		for i < len(format) && strings.IndexByte("+-# 0", format[i]) >= 0 {
+			i++
+		}
+		for part := 0; part < 2; part++ { // the width, then the precision
+			if part == 1 {
+				if i >= len(format) || format[i] != '.' {
+					break
+				}
+				i++
+			}
+			for i < len(format) && format[i] == '[' { // an explicit argument index
+				for i < len(format) && format[i] != ']' {
+					i++
+				}
+				i++
+			}
+			if i < len(format) && format[i] == '*' {
+				return errors.New("printf: a width or precision taken from an argument is not allowed")
+			}
+			n := 0
+			for ; i < len(format) && format[i] >= '0' && format[i] <= '9'; i++ {
+				if n = n*10 + int(format[i]-'0'); n > maxValueBytes {
+					return errValueTooLarge
+				}
+			}
+			if total += n; total > maxValueBytes {
+				return errValueTooLarge
+			}
+		}
+	}
+	return nil
 }
 
 func clampInt(v, lo, hi int) int {
@@ -304,12 +420,19 @@ func seq(args ...int) []int {
 	if step == 0 {
 		return nil
 	}
-	var out []int
-	for i := start; (step > 0 && i < end) || (step < 0 && i > end); i += step {
-		out = append(out, i)
-		if len(out) >= 100000 {
-			break
-		}
+	// The count is worked out first, so that the list is built once, at its size.
+	n := 0
+	if step > 0 && end > start {
+		n = (end-start-1)/step + 1
+	} else if step < 0 && end < start {
+		n = (start-end-1)/(-step) + 1
+	}
+	if n > 100000 || n < 0 { // n < 0: the span overflows an int
+		n = 100000
+	}
+	out := make([]int, n)
+	for i := range out {
+		out[i] = start + i*step
 	}
 	return out
 }
@@ -317,7 +440,7 @@ func seq(args ...int) []int {
 func length(v any) int {
 	switch x := v.(type) {
 	case string:
-		return len([]rune(x))
+		return utf8.RuneCountInString(x)
 	case []any:
 		return len(x)
 	case map[string]any:
@@ -363,11 +486,7 @@ func keys(m map[string]any) []string {
 	for k := range m {
 		out = append(out, k)
 	}
-	for i := 1; i < len(out); i++ {
-		for j := i; j > 0 && out[j] < out[j-1]; j-- {
-			out[j], out[j-1] = out[j-1], out[j]
-		}
-	}
+	sort.Strings(out)
 	return out
 }
 
