@@ -28,6 +28,7 @@ on:
       - "packaging/linux/surfmonkey.service"
       - "charts/surfmonkey/values.yaml"
       - ".github/workflows/release.yml"
+      - "tools/release/notes.md.tmpl"
       - ".github/workflows/manifests.yml"
       - ".github/workflows/deploy.yml"
   pull_request:
@@ -39,6 +40,7 @@ on:
       - "packaging/linux/surfmonkey.service"
       - "charts/surfmonkey/values.yaml"
       - ".github/workflows/release.yml"
+      - "tools/release/notes.md.tmpl"
       - ".github/workflows/manifests.yml"
       - ".github/workflows/deploy.yml"
   workflow_dispatch:
