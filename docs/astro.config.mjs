@@ -227,11 +227,7 @@ export default defineConfig({
 				{ tag: 'meta', attrs: { name: 'robots', content: 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1' } },
 				{ tag: 'meta', attrs: { name: 'application-name', content: 'Surfmonkey Docs' } },
 				{ tag: 'meta', attrs: { name: 'apple-mobile-web-app-title', content: 'Surfmonkey' } },
-				{ tag: 'meta', attrs: { property: 'og:image', content: `${siteUrl}/og.png` } },
-				{ tag: 'meta', attrs: { property: 'og:image:width', content: '1200' } },
-				{ tag: 'meta', attrs: { property: 'og:image:height', content: '630' } },
-				{ tag: 'meta', attrs: { property: 'og:image:alt', content: 'Surfmonkey — headless Chromium as an HTTP API' } },
-				{ tag: 'meta', attrs: { name: 'twitter:image', content: `${siteUrl}/og.png` } },
+				// The image of a page for social cards is in the head that src/routeData.ts makes: the card of the page, or /og.png.
 				{ tag: 'meta', attrs: { name: 'twitter:site', content: '@nthnn_' } },
 				{ tag: 'link', attrs: { rel: 'icon', type: 'image/svg+xml', href: withBase('/favicon.svg') } },
 				{ tag: 'link', attrs: { rel: 'apple-touch-icon', sizes: '180x180', href: withBase('/apple-touch-icon.png') } },

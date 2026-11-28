@@ -1,7 +1,8 @@
 import { defineRouteMiddleware, type StarlightRouteData } from '@astrojs/starlight/route-data';
 import { getCollection } from 'astro:content';
 import { languageHead, mirrorPath, pagePath, pagesByLanguage, stripLocale } from './i18n.mjs';
-import { SITE_URL, englishWords, withBase } from './site';
+import { OG, ogCard, ogTags } from './og.mjs';
+import { SITE_URL, absoluteUrl, englishWords, withBase } from './site';
 
 const SITE_NAME = 'Surfmonkey';
 const AUTHOR = { '@type': 'Person', name: 'Nathanne Isip', url: 'https://github.com/nthnn' };
@@ -33,6 +34,16 @@ function nameGroups(entries: SidebarEntry[], t: (key: (typeof GROUP_WORDS)[keyof
 		nameGroups(entry.entries, t);
 	}
 }
+
+/**
+ * The social cards that scripts/og-images.mjs drew: for each page, the address of its card and the title that is on it.
+ * There is no such list when no card was drawn (a build without a Surfmonkey server), and then every page shows /og.png.
+ */
+const cardLists = import.meta.glob<{ pages?: Record<string, { image: string; title: string }> }>('./generated/og-cards.json', {
+	eager: true,
+	import: 'default',
+});
+const cards = Object.values(cardLists)[0]?.pages;
 
 /** Which languages each page exists in, from the content collection; the same for every page, so it is read once. */
 let languages: Map<string, Record<string, string>> | undefined;
@@ -81,6 +92,11 @@ export const onRequest = defineRouteMiddleware(async (context) => {
 		...((entry.data as { keywords?: string[] }).keywords ?? []),
 	];
 
+	// The card of the page; a page that is not translated yet shows the card of the English page, as it shows its text.
+	const card = ogCard(cards, pagePath(isFallback ? english : route.id));
+	const cardUrl = absoluteUrl(card ? card.image : OG.fallback);
+	const cardAlt = card ? `${card.title} — ${t('sm.site.name')}` : OG.fallbackAlt;
+
 	const segments = stripLocale(entry.id).split('/').filter(Boolean);
 	const sectionName = segments[0] ?? '';
 	const sectionLabel = SECTIONS.includes(sectionName) ? t(`sm.section.${sectionName}` as 'sm.section.guides') : t('sm.section.default');
@@ -91,6 +107,7 @@ export const onRequest = defineRouteMiddleware(async (context) => {
 		{ tag: 'meta', attrs: { name: 'twitter:title', content: entry.data.title } },
 		{ tag: 'meta', attrs: { property: 'article:author', content: AUTHOR.name } },
 		{ tag: 'meta', attrs: { property: 'article:section', content: sectionLabel } },
+		...ogTags({ url: cardUrl, alt: cardAlt }),
 		{ tag: 'meta', attrs: { name: 'docsearch:language', content: contentLang } },
 		{ tag: 'meta', attrs: { name: 'docsearch:version', content: 'latest' } },
 		{ tag: 'meta', attrs: { name: 'markdown-url', content: markdownUrl } },
@@ -147,6 +164,7 @@ export const onRequest = defineRouteMiddleware(async (context) => {
 			headline: entry.data.title,
 			description,
 			url: canonical,
+			image: cardUrl,
 			inLanguage: contentLang,
 			isPartOf: { '@id': `${home}#website` },
 			about: { '@id': `${home}#software` },

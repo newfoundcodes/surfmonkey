@@ -1,0 +1,94 @@
+<!doctype html>
+<!--
+  The social card of a page of the documentation, 1200 by 630: what scripts/og-images.mjs sends to Surfmonkey as the
+  `html` of a screenshot, with the words of the page as `templateData` (a Go html/template, so every word is escaped)
+  and the typefaces of the site as `fonts`. It reaches nothing on the network. Change it and every card is drawn again,
+  under a new name, because the name of a card holds a digest of this file.
+
+  The title is as big as it can be: JavaScript tries the sizes from large to small until it is no taller than the room
+  that is left under it for two lines of the description.
+-->
+<html lang="{{ .lang }}">
+<meta charset="utf-8">
+<title>{{ .title }}</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1200px; height: 630px; overflow: hidden; background: #08090a; }
+  body {
+    position: relative;
+    font-family: 'Inter', -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
+    font-synthesis: none;
+    color: #f7f8f8;
+    background:
+      radial-gradient(ellipse 80% 80% at 50% 0%, rgba(94, 106, 210, 0.5), rgba(94, 106, 210, 0) 70%),
+      linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px) 0 0 / 48px 48px,
+      linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px) 0 0 / 48px 48px,
+      #08090a;
+  }
+  .top { position: absolute; top: 76px; left: 80px; right: 80px; height: 72px; display: flex; align-items: center; justify-content: space-between; }
+  .brand { display: flex; align-items: center; gap: 20px; font-size: 40px; font-weight: 650; letter-spacing: -0.03em; }
+  .brand svg { display: block; width: 72px; height: 72px; }
+  .section {
+    max-width: 520px; padding: 8px 22px; border-radius: 999px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    border: 1px solid rgba(94, 106, 210, 0.5); background: rgba(94, 106, 210, 0.18);
+    color: #b4b8ff; font-size: 20px; font-weight: 600; letter-spacing: 0.01em;
+  }
+  .main { position: absolute; top: 190px; left: 80px; right: 80px; height: 302px; display: flex; flex-direction: column; justify-content: center; }
+  h1 { font-weight: 700; font-size: 88px; line-height: 1.1; letter-spacing: -0.045em; color: #fff; overflow-wrap: anywhere; }
+  p {
+    margin-top: 24px; max-width: 990px; overflow: hidden;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+    font-size: 29px; line-height: 1.38; letter-spacing: -0.015em; color: #8a8f98;
+  }
+  .url {
+    position: absolute; left: 80px; right: 80px; bottom: 52px; height: 56px; padding: 0 22px;
+    display: flex; align-items: center; gap: 14px; overflow: hidden;
+    border-radius: 12px; background: #101114; border: 1px solid rgba(255, 255, 255, 0.1);
+    font-family: 'Geist Mono', ui-monospace, Menlo, Consolas, monospace; font-size: 22px; color: #d0d6e0; white-space: nowrap;
+  }
+  .url i { font-style: normal; color: #62666d; }
+  .url span { overflow: hidden; text-overflow: ellipsis; }
+</style>
+<div class="top">
+  <div class="brand">
+    <svg viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect width="72" height="72" rx="18" fill="#5E6AD2"/>
+      <circle cx="18" cy="19" r="3.2" fill="#fff" fill-opacity=".75"/>
+      <circle cx="28" cy="19" r="3.2" fill="#fff" fill-opacity=".55"/>
+      <circle cx="38" cy="19" r="3.2" fill="#fff" fill-opacity=".35"/>
+      <path d="M14.6 50.6c5-10.3 11.3-15.5 18.7-15.5 6.5 0 9.7 3.6 13.7 7.6 2.7 2.7 5.2 4.3 8.6 4.3 2.3 0 4.1-.7 5.9-2" stroke="#fff" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    </svg>
+    <span>Surfmonkey</span>
+  </div>
+  <div class="section">{{ .section }}</div>
+</div>
+<div class="main">
+  <h1>{{ .title }}</h1>
+  <p>{{ .description }}</p>
+</div>
+<div class="url"><i>$</i><span>{{ .url }}</span></div>
+<script>
+  (function () {
+    var title = document.querySelector('h1');
+    var room = 196;
+    function fit() {
+      var size = 88;
+      title.style.display = '';
+      title.style.overflow = '';
+      title.style.webkitLineClamp = '';
+      title.style.fontSize = size + 'px';
+      while (title.scrollHeight > room && size > 44) {
+        size -= 4;
+        title.style.fontSize = size + 'px';
+      }
+      if (title.scrollHeight > room) {
+        title.style.display = '-webkit-box';
+        title.style.webkitBoxOrient = 'vertical';
+        title.style.webkitLineClamp = String(Math.max(1, Math.floor(room / (size * 1.1))));
+        title.style.overflow = 'hidden';
+      }
+    }
+    fit();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+  })();
+</script>

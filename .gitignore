@@ -54,6 +54,9 @@ coverage.html
 /docs/public/picker/
 # Made from docs/public/openapi.json and reference.json by npm run generate.
 /docs/public/playground.json
+# Made from the pages by npm run og (docs/scripts/og-images.mjs): the social card of each page, drawn by Surfmonkey, and the list of whose is which.
+/docs/public/og/
+/docs/src/generated/
 # The checks of the built site (tools/sitecheck): what npm ci installs and what its runs write.
 /tools/sitecheck/node_modules/
 /tools/sitecheck/out/
