@@ -1,11 +1,61 @@
 package browser
 
 import (
+	"errors"
+	"math"
+	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/chromedp/cdproto"
 )
+
+func TestNetworkConditionsAreValidatedBeforeTheBrowserSeesThem(t *testing.T) {
+	good := []NetworkConditions{
+		{},
+		{ConnectionType: "cellular3g", LatencyMs: 200, DownloadThroughput: 50000, UploadThroughput: 20000},
+		{DownloadThroughput: -1, UploadThroughput: -1},
+		{Offline: true, ConnectionType: "none"},
+	}
+	for _, c := range good {
+		if err := c.Validate(); err != nil {
+			t.Errorf("%+v should be accepted: %v", c, err)
+		}
+	}
+	bad := map[string]NetworkConditions{
+		"connectionType": {ConnectionType: "carrier-pigeon"},
+		"latencyMs":      {LatencyMs: -1},
+		"Throughput":     {DownloadThroughput: -2},
+	}
+	for want, c := range bad {
+		err := c.Validate()
+		var be *Error
+		if !errors.As(err, &be) || be.Code != CodeInvalidArgument || !strings.Contains(be.Message, want) {
+			t.Errorf("%+v should be an invalid argument that names %q, got %v", c, want, err)
+		}
+	}
+}
+
+func TestGeolocationIsValidatedBeforeTheBrowserSeesIt(t *testing.T) {
+	for _, g := range []Geolocation{{}, {Latitude: 90, Longitude: -180, Accuracy: 5}, {Latitude: -90, Longitude: 180}, {Latitude: 37.7749, Longitude: -122.4194}} {
+		if err := g.Validate(); err != nil {
+			t.Errorf("%+v should be accepted: %v", g, err)
+		}
+	}
+	bad := map[string]Geolocation{
+		"latitude":  {Latitude: 90.5},
+		"longitude": {Longitude: 181},
+		"accuracy":  {Accuracy: -1},
+		"NaN":       {Latitude: math.NaN()},
+	}
+	for name, g := range bad {
+		err := g.Validate()
+		var be *Error
+		if !errors.As(err, &be) || be.Code != CodeInvalidArgument {
+			t.Errorf("%s: %+v should be an invalid argument, got %v", name, g, err)
+		}
+	}
+}
 
 // The browser refuses a command whose parameters are wrong with the protocol's "Invalid params" error. Where
 // the parameters were made from the request, that is a 400 and not a failure of the protocol.
@@ -24,5 +74,46 @@ func TestProtocolErrorsAboutParametersAreInvalidArguments(t *testing.T) {
 	}
 	if got := WrapError(CodeTimeout, invalid, "wait").Code; got != CodeTimeout {
 		t.Fatalf("a call site that chose another code keeps it, got %s", got)
+	}
+}
+
+// A page reports the emulation it was given, and the response documents the values each field can hold; a value the
+// API does not document must therefore be refused, not stored and sent back.
+func TestEmulationFieldsOnlyTakeTheValuesTheyDocument(t *testing.T) {
+	typ := reflect.TypeOf(EmulationOptions{})
+	checked := 0
+	for i := 0; i < typ.NumField(); i++ {
+		field := typ.Field(i)
+		list := field.Tag.Get("enum")
+		if list == "" || field.Type.Kind() != reflect.String {
+			continue
+		}
+		checked++
+		for _, ok := range strings.Split(list, ",") {
+			o := EmulationOptions{}
+			reflect.ValueOf(&o).Elem().Field(i).SetString(ok)
+			if err := checkEnums(o); err != nil {
+				t.Errorf("%s: the documented value %q is refused: %v", field.Name, ok, err)
+			}
+		}
+		for _, bad := range []string{"__not_in_enum__", strings.ToUpper(strings.Split(list, ",")[0]) + "x", " " + strings.Split(list, ",")[0]} {
+			o := EmulationOptions{}
+			reflect.ValueOf(&o).Elem().Field(i).SetString(bad)
+			err := checkEnums(o)
+			var e *Error
+			if !errors.As(err, &e) || e.Code != CodeInvalidArgument {
+				t.Errorf("%s: %q is not one of %s but was not refused as an invalid argument: %v", field.Name, bad, list, err)
+				continue
+			}
+			if name, _, _ := strings.Cut(field.Tag.Get("json"), ","); !strings.Contains(e.Message, name+" must be one of") {
+				t.Errorf("%s: the message does not name the field: %s", field.Name, e.Message)
+			}
+		}
+	}
+	if checked < 8 {
+		t.Fatalf("only %d enum fields were found on EmulationOptions; the media features alone are six", checked)
+	}
+	if err := checkEnums(EmulationOptions{}); err != nil {
+		t.Errorf("an empty value means no override and must be accepted: %v", err)
 	}
 }

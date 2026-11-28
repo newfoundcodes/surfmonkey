@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"path"
+	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/chromedp/cdproto/browser"
@@ -100,8 +102,30 @@ func (p *Page) ApplyEmulation(ctx context.Context, o EmulationOptions) error {
 	return p.Do(ctx, 0, func(ctx context.Context) error { return p.applyEmulation(ctx, o) })
 }
 
+// checkEnums refuses a value that is not one of the values its field documents (the enum tag of the field). The
+// browser takes any text for a media feature and ignores what it does not know, and the page then reports what it
+// was given: a value the API does not document would come back in a response that cannot hold it.
+func checkEnums(o EmulationOptions) error {
+	v := reflect.ValueOf(o)
+	t := v.Type()
+	for i := 0; i < t.NumField(); i++ {
+		list := t.Field(i).Tag.Get("enum")
+		if list == "" || v.Field(i).Kind() != reflect.String || v.Field(i).String() == "" {
+			continue
+		}
+		if value := v.Field(i).String(); !slices.Contains(strings.Split(list, ","), value) {
+			name, _, _ := strings.Cut(t.Field(i).Tag.Get("json"), ",")
+			return NewError(CodeInvalidArgument, "%s must be one of %s, not %q", name, strings.ReplaceAll(list, ",", ", "), value)
+		}
+	}
+	return nil
+}
+
 // applyEmulation applies every option set in o. Callers hold the page lock.
 func (p *Page) applyEmulation(ctx context.Context, o EmulationOptions) error {
+	if err := checkEnums(o); err != nil {
+		return err
+	}
 	limits := p.engine.lim()
 	if o.Device != "" {
 		d, ok := devices.Lookup(o.Device)
@@ -170,6 +194,9 @@ func (p *Page) applyEmulation(ctx context.Context, o EmulationOptions) error {
 		}
 	}
 	if o.Geolocation != nil {
+		if err := o.Geolocation.Validate(); err != nil {
+			return err
+		}
 		acc := o.Geolocation.Accuracy
 		if acc <= 0 {
 			acc = 1
@@ -588,6 +615,9 @@ func (p *Page) mergeEmulation(o EmulationOptions) {
 
 // setNetworkConditions throttles the network.
 func (p *Page) setNetworkConditions(ctx context.Context, c NetworkConditions) error {
+	if err := c.Validate(); err != nil {
+		return err
+	}
 	down, up := c.DownloadThroughput, c.UploadThroughput
 	if down == 0 && !c.Offline {
 		down = -1

@@ -2,6 +2,7 @@ package browser
 
 import (
 	"encoding/json"
+	"math"
 	"time"
 
 	"github.com/newfoundcodes/surfmonkey/internal/pdfx"
@@ -30,6 +31,20 @@ type Geolocation struct {
 	Accuracy  float64 `json:"accuracy,omitempty" doc:"Accuracy in meters. Defaults to 1."`
 }
 
+// Validate rejects coordinates that do not exist, so that they are reported as the caller's mistake.
+func (g Geolocation) Validate() error {
+	if g.Latitude < -90 || g.Latitude > 90 || math.IsNaN(g.Latitude) {
+		return NewError(CodeInvalidArgument, "latitude must be between -90 and 90")
+	}
+	if g.Longitude < -180 || g.Longitude > 180 || math.IsNaN(g.Longitude) {
+		return NewError(CodeInvalidArgument, "longitude must be between -180 and 180")
+	}
+	if g.Accuracy < 0 || math.IsNaN(g.Accuracy) {
+		return NewError(CodeInvalidArgument, "accuracy must not be negative")
+	}
+	return nil
+}
+
 // NetworkConditions throttles the network.
 type NetworkConditions struct {
 	Offline            bool    `json:"offline,omitempty" doc:"Emulate a disconnected network."`
@@ -37,6 +52,23 @@ type NetworkConditions struct {
 	DownloadThroughput float64 `json:"downloadThroughput,omitempty" doc:"Maximum download throughput in bytes per second. -1 disables throttling."`
 	UploadThroughput   float64 `json:"uploadThroughput,omitempty" doc:"Maximum upload throughput in bytes per second. -1 disables throttling."`
 	ConnectionType     string  `json:"connectionType,omitempty" doc:"Connection type reported to the page." enum:"none,cellular2g,cellular3g,cellular4g,bluetooth,ethernet,wifi,wimax,other"`
+}
+
+// connectionTypes are the connection types the protocol knows.
+var connectionTypes = map[string]bool{"none": true, "cellular2g": true, "cellular3g": true, "cellular4g": true, "bluetooth": true, "ethernet": true, "wifi": true, "wimax": true, "other": true}
+
+// Validate rejects values the browser would refuse, so that they are reported as the caller's mistake.
+func (c NetworkConditions) Validate() error {
+	if c.ConnectionType != "" && !connectionTypes[c.ConnectionType] {
+		return NewError(CodeInvalidArgument, "connectionType %q is not one of none, cellular2g, cellular3g, cellular4g, bluetooth, ethernet, wifi, wimax, other", c.ConnectionType)
+	}
+	if c.LatencyMs < 0 {
+		return NewError(CodeInvalidArgument, "latencyMs must not be negative")
+	}
+	if c.DownloadThroughput < -1 || c.UploadThroughput < -1 {
+		return NewError(CodeInvalidArgument, "downloadThroughput and uploadThroughput must be -1 (unthrottled) or a number of bytes per second")
+	}
+	return nil
 }
 
 // Credentials are HTTP authentication credentials.
