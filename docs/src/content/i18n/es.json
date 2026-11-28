@@ -62,6 +62,7 @@
 	"sm.footer.project": "Proyecto",
 	"sm.footer.releases": "Versiones",
 	"sm.footer.changelog": "Registro de cambios",
+	"sm.footer.whatsNew": "Novedades",
 	"sm.footer.security": "Seguridad",
 	"sm.footer.license": "© {{year}} Nathanne Isip. Publicado bajo la licencia MIT.",
 	"sm.footer.markdown": "Cada página está disponible como Markdown si añades <code>.md</code> a su URL.",

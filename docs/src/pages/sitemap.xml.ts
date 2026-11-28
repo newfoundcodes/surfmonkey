@@ -20,7 +20,7 @@ function priorityFor(raw: string): string {
 function changefreqFor(raw: string): string {
 	const id = stripLocale(raw);
 	if (id.startsWith('api/endpoints/') || id.startsWith('reference/')) return 'weekly';
-	if (id.startsWith('project/changelog')) return 'weekly';
+	if (id.startsWith('project/changelog') || id.startsWith('project/whats-new')) return 'weekly';
 	return 'monthly';
 }
 
