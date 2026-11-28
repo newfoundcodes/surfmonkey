@@ -156,6 +156,7 @@ curl -X POST localhost:9876/api/v1/pdf -H 'Content-Type: application/json' -d '{
 | --- | --- | --- |
 | `pdf_paper_format` | `format` | `a0` to `a6`, `legal`, `letter` and `tabloid` are written `A0` to `A6`, `Legal`, `Letter` and `Tabloid`. Both default to Letter. |
 | `pdf_margin` | `margin` | A length with a unit, such as `20px` or `10mm`. ScreenshotOne's default is no margin; Surfmonkey leaves it to Chromium, about 1 cm. Send `margin: "0"` to keep the old output. |
+| `pdf_margin_top`, `pdf_margin_right`, `pdf_margin_bottom`, `pdf_margin_left` | `marginTop`, `marginRight`, `marginBottom`, `marginLeft` | One side each, with a unit. |
 | `pdf_print_background` | `printBackground` | ScreenshotOne's default is false; Surfmonkey's is true. Send `printBackground: false` if you relied on it. |
 | `pdf_landscape` | `landscape` | |
 | `media_type` | `emulateMedia` | `print` by default in Surfmonkey's PDFs. |
@@ -180,7 +181,7 @@ curl -X POST localhost:9876/api/v1/jobs -H 'Content-Type: application/json' -d '
 ## What has no counterpart
 
 - **The cache.** `cache` and `cache_ttl` keep a result for a time, so a second request is free. Surfmonkey renders fresh every time; see [Are results cached?](/operations/faq/#are-results-cached). Put a cache in front of it, keyed on a hash of the request.
-- **`block_ads`, `block_cookie_banners` and `block_trackers`.** Surfmonkey keeps no lists of ad servers or consent dialogs. Name what you want gone in `blockUrls`, `hideSelectors` or `removeSelectors`.
+- **`block_ads`, `block_cookie_banners`, `block_trackers`, `block_chats` and `block_banners_by_heuristics`.** Surfmonkey keeps no lists of ad servers, consent dialogs or chat widgets. Name what you want gone in `blockUrls`, `hideSelectors` or `removeSelectors`, or click the accept button with an `actions` step.
 - **`ip_country_code` and the proxy network.** Surfmonkey does not bring proxies. `proxy` takes one that you run or rent.
 - **Storage of the result.** There is no hosted copy of a result and no upload to your bucket. Write the bytes where you want them.
 - **`format=markdown`, `gif`, `jp2`, `tiff`, `avif` and `heif`.** Chromium's screenshot call does not make them. Convert a PNG, or the HTML from `POST /api/v1/content`.
