@@ -71,6 +71,11 @@ wait_for "$API/health" || {
 
 failures=0
 
+# A page that starts a navigation is not polled while it goes: the wait for a function runs in the page, and a navigation that
+# interrupts it ends the step with an error of the browser ("Inspected target navigated or closed"), after which the page is taken
+# for closed. So after a key or a click that changes page, a wait for the address (the server follows it, and does not run in the page)
+# and for the load comes first, or, when the address is not known beforehand, a short sleep.
+
 # drive NAME: runs the steps on stdin in the browser of the server; a failed step prints what it said.
 drive() {
   local name=$1 request report code
@@ -127,10 +132,12 @@ drive shortcuts <<'EOF'
     {"type": "assert", "message": "Ctrl+t was taken from the browser", "expression": "document.documentElement.dataset.theme === 'dark'"},
 
     {"type": "press", "key": "]"},
+    {"type": "sleep", "ms": 1000},
     {"type": "wait", "function": "location.pathname !== JSON.parse(sessionStorage.getItem('smoke')).here", "timeout": 20000},
     {"type": "assert", "message": "] did not go to the next page", "expression": "location.pathname === JSON.parse(sessionStorage.getItem('smoke')).next"},
     {"type": "wait", "function": "window.__smShortcuts === true", "timeout": 15000},
     {"type": "press", "key": "["},
+    {"type": "sleep", "ms": 1000},
     {"type": "wait", "function": "location.pathname === JSON.parse(sessionStorage.getItem('smoke')).here", "timeout": 20000},
     {"type": "assert", "message": "[ did not go back", "expression": "location.pathname === JSON.parse(sessionStorage.getItem('smoke')).here"}
   ]
@@ -172,6 +179,8 @@ drive language <<'EOF'
     {"type": "assert", "message": "the English page lists a Spanish page that does not exist as an alternate, or none for the one that does",
      "expression": "[...document.querySelectorAll('link[rel=alternate][hreflang]')].map((l) => l.hreflang).sort().join() === 'en,es,x-default'"},
     {"type": "evaluate", "expression": "(() => { const s = document.querySelector('.sm-header-end starlight-lang-select select'); s.value = [...s.options].find((o) => o.textContent.trim() === 'Español').value; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()"},
+    {"type": "wait", "url": "__DOCS__/es/getting-started/quick-start/", "timeout": 20000},
+    {"type": "wait", "loadState": "load", "timeout": 20000},
     {"type": "wait", "function": "location.pathname === '/es/getting-started/quick-start/' && window.__smShortcuts === true", "timeout": 20000},
     {"type": "assert", "message": "the Spanish page is not in Spanish: its language, its title, its switch or the words of its menu",
      "expression": "document.documentElement.lang === 'es' && document.querySelector('h1').textContent.trim() === 'Inicio rápido' && document.querySelector('.sm-header-end starlight-lang-select option:checked').textContent.trim() === 'Español' && [...document.querySelectorAll('.sm-header-nav a')].map((a) => a.textContent.trim()).join() === 'Documentación,Referencia de la API,Despliegue,Registro de cambios'"},
@@ -193,6 +202,8 @@ drive language <<'EOF'
     {"type": "assert", "message": "the switch of a page that is not translated does not offer the English page",
      "expression": "[...document.querySelectorAll('.sm-header-end starlight-lang-select option')].find((o) => o.textContent.trim() === 'English').value.endsWith('/guides/screenshots/')"},
     {"type": "evaluate", "expression": "(() => { const s = document.querySelector('.sm-header-end starlight-lang-select select'); s.value = [...s.options].find((o) => o.textContent.trim() === 'English').value; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()"},
+    {"type": "wait", "url": "__DOCS__/guides/screenshots/", "timeout": 20000},
+    {"type": "wait", "loadState": "load", "timeout": 20000},
     {"type": "wait", "function": "location.pathname === '/guides/screenshots/' && window.__smShortcuts === true", "timeout": 20000},
     {"type": "assert", "message": "the English page after the switch is not in English", "expression": "document.documentElement.lang === 'en' && document.querySelector('h1').textContent.trim() === 'Screenshots'"}
   ]
@@ -215,6 +226,8 @@ drive glossary <<'EOF'
      "expression": "(() => { const style = getComputedStyle(document.querySelector('.sl-markdown-content a.sm-term')); return style.textDecorationLine === 'underline' && style.textDecorationStyle === 'dotted'; })()"},
     {"type": "evaluate", "expression": "(() => { const link = [...document.querySelectorAll('.sl-markdown-content a.sm-term')].find((a) => a.getClientRects().length === 1); link.setAttribute('data-smoke', ''); sessionStorage.setItem('smoke', new URL(link.href).hash.slice(1)); return true; })()"},
     {"type": "click", "selector": "[data-smoke]"},
+    {"type": "wait", "url": "__DOCS__/reference/glossary/*", "timeout": 20000},
+    {"type": "wait", "loadState": "load", "timeout": 20000},
     {"type": "wait", "function": "location.pathname === '/reference/glossary/'", "timeout": 20000},
     {"type": "assert", "message": "the link did not land on its entry of the glossary",
      "expression": "(() => { const id = sessionStorage.getItem('smoke'); const entry = document.getElementById(id); return location.hash === '#' + id && entry !== null && entry.classList.contains('sm-glossary-entry') && entry.querySelector('strong') !== null; })()"},
