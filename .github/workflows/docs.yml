@@ -72,6 +72,9 @@ jobs:
           SURFMONKEY: ${{ runner.temp }}/surfmonkey
           DOCS_OG_REQUIRE: "1"
           DOCS_HANDBOOK_REQUIRE: "1"
+          # The collector of the "Was this page helpful?" buttons and the search statistics (tools/docsfeedback), once someone runs
+          # one: the repository variable of this name holds its address. Empty, the site has no buttons and sends nothing.
+          DOCS_FEEDBACK_URL: ${{ vars.DOCS_FEEDBACK_URL }}
         run: npm run build
       - name: Verify generated SEO assets
         working-directory: docs
