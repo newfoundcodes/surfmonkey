@@ -1,0 +1,51 @@
+name: Benchmark comment
+
+# Tells a pull request what the Benchmarks workflow found on it: one comment, written when a hot path got slower by more than
+# the threshold, rewritten by the next run that finds the same or finds that it no longer does, and not written at all
+# where nothing got slower.
+#
+# The Benchmarks workflow runs the code of the pull request, so it can only read, and a pull request from a fork cannot
+# comment from it. This workflow runs when it has finished, from the default branch, with the right to comment, and
+# for that reason it never checks out, builds or runs anything that the pull request wrote. The only thing it takes from the
+# other run is result.json, which it reads as the untrusted input it is: tools/benchgate checks every row, cuts the text
+# in it down to what is safe to print, and judges the rows again with its own rules and its own list of hot paths. The
+# pull request is found from the commit that was measured, and not from anything in the file.
+#
+# A workflow_run workflow only runs from the default branch, so the comment appears once this file is on it.
+
+on:
+  workflow_run:
+    workflows: [Benchmarks]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  comment:
+    name: Comment on the pull request
+    if: ${{ github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read # the artifact of the run that is followed
+      contents: read
+      pull-requests: write # the comment
+    steps:
+      - uses: actions/checkout@v4 # the default branch, which is what a workflow_run workflow gets
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: benchmarks
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/benchmarks
+      - name: Comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          go run ./tools/benchgate comment -result "$RUNNER_TEMP/benchmarks/result.json" -head-sha "$HEAD_SHA" -run-url "$RUN_URL"
