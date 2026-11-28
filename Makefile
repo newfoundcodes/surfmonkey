@@ -10,8 +10,13 @@ VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null | sed 's/^v/
 ifeq ($(strip $(VERSION)),)
 VERSION := 0.0.0-dev
 endif
-COMMIT  ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
-DATE    ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
+# The first 12 characters of the hash, as in scripts/build.sh (git's --short grows with the size of the repository).
+COMMIT  ?= $(shell git rev-parse HEAD 2>/dev/null | cut -c1-12)
+ifeq ($(strip $(COMMIT)),)
+COMMIT := unknown
+endif
+# The time of the commit and not of the build, so that one commit built twice is one binary (scripts/source-date.sh).
+DATE    ?= $(shell scripts/source-date.sh)
 LDFLAGS := -s -w -X $(MODULE)/internal/version.Version=$(VERSION) -X $(MODULE)/internal/version.Commit=$(COMMIT) -X $(MODULE)/internal/version.Date=$(DATE) -X $(MODULE)/internal/version.BuiltBy=make
 GOFLAGS ?= -trimpath
 FUZZTIME ?= 30s
