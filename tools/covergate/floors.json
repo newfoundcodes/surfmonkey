@@ -1,0 +1,51 @@
+{
+  "exclude": [
+    "internal/soak"
+  ],
+  "browser": [
+    "internal/api",
+    "internal/browser"
+  ],
+  "total": 72.5,
+  "groups": {
+    "browser": 63.8,
+    "core": 79.6
+  },
+  "packages": {
+    "cmd/surfmonkey": 75.5,
+    "internal/api": 67.6,
+    "internal/audit": 70.5,
+    "internal/breaker": 87.6,
+    "internal/browser": 59.6,
+    "internal/bundled": 66.8,
+    "internal/config": 74.3,
+    "internal/devices": 98,
+    "internal/fairqueue": 81.1,
+    "internal/golden": 84.8,
+    "internal/guards": 81.2,
+    "internal/hostcheck": 85,
+    "internal/htmltemplate": 79.6,
+    "internal/imagediff": 63.7,
+    "internal/jobs": 76.8,
+    "internal/keys": 82.7,
+    "internal/mcp": 93.5,
+    "internal/metrics": 61.1,
+    "internal/nativelog": 94.8,
+    "internal/openapi": 81.3,
+    "internal/pdfx": 83.5,
+    "internal/proxy": 83.1,
+    "internal/quota": 85.5,
+    "internal/ratelimit": 87,
+    "internal/scripts": 85.2,
+    "internal/telemetry": 84.4,
+    "internal/upgrade": 95.3,
+    "internal/urlpolicy": 75.7,
+    "tools/apicollections": 88.4,
+    "tools/browserupdate": 91,
+    "tools/bundle": 67.8,
+    "tools/chartschema": 52.8,
+    "tools/covergate": 87,
+    "tools/picker": 84.9,
+    "tools/pkgmanifests": 87.8
+  }
+}
