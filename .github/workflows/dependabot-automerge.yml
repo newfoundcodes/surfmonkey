@@ -1,0 +1,79 @@
+name: Dependabot auto-merge
+
+# Turns on auto-merge for the pull requests of Dependabot that bring patch updates and nothing more, so that a week of small
+# updates costs no review once the checks have passed. Everything else (a minor update, a major one, an ecosystem that the checks
+# of this repository do not exercise) is left for a person.
+#
+# It is off until the repository opts in with the variable AUTOMERGE_PATCH_UPDATES set to true (Settings > Secrets and variables >
+# Actions > Variables), and it needs:
+#
+# - "Allow auto-merge" in Settings > General, and a branch protection rule (or ruleset) on main that requires the checks. Auto-merge
+#   merges when the required checks pass and not before, so without required checks there is nothing for it to wait for.
+# - Required reviews, if the rule has them, are not given by this workflow: the pull request waits for a person to approve it.
+#
+# Optional Dependabot secret AUTOMERGE_TOKEN: a fine-grained personal access token or a GitHub App token that may write pull
+# requests and contents. Without it the default token turns on auto-merge, and GitHub does not start workflows for what that token
+# does; with it, the merge is made on behalf of that token's owner. (The secret has to be a *Dependabot* secret, because
+# Dependabot's pull requests run workflows with those and cannot read the Actions secrets.)
+#
+# What runs here is the action that reads the metadata of the pull request, and a few lines of shell that look at its answer. There
+# is no checkout: nothing that the pull request changed is ever run by this workflow, which has the right to write.
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  patch:
+    name: Merge a patch update when the checks pass
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && vars.AUTOMERGE_PATCH_UPDATES == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_REPO: ${{ github.repository }}
+      # What the checks of this repository exercise well enough to take a patch update on their word, as ecosystem:directory in
+      # the words of fetch-metadata (the patterns are those of a shell's case). The Pulumi programs, the Terraform modules, the
+      # images and the dev container are not among them: nothing in CI deploys them.
+      AUTOMERGE: "go_modules:/ github_actions:* npm_and_yarn:/docs npm_and_yarn:/tools/sitecheck"
+    steps:
+      - name: What the pull request updates
+        id: metadata
+        uses: dependabot/fetch-metadata@v2
+        with:
+          github-token: ${{ github.token }}
+      - name: Decide
+        id: decide
+        env:
+          UPDATE_TYPE: ${{ steps.metadata.outputs.update-type }}
+          ECOSYSTEM: ${{ steps.metadata.outputs.package-ecosystem }}
+          DIRECTORY: ${{ steps.metadata.outputs.directory }}
+        run: |
+          set -euo pipefail
+          set -f # the patterns below are for case, and not for the files of this folder
+          merge=false
+          if [ "$UPDATE_TYPE" = version-update:semver-patch ]; then
+            for pattern in $AUTOMERGE; do
+              # shellcheck disable=SC2254 # a pattern is what is meant
+              case "${ECOSYSTEM}:${DIRECTORY}" in
+                $pattern) merge=true ;;
+              esac
+            done
+          fi
+          echo "merge=${merge}" >> "$GITHUB_OUTPUT"
+          echo "${ECOSYSTEM:-?} ${DIRECTORY:-?} ${UPDATE_TYPE:-?}: auto-merge ${merge}" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Merge when the checks pass
+        if: steps.decide.outputs.merge == 'true'
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.AUTOMERGE_TOKEN || github.token }}
+        run: |
+          set -euo pipefail
+          # The pull request is merged the way the repository allows: squash (one conventional commit per pull request), then
+          # rebase, then a merge commit.
+          method="$(gh repo view --json squashMergeAllowed,rebaseMergeAllowed --jq 'if .squashMergeAllowed then "squash" elif .rebaseMergeAllowed then "rebase" else "merge" end')"
+          gh pr merge --auto "--${method}" "$PR_URL"

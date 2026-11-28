@@ -22,14 +22,18 @@ type workflow struct {
 }
 
 type job struct {
-	Uses        string         `yaml:"uses"`
-	Needs       any            `yaml:"needs"`
-	Permissions any            `yaml:"permissions"`
-	Steps       []step         `yaml:"steps"`
-	Strategy    map[string]any `yaml:"strategy"`
+	If          string            `yaml:"if"`
+	Env         map[string]string `yaml:"env"`
+	Uses        string            `yaml:"uses"`
+	Needs       any               `yaml:"needs"`
+	Permissions any               `yaml:"permissions"`
+	Steps       []step            `yaml:"steps"`
+	Strategy    map[string]any    `yaml:"strategy"`
 }
 
 type step struct {
+	ID   string            `yaml:"id"`
+	If   string            `yaml:"if"`
 	Name string            `yaml:"name"`
 	Uses string            `yaml:"uses"`
 	Run  string            `yaml:"run"`
