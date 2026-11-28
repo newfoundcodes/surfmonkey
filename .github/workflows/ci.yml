@@ -108,11 +108,23 @@ jobs:
         run: go run ./tools/bundle fetch
       - name: Vet with the bundled tag
         run: go vet -tags bundled ./...
+      # The visual tests hold the screenshots and printed documents of the fixture pages to the goldens of the pinned
+      # browser's major version (on Linux; the other systems draw with their own fonts and skip). A pin that moved to
+      # a major version without goldens fails here: make visual-update TAGS=bundled writes them.
       - name: Tests against the embedded browser (race)
         if: runner.os != 'Windows'
         env:
           SURFMONKEY_BROWSER_SOURCE: bundled
+          SURFMONKEY_VISUAL: require
         run: go test -race -tags bundled -count=1 -timeout 25m ./internal/bundled/ ./internal/browser/ ./internal/api/ ./cmd/...
+      - name: Keep the pictures of a visual test that failed
+        if: ${{ failure() && runner.os == 'Linux' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-differences
+          path: internal/browser/testdata/visual/_out
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Tests against the embedded browser
         if: runner.os == 'Windows'
         env:
