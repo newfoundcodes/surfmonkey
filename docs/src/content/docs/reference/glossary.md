@@ -6,7 +6,9 @@ sidebar:
 keywords: [glossary, terminology, definitions]
 ---
 
-**Action / step** — One element of an automation script (`{ "type": "click", … }`). Scripts run via `actions` on one-shot requests, `POST /api/v1/automate` or `POST …/pages/{pageId}/actions`.
+Pages of this documentation link a term to its entry here the first time they use it.
+
+**Action / step** — One element of an automation script (`{ "type": "click", … }`). Scripts run via `actions` on one-shot requests, `POST /api/v1/automate` or `POST …/pages/{pageId}/actions`. <!-- not linked: an everyday word -->
 
 **Admin key** — A key from `security.adminKeys` that unlocks `/api/v1/admin/*`.
 
@@ -26,7 +28,7 @@ keywords: [glossary, terminology, definitions]
 
 **Init script** — JavaScript registered to run in every new document before page scripts (`injectScripts`, `POST …/scripts`).
 
-**Instance** — One Chromium process managed by the engine; `browser.poolSize` of them form the pool.
+**Instance** — One Chromium process managed by the engine; `browser.poolSize` of them form the pool. <!-- not linked: an everyday word -->
 
 **Interception rule** — A matcher plus an action (`block`, `fulfill`, `modify`, `continue`, `delay`) applied to requests the page makes.
 
@@ -38,7 +40,7 @@ keywords: [glossary, terminology, definitions]
 
 **One-shot request** — An operation that opens a fresh browser context, performs its task and disposes everything (`/api/v1/screenshot`, `/pdf`, `/content`, …).
 
-**Page** — A tab inside a session, addressed as `…/sessions/{sessionId}/pages/{pageId}`.
+**Page** — A tab inside a session, addressed as `…/sessions/{sessionId}/pages/{pageId}`. <!-- not linked: an everyday word -->
 
 **Problem document** — The RFC 9457 `application/problem+json` error body with a stable `code`.
 
@@ -46,7 +48,7 @@ keywords: [glossary, terminology, definitions]
 
 **Reaper** — The goroutine that closes sessions whose idle TTL expired (`sessions.reapInterval`).
 
-**Session** — A long-lived browser context with pages, an idle TTL and optional proxy, created through `POST /api/v1/sessions`.
+**Session** — A long-lived browser context with pages, an idle TTL and optional proxy, created through `POST /api/v1/sessions`. <!-- not linked: an everyday word -->
 
 **SSE** — Server-Sent Events, the streaming format of `GET …/events`.
 

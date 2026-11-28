@@ -923,6 +923,31 @@ mobile-starlight-toc summary {
 	text-decoration-color: var(--sm-link);
 }
 
+/* A term that links to the glossary (src/plugins/glossary-links.mjs): the colour of the text around it and a dotted underline, so that a page with ten of them does not read as a page of links. The underline keeps it apart from the text without the colour, which is what WCAG asks of a link inside a sentence. */
+.sl-markdown-content a.sm-term:not(:where(.not-content *)) {
+	color: inherit;
+	text-decoration-style: dotted;
+	text-decoration-color: var(--sm-text-muted);
+}
+
+.sl-markdown-content a.sm-term:not(:where(.not-content *)):hover {
+	color: var(--sm-link);
+	text-decoration-style: solid;
+	text-decoration-color: var(--sm-link);
+}
+
+/* An entry of the glossary, which a link to it lands on: it is marked while it is the target of the address. */
+.sl-markdown-content .sm-glossary-entry {
+	scroll-margin-top: calc(var(--sl-nav-height) + 1.5rem);
+	border-radius: var(--sm-radius-8);
+	padding: 0.5rem 0.75rem;
+	margin-inline: -0.75rem;
+}
+
+.sl-markdown-content .sm-glossary-entry:target {
+	background: var(--sm-accent-tint);
+}
+
 /* A button in the text of a page, like the bookmarklet of the element picker guide, stays a button and does not take the colour and the underline of a link. */
 .sl-markdown-content a.sm-button-primary:not(:where(.not-content *)),
 .sl-markdown-content a.sm-button-primary:not(:where(.not-content *)):hover {

@@ -7,6 +7,8 @@ import { satteri } from '@astrojs/markdown-satteri';
 import { mermaidPlugin } from './src/plugins/mermaid.mjs';
 import { baseLinksPlugin } from './src/plugins/base-links.mjs';
 import { taskListLabelsPlugin } from './src/plugins/task-list-labels.mjs';
+import { glossaryLinksPlugin } from './src/plugins/glossary-links.mjs';
+import { loadGlossary } from './src/glossary.mjs';
 import { seoAssets } from './src/integrations/seo-assets.mjs';
 import reference from './public/reference.json' with { type: 'json' };
 import { cookbookSidebar } from './scripts/cookbook.mjs';
@@ -19,6 +21,8 @@ import { localeCodes, starlightLocales } from './src/i18n.mjs';
 const site = process.env.SITE_URL || 'https://surfmonkey.newfoundcodes.com';
 const base = (process.env.SITE_BASE ?? '/').replace(/\/+$/, '') || '/';
 const siteUrl = `${site.replace(/\/+$/, '')}${base === '/' ? '' : base}`;
+/** The page that defines the terms of the documentation, which the pages link to (src/glossary.mjs). */
+const glossaryFile = new URL('./src/content/docs/reference/glossary.md', import.meta.url);
 /** @param {string} path */
 const withBase = (path) => (base === '/' ? path : `${base}${path}`);
 
@@ -86,7 +90,20 @@ export default defineConfig({
 		defaultStrategy: 'viewport',
 	},
 	markdown: {
-		processor: satteri({ mdastPlugins: [mermaidPlugin, baseLinksPlugin(base)], hastPlugins: [taskListLabelsPlugin] }),
+		processor: satteri({
+			mdastPlugins: [mermaidPlugin, baseLinksPlugin(base)],
+			hastPlugins: [
+				taskListLabelsPlugin,
+				// The first use of a term of the glossary on a page links to its entry. The glossary is English, so the pages that
+				// are translated (src/content/docs/<code>/) are left to their translators.
+				glossaryLinksPlugin({
+					entries: loadGlossary(glossaryFile),
+					base,
+					file: glossaryFile,
+					skip: (file) => localeCodes().some((code) => file.replaceAll('\\', '/').includes(`/src/content/docs/${code}/`)),
+				}),
+			],
+		}),
 	},
 	vite: {
 		build: {
