@@ -51,6 +51,7 @@
     "tools/internal/prcomment": 95,
     "tools/picker": 84.9,
     "tools/pkgmanifests": 87.8,
-    "tools/release": 88
+    "tools/release": 88,
+    "tools/repro": 93
   }
 }
