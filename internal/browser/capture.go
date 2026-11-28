@@ -2,8 +2,10 @@ package browser
 
 import (
 	"context"
+	"errors"
 	"io"
 	"math"
+	"net"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -19,6 +21,7 @@ import (
 	"github.com/chromedp/chromedp"
 
 	"github.com/newfoundcodes/surfmonkey/internal/pdfx"
+	"github.com/newfoundcodes/surfmonkey/internal/urlpolicy"
 )
 
 // Capture is binary output with metadata.
@@ -492,10 +495,19 @@ func (p *Page) pdfTraced(ctx context.Context, o PDFOptions) (*Capture, error) {
 	return out, err
 }
 
-// fetchTemplate downloads a header/footer template, honouring the URL policy
-// and a modest size limit.
+// maxTemplateRedirects is how many redirects the fetch of a template follows.
+const maxTemplateRedirects = 5
+
+// fetchTemplate downloads a header/footer template, honouring the URL policy and a modest size limit. The request is
+// made by the server and the interception of the browser never sees it, so the fetch holds the rules itself: the
+// host list of the session and the policy judge the URL and every hop that follows it, and the connection is
+// opened by the policy when it offers to, which judges the address that it connects to.
 func (p *Page) fetchTemplate(ctx context.Context, rawURL string) (string, error) {
-	if err := p.engine.policy.Check(ctx, rawURL); err != nil {
+	check := p.engine.policy.Check
+	if p.session != nil {
+		check = p.session.CheckURL
+	}
+	if err := check(ctx, rawURL); err != nil {
 		return "", err
 	}
 	u, err := url.Parse(rawURL)
@@ -509,8 +521,25 @@ func (p *Page) fetchTemplate(ctx context.Context, rawURL string) (string, error)
 		return "", NewError(CodeInvalidArgument, "template url: %v", err)
 	}
 	req.Header.Set("User-Agent", "Surfmonkey")
-	resp, err := http.DefaultClient.Do(req)
+	transport := templateTransport(p.engine.policy, req)
+	defer transport.CloseIdleConnections()
+	client := &http.Client{Transport: transport, CheckRedirect: func(next *http.Request, via []*http.Request) error {
+		if len(via) > maxTemplateRedirects {
+			return NewError(CodeNavigationFailed, "template %s redirects more than %d times", rawURL, maxTemplateRedirects)
+		}
+		return check(next.Context(), next.URL.String())
+	}}
+	resp, err := client.Do(req)
 	if err != nil {
+		// A hop or a connection that the policy refused is a refusal, and not a page that could not be reached.
+		var refused *Error
+		var denied *urlpolicy.DeniedError
+		switch {
+		case errors.As(err, &refused):
+			return "", refused
+		case errors.As(err, &denied):
+			return "", denied
+		}
 		return "", WrapError(CodeNavigationFailed, err, "fetch template %s", rawURL)
 	}
 	defer func() { _ = resp.Body.Close() }()
@@ -721,4 +750,28 @@ func sleepCtx(ctx context.Context, d time.Duration) error {
 	case <-ctx.Done():
 		return waitErr(ctx, "delay")
 	}
+}
+
+// templateTransport is the transport that fetches a template: the default one, with the connections opened by the
+// policy when it can (urlpolicy.Policy does), so that a name that moved after the check is judged again. A proxy of
+// the environment resolves the names itself and is what the connection goes to, and then there is nothing for the
+// policy to open.
+func templateTransport(policy URLPolicy, req *http.Request) *http.Transport {
+	t := &http.Transport{Proxy: http.ProxyFromEnvironment}
+	if base, ok := http.DefaultTransport.(*http.Transport); ok {
+		t = base.Clone()
+	}
+	d, ok := policy.(interface {
+		DialContext(ctx context.Context, network, addr string) (net.Conn, error)
+	})
+	if !ok {
+		return t
+	}
+	if t.Proxy != nil {
+		if proxy, err := t.Proxy(req); err != nil || proxy != nil {
+			return t
+		}
+	}
+	t.DialContext = d.DialContext
+	return t
 }
