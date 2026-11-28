@@ -407,9 +407,15 @@ docker-alpine:
 docker-test:
 	packaging/docker/test.sh
 
-## docs: Build the documentation site.
+## docs: Build the documentation site. A server built from this checkout draws the social card of every page (it needs a Chrome; without one the pages show the one image of the site and the build says so).
 docs: collections-docs picker-docs
-	cd docs && npm ci && npm run build
+	go build -o $(DIST)/surfmonkey-docs ./cmd/surfmonkey
+	cd docs && npm ci && SURFMONKEY="$(CURDIR)/$(DIST)/surfmonkey-docs" npm run build
+
+## docs-og: Draw the social cards of the pages of the docs again (docs/public/og) with a server built from this checkout; needs a Chrome. ARGS=--list shows the plan, ARGS=--require makes a card that cannot be drawn a failure.
+docs-og:
+	go build -o $(DIST)/surfmonkey-docs ./cmd/surfmonkey
+	cd docs && npm run generate && SURFMONKEY="$(CURDIR)/$(DIST)/surfmonkey-docs" node scripts/og-images.mjs $(ARGS)
 
 ## docs-dev: Start the documentation site in development mode.
 docs-dev:
@@ -452,4 +458,4 @@ docs-sitecheck-tools:
 clean:
 	rm -rf bin dist coverage.txt coverage.html docs/dist docs/.astro
 
-.PHONY: help repos-test manifests manifests-test collections collections-docs collections-test picker picker-docs picker-test examples-test playground-test mcp-test action-test setup setup-tools setup-docs setup-hooks hooks-test cli-docs cli-docs-check schema schema-check chart-schema chart-lint chart-test chart-install-test bundle bundle-all bundle-lock bundle-reproduce build build-slim install run cross test test-bundled test-short soak chaos cover cover-gate cover-ratchet contract-test contract-test-tools loadtest loadtest-tools mutation-test mutation-tools visual-test visual-update fuzz bench bench-compare bench-tools lint vuln openapi openapi-check deb rpm pkg msi docker docker-slim docker-alpine docker-test docs docs-dev docs-verify-examples docs-verify-examples-tools docs-preview docs-preview-tools docs-a11y docs-lighthouse docs-sitecheck-tools clean release-tools release-check ci-config-test repro
+.PHONY: help repos-test manifests manifests-test collections collections-docs collections-test picker picker-docs picker-test examples-test playground-test mcp-test action-test setup setup-tools setup-docs setup-hooks hooks-test cli-docs cli-docs-check schema schema-check chart-schema chart-lint chart-test chart-install-test bundle bundle-all bundle-lock bundle-reproduce build build-slim install run cross test test-bundled test-short soak chaos cover cover-gate cover-ratchet contract-test contract-test-tools loadtest loadtest-tools mutation-test mutation-tools visual-test visual-update fuzz bench bench-compare bench-tools lint vuln openapi openapi-check deb rpm pkg msi docker docker-slim docker-alpine docker-test docs docs-og docs-dev docs-verify-examples docs-verify-examples-tools docs-preview docs-preview-tools docs-a11y docs-lighthouse docs-sitecheck-tools clean release-tools release-check ci-config-test repro
