@@ -131,6 +131,7 @@ func TestWhichPagesToRender(t *testing.T) {
 		{"the words of the components in a language", []string{"docs/src/content/i18n/es.json"}, everything, 10, "/ /getting-started/quick-start/ /api/overview/", 0},
 		{"the languages of the site", []string{"docs/src/i18n.mjs", "docs/src/content/docs/es/index.mdx"}, everything, 10, "/es/ / /getting-started/quick-start/ /api/overview/", 0},
 		{"the keyboard shortcuts", []string{"docs/src/shortcuts/mount.js"}, everything, 10, "/ /getting-started/quick-start/ /api/overview/", 0},
+		{"the terms of the glossary, which every page links", []string{"docs/src/glossary.mjs"}, everything, 10, "/ /getting-started/quick-start/ /api/overview/", 0},
 		{"the generator of the pages", []string{"docs/scripts/generate-cookbook.mjs"}, everything, 10, "/ /getting-started/quick-start/ /api/overview/", 0},
 		{"a test of the generator", []string{"docs/scripts/generate-cookbook.test.mjs"}, everything, 10, "/ /getting-started/quick-start/ /api/overview/", 0}, // docs/ is touched and no page is, so the samples
 		{"an example, which the cookbook is made from", []string{"examples/screenshot.sh"}, everything, 10, "/ /getting-started/quick-start/ /api/overview/", 0},
