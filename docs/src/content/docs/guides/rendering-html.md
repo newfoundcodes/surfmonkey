@@ -54,7 +54,7 @@ Helpers available in templates:
 | Dates | `now`, `date layout v` (`rfc3339`, `date`, `time`, `datetime`, `long`, `short` or a Go layout), `parseDate`, `duration` |
 | Escaping overrides | `safeHTML`, `safeURL`, `safeCSS`, `safeJS` — mark a value as already safe; use them only for HTML you generated yourself |
 
-The rendered document is limited by `server.maxBodyBytes`; the template itself counts against `limits.maxHtmlLength`. Templating applies to every endpoint that accepts `html` (`pdf`, `screenshot`, `content`, `text`, `pdf/merge` documents, …) and to `setContent` on a session page.
+The rendered document is limited by `server.maxBodyBytes`; the template itself counts against `limits.maxHtmlLength`. A template is a program that runs on the server, so each rendering also has a work budget of its own: about two million steps (every action, loop pass and helper call counts as one, which is about a second of work) and 256 MiB of text built by the helpers in all, and `repeat`, `replace`, `join` and `printf` refuse to build one value of more than 8 MiB. A template that goes past a budget, or whose output goes past `server.maxBodyBytes`, fails the request with `400 invalid_argument` instead of keeping the server busy. Templating applies to every endpoint that accepts `html` (`pdf`, `screenshot`, `content`, `text`, `pdf/merge` documents, …) and to `setContent` on a session page.
 
 ## Fonts
 
