@@ -53,9 +53,9 @@ func releaseFiles(version string) []string {
 func writeRelease(t *testing.T, version string) string {
 	t.Helper()
 	dir := t.TempDir()
-	var lines []string
 	names := releaseFiles(version)
 	sort.Strings(names)
+	lines := make([]string, 0, len(names))
 	for _, n := range names {
 		content := "the content of " + n + "\n"
 		if err := os.WriteFile(filepath.Join(dir, n), []byte(content), 0o644); err != nil {

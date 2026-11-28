@@ -84,7 +84,7 @@ func readFolder(dir string) (map[string]localFile, []string, error) {
 		}
 		h := sha256.New()
 		n, err := io.Copy(h, f)
-		f.Close()
+		_ = f.Close() // read only: a failure to close loses nothing
 		if err != nil {
 			return nil, nil, err
 		}

@@ -307,7 +307,7 @@ func runAssets(args []string, stdout, stderr io.Writer) error {
 		if f, err = os.Open(*uploaded); err != nil {
 			return err
 		}
-		defer f.Close()
+		defer func() { _ = f.Close() }()
 		problems, err = checkUploaded(*dir, f)
 	}
 	if err != nil {

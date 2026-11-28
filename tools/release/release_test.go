@@ -313,7 +313,7 @@ func TestCommandLine(t *testing.T) {
 	lock := filepath.Join(dir, "lock.json")
 	hashes := filepath.Join(dir, "hashes.md")
 	for p, content := range map[string]string{
-		file:   strings.Replace(sample, "## [Unreleased]\n\n### Added\n\n- A thing that is not released yet.\n", "## [Unreleased]\n\n### Added\n\n- A thing that is not released yet.\n", 1),
+		file:   sample,
 		lock:   `{"name":"chrome-headless-shell","version":"158.0.8127.36"}`,
 		hashes: "| a | b |\n",
 	} {
@@ -401,7 +401,11 @@ func TestSyncReplacesOnlyWhatTheChangelogWrote(t *testing.T) {
 	if !strings.Contains(got, "- The second release, corrected.") || strings.Contains(got, "- The second release.\n") {
 		t.Fatalf("the corrected words are not there:\n%s", got)
 	}
-	if want := published[strings.Index(published, "### Embedded browser"):]; !strings.HasSuffix(got, want) {
+	i := strings.Index(published, "### Embedded browser")
+	if i < 0 {
+		t.Fatal("the published notes have no browser section")
+	}
+	if want := published[i:]; !strings.HasSuffix(got, want) {
 		t.Fatalf("what the build wrote did not stay:\n%s", got)
 	}
 	if _, err := c.resync("1.1.0", "Written by hand.\n"); err == nil {
