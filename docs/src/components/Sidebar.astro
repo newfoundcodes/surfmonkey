@@ -7,6 +7,7 @@
  * 14px / 510, with a 16px icon (Linear) and an arrow for external links (Polar).
  */
 import Default from '@astrojs/starlight/components/Sidebar.astro';
+import VersionSwitcher from './VersionSwitcher.astro';
 import { withBase } from '../site';
 
 const t = Astro.locals.t;
@@ -79,6 +80,7 @@ const links = [
 </script>
 
 <div class="sm-sidebar-footer not-content">
+	<VersionSwitcher variant="menu" />
 	<ul>
 		{links.map((l) => (
 			<li>

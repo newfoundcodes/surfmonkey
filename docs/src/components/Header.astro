@@ -12,6 +12,7 @@ import Search from '@astrojs/starlight/components/Search.astro';
 import ThemeSelect from '@astrojs/starlight/components/ThemeSelect.astro';
 import SiteTitle from './SiteTitle.astro';
 import Shortcuts from './Shortcuts.astro';
+import VersionSwitcher from './VersionSwitcher.astro';
 import { link, sitePath } from '../site';
 
 const t = Astro.locals.t;
@@ -38,6 +39,7 @@ const nav = [
 	</nav>
 
 	<div class="sm-header-end sl-hidden md:sl-flex print:hidden">
+		<VersionSwitcher variant="header" />
 		<a
 			class="sm-icon-button"
 			href="https://github.com/newfoundcodes/surfmonkey"

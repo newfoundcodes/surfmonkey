@@ -73,7 +73,7 @@ test('the palette of print.css is the one of a printed page: it is a rule of the
 test('what a reader of paper cannot use is not printed', () => {
   const css = read('print.css');
   const hidden = ruleBody(css, '.sm-footer,');
-  for (const selector of ['.sm-footer', '.sl-anchor-link', '.sm-copy-page', '.sm-shortcuts', '.sm-tryit', '.sm-feedback', '.sm-lightbox']) {
+  for (const selector of ['.sm-footer', '.sl-anchor-link', '.sm-copy-page', '.sm-shortcuts', '.sm-tryit', '.sm-feedback', '.sm-versions', '.sm-lightbox']) {
     assert.ok(css.slice(css.indexOf('.sm-footer,'), css.indexOf('{', css.indexOf('.sm-footer,'))).includes(selector), `${selector} is hidden`);
   }
   assert.match(hidden, /display:\s*none\s*!important/);
