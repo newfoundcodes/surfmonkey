@@ -1,3 +1,20 @@
+# Dependabot keeps every manifest of the repository current: Go modules, the two npm projects of the documentation (the site and
+# the checks of the built site), the Pulumi programs, GitHub Actions (the workflows and the composite actions), the base images of
+# the Dockerfiles, the dev container and the Terraform modules. tools/ciconfig fails when a manifest has no entry here, or an entry has nothing to update.
+#
+# How the updates arrive, in every entry:
+#
+# - patch and minor updates come as one pull request each per week and entry (a *-patch group and a *-minor group), so a week of
+#   small updates is two reviews and not thirty;
+# - a major update is never grouped: it is a breaking change by definition, gets its own pull request and is never merged by itself;
+# - a patch or minor release has to be three days old, and a major one two weeks, before it is proposed (cooldown): a release that is
+#   pulled because it was broken or hijacked is usually gone within that time. Dependabot applies three days by default; they are
+#   written out here so that the policy is on record and the major one is longer. Security updates ignore the cooldown.
+#
+# The pull requests that only bring patch updates can merge themselves once the required checks pass:
+# .github/workflows/dependabot-automerge.yml, which is off until the repository sets the variable AUTOMERGE_PATCH_UPDATES.
+#
+# The commit prefixes follow the convention that scripts/hooks/commit-msg and CI check (chore(deps): ..., ci(deps): ..., build(deps): ...).
 version: 2
 updates:
   - package-ecosystem: gomod
@@ -5,43 +22,164 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    cooldown:
+      default-days: 3
+      semver-major-days: 14
     groups:
-      go-dependencies:
+      go-patch:
         patterns: ["*"]
+        update-types: ["patch"]
+      go-minor:
+        patterns: ["*"]
+        update-types: ["minor"]
     commit-message:
       prefix: "chore"
       include: scope
+
+  # The documentation site (Astro and Starlight).
   - package-ecosystem: npm
     directory: /docs
     schedule:
       interval: weekly
       day: monday
+    cooldown:
+      default-days: 3
+      semver-major-days: 14
     groups:
-      docs-dependencies:
+      docs-patch:
         patterns: ["*"]
+        update-types: ["patch"]
+      docs-minor:
+        patterns: ["*"]
+        update-types: ["minor"]
     commit-message:
       prefix: "chore"
       include: scope
+
+  # Lighthouse, axe and the browser driver that check the built documentation site.
   - package-ecosystem: npm
     directory: /tools/sitecheck
     schedule:
       interval: weekly
       day: monday
+    cooldown:
+      default-days: 3
+      semver-major-days: 14
     groups:
-      sitecheck-dependencies:
+      sitecheck-patch:
         patterns: ["*"]
+        update-types: ["patch"]
+      sitecheck-minor:
+        patterns: ["*"]
+        update-types: ["minor"]
     commit-message:
       prefix: "chore"
       include: scope
-  - package-ecosystem: github-actions
-    directory: /
+
+  # The Pulumi programs under deploy/pulumi.
+  - package-ecosystem: npm
+    directories:
+      - "/deploy/pulumi/*"
     schedule:
       interval: weekly
+      day: monday
+    cooldown:
+      default-days: 3
+      semver-major-days: 14
+    groups:
+      pulumi-patch:
+        patterns: ["*"]
+        update-types: ["patch"]
+      pulumi-minor:
+        patterns: ["*"]
+        update-types: ["minor"]
+    commit-message:
+      prefix: "chore"
+      include: scope
+
+  # The workflows, and the composite actions under .github/actions and packaging/github-action.
+  - package-ecosystem: github-actions
+    directories:
+      - "/"
+      - "/.github/actions/*"
+      - "/packaging/github-action"
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 3
+      semver-major-days: 14
+    groups:
+      actions-patch:
+        patterns: ["*"]
+        update-types: ["patch"]
+      actions-minor:
+        patterns: ["*"]
+        update-types: ["minor"]
     commit-message:
       prefix: "ci"
+      include: scope
+
+  # The Dockerfiles at the root, the dev container image and the Railway image.
   - package-ecosystem: docker
+    directories:
+      - "/"
+      - "/.devcontainer"
+      - "/deploy/railway"
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 3
+      semver-major-days: 14
+    groups:
+      docker-patch:
+        patterns: ["*"]
+        update-types: ["patch"]
+      docker-minor:
+        patterns: ["*"]
+        update-types: ["minor"]
+    commit-message:
+      prefix: "build"
+      include: scope
+
+  # The features of .devcontainer/devcontainer.json.
+  - package-ecosystem: devcontainers
     directory: /
     schedule:
       interval: weekly
+      day: monday
+    cooldown:
+      default-days: 3
+      semver-major-days: 14
+    groups:
+      devcontainer-patch:
+        patterns: ["*"]
+        update-types: ["patch"]
+      devcontainer-minor:
+        patterns: ["*"]
+        update-types: ["minor"]
     commit-message:
       prefix: "build"
+      include: scope
+
+  # The providers of the Terraform modules under deploy/terraform.
+  - package-ecosystem: terraform
+    directories:
+      - "/deploy/terraform/*"
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 3
+      semver-major-days: 14
+    groups:
+      terraform-patch:
+        patterns: ["*"]
+        update-types: ["patch"]
+      terraform-minor:
+        patterns: ["*"]
+        update-types: ["minor"]
+    commit-message:
+      prefix: "chore"
+      include: scope
