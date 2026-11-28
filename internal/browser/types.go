@@ -125,7 +125,7 @@ type InterceptRule struct {
 
 // EmulationOptions configure how a page presents itself to websites.
 type EmulationOptions struct {
-	Device              string             `json:"device,omitempty" doc:"Name of a device preset from GET /api/v1/devices. Sets viewport, user agent and touch support." example:"iPhone 14 Pro"`
+	Device              string             `json:"device,omitempty" doc:"Name of a device preset from GET /api/v1/reference/devices. Sets viewport, user agent and touch support." example:"iPhone 14 Pro"`
 	Viewport            *Viewport          `json:"viewport,omitempty" doc:"Viewport override. Applied after the device preset."`
 	UserAgent           string             `json:"userAgent,omitempty" doc:"User-Agent override."`
 	AcceptLanguage      string             `json:"acceptLanguage,omitempty" doc:"Accept-Language header value." example:"de-DE,de;q=0.9"`
@@ -141,7 +141,7 @@ type EmulationOptions struct {
 	Media               string             `json:"media,omitempty" doc:"CSS media type to emulate." enum:"screen,print"`
 	JavaScriptEnabled   *bool              `json:"javaScriptEnabled,omitempty" doc:"Disable JavaScript execution when false."`
 	Network             *NetworkConditions `json:"network,omitempty" doc:"Network throttling. Mutually exclusive with networkPreset."`
-	NetworkPreset       string             `json:"networkPreset,omitempty" doc:"Name of a network preset from GET /api/v1/network/presets." example:"slow-3g"`
+	NetworkPreset       string             `json:"networkPreset,omitempty" doc:"Name of a network preset from GET /api/v1/reference/network-presets." example:"slow-3g"`
 	CPUThrottlingRate   float64            `json:"cpuThrottlingRate,omitempty" doc:"CPU slowdown factor (1 = no throttling, 4 = four times slower)." example:"4"`
 	HideScrollbars      bool               `json:"hideScrollbars,omitempty" doc:"Hide scrollbars."`
 	VisionDeficiency    string             `json:"visionDeficiency,omitempty" doc:"Simulate a vision deficiency." enum:"none,blurredVision,reducedContrast,achromatopsia,deuteranopia,protanopia,tritanopia"`

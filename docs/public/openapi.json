@@ -24010,7 +24010,7 @@
           },
           "device": {
             "type": "string",
-            "description": "Name of a device preset from GET /api/v1/devices. Sets viewport, user agent and touch support.",
+            "description": "Name of a device preset from GET /api/v1/reference/devices. Sets viewport, user agent and touch support.",
             "example": "iPhone 14 Pro"
           },
           "viewport": {
@@ -24116,7 +24116,7 @@
           },
           "networkPreset": {
             "type": "string",
-            "description": "Name of a network preset from GET /api/v1/network/presets.",
+            "description": "Name of a network preset from GET /api/v1/reference/network-presets.",
             "example": "slow-3g"
           },
           "cpuThrottlingRate": {
@@ -25636,7 +25636,7 @@
           },
           "device": {
             "type": "string",
-            "description": "Name of a device preset from GET /api/v1/devices. Sets viewport, user agent and touch support.",
+            "description": "Name of a device preset from GET /api/v1/reference/devices. Sets viewport, user agent and touch support.",
             "example": "iPhone 14 Pro"
           },
           "viewport": {
@@ -25743,7 +25743,7 @@
           },
           "networkPreset": {
             "type": "string",
-            "description": "Name of a network preset from GET /api/v1/network/presets.",
+            "description": "Name of a network preset from GET /api/v1/reference/network-presets.",
             "example": "slow-3g"
           },
           "cpuThrottlingRate": {
@@ -26319,7 +26319,7 @@
           },
           "device": {
             "type": "string",
-            "description": "Name of a device preset from GET /api/v1/devices. Sets viewport, user agent and touch support.",
+            "description": "Name of a device preset from GET /api/v1/reference/devices. Sets viewport, user agent and touch support.",
             "example": "iPhone 14 Pro"
           },
           "viewport": {
@@ -26426,7 +26426,7 @@
           },
           "networkPreset": {
             "type": "string",
-            "description": "Name of a network preset from GET /api/v1/network/presets.",
+            "description": "Name of a network preset from GET /api/v1/reference/network-presets.",
             "example": "slow-3g"
           },
           "cpuThrottlingRate": {
@@ -26932,7 +26932,7 @@
           },
           "device": {
             "type": "string",
-            "description": "Name of a device preset from GET /api/v1/devices. Sets viewport, user agent and touch support.",
+            "description": "Name of a device preset from GET /api/v1/reference/devices. Sets viewport, user agent and touch support.",
             "example": "iPhone 14 Pro"
           },
           "viewport": {
@@ -27039,7 +27039,7 @@
           },
           "networkPreset": {
             "type": "string",
-            "description": "Name of a network preset from GET /api/v1/network/presets.",
+            "description": "Name of a network preset from GET /api/v1/reference/network-presets.",
             "example": "slow-3g"
           },
           "cpuThrottlingRate": {
@@ -27366,7 +27366,7 @@
           },
           "device": {
             "type": "string",
-            "description": "Name of a device preset from GET /api/v1/devices. Sets viewport, user agent and touch support.",
+            "description": "Name of a device preset from GET /api/v1/reference/devices. Sets viewport, user agent and touch support.",
             "example": "iPhone 14 Pro"
           },
           "viewport": {
@@ -27473,7 +27473,7 @@
           },
           "networkPreset": {
             "type": "string",
-            "description": "Name of a network preset from GET /api/v1/network/presets.",
+            "description": "Name of a network preset from GET /api/v1/reference/network-presets.",
             "example": "slow-3g"
           },
           "cpuThrottlingRate": {
@@ -27829,7 +27829,7 @@
           },
           "device": {
             "type": "string",
-            "description": "Name of a device preset from GET /api/v1/devices. Sets viewport, user agent and touch support.",
+            "description": "Name of a device preset from GET /api/v1/reference/devices. Sets viewport, user agent and touch support.",
             "example": "iPhone 14 Pro"
           },
           "viewport": {
@@ -27936,7 +27936,7 @@
           },
           "networkPreset": {
             "type": "string",
-            "description": "Name of a network preset from GET /api/v1/network/presets.",
+            "description": "Name of a network preset from GET /api/v1/reference/network-presets.",
             "example": "slow-3g"
           },
           "cpuThrottlingRate": {
@@ -28388,7 +28388,7 @@
           },
           "device": {
             "type": "string",
-            "description": "Name of a device preset from GET /api/v1/devices. Sets viewport, user agent and touch support.",
+            "description": "Name of a device preset from GET /api/v1/reference/devices. Sets viewport, user agent and touch support.",
             "example": "iPhone 14 Pro"
           },
           "viewport": {
@@ -28495,7 +28495,7 @@
           },
           "networkPreset": {
             "type": "string",
-            "description": "Name of a network preset from GET /api/v1/network/presets.",
+            "description": "Name of a network preset from GET /api/v1/reference/network-presets.",
             "example": "slow-3g"
           },
           "cpuThrottlingRate": {
@@ -28896,7 +28896,7 @@
           },
           "device": {
             "type": "string",
-            "description": "Name of a device preset from GET /api/v1/devices. Sets viewport, user agent and touch support.",
+            "description": "Name of a device preset from GET /api/v1/reference/devices. Sets viewport, user agent and touch support.",
             "example": "iPhone 14 Pro"
           },
           "viewport": {
@@ -29003,7 +29003,7 @@
           },
           "networkPreset": {
             "type": "string",
-            "description": "Name of a network preset from GET /api/v1/network/presets.",
+            "description": "Name of a network preset from GET /api/v1/reference/network-presets.",
             "example": "slow-3g"
           },
           "cpuThrottlingRate": {
@@ -29432,7 +29432,7 @@
           },
           "device": {
             "type": "string",
-            "description": "Name of a device preset from GET /api/v1/devices. Sets viewport, user agent and touch support.",
+            "description": "Name of a device preset from GET /api/v1/reference/devices. Sets viewport, user agent and touch support.",
             "example": "iPhone 14 Pro"
           },
           "viewport": {
@@ -29539,7 +29539,7 @@
           },
           "networkPreset": {
             "type": "string",
-            "description": "Name of a network preset from GET /api/v1/network/presets.",
+            "description": "Name of a network preset from GET /api/v1/reference/network-presets.",
             "example": "slow-3g"
           },
           "cpuThrottlingRate": {
@@ -30020,7 +30020,7 @@
           },
           "device": {
             "type": "string",
-            "description": "Name of a device preset from GET /api/v1/devices. Sets viewport, user agent and touch support.",
+            "description": "Name of a device preset from GET /api/v1/reference/devices. Sets viewport, user agent and touch support.",
             "example": "iPhone 14 Pro"
           },
           "viewport": {
@@ -30127,7 +30127,7 @@
           },
           "networkPreset": {
             "type": "string",
-            "description": "Name of a network preset from GET /api/v1/network/presets.",
+            "description": "Name of a network preset from GET /api/v1/reference/network-presets.",
             "example": "slow-3g"
           },
           "cpuThrottlingRate": {
@@ -30481,7 +30481,7 @@
           },
           "device": {
             "type": "string",
-            "description": "Name of a device preset from GET /api/v1/devices. Sets viewport, user agent and touch support.",
+            "description": "Name of a device preset from GET /api/v1/reference/devices. Sets viewport, user agent and touch support.",
             "example": "iPhone 14 Pro"
           },
           "viewport": {
@@ -30588,7 +30588,7 @@
           },
           "networkPreset": {
             "type": "string",
-            "description": "Name of a network preset from GET /api/v1/network/presets.",
+            "description": "Name of a network preset from GET /api/v1/reference/network-presets.",
             "example": "slow-3g"
           },
           "cpuThrottlingRate": {
@@ -30919,7 +30919,7 @@
           },
           "device": {
             "type": "string",
-            "description": "Name of a device preset from GET /api/v1/devices. Sets viewport, user agent and touch support.",
+            "description": "Name of a device preset from GET /api/v1/reference/devices. Sets viewport, user agent and touch support.",
             "example": "iPhone 14 Pro"
           },
           "viewport": {
@@ -31026,7 +31026,7 @@
           },
           "networkPreset": {
             "type": "string",
-            "description": "Name of a network preset from GET /api/v1/network/presets.",
+            "description": "Name of a network preset from GET /api/v1/reference/network-presets.",
             "example": "slow-3g"
           },
           "cpuThrottlingRate": {
@@ -31374,7 +31374,7 @@
           },
           "device": {
             "type": "string",
-            "description": "Name of a device preset from GET /api/v1/devices. Sets viewport, user agent and touch support.",
+            "description": "Name of a device preset from GET /api/v1/reference/devices. Sets viewport, user agent and touch support.",
             "example": "iPhone 14 Pro"
           },
           "viewport": {
@@ -31481,7 +31481,7 @@
           },
           "networkPreset": {
             "type": "string",
-            "description": "Name of a network preset from GET /api/v1/network/presets.",
+            "description": "Name of a network preset from GET /api/v1/reference/network-presets.",
             "example": "slow-3g"
           },
           "cpuThrottlingRate": {
@@ -31982,7 +31982,7 @@
           },
           "device": {
             "type": "string",
-            "description": "Name of a device preset from GET /api/v1/devices. Sets viewport, user agent and touch support.",
+            "description": "Name of a device preset from GET /api/v1/reference/devices. Sets viewport, user agent and touch support.",
             "example": "iPhone 14 Pro"
           },
           "viewport": {
@@ -32089,7 +32089,7 @@
           },
           "networkPreset": {
             "type": "string",
-            "description": "Name of a network preset from GET /api/v1/network/presets.",
+            "description": "Name of a network preset from GET /api/v1/reference/network-presets.",
             "example": "slow-3g"
           },
           "cpuThrottlingRate": {
@@ -32724,7 +32724,7 @@
           },
           "device": {
             "type": "string",
-            "description": "Name of a device preset from GET /api/v1/devices. Sets viewport, user agent and touch support.",
+            "description": "Name of a device preset from GET /api/v1/reference/devices. Sets viewport, user agent and touch support.",
             "example": "iPhone 14 Pro"
           },
           "viewport": {
@@ -32831,7 +32831,7 @@
           },
           "networkPreset": {
             "type": "string",
-            "description": "Name of a network preset from GET /api/v1/network/presets.",
+            "description": "Name of a network preset from GET /api/v1/reference/network-presets.",
             "example": "slow-3g"
           },
           "cpuThrottlingRate": {
@@ -33661,7 +33661,7 @@
           },
           "device": {
             "type": "string",
-            "description": "Name of a device preset from GET /api/v1/devices. Sets viewport, user agent and touch support.",
+            "description": "Name of a device preset from GET /api/v1/reference/devices. Sets viewport, user agent and touch support.",
             "example": "iPhone 14 Pro"
           },
           "viewport": {
@@ -33768,7 +33768,7 @@
           },
           "networkPreset": {
             "type": "string",
-            "description": "Name of a network preset from GET /api/v1/network/presets.",
+            "description": "Name of a network preset from GET /api/v1/reference/network-presets.",
             "example": "slow-3g"
           },
           "cpuThrottlingRate": {
@@ -34190,7 +34190,7 @@
           },
           "device": {
             "type": "string",
-            "description": "Name of a device preset from GET /api/v1/devices. Sets viewport, user agent and touch support.",
+            "description": "Name of a device preset from GET /api/v1/reference/devices. Sets viewport, user agent and touch support.",
             "example": "iPhone 14 Pro"
           },
           "viewport": {
@@ -34297,7 +34297,7 @@
           },
           "networkPreset": {
             "type": "string",
-            "description": "Name of a network preset from GET /api/v1/network/presets.",
+            "description": "Name of a network preset from GET /api/v1/reference/network-presets.",
             "example": "slow-3g"
           },
           "cpuThrottlingRate": {
@@ -35151,7 +35151,7 @@
           },
           "device": {
             "type": "string",
-            "description": "Name of a device preset from GET /api/v1/devices. Sets viewport, user agent and touch support.",
+            "description": "Name of a device preset from GET /api/v1/reference/devices. Sets viewport, user agent and touch support.",
             "example": "iPhone 14 Pro"
           },
           "viewport": {
@@ -35258,7 +35258,7 @@
           },
           "networkPreset": {
             "type": "string",
-            "description": "Name of a network preset from GET /api/v1/network/presets.",
+            "description": "Name of a network preset from GET /api/v1/reference/network-presets.",
             "example": "slow-3g"
           },
           "cpuThrottlingRate": {
@@ -35763,7 +35763,7 @@
         "properties": {
           "device": {
             "type": "string",
-            "description": "Name of a device preset from GET /api/v1/devices. Sets viewport, user agent and touch support.",
+            "description": "Name of a device preset from GET /api/v1/reference/devices. Sets viewport, user agent and touch support.",
             "example": "iPhone 14 Pro"
           },
           "viewport": {
@@ -35870,7 +35870,7 @@
           },
           "networkPreset": {
             "type": "string",
-            "description": "Name of a network preset from GET /api/v1/network/presets.",
+            "description": "Name of a network preset from GET /api/v1/reference/network-presets.",
             "example": "slow-3g"
           },
           "cpuThrottlingRate": {
