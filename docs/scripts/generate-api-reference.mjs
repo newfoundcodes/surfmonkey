@@ -6,9 +6,10 @@
  *   public/openapi.json   → src/content/docs/api/endpoints/<tag>.md
  *   public/reference.json → src/content/docs/reference/<catalogue>.md
  *
- * It also renders the PNG icons and the Open Graph image from SVG so no binary
- * assets have to be committed. Generated files are listed in .gitignore files
- * written next to them. Run with `npm run generate` (the build does it too).
+ * It also makes the PNG icons from the icon of Surfmonkey (src/assets/icon.png)
+ * and draws the Open Graph image from SVG, so that no copy of them has to be
+ * committed. Generated files are listed in .gitignore files written next to
+ * them. Run with `npm run generate` (the build does it too).
  */
 import { mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import path from 'node:path';
@@ -869,16 +870,14 @@ async function generateProject() {
  * Raster assets
  * ------------------------------------------------------------------------ */
 
-const markSvg = (size) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 32 32" fill="none">
-  <rect width="32" height="32" rx="8" fill="#5E6AD2"/>
-  <circle cx="8" cy="8.5" r="1.4" fill="rgba(255,255,255,0.75)"/>
-  <circle cx="12.5" cy="8.5" r="1.4" fill="rgba(255,255,255,0.55)"/>
-  <circle cx="17" cy="8.5" r="1.4" fill="rgba(255,255,255,0.35)"/>
-  <path d="M6.5 22.5c2.2-4.6 5-6.9 8.3-6.9 2.9 0 4.3 1.6 6.1 3.4 1.2 1.2 2.3 1.9 3.8 1.9 1 0 1.8-.3 2.6-.9" stroke="white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M19.6 14.4c.9-.9 1.9-1.4 3.1-1.4 1.6 0 2.7.8 3.5 2.2" stroke="white" stroke-opacity=".6" stroke-width="2" stroke-linecap="round"/>
-</svg>`;
+// The icon of Surfmonkey is one picture, src/assets/icon.png, with the same picture as vector paths in src/assets/logo.svg
+// (scripts/icons.mjs says how the two are kept together). The PNGs below are made from the picture, and the card draws the
+// vector one beside the name.
+const iconFile = path.join(root, 'src', 'assets', 'icon.png');
+const logoFile = path.join(root, 'src', 'assets', 'logo.svg');
 
-const ogSvg = (operations) => `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+// `logo` is what is inside the <svg> of logo.svg: the tile and the monkey, in a 1024 by 1024 box.
+const ogSvg = (operations, logo) => `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
   <defs>
     <radialGradient id="glow" cx="50%" cy="0%" r="80%">
       <stop offset="0%" stop-color="#5E6AD2" stop-opacity="0.55"/>
@@ -895,13 +894,7 @@ const ogSvg = (operations) => `<svg xmlns="http://www.w3.org/2000/svg" width="12
   <rect width="1200" height="630" fill="#08090a"/>
   <rect width="1200" height="630" fill="url(#grid)"/>
   <rect width="1200" height="630" fill="url(#glow)"/>
-  <g transform="translate(80 84)">
-    <rect width="72" height="72" rx="18" fill="#5E6AD2"/>
-    <circle cx="18" cy="19" r="3.2" fill="rgba(255,255,255,0.75)"/>
-    <circle cx="28" cy="19" r="3.2" fill="rgba(255,255,255,0.55)"/>
-    <circle cx="38" cy="19" r="3.2" fill="rgba(255,255,255,0.35)"/>
-    <path d="M14.6 50.6c5-10.3 11.3-15.5 18.7-15.5 6.5 0 9.7 3.6 13.7 7.6 2.7 2.7 5.2 4.3 8.6 4.3 2.3 0 4.1-.7 5.9-2" stroke="white" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-  </g>
+  <svg x="80" y="84" width="72" height="72" viewBox="0 0 1024 1024">${logo}</svg>
   <text x="172" y="134" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="40" font-weight="650" fill="#f7f8f8" letter-spacing="-1.2">Surfmonkey</text>
   <text x="80" y="300" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="84" font-weight="700" fill="url(#text)" letter-spacing="-3.5">Headless Chromium,</text>
   <text x="80" y="392" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="84" font-weight="700" fill="url(#text)" letter-spacing="-3.5">as an HTTP API.</text>
@@ -926,18 +919,32 @@ async function generateAssets() {
 		return [];
 	}
 	const operations = Object.values(spec.paths).reduce((n, item) => n + METHODS.filter((m) => item[m]).length, 0);
+	const logo = (await readFile(logoFile, 'utf8')).replace(/^[\s\S]*?<svg\b[^>]*>/, '').replace(/<\/svg>\s*$/, '');
+	// The colour of the tile: the picture is a rounded square of one colour with a monkey in it, so a pixel at the middle of
+	// its top edge, just inside, is the tile.
+	const { data } = await sharp(iconFile).extract({ left: 512, top: 8, width: 1, height: 1 }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+	const tile = { r: data[0], g: data[1], b: data[2] };
+	const square = (size) => sharp(iconFile).resize(size, size, { fit: 'fill', kernel: 'lanczos3' });
 	const jobs = [
-		['apple-touch-icon.png', markSvg(180), 180],
-		['icon-192.png', markSvg(192), 192],
-		['icon-512.png', markSvg(512), 512],
-		['og.png', ogSvg(operations), null],
+		// iOS rounds the corners itself and paints what is transparent black, so its icon has the tile to the very edge.
+		['apple-touch-icon.png', () => square(180).flatten({ background: tile })],
+		['icon-192.png', () => square(192)],
+		['icon-512.png', () => square(512)],
+		// A launcher cuts a maskable icon to a shape of its own, a circle at the smallest: the tile runs to the edge and the
+		// picture stays inside the middle 80 % of it, which the cut does not reach.
+		[
+			'icon-maskable-512.png',
+			async () =>
+				sharp({ create: { width: 512, height: 512, channels: 3, background: tile } }).composite([
+					{ input: await square(410).png().toBuffer(), gravity: 'centre' },
+				]),
+		],
+		// The card is 1200 by 630, which is the size that the head of every page says it is; an SVG is drawn at 72 dpi as sized.
+		['og.png', () => sharp(Buffer.from(ogSvg(operations, logo)), { density: 72 })],
 	];
 	const written = [];
-	for (const [name, svg, size] of jobs) {
-		// An SVG is drawn at 72 dpi as it is sized: the icons are made to a size from their 32 pixel viewBox, and the card is
-		// 1200 by 630, which is the size that the head of every page says it is.
-		const img = sharp(Buffer.from(svg), { density: size ? Math.round((size / 32) * 72) : 72 });
-		await img.png({ compressionLevel: 9 }).toFile(path.join(publicDir, name));
+	for (const [name, make] of jobs) {
+		await (await make()).png({ compressionLevel: 9 }).toFile(path.join(publicDir, name));
 		written.push(`public/${name}`);
 	}
 	await writeFile(
