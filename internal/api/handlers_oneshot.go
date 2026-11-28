@@ -450,6 +450,11 @@ func (s *Server) handlePDFMerge(c *Ctx) error {
 	if max := s.limits().MaxActionsPerRequest; max > 0 && len(req.Documents) > max {
 		return BadRequest("at most %d documents can be merged", max)
 	}
+	if req.Metadata != nil {
+		if err := req.Metadata.Validate(); err != nil {
+			return BadRequest("%v", err)
+		}
+	}
 	start := time.Now()
 	docs := make([][]byte, 0, len(req.Documents))
 	var lastNav *browser.NavigateResult

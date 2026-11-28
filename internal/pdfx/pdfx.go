@@ -33,6 +33,41 @@ type Metadata struct {
 	Custom       map[string]string `json:"custom,omitempty" doc:"Additional Info dictionary entries." example:"{\"Department\":\"Finance\"}"`
 }
 
+// ErrInvalidMetadata is what Validate and SetMetadata wrap when an entry that the caller asked for cannot be written.
+var ErrInvalidMetadata = errors.New("invalid metadata")
+
+// validKey reports whether a custom entry can be written as a key of the Info dictionary: a name that is not empty
+// and has no control character, no space and none of the characters that delimit a token of a PDF, because each of
+// them ends the name early and leaves the rest of the entry to be read as something else. The bytes of a multi-byte
+// character are all above 0x7f, so a name in any script passes.
+func validKey(k string) bool {
+	if k == "" {
+		return false
+	}
+	for i := 0; i < len(k); i++ {
+		if c := k[i]; c <= ' ' || c == 0x7f || strings.IndexByte("/[]<>(){}%#", c) >= 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// Validate refuses the custom entries that cannot be written (the first of them, in key order), so that a caller
+// hears of a key that is its own mistake before a document is printed for nothing.
+func (m Metadata) Validate() error {
+	keys := make([]string, 0, len(m.Custom))
+	for k := range m.Custom {
+		keys = append(keys, k)
+	}
+	sortStrings(keys)
+	for _, k := range keys {
+		if !validKey(strings.TrimSpace(k)) {
+			return fmt.Errorf("%w: custom key %q must not be empty or hold control characters, spaces or any of /[]<>(){}%%#", ErrInvalidMetadata, k)
+		}
+	}
+	return nil
+}
+
 // IsZero reports whether nothing would be written.
 func (m Metadata) IsZero() bool {
 	return m.Title == "" && m.Author == "" && m.Subject == "" && len(m.Keywords) == 0 && m.Creator == "" && m.Producer == "" && m.CreationDate == nil && m.ModDate == nil && len(m.Custom) == 0
@@ -135,6 +170,9 @@ func SetMetadata(data []byte, m Metadata) ([]byte, error) {
 	if m.IsZero() {
 		return data, nil
 	}
+	if err := m.Validate(); err != nil {
+		return nil, err
+	}
 	tr, err := readTrailer(data)
 	if err != nil {
 		return nil, err
@@ -171,9 +209,6 @@ func SetMetadata(data []byte, m Metadata) ([]byte, error) {
 	}
 	for k, v := range m.Custom {
 		k = strings.TrimSpace(k)
-		if k == "" || strings.ContainsAny(k, " /[]<>(){}%#") {
-			return nil, fmt.Errorf("invalid metadata key %q", k)
-		}
 		if v == "" {
 			delete(existing, k)
 			continue

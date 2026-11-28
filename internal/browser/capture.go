@@ -401,6 +401,11 @@ func (p *Page) pdfTraced(ctx context.Context, o PDFOptions) (*Capture, error) {
 			return nil, NewError(CodeInvalidArgument, "page break selectors must be plain CSS selectors")
 		}
 	}
+	if o.Metadata != nil {
+		if err := o.Metadata.Validate(); err != nil {
+			return nil, NewError(CodeInvalidArgument, "%v", err)
+		}
+	}
 	if o.HeaderTemplateURL != "" {
 		tpl, err := p.fetchTemplate(ctx, o.HeaderTemplateURL)
 		if err != nil {

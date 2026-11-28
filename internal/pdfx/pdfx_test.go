@@ -3,6 +3,7 @@ package pdfx
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -83,6 +84,27 @@ func TestSetMetadataClassic(t *testing.T) {
 	}
 	if info2.Author != "Someone Else" || info2.Title != "Quarterly report" {
 		t.Fatalf("second update: %+v", info2)
+	}
+}
+
+// A custom entry whose key cannot be written is the mistake of whoever asked for it. It is refused with an error that
+// says so and names the key, before anything is appended to the document, and the keys of every script are fine.
+func TestCustomKeysThatCannotBeWrittenAreRefused(t *testing.T) {
+	for _, k := range []string{"Department", "A-b_c.d", "x", "Département", "部署", "  padded  "} {
+		if err := (Metadata{Custom: map[string]string{k: "v"}}).Validate(); err != nil {
+			t.Errorf("key %q should be accepted: %v", k, err)
+		}
+	}
+	src := minimalPDF(true)
+	for _, k := range []string{"", "   ", "two words", "a/b", "a[b", "a]b", "a<b", "a>b", "a(b", "a)b", "a{b", "a}b", "a%b", "a#b", "a\tb", "a\nb", "a\x00b", "a\x7fb", "\u0001"} {
+		m := Metadata{Title: "t", Custom: map[string]string{"Fine": "v", k: "v"}}
+		err := m.Validate()
+		if !errors.Is(err, ErrInvalidMetadata) || !strings.Contains(err.Error(), fmt.Sprintf("%q", k)) {
+			t.Errorf("key %q should be refused by Validate with an error that names it, got %v", k, err)
+		}
+		if out, err := SetMetadata(src, m); !errors.Is(err, ErrInvalidMetadata) || out != nil {
+			t.Errorf("SetMetadata with the key %q should refuse it and write nothing, got %v and %d bytes", k, err, len(out))
+		}
 	}
 }
 

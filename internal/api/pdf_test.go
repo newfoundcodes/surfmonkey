@@ -104,6 +104,25 @@ func TestAPIPDFFeatures(t *testing.T) {
 	if resp.StatusCode != 400 {
 		t.Fatalf("bad selector %d %s", resp.StatusCode, data)
 	}
+	// A custom entry that cannot be a key of the document is the mistake of the caller, answered before anything is
+	// printed, for one page and for a merge alike.
+	resp, data = h.do("POST", "/api/v1/pdf", map[string]any{"html": "<p>x</p>", "metadata": map[string]any{"custom": map[string]string{"": "no key"}}})
+	if resp.StatusCode != 400 || !strings.Contains(string(data), "custom key") {
+		t.Fatalf("empty metadata key %d %s", resp.StatusCode, data)
+	}
+	resp, data = h.do("POST", "/api/v1/pdf/merge", map[string]any{
+		"documents": []map[string]any{{"html": "<p>x</p>"}, {"html": "<p>y</p>"}},
+		"metadata":  map[string]any{"custom": map[string]string{"two words": "v"}},
+	})
+	if resp.StatusCode != 400 || !strings.Contains(string(data), "two words") {
+		t.Fatalf("merge with a metadata key that has a space %d %s", resp.StatusCode, data)
+	}
+	resp, data = h.do("POST", "/api/v1/pdf/merge", map[string]any{
+		"documents": []map[string]any{{"html": "<p>x</p>"}, {"html": "<p>y</p>", "metadata": map[string]any{"custom": map[string]string{"a/b": "v"}}}},
+	})
+	if resp.StatusCode != 400 || !strings.Contains(string(data), "a/b") {
+		t.Fatalf("merge with a metadata key that has a slash in a document %d %s", resp.StatusCode, data)
+	}
 }
 
 func newRawRequest(h *apiHarness, path, contentType string, body []byte) (*http.Request, error) {
