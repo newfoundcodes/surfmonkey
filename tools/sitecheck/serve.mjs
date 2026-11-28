@@ -38,6 +38,14 @@ const TYPES = {
 
 const COMPRESSIBLE = /^(text\/|application\/(json|xml|manifest\+json)|image\/svg\+xml)/;
 
+/**
+ * versions.json of a site that has no release yet. The published site has one, written by `docsversions assemble` after the checks
+ * that use this server, and every page of a site that is built for publishing asks for it. The build that is checked does not have it,
+ * and a file that is not there is a 404 that the browser logs as an error, which fails Lighthouse for a page that is fine. tools/docsversions
+ * holds this text to what the tool writes for a plan with no release.
+ */
+export const NO_RELEASES_MANIFEST = '{"schema":1,"versions":[{"id":"next","kind":"development","path":"/"}]}\n';
+
 /** The content type of a file, by its extension. */
 export const contentType = (file) => TYPES[path.extname(file).toLowerCase()] ?? 'application/octet-stream';
 
@@ -116,6 +124,10 @@ export async function serve(root, { port = 0 } = {}) {
       }
       if (info?.isFile()) {
         send(req, res, 200, file, await readFile(file));
+        return;
+      }
+      if (url.pathname === '/versions.json') {
+        send(req, res, 200, 'versions.json', Buffer.from(NO_RELEASES_MANIFEST));
         return;
       }
       const missing = path.join(path.resolve(root), '404.html');

@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { gunzipSync } from 'node:zlib';
-import { contentType, resolveInside, serve } from './serve.mjs';
+import { NO_RELEASES_MANIFEST, contentType, resolveInside, serve } from './serve.mjs';
 
 test('an address is a file inside the directory, or nothing', () => {
   const root = path.resolve('/srv/site');
@@ -108,4 +108,32 @@ test('only GET and HEAD are answered, and HEAD has no body', async () => {
     assert.equal(head.body.length, 0);
     assert.equal(Number(head.headers['content-length']), '<h1>home</h1>'.length);
   });
+});
+
+test('a build that has no versions.json is answered with the manifest of a site with no release, and its own file wins', async () => {
+  await withSite(async (base) => {
+    const res = await get(base, '/versions.json');
+    assert.equal(res.status, 200);
+    assert.match(res.headers['content-type'], /^application\/json/);
+    assert.equal(res.body.toString(), NO_RELEASES_MANIFEST);
+    assert.deepEqual(JSON.parse(NO_RELEASES_MANIFEST), { schema: 1, versions: [{ id: 'next', kind: 'development', path: '/' }] });
+    assert.equal((await get(base, '/versions.json', {}, 'HEAD')).status, 200);
+    assert.equal((await get(base, '/v1/versions.json')).status, 404, 'only the one of the root is stood in for');
+  });
+
+  const parent = mkdtempSync(path.join(os.tmpdir(), 'sitecheck-serve-'));
+  try {
+    writeFileSync(path.join(parent, 'index.html'), '<h1>home</h1>');
+    writeFileSync(path.join(parent, 'versions.json'), '{"schema":1,"latest":"v1","versions":[]}\n');
+    const site = await serve(parent);
+    try {
+      const res = await get(site.url, '/versions.json');
+      assert.equal(res.status, 200);
+      assert.equal(JSON.parse(res.body.toString()).latest, 'v1');
+    } finally {
+      await site.close();
+    }
+  } finally {
+    rmSync(parent, { recursive: true, force: true });
+  }
 });
