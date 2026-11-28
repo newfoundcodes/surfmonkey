@@ -19,6 +19,12 @@ func TestWhichPageAFileIs(t *testing.T) {
 		"docs/src/content/docs/es/index.mdx":                      "/es/",
 		"docs/src/content/docs/es/getting-started/quick-start.md": "/es/getting-started/quick-start/",
 		"ROADMAP.md":                                "/project/roadmap/",
+		"docs/adr/README.md":                        "/concepts/decisions/",
+		"docs/adr/0003-sse-and-websocket.md":        "/concepts/decisions/0003-sse-and-websocket/",
+		"docs/adr/template.md":                      "",
+		"docs/adr/0003-Sse.md":                      "",
+		"docs/adr/notes.md":                         "",
+		"docs/adr/img/0001-x.md":                    "",
 		"LICENSE":                                   "/project/license/",
 		"docs/src/content/docs/guides/image.png":    "",
 		"docs/src/content/docs/guides/a b.md":       "",
@@ -58,6 +64,24 @@ func TestTheMirroredFilesAreTheOnesTheGeneratorMirrors(t *testing.T) {
 		if mirrored[source] != page {
 			t.Errorf("%s is %s on the site, and docspreview thinks %q", source, page, mirrored[source])
 		}
+	}
+}
+
+// The page a record is on the site is decided by the script that makes it; a section that moves there has to move here.
+func TestTheRecordsAreWhereTheGeneratorPutsThem(t *testing.T) {
+	src, err := os.ReadFile("../../docs/scripts/adr.mjs")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`export const SECTION_URL = '([^']+)'`).FindStringSubmatch(string(src))
+	if m == nil {
+		t.Fatal("SECTION_URL was not found in docs/scripts/adr.mjs")
+	}
+	if m[1] != decisionsPage {
+		t.Errorf("the generator puts the records at %s, and docspreview thinks %s", m[1], decisionsPage)
+	}
+	if !strings.Contains(string(src), "'docs', 'adr'") {
+		t.Errorf("the generator does not read %s", decisionsDir)
 	}
 }
 

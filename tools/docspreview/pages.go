@@ -2,6 +2,7 @@ package main
 
 import (
 	"path"
+	"regexp"
 	"strings"
 )
 
@@ -18,6 +19,15 @@ var mirrored = map[string]string{
 	"ROADMAP.md":         "/project/roadmap/",
 }
 
+// The architecture decision records are files of docs/adr/ that docs/scripts/adr.mjs makes pages of the Concepts section, under
+// decisionsPage: a record NNNN-name.md is decisionsPage + "NNNN-name/", and the README is the index.
+const (
+	decisionsDir  = "docs/adr/"
+	decisionsPage = "/concepts/decisions/"
+)
+
+var recordFile = regexp.MustCompile(`^(\d{4}-[a-z0-9]+(?:-[a-z0-9]+)*)\.md$`)
+
 // What every page is made of: a change to one of these shows on the pages that stand for the rest.
 var (
 	lookPrefixes = []string{"docs/src/components/", "docs/src/styles/", "docs/src/plugins/", "docs/src/pages/", "docs/src/assets/", "docs/src/integrations/", "docs/src/shortcuts/", "docs/src/content/i18n/", "docs/public/"}
@@ -30,6 +40,15 @@ var (
 func pageOf(file string) (string, bool) {
 	if p, ok := mirrored[file]; ok {
 		return p, true
+	}
+	if name, ok := strings.CutPrefix(file, decisionsDir); ok {
+		if name == "README.md" {
+			return decisionsPage, true
+		}
+		if m := recordFile.FindStringSubmatch(name); m != nil {
+			return decisionsPage + m[1] + "/", true
+		}
+		return "", false
 	}
 	rel, ok := strings.CutPrefix(file, contentRoot)
 	if !ok {
