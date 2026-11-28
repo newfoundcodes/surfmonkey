@@ -3,6 +3,7 @@ package browser
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"time"
 
 	"github.com/chromedp/cdproto/accessibility"
@@ -81,6 +82,10 @@ func (p *Page) StartTracing(ctx context.Context, o TraceOptions) error {
 			p.stateMu.Lock()
 			p.tracingActive = false
 			p.stateMu.Unlock()
+			if strings.Contains(err.Error(), "has already been started") {
+				// The browser records one trace at a time, for all of its tabs.
+				return WrapError(CodeConflict, err, "a trace is already running in this browser (tracing is shared by every tab)")
+			}
 			return WrapError(CodeProtocol, err, "start tracing")
 		}
 		return nil
