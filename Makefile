@@ -414,6 +414,19 @@ docs-verify-examples:
 docs-verify-examples-tools:
 	cd docs && node --test scripts/verify-examples.test.mjs
 
+## docs-preview: Render the pages that your changes make different (the working tree against BASE, default HEAD) from the built site docs/dist, as a pull request is shown them: screenshots and a gallery in tools/docspreview/out (OUT=...). Needs `make docs` first, Python 3 and a Chromium (SURFMONKEY_BROWSER_PATH).
+docs-preview:
+	@set -e; test -f docs/dist/index.html || { echo "build the site first: make docs" >&2; exit 1; }; \
+	dir=$$(mktemp -d); trap 'rm -rf "$$dir"' EXIT; \
+	git diff --name-only $(BASE) > "$$dir/changed.txt"; \
+	go run ./tools/docspreview pages -site docs/dist -files "$$dir/changed.txt" > "$$dir/pages.json"; \
+	cat "$$dir/pages.json"; \
+	tools/docspreview/run.sh docs/dist "$$dir/pages.json" "$(or $(OUT),tools/docspreview/out)"
+
+## docs-preview-tools: Test the tool that renders the pages of a pull request (no server, no browser needed).
+docs-preview-tools:
+	go test -count=1 ./tools/docspreview/ ./tools/internal/prcomment/
+
 ## docs-a11y: Hold every page of the built site (docs/dist, made by `make docs`) to axe-core in the dark and the light theme (ARGS="--only /guides/pdf/" for one page, ARGS=--list for the plan). Needs node and a Chrome (CHROME_PATH).
 docs-a11y:
 	cd tools/sitecheck && (test -d node_modules || npm ci) && node a11y.mjs $(ARGS)
@@ -430,4 +443,4 @@ docs-sitecheck-tools:
 clean:
 	rm -rf bin dist coverage.txt coverage.html docs/dist docs/.astro
 
-.PHONY: help repos-test manifests manifests-test collections collections-docs collections-test picker picker-docs picker-test examples-test playground-test mcp-test action-test setup setup-tools setup-docs setup-hooks hooks-test cli-docs cli-docs-check schema schema-check chart-schema chart-lint chart-test chart-install-test bundle bundle-all bundle-lock bundle-reproduce build build-slim install run cross test test-bundled test-short soak chaos cover cover-gate cover-ratchet contract-test contract-test-tools loadtest loadtest-tools mutation-test mutation-tools visual-test visual-update fuzz bench bench-compare bench-tools lint vuln openapi openapi-check deb rpm pkg msi docker docker-slim docker-alpine docker-test docs docs-dev docs-verify-examples docs-verify-examples-tools docs-a11y docs-lighthouse docs-sitecheck-tools clean release-tools release-check ci-config-test
+.PHONY: help repos-test manifests manifests-test collections collections-docs collections-test picker picker-docs picker-test examples-test playground-test mcp-test action-test setup setup-tools setup-docs setup-hooks hooks-test cli-docs cli-docs-check schema schema-check chart-schema chart-lint chart-test chart-install-test bundle bundle-all bundle-lock bundle-reproduce build build-slim install run cross test test-bundled test-short soak chaos cover cover-gate cover-ratchet contract-test contract-test-tools loadtest loadtest-tools mutation-test mutation-tools visual-test visual-update fuzz bench bench-compare bench-tools lint vuln openapi openapi-check deb rpm pkg msi docker docker-slim docker-alpine docker-test docs docs-dev docs-verify-examples docs-verify-examples-tools docs-preview docs-preview-tools docs-a11y docs-lighthouse docs-sitecheck-tools clean release-tools release-check ci-config-test

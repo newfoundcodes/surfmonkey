@@ -31,6 +31,9 @@ go.work.sum
 # What the run of the examples of the docs writes (tools/docsverify/run.sh): the logs of the server and of the fixture site.
 /tools/docsverify/out/
 
+# What the preview of the pages of the docs writes (tools/docspreview/run.sh, make docs-preview): screenshots, a gallery and the logs of the servers.
+/tools/docspreview/out/
+
 # What a failed visual test keeps: the screenshot or document the browser made, and the picture of the difference.
 /internal/browser/testdata/visual/_out/
 
