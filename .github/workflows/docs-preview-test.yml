@@ -1,0 +1,40 @@
+name: Docs preview tests
+
+# The preview of the pages of a pull request (docs-preview.yml) is a workflow that follows another, so it only runs from the
+# default branch and after a documentation pull request: a mistake in its tool, its script or the configuration of its server
+# would show there, as a comment that does not come. This runs the whole of it, on a small fixture site
+# (tools/docspreview/testdata/site), when anything that it is made of changes: the tests of the tool, the shell script, and the
+# script with a real Surfmonkey server and a real Chrome, which holds the views to what they are meant to be (the light theme
+# light, the phone dark, a diagram that is drawn late drawn, a page of 20000 px cut to its top).
+
+on:
+  push:
+    branches: [main]
+    paths: ["tools/docspreview/**", "tools/internal/prcomment/**", ".github/workflows/docs-preview.yml", ".github/workflows/docs-preview-test.yml", "docs/src/components/ThemeProvider.astro", "docs/src/components/MarkdownContent.astro", "docs/scripts/generate-api-reference.mjs", "cmd/**", "internal/**", "go.mod", "go.sum"]
+  pull_request:
+    paths: ["tools/docspreview/**", "tools/internal/prcomment/**", ".github/workflows/docs-preview.yml", ".github/workflows/docs-preview-test.yml", "docs/src/components/ThemeProvider.astro", "docs/src/components/MarkdownContent.astro", "docs/scripts/generate-api-reference.mjs", "cmd/**", "internal/**", "go.mod", "go.sum"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    name: Render a fixture site
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: browser-actions/setup-chrome@v1
+        id: chrome
+      - name: Shell script
+        run: shellcheck -x tools/docspreview/run.sh
+      - name: Tests of the tool, and the fixture site rendered by a real server
+        env:
+          DOCSPREVIEW_SMOKE: "1"
+          SURFMONKEY_BROWSER_PATH: ${{ steps.chrome.outputs.chrome-path }}
+        run: go test -race -count=1 -v ./tools/docspreview/ ./tools/internal/prcomment/
