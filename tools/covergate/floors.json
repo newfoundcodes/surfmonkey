@@ -46,6 +46,7 @@
     "tools/bundle": 67.8,
     "tools/chartschema": 52.8,
     "tools/covergate": 87,
+    "tools/docsfeedback": 93,
     "tools/docspreview": 94,
     "tools/gotoolchain": 96,
     "tools/internal/prcomment": 95,
