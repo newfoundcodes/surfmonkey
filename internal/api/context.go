@@ -131,12 +131,28 @@ func (c *Ctx) Bind(dst any, optional bool) error {
 	dec := json.NewDecoder(bytes.NewReader(body))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(dst); err != nil {
-		return err
+		return decodeError(err)
 	}
 	if dec.More() {
 		return BadRequest("request body contains trailing data")
 	}
 	return nil
+}
+
+// decodeError classifies an error from decoding a request body. Malformed JSON and values of the
+// wrong type are reported by toProblem; whatever else the decoder refuses is the caller's input as
+// well, such as a time that does not parse, so it is a 400 and not an internal error.
+func decodeError(err error) error {
+	var syntax *json.SyntaxError
+	var typeErr *json.UnmarshalTypeError
+	if errors.As(err, &syntax) || errors.As(err, &typeErr) || errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+		return err
+	}
+	msg := err.Error()
+	if !strings.Contains(msg, "unknown field") {
+		msg = "invalid request body: " + msg
+	}
+	return BadRequest("%s", msg)
 }
 
 // BindQuery decodes query parameters into dst (for GET conveniences).
