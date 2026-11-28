@@ -1,6 +1,7 @@
 package devices
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -82,5 +83,39 @@ func TestSearchWithoutAMatchIsAnEmptyList(t *testing.T) {
 	}
 	if got := Search("", "no-such-category"); got == nil || len(got) != 0 {
 		t.Fatalf("want an empty list that is not nil, got %#v", got)
+	}
+}
+
+// The catalogue is looked up by name and by slug, so neither may belong to two devices, and a slug is a
+// slug: lower case letters, digits and single dashes.
+func TestTheCatalogueHasOneDevicePerNameAndSlug(t *testing.T) {
+	names, slugs := map[string]string{}, map[string]string{}
+	for _, d := range All() {
+		if prev, dup := names[strings.ToLower(d.Name)]; dup {
+			t.Errorf("the name %q belongs to %s and %s", d.Name, prev, d.Slug)
+		}
+		names[strings.ToLower(d.Name)] = d.Slug
+		if prev, dup := slugs[d.Slug]; dup {
+			t.Errorf("the slug %q belongs to %s and %s", d.Slug, prev, d.Name)
+		}
+		slugs[d.Slug] = d.Name
+		if d.Slug != slug(d.Slug) {
+			t.Errorf("slug %q is not in slug form (%q)", d.Slug, slug(d.Slug))
+		}
+	}
+}
+
+func TestLandscapeSwapsTheViewportAndOnlyThat(t *testing.T) {
+	for _, d := range All() {
+		l := d.Landscaped()
+		if l.Width != d.Height || l.Height != d.Width || !l.Landscape {
+			t.Errorf("%s: landscape variant is %dx%d landscape=%v", d.Name, l.Width, l.Height, l.Landscape)
+		}
+		if l.UserAgent != d.UserAgent || l.DeviceScaleFactor != d.DeviceScaleFactor || l.Mobile != d.Mobile || l.HasTouch != d.HasTouch {
+			t.Errorf("%s: landscape changes more than the viewport", d.Name)
+		}
+		if again := l.Landscaped(); again.Width != d.Width || again.Height != d.Height {
+			t.Errorf("%s: turning twice is not turning back", d.Name)
+		}
 	}
 }
