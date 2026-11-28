@@ -1,0 +1,106 @@
+---
+title: Surfmonkey
+description: "Surfmonkey convierte Chromium headless en una API HTTP lista para producción: capturas de pantalla, PDF, extracción de datos, emulación de dispositivos, sesiones de navegador con estado, interceptación de red y automatización con scripts mediante más de 200 endpoints documentados."
+template: splash
+hero:
+  title: Chromium headless, como una API HTTP.
+  tagline: Un único binario autocontenido con el navegador dentro. Renderiza, captura, extrae, emula y automatiza desde cualquier lenguaje que hable HTTP.
+  actions:
+    - text: Empezar ahora
+      link: /es/getting-started/quick-start/
+      icon: right-arrow
+      variant: primary
+    - text: Explorar la API
+      link: /es/api/overview/
+      variant: secondary
+    - text: Ver en GitHub
+      link: https://github.com/newfoundcodes/surfmonkey
+      icon: github
+      variant: minimal
+      attrs:
+        target: _blank
+        rel: noopener noreferrer
+keywords: [api de navegador headless, api rest de chromium, servicio de capturas de pantalla, api de renderizado de pdf, servidor de web scraping, chromium integrado, sin instalar navegador]
+sourceDigest: c2eb95db9c59
+---
+
+import Section from '../../../components/landing/Section.astro';
+import Features from '../../../components/landing/Features.astro';
+import Pipeline from '../../../components/landing/Pipeline.astro';
+import EndpointIndex from '../../../components/landing/EndpointIndex.astro';
+import CTA from '../../../components/landing/CTA.astro';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+import openapi from '../../../../public/openapi.json';
+
+export const operations = Object.values(openapi.paths).reduce((n, item) => n + ['get', 'post', 'put', 'patch', 'delete'].filter((m) => item[m]).length, 0);
+
+<Section title="Captura, extrae," muted="emula, automatiza" description="Surfmonkey envuelve el protocolo Chrome DevTools en una superficie HTTP fuertemente tipada. La misma forma de petición sirve para renderizados puntuales y para sesiones de larga duración.">
+  <Features />
+</Section>
+
+<Section title="Validado, aislado," muted="acotado" description="Cada petición de una sola vez se ejecuta en un contexto de navegador nuevo, con sus propias cookies, almacenamiento y caché. Nada se filtra entre quienes llaman y cada etapa tiene un plazo.">
+  <Pipeline />
+</Section>
+
+<Section title="Si habla JSON," muted="maneja un navegador" description="Sin SDK que instalar ni protocolo que aprender. Los ejemplos de abajo son programas completos; todos los endpoints aceptan la misma forma de JSON.">
+
+<Tabs syncKey="lang">
+  <TabItem label="curl">
+```sh
+curl -X POST http://localhost:9876/api/v1/pdf \
+  -H 'Content-Type: application/json' \
+  -d '{"url":"https://example.com","format":"A4","printBackground":true}' \
+  -o example.pdf
+```
+  </TabItem>
+  <TabItem label="JavaScript">
+```js
+const res = await fetch('http://localhost:9876/api/v1/screenshot', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ url: 'https://example.com', fullPage: true, encoding: 'json' }),
+});
+const { data, width, height, navigation } = await res.json();
+console.log(navigation.status, `${width}x${height}`, data.length);
+```
+  </TabItem>
+  <TabItem label="Python">
+```python
+import requests
+
+r = requests.post("http://localhost:9876/api/v1/extract", json={
+    "url": "https://news.ycombinator.com",
+    "root": ".athing",
+    "fields": [
+        {"name": "title", "selector": ".titleline a"},
+        {"name": "url", "selector": ".titleline a", "attribute": "href"},
+    ],
+    "limit": 10,
+})
+for item in r.json()["items"]:
+    print(item["title"], item["url"])
+```
+  </TabItem>
+  <TabItem label="Go">
+```go
+body, _ := json.Marshal(map[string]any{
+	"url": "https://example.com", "device": "Pixel 7", "colorScheme": "dark",
+})
+resp, err := http.Post("http://localhost:9876/api/v1/screenshot", "application/json", bytes.NewReader(body))
+if err != nil {
+	log.Fatal(err)
+}
+defer resp.Body.Close()
+out, _ := os.Create("pixel.png")
+io.Copy(out, resp.Body)
+```
+  </TabItem>
+</Tabs>
+
+</Section>
+
+<Section title={`${operations} operaciones,`} muted="agrupadas por finalidad" description="Cada grupo de abajo enlaza con páginas de referencia generadas, con parámetros, esquemas, ejemplos y códigos de error.">
+  <EndpointIndex />
+</Section>
+
+<CTA />
