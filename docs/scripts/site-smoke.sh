@@ -12,12 +12,14 @@
 #   language    the switch changes an English page into its Spanish one and back, the Spanish page and its shortcuts are in
 #               Spanish and its links stay under /es/, and a page that is not translated yet says so, in English, with the
 #               English page as its canonical address
+#   glossary    a term of the glossary is linked once on a page, with an underline that is not the colour alone, and the link
+#               lands on its entry, which is marked while it is the target of the address
 #
 # The binary needs a browser it can find (SURFMONKEY_BROWSER_PATH, or Chrome in its usual place). Nothing leaves the machine.
 set -euo pipefail
 
 if [ "$#" -lt 1 ]; then
-  sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//' >&2
+  sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//' >&2
   exit 2
 fi
 here=$(cd "$(dirname "$0")" && pwd)
@@ -193,6 +195,33 @@ drive language <<'EOF'
     {"type": "evaluate", "expression": "(() => { const s = document.querySelector('.sm-header-end starlight-lang-select select'); s.value = [...s.options].find((o) => o.textContent.trim() === 'English').value; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()"},
     {"type": "wait", "function": "location.pathname === '/guides/screenshots/' && window.__smShortcuts === true", "timeout": 20000},
     {"type": "assert", "message": "the English page after the switch is not in English", "expression": "document.documentElement.lang === 'en' && document.querySelector('h1').textContent.trim() === 'Screenshots'"}
+  ]
+}
+EOF
+
+# A term of the glossary: its first use on a page is a link, once, that a person can tell from the text without the colour,
+# and it goes to the entry of the glossary, which is marked while it is the target of the address. The entry that was clicked
+# is kept in the session storage, since the page that reads it is another page. A link that wraps onto two lines has a box
+# whose middle is not on the link, where a click lands on other text, so the check clicks one that stays on a line.
+drive glossary <<'EOF'
+{
+  "url": "__DOCS__/guides/waiting/",
+  "viewport": {"width": 1280, "height": 900},
+  "steps": [
+    {"type": "wait", "function": "document.querySelector('.sl-markdown-content a.sm-term') !== null", "timeout": 15000},
+    {"type": "assert", "message": "a term is linked more than once on the page, or a link to the glossary does not go to an entry",
+     "expression": "(() => { const hashes = [...document.querySelectorAll('.sl-markdown-content a.sm-term')].map((a) => new URL(a.href).hash); return hashes.length > 0 && new Set(hashes).size === hashes.length && hashes.every((h) => /^#[a-z0-9-]+$/.test(h)); })()"},
+    {"type": "assert", "message": "a link to the glossary is not told from the text around it by more than its colour",
+     "expression": "(() => { const style = getComputedStyle(document.querySelector('.sl-markdown-content a.sm-term')); return style.textDecorationLine === 'underline' && style.textDecorationStyle === 'dotted'; })()"},
+    {"type": "evaluate", "expression": "(() => { const link = [...document.querySelectorAll('.sl-markdown-content a.sm-term')].find((a) => a.getClientRects().length === 1); link.setAttribute('data-smoke', ''); sessionStorage.setItem('smoke', new URL(link.href).hash.slice(1)); return true; })()"},
+    {"type": "click", "selector": "[data-smoke]"},
+    {"type": "wait", "function": "location.pathname === '/reference/glossary/'", "timeout": 20000},
+    {"type": "assert", "message": "the link did not land on its entry of the glossary",
+     "expression": "(() => { const id = sessionStorage.getItem('smoke'); const entry = document.getElementById(id); return location.hash === '#' + id && entry !== null && entry.classList.contains('sm-glossary-entry') && entry.querySelector('strong') !== null; })()"},
+    {"type": "assert", "message": "the entry that the address names is not marked as the target",
+     "expression": "(() => { const entry = document.getElementById(sessionStorage.getItem('smoke')); return entry.matches(':target') && getComputedStyle(entry).backgroundColor !== 'rgba(0, 0, 0, 0)'; })()"},
+    {"type": "assert", "message": "the glossary page links its own terms, which would send a reader round in circles",
+     "expression": "document.querySelectorAll('.sl-markdown-content a.sm-term').length === 0"}
   ]
 }
 EOF
