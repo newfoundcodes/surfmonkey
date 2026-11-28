@@ -5,7 +5,9 @@ name: Playground
 # panels in a real browser with docs/scripts/playground-smoke.sh: the site is served on one
 # port and a Surfmonkey server that allows that origin on another, and the same server opens
 # the site in its browser and drives the panels, so every call is a real cross-origin request
-# with a real preflight. The docs workflow builds and publishes the site; this one only tests it.
+# with a real preflight. The same server then opens the pages of the site and uses what they do for a reader with
+# docs/scripts/site-smoke.sh: the keyboard shortcuts and the button that copies the link of a heading, and what else is added
+# to the pages. The docs workflow builds and publishes the site; this one only tests it.
 on:
   push:
     branches: [main]
@@ -52,8 +54,8 @@ jobs:
           cache: true
       - uses: browser-actions/setup-chrome@v1
         id: chrome
-      - name: Lint the smoke script
-        run: shellcheck -x docs/scripts/playground-smoke.sh
+      - name: Lint the smoke scripts
+        run: shellcheck -x docs/scripts/playground-smoke.sh docs/scripts/site-smoke.sh
       - name: Install the documentation toolchain
         working-directory: docs
         run: npm ci
@@ -74,3 +76,8 @@ jobs:
           SURFMONKEY_BROWSER_PATH: ${{ steps.chrome.outputs.chrome-path }}
           SURFMONKEY_BROWSER_NO_SANDBOX: "true"
         run: docs/scripts/playground-smoke.sh dist/surfmonkey docs/dist
+      - name: Use the pages in a real browser
+        env:
+          SURFMONKEY_BROWSER_PATH: ${{ steps.chrome.outputs.chrome-path }}
+          SURFMONKEY_BROWSER_NO_SANDBOX: "true"
+        run: docs/scripts/site-smoke.sh dist/surfmonkey docs/dist
