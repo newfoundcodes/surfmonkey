@@ -2,14 +2,7 @@ import type { APIRoute, GetStaticPaths } from 'astro';
 import { getCollection, render, type CollectionEntry } from 'astro:content';
 import { experimental_AstroContainer } from 'astro/container';
 import mdxServer from '@astrojs/mdx/server.js';
-import { unified } from 'unified';
-import rehypeParse from 'rehype-parse';
-import rehypeRemark from 'rehype-remark';
-import remarkGfm from 'remark-gfm';
-import remarkStringify from 'remark-stringify';
-import { remove } from 'unist-util-remove';
-import { matches, select, selectAll } from 'hast-util-select';
-import type { RootContent } from 'hast';
+import { absolutizeLinks, createHtmlToMarkdown, withoutPlayground } from '../markdown-mirror.mjs';
 import { SITE_ORIGIN, SITE_URL as SITE, withBase } from '../site';
 
 export const prerender = true;
@@ -30,75 +23,21 @@ export const getStaticPaths: GetStaticPaths = async () => {
 	}));
 };
 
-const pipeline = unified()
-	.use(rehypeParse, { fragment: true })
-	.use(function cleanup() {
-		return (tree) => {
-			remove(tree, (node) => {
-				const n = node as RootContent;
-				return (
-					n.type === 'comment' ||
-					matches('script', n) ||
-					matches('style', n) ||
-					matches('.sm-page-tools', n) ||
-					matches('.sl-anchor-link', n) ||
-					matches('.sr-only', n)
-				);
-			});
-			// Expressive Code frames → plain code blocks with a language class.
-			for (const frame of selectAll('.expressive-code', tree as Parameters<typeof selectAll>[1])) {
-				const pre = select('pre', frame);
-				const code = select('code', frame);
-				if (pre?.properties.dataLanguage && code) {
-					if (!Array.isArray(code.properties.className)) code.properties.className = [];
-					code.properties.className.push(`language-${pre.properties.dataLanguage}`);
-				}
-				const caption = select('figcaption', frame);
-				if (caption) remove(frame, (n) => n === caption);
-			}
-			// Mermaid figures → fenced mermaid code blocks.
-			for (const fig of selectAll('.sm-mermaid', tree as Parameters<typeof selectAll>[1])) {
-				const pre = select('pre.mermaid', fig);
-				if (pre) {
-					const code = { type: 'element' as const, tagName: 'code', properties: { className: ['language-mermaid'] }, children: pre.children };
-					pre.children = [code];
-					pre.properties = {};
-				}
-			}
-			return tree;
-		};
-	})
-	.use(rehypeRemark)
-	.use(remarkGfm)
-	.use(remarkStringify, { bullet: '-', fences: true, rule: '-' });
+const htmlToMarkdown = createHtmlToMarkdown();
 
 let container: experimental_AstroContainer | undefined;
 
-/**
- * Root-relative links are made absolute so the mirror can be read anywhere:
- * `/guides/waiting/` → `https://…/surfmonkey/guides/waiting/`. Links that
- * already carry the base path (HTML rendered by Astro) are not prefixed twice.
- */
-function absolutizeLinks(markdown: string): string {
-	const abs = (url: string) => (url.startsWith('//') ? url : SITE_ORIGIN + withBase(url));
-	return markdown
-		.replace(/\]\((\/[^)\s]*)\)/g, (_, url: string) => `](${abs(url)})`)
-		.replace(/\b(href|src)=(["'])(\/[^"']*)\2/g, (_, attr: string, quote: string, url: string) => `${attr}=${quote}${abs(url)}${quote}`);
-}
-
-/** The "Try it" placeholders of the endpoint pages are for the browser and say nothing in text. */
-const withoutPlayground = (markdown: string) => markdown.replace(/^<div class="sm-tryit[^>]*><\/div>\n+/gm, '');
+const toAbsolute = (url: string) => SITE_ORIGIN + withBase(url);
 
 async function toMarkdown(entry: Entry, context: Parameters<APIRoute>[0]): Promise<string> {
 	const isMdx = entry.filePath?.endsWith('.mdx');
 	if (!isMdx && entry.body) {
-		return absolutizeLinks(withoutPlayground(entry.body).trim());
+		return absolutizeLinks(withoutPlayground(entry.body).trim(), toAbsolute);
 	}
 	container ??= await experimental_AstroContainer.create({ renderers: [{ name: 'astro:jsx', ssr: mdxServer }] });
 	const { Content } = await render(entry);
 	const html = await container.renderToString(Content, context);
-	const file = await pipeline.process(html);
-	return absolutizeLinks(String(file).trim());
+	return absolutizeLinks(await htmlToMarkdown(html), toAbsolute);
 }
 
 export const GET: APIRoute = async (context) => {
