@@ -6,8 +6,9 @@ name: Playground
 # port and a Surfmonkey server that allows that origin on another, and the same server opens
 # the site in its browser and drives the panels, so every call is a real cross-origin request
 # with a real preflight. The same server then opens the pages of the site and uses what they do for a reader with
-# docs/scripts/site-smoke.sh: the keyboard shortcuts and the button that copies the link of a heading, and what else is added
-# to the pages. The docs workflow builds and publishes the site; this one only tests it.
+# docs/scripts/site-smoke.sh: the keyboard shortcuts, the button that copies the link of a heading and the language switch, and
+# what else is added to the pages. The state of the translations is in the summary of the run. The docs workflow builds and
+# publishes the site; this one only tests it.
 on:
   push:
     branches: [main]
@@ -62,6 +63,11 @@ jobs:
       - name: Test the panel and the data it is made from
         working-directory: docs
         run: npm test
+      - name: Say what is translated
+        # The summary of the run shows which pages are translated and which translations are stale; what fails a translation
+        # (its code, its headings, its links) fails the step. npm test above holds the same, so this step is for the summary.
+        working-directory: docs
+        run: node scripts/i18n.mjs --check --markdown >> "$GITHUB_STEP_SUMMARY"
       - name: Build the API client collections the site offers
         run: make collections-docs
       - name: Build the element picker the site offers
