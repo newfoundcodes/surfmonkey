@@ -285,7 +285,7 @@ func (c *changelog) notes(o notesOptions) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	owner := o.Repo[:strings.Index(o.Repo, "/")]
+	owner, _, _ := strings.Cut(o.Repo, "/")
 	var tail strings.Builder
 	err = tmpl.Execute(&tail, map[string]string{
 		"Version":    o.Version,
