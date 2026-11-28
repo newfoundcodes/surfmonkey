@@ -23,6 +23,7 @@ type workflow struct {
 
 type job struct {
 	Uses        string         `yaml:"uses"`
+	Needs       any            `yaml:"needs"`
 	Permissions any            `yaml:"permissions"`
 	Steps       []step         `yaml:"steps"`
 	Strategy    map[string]any `yaml:"strategy"`
@@ -398,5 +399,92 @@ func TestTheBenchmarksOfAPullRequestRunWithNoRightToWrite(t *testing.T) {
 		if p, ok := j.Permissions.(map[string]any); !ok || p["pull-requests"] != "write" || p["contents"] == "write" {
 			t.Errorf("the comment job has the permissions %v: it needs pull-requests: write and nothing that writes code", j.Permissions)
 		}
+	}
+}
+
+// docs-preview.yml opens the site that a pull request built in a browser, and then comments on the pull request. They are two jobs,
+// and the one that may write is the one that runs nothing that the pull request wrote and takes nothing from the other but a file
+// that it reads as the untrusted input it is.
+func TestTheDocsPreviewKeepsRenderingApartFromCommenting(t *testing.T) {
+	all := workflows(t)
+	docs, ok := all["docs.yml"]
+	if !ok {
+		t.Fatal("there is no docs.yml")
+	}
+	preview, ok := all["docs-preview.yml"]
+	if !ok {
+		t.Fatal("there is no docs-preview.yml")
+	}
+	run, _ := preview.On["workflow_run"].(map[string]any)
+	followed, _ := run["workflows"].([]any)
+	if len(followed) != 1 || followed[0] != docs.Name {
+		t.Errorf("docs-preview.yml follows %v, not the workflow named %q", followed, docs.Name)
+	}
+	for _, trigger := range []string{"pull_request", "pull_request_target", "push"} {
+		if _, ok := preview.On[trigger]; ok {
+			t.Errorf("docs-preview.yml runs on %s: it only follows the Docs workflow, from the default branch", trigger)
+		}
+	}
+	if p, ok := preview.Permissions.(map[string]any); !ok || len(p) != 0 {
+		t.Errorf("docs-preview.yml has the permissions %v for every job: each job asks for its own", preview.Permissions)
+	}
+	if text := readFile(t, ".github/workflows/docs-preview.yml"); strings.Contains(text, "secrets.") {
+		t.Error("docs-preview.yml uses a secret, and it opens what pull requests from forks wrote")
+	}
+
+	render, comment := preview.Jobs["render"], preview.Jobs["comment"]
+	if len(render.Steps) == 0 || len(comment.Steps) == 0 {
+		t.Fatal("docs-preview.yml has no render job and comment job")
+	}
+
+	if writes(render.Permissions) {
+		t.Errorf("the render job may write: %v", render.Permissions)
+	}
+	for _, s := range render.Steps {
+		where := "the render job, " + s.Name + s.Uses
+		if strings.HasPrefix(s.Uses, "actions/checkout") && s.With["persist-credentials"] != false {
+			t.Errorf("%s leaves the token of the job in the git configuration, where what is rendered could be written to read it", where)
+		}
+		script := commands(s.Run)
+		if strings.Contains(script, "run.sh") || strings.Contains(script, "docspreview shoot") {
+			for key, value := range s.Env {
+				if key == "GH_TOKEN" || key == "GITHUB_TOKEN" || strings.Contains(value, "github.token") || strings.Contains(value, "secrets.") {
+					t.Errorf("%s starts the browser with %s=%s in its environment", where, key, value)
+				}
+			}
+		}
+	}
+
+	perms, _ := comment.Permissions.(map[string]any)
+	if perms["pull-requests"] != "write" || perms["contents"] == "write" || perms["actions"] == "write" {
+		t.Errorf("the comment job has the permissions %v: it needs pull-requests: write and nothing else that writes", comment.Permissions)
+	}
+	if needs, _ := comment.Needs.(string); needs != "render" {
+		t.Errorf("the comment job needs %v, and not the render job alone", comment.Needs)
+	}
+	downloads := 0
+	for _, s := range comment.Steps {
+		where := "the comment job, " + s.Name + s.Uses
+		if strings.HasPrefix(s.Uses, "browser-actions/") || strings.HasPrefix(s.Uses, "actions/setup-node") {
+			t.Errorf("%s: the job that may write has no browser, and runs no script of the site", where)
+		}
+		if strings.HasPrefix(s.Uses, "actions/checkout") && (s.With["persist-credentials"] != false || s.With["ref"] != nil || s.With["repository"] != nil) {
+			t.Errorf("%s: it checks out the default branch, with no credentials left behind", where)
+		}
+		if strings.HasPrefix(s.Uses, "actions/download-artifact") {
+			downloads++
+			if s.With["name"] != "docs-preview-manifest" || s.With["run-id"] != nil {
+				t.Errorf("%s takes %v of run %v: it takes the manifest of its own run and nothing else", where, s.With["name"], s.With["run-id"])
+			}
+		}
+		script := commands(s.Run)
+		for _, forbidden := range []string{"run.sh", "docspreview shoot", "docspreview unpack", "docspreview pages", "docspreview files", "go build", "go test", "make ", "npm ", "tar "} {
+			if strings.Contains(script, forbidden) {
+				t.Errorf("%s runs %q, which only the render job does", where, forbidden)
+			}
+		}
+	}
+	if downloads != 1 {
+		t.Errorf("the comment job downloads %d artifacts, and only the manifest is what it takes", downloads)
 	}
 }

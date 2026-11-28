@@ -1,0 +1,140 @@
+name: Docs preview
+
+# Shows what a pull request does to the pages of the documentation, on the pull request: Surfmonkey renders the pages
+# that it changes from the site that the Docs workflow built for it (a desktop in the light theme and a phone in the dark
+# one, the whole page or the top of a long one), the screenshots and a gallery to open are kept as an artifact, and one
+# comment names the pages and links to them. It is rewritten by the next commit of the pull request, and it says so when the
+# commit changes no page any more.
+#
+# It is not a hosted preview. The links of the site begin with /, so it works only at the root of a host; a repository
+# has one Pages site, and that one is the site of main; and a host to deploy to would be a token for every pull request,
+# including those of forks. What is kept is what a reviewer needs: how the changed pages look. The built site is the artifact
+# github-pages of the Docs run, and tools/docspreview/run.sh makes the same screenshots on any machine:
+#
+#   tools/docspreview/run.sh docs/dist pages.json out        (pages.json: go run ./tools/docspreview pages -site docs/dist)
+#
+# Two jobs, because they cannot trust each other:
+#
+#   render   opens a site that the pull request wrote, in a browser, so it can only read: its token is read-only, git has no
+#            credentials, and the server it starts may reach nothing but the site (tools/docspreview/server.yaml). The site
+#            comes out of the artifact through docspreview unpack, which takes files and folders and nothing else.
+#   comment  has the right to comment, and takes nothing from render but manifest.json, which tools/docspreview reads as the
+#            untrusted input it is: the paths, the names and the sizes are checked, and no word of an error of render is
+#            repeated. It checks out, builds and runs nothing that the pull request wrote.
+#
+# A workflow_run workflow only runs from the default branch, so the preview appears once this file is on it, and the
+# commit that is rendered is found through the API (workflow_run.pull_requests is empty for a pull request from a fork).
+
+on:
+  workflow_run:
+    workflows: [Docs]
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  # A newer commit of the same branch replaces the preview of an older one that is still being made, so that the comment
+  # does not go back to a commit that is no longer the head.
+  group: docs-preview-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: true
+
+jobs:
+  render:
+    name: Render the changed pages
+    if: ${{ github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: read # the site that the Docs run built
+      contents: read
+      pull-requests: read # the files of the pull request
+    steps:
+      - uses: actions/checkout@v4 # the default branch, which is what a workflow_run workflow gets
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: browser-actions/setup-chrome@v1
+        id: chrome
+      - name: Build the server and the tool
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          go build -o "$RUNNER_TEMP/bin/surfmonkey" ./cmd/surfmonkey
+          go build -o "$RUNNER_TEMP/bin/docspreview" ./tools/docspreview
+      - uses: actions/download-artifact@v4
+        with:
+          name: github-pages
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/pages-artifact
+      - name: Unpack the site
+        run: |
+          "$RUNNER_TEMP/bin/docspreview" unpack -tar "$RUNNER_TEMP/pages-artifact/artifact.tar" -out "$RUNNER_TEMP/site"
+      - name: Choose the pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          "$RUNNER_TEMP/bin/docspreview" files -head-sha "$HEAD_SHA" > "$RUNNER_TEMP/changed.txt"
+          "$RUNNER_TEMP/bin/docspreview" pages -site "$RUNNER_TEMP/site" -files "$RUNNER_TEMP/changed.txt" > "$RUNNER_TEMP/pages.json"
+          cat "$RUNNER_TEMP/pages.json"
+      - name: Render the pages
+        env:
+          DOCSPREVIEW: ${{ runner.temp }}/bin/docspreview
+          SURFMONKEY: ${{ runner.temp }}/bin/surfmonkey
+          SURFMONKEY_BROWSER_PATH: ${{ steps.chrome.outputs.chrome-path }}
+        run: |
+          tools/docspreview/run.sh "$RUNNER_TEMP/site" "$RUNNER_TEMP/pages.json" "$RUNNER_TEMP/preview"
+      - name: Say what was rendered
+        run: |
+          {
+            echo "## Documentation preview"
+            echo
+            echo "The screenshots and a gallery (\`index.html\`) are in the artifact **docs-preview** of this run."
+            echo
+            echo '```json'
+            cat "$RUNNER_TEMP/pages.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: docs-preview
+          path: ${{ runner.temp }}/preview
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: docs-preview-manifest
+          path: ${{ runner.temp }}/preview/manifest.json
+          retention-days: 3
+
+  comment:
+    name: Comment on the pull request
+    needs: render
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write # the comment
+    steps:
+      - uses: actions/checkout@v4 # the default branch
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: docs-preview-manifest
+          path: ${{ runner.temp }}/manifest
+      - name: Comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SITE_URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          go run ./tools/docspreview comment -manifest "$RUNNER_TEMP/manifest/manifest.json" -head-sha "$HEAD_SHA" -run-url "$RUN_URL" -site-url "$SITE_URL"
