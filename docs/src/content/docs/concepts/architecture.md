@@ -118,6 +118,7 @@ Four decisions shape how the pieces above fit together. Each has a short record 
 - [0002. Embed the headless shell by default and offer full Chrome as a flavour](/concepts/decisions/0002-headless-shell-by-default/) — which Chromium build goes in, and what the other one is for.
 - [0003. Stream events over SSE and keep the WebSocket for interactive control](/concepts/decisions/0003-sse-and-websocket/) — one-way streams over plain HTTP, and a socket for clients that act many times a second.
 - [0004. Run jobs in the server, with SQLite behind them and Redis only for clusters](/concepts/decisions/0004-in-memory-jobs/) — where the queue lives, what survives a restart and when a service of its own is needed.
+- [0005. Keep the documentation of each release beside the development documentation](/concepts/decisions/0005-versioned-documentation/) — what the root of the site is, how a release gets its pages and why the list reads `versions.json` when a page is opened.
 
 The [architecture decision records](/concepts/decisions/) page lists them all and says how a new one is written and how one that no longer holds is replaced.
 
