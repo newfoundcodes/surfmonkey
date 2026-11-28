@@ -1,0 +1,41 @@
+# The server of the contract run (tools/contract/run.sh).
+#
+# It is a real server with a real browser, set up so that nothing leaves the machine: the browser has no
+# proxy, the host names the run uses are mapped to the fixture site (run.sh adds the mapping and the
+# ports through the environment), and the URL policy allows no other host. The keys are not secrets;
+# they only exist for the length of the run.
+server:
+  requestTimeout: 15s
+sessions:
+  # Sessions are written to the data directory at shutdown, so that the snapshot operation has a file to write.
+  persistence:
+    enabled: true
+browser:
+  noSandbox: true
+  proxy: direct://
+  ignoreCertificateErrors: true
+security:
+  apiKeys:
+    - contract-user-key
+  adminKeys:
+    - contract-admin-key
+  # Keys that may do less than the one above, for the answers that only a key with a narrower scope gets.
+  keys:
+    - name: capture-only
+      key: contract-capture-only-key
+      scopes: [capture]
+    - name: sessions-only
+      key: contract-sessions-only-key
+      scopes: [sessions]
+  urlPolicy:
+    blockPrivateNetworks: false
+    allowedHosts:
+      - example.com
+      - example.org
+      - "*.example.com"
+      - "*.example.org"
+limits:
+  breaker:
+    # A host that the breaker never shuts out, so that the answer to opening its circuit by hand can be seen.
+    exemptHosts:
+      - exempt.example.com

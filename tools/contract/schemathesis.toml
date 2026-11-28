@@ -1,0 +1,46 @@
+# The contract run: Schemathesis against a real server, with the OpenAPI document as the contract.
+# tools/contract/run.sh starts the server and the fixture site and passes the keys in the environment.
+
+workers = 3
+request-timeout = 45
+headers = { "X-API-Key" = "${CONTRACT_API_KEY}" }
+
+[generation]
+max-examples = 10
+database = ":memory:"
+
+# The admin operations take the admin key.
+[[operations]]
+include-tag = "Admin"
+headers = { "X-API-Key" = "${CONTRACT_ADMIN_KEY}" }
+
+# What would change the server for everything after it, or never end, is left to the focused phases of
+# run.sh and to the Go tests.
+[[operations]]
+include-path-regex = "^/api/v1/admin/(drain|browser/restart|reload)$"
+enabled = false
+
+[[operations]]
+include-name = "DELETE /api/v1/admin/sessions"
+enabled = false
+
+# Deleting a job that has not finished cancels it, and a canceled job stays until it is deleted again:
+# that is the documented behaviour, not a deleted resource that is still available.
+[[operations]]
+include-path-regex = "^/api/v1/jobs/\\{jobId\\}"
+checks.use_after_free.enabled = false
+
+[[operations]]
+include-path-regex = "/(events|screencast|ws)$"
+enabled = false
+
+[checks]
+# A browser that cannot reach a page, a wait that runs out and a browser that is gone are answers the API documents
+# for the operations that drive one. A 500 is never one of them.
+not_a_server_error.expected-statuses = ["2XX", "3XX", "4XX", "501", "502", "503", "504"]
+
+# The server rejects what the schema allows when the URL is outside the allowed hosts, a selector does not
+# match or a browser says no, and it accepts some input the schema does not: these two checks would only
+# repeat that, so the run holds the responses to the contract instead.
+positive_data_acceptance.enabled = false
+negative_data_rejection.enabled = false

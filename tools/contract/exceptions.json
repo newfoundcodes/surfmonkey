@@ -1,0 +1,195 @@
+{
+  "rules": [
+    {
+      "status": [
+        "500"
+      ],
+      "reason": "A 500 is the answer to a defect of the server, and a run fails when it sees one (not_a_server_error in schemathesis.toml accepts every other status), so nothing in the run is meant to provoke it. The document lists it for every operation because any handler can fail."
+    }
+  ],
+  "operations": [
+    {
+      "operation": [
+        "DELETE /api/v1/sessions/{sessionId}",
+        "DELETE /api/v1/sessions/{sessionId}/pages/{pageId}/console",
+        "DELETE /api/v1/sessions/{sessionId}/pages/{pageId}/dialogs",
+        "DELETE /api/v1/sessions/{sessionId}/pages/{pageId}/network/requests",
+        "GET /api/v1/sessions/{sessionId}",
+        "GET /api/v1/sessions/{sessionId}/pages",
+        "GET /api/v1/sessions/{sessionId}/pages/{pageId}",
+        "GET /api/v1/sessions/{sessionId}/pages/{pageId}/console",
+        "GET /api/v1/sessions/{sessionId}/pages/{pageId}/dialogs",
+        "GET /api/v1/sessions/{sessionId}/pages/{pageId}/downloads",
+        "GET /api/v1/sessions/{sessionId}/pages/{pageId}/emulation",
+        "GET /api/v1/sessions/{sessionId}/pages/{pageId}/network/har",
+        "GET /api/v1/sessions/{sessionId}/pages/{pageId}/network/intercept",
+        "GET /api/v1/sessions/{sessionId}/pages/{pageId}/network/requests",
+        "GET /api/v1/sessions/{sessionId}/pages/{pageId}/network/websockets",
+        "GET /api/v1/sessions/{sessionId}/pages/{pageId}/popups",
+        "GET /api/v1/sessions/{sessionId}/pages/{pageId}/scripts",
+        "GET /api/v1/sessions/{sessionId}/pages/{pageId}/url",
+        "GET /api/v1/sessions/{sessionId}/pages/{pageId}/viewport",
+        "PATCH /api/v1/sessions/{sessionId}",
+        "POST /api/v1/sessions/{sessionId}/cdp",
+        "POST /api/v1/sessions/{sessionId}/pages/{pageId}/recording/stop",
+        "POST /api/v1/sessions/{sessionId}/touch",
+        "PUT /api/v1/sessions/{sessionId}/pages/{pageId}/dialogs/policy"
+      ],
+      "status": "504",
+      "reason": "Answers from what the server already holds and takes no turn on the page, so it cannot time out: while a script holds the page, the busy probe is answered at once. The document lists 504 for every operation of a session."
+    },
+    {
+      "operation": [
+        "DELETE /api/v1/sessions/{sessionId}/pages/{pageId}",
+        "DELETE /api/v1/sessions/{sessionId}/pages/{pageId}/downloads/{guid}",
+        "GET /api/v1/sessions/{sessionId}/pages/{pageId}/downloads/{guid}",
+        "GET /api/v1/sessions/{sessionId}/pages/{pageId}/downloads/{guid}/file",
+        "GET /api/v1/sessions/{sessionId}/pages/{pageId}/network/requests/{requestId}",
+        "GET /api/v1/sessions/{sessionId}/pages/{pageId}/network/websockets/{requestId}"
+      ],
+      "status": "504",
+      "reason": "Looks up something that the server already holds (a request, a download, the page itself) and takes no turn on the page: while a script holds the page, the busy probe gets its 404 at once. The document lists 504 for every operation of a session."
+    },
+    {
+      "operation": [
+        "DELETE /api/v1/sessions/{sessionId}/cookies",
+        "DELETE /api/v1/sessions/{sessionId}/pages/{pageId}/network/intercept",
+        "DELETE /api/v1/sessions/{sessionId}/pages/{pageId}/network/intercept/{ruleId}",
+        "DELETE /api/v1/sessions/{sessionId}/pages/{pageId}/scripts/{scriptId}",
+        "GET /api/v1/sessions/{sessionId}/cookies",
+        "GET /api/v1/sessions/{sessionId}/pages/{pageId}/mhtml",
+        "GET /api/v1/sessions/{sessionId}/pages/{pageId}/pdf",
+        "GET /api/v1/sessions/{sessionId}/pages/{pageId}/screenshot",
+        "GET /api/v1/sessions/{sessionId}/storage-state",
+        "POST /api/v1/sessions/{sessionId}/pages/{pageId}/bring-to-front",
+        "POST /api/v1/sessions/{sessionId}/pages/{pageId}/network/intercept",
+        "POST /api/v1/sessions/{sessionId}/pages/{pageId}/pdf",
+        "POST /api/v1/sessions/{sessionId}/pages/{pageId}/recording",
+        "POST /api/v1/sessions/{sessionId}/pages/{pageId}/screenshot",
+        "POST /api/v1/sessions/{sessionId}/pages/{pageId}/scripts",
+        "POST /api/v1/sessions/{sessionId}/pages/{pageId}/tracing",
+        "POST /api/v1/sessions/{sessionId}/pages/{pageId}/tracing/stop",
+        "PUT /api/v1/sessions/{sessionId}/cookies",
+        "PUT /api/v1/sessions/{sessionId}/storage-state"
+      ],
+      "status": "504",
+      "reason": "A gap of the server: the document lists 504, and these do not send it. They wait for the page with the context of the request alone and no budget of their own, where the other operations of a page wait for the timeout of the request, so while a script holds the page the busy probe gets no answer in 10 seconds from a server whose request timeout is 1 second."
+    },
+    {
+      "operation": [
+        "GET /api/v1/sessions/{sessionId}/pages/{pageId}/events",
+        "GET /api/v1/sessions/{sessionId}/pages/{pageId}/screencast",
+        "GET /api/v1/sessions/{sessionId}/ws"
+      ],
+      "status": "504",
+      "reason": "A stream or a socket: its status goes out with its headers, before anything can take long. The busy probe does not ask streams, so whether a busy page delays one is not measured."
+    },
+    {
+      "operation": [
+        "DELETE /api/v1/sessions/{sessionId}/pages/{pageId}/cookies",
+        "DELETE /api/v1/sessions/{sessionId}/pages/{pageId}/network/cache-storage",
+        "DELETE /api/v1/sessions/{sessionId}/pages/{pageId}/network/cache-storage/{cacheName}",
+        "DELETE /api/v1/sessions/{sessionId}/pages/{pageId}/service-workers",
+        "GET /api/v1/jobs",
+        "GET /api/v1/jobs/{jobId}/result",
+        "GET /api/v1/reference/devices",
+        "GET /api/v1/sessions/{sessionId}/pages/{pageId}/accessibility",
+        "GET /api/v1/sessions/{sessionId}/pages/{pageId}/content",
+        "GET /api/v1/sessions/{sessionId}/pages/{pageId}/cookies",
+        "GET /api/v1/sessions/{sessionId}/pages/{pageId}/dom/images",
+        "GET /api/v1/sessions/{sessionId}/pages/{pageId}/dom/links",
+        "GET /api/v1/sessions/{sessionId}/pages/{pageId}/dom/tables",
+        "GET /api/v1/sessions/{sessionId}/pages/{pageId}/events",
+        "GET /api/v1/sessions/{sessionId}/pages/{pageId}/mhtml",
+        "GET /api/v1/sessions/{sessionId}/pages/{pageId}/network/cache-storage",
+        "GET /api/v1/sessions/{sessionId}/pages/{pageId}/network/har",
+        "GET /api/v1/sessions/{sessionId}/pages/{pageId}/text",
+        "POST /api/v1/sessions/{sessionId}/pages/{pageId}/recording/stop",
+        "POST /api/v1/sessions/{sessionId}/pages/{pageId}/service-workers/update"
+      ],
+      "status": "400",
+      "reason": "No request of the run is refused by these operations: they read what they can and take the default for the rest (limit=abc, unique=maybe, depth=abc, category=bogus, encoding=bogus, origin=not-an-origin and a query parameter that they do not know all answered 200 where they were tried). The document lists 400 for every operation that takes any input, and whether some input is refused is not shown."
+    },
+    {
+      "operation": [
+        "GET /api/v1/metadata",
+        "GET /api/v1/pdf",
+        "POST /api/v1/record"
+      ],
+      "status": "404",
+      "reason": "Looks nothing up that could be missing: it loads the URL that it is given and prints, reads or records that page (a selector that the request adds is an unknown field, and a 400). The document lists 404 for every operation that drives a browser."
+    },
+    {
+      "operation": [
+        "GET /api/v1/content",
+        "GET /api/v1/screenshot",
+        "GET /api/v1/text",
+        "POST /api/v1/automate",
+        "POST /api/v1/content"
+      ],
+      "status": "404",
+      "reason": "A selector that matches nothing is not a 404 here: GET and POST /content and GET /screenshot wait for it and end in 504, GET /text answers 200 with empty content, and a click step of /automate waits for its element and ends in 504 (all seen on the fixture site)."
+    },
+    {
+      "operation": [
+        "DELETE /api/v1/admin/drain"
+      ],
+      "status": "409",
+      "reason": "Needs a drain that was asked to shut the process down and whose grace period is over, and by then the process is going away and cannot answer. The run does not provoke it."
+    },
+    {
+      "operation": [
+        "POST /api/v1/jobs"
+      ],
+      "status": "409",
+      "reason": "Needs a second request with the same Idempotency-Key while the first is still running, and a job is accepted in milliseconds: overlapping requests were never caught in that window."
+    },
+    {
+      "operation": [
+        "DELETE /api/v1/sessions/{sessionId}/pages/{pageId}"
+      ],
+      "status": "409",
+      "reason": "Closing a page that has closed already answers 200 (seen after a popup that closed itself), so nothing conflicts. The document lists 409 for every operation on a page."
+    },
+    {
+      "operation": [
+        "GET /api/v1/jobs/{jobId}/result"
+      ],
+      "status": "410",
+      "reason": "Needs the stored result to be gone while the job is still known. A Go test covers it (a result of a previous process); the run has no way into the result store."
+    },
+    {
+      "operation": [
+        "GET /api/v1/jobs/{jobId}/result"
+      ],
+      "status": "302",
+      "reason": "Needs the s3 result store, which answers with a pre-signed link: the run stores results in a directory."
+    },
+    {
+      "operation": [
+        "POST /api/v1/record",
+        "POST /api/v1/sessions/{sessionId}/pages/{pageId}/recording",
+        "POST /api/v1/sessions/{sessionId}/pages/{pageId}/recording/start"
+      ],
+      "status": "501",
+      "reason": "What a browser without screen recording answers. The browser of the run records, so the 200 is reached and this answer is not."
+    },
+    {
+      "operation": [
+        "POST /api/v1/sessions/{sessionId}/pages/{pageId}/back",
+        "POST /api/v1/sessions/{sessionId}/pages/{pageId}/forward",
+        "POST /api/v1/sessions/{sessionId}/pages/{pageId}/history/goto",
+        "POST /api/v1/sessions/{sessionId}/pages/{pageId}/wait-for-navigation"
+      ],
+      "status": "502",
+      "reason": "A gap of the server: the document says that a load that fails is a 502, and these answer 200 with the error page of the browser (chrome-error://chromewebdata/), where navigate answers 502. Seen with the entry of a navigation that failed and with the target of a wait for navigation."
+    },
+    {
+      "operation": [
+        "GET /api/v1/sessions/{sessionId}/pages/{pageId}/network/websockets/{requestId}"
+      ],
+      "status": "200",
+      "reason": "Needs a request that is a WebSocket, and the fixture site of the run has no socket to open."
+    }
+  ]
+}
