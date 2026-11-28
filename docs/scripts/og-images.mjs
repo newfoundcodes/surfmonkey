@@ -34,17 +34,15 @@
  *
  * Exit status: 0 when there is nothing to fail, 1 when there is, 2 when the run could not be made.
  */
-import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { createServer } from 'node:net';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TRANSLATIONS, localeOf, pagePath, stripLocale } from '../src/i18n.mjs';
 import { OG, ogCard } from '../src/og.mjs';
 import { frontBlock, splitFrontMatter } from './i18n.mjs';
+import { startServer as startAny, waitHealthy, withServer as withAny } from './surfmonkey-server.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const docs = path.resolve(here, '..');
@@ -322,107 +320,14 @@ export async function drawCards(cards, { url, apiKey, template, fonts, outDir = 
  * The server
  * ------------------------------------------------------------------------ */
 
-function freePort() {
-  return new Promise((resolve, reject) => {
-    const probe = createServer();
-    probe.once('error', reject);
-    probe.listen(0, '127.0.0.1', () => {
-      const { port } = probe.address();
-      probe.close(() => resolve(port));
-    });
-  });
-}
+/** The server of a run, started by `startServer` from the binary in SURFMONKEY and shared with the handbook builder. */
+export { waitHealthy };
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-/** Waits until the server at `url` says it is healthy; `alive` says whether it is still worth waiting. */
-export async function waitHealthy(url, { timeoutMs = 90_000, alive = () => true, fetchImpl = fetch } = {}) {
-  const deadline = Date.now() + timeoutMs;
-  let last = 'it did not answer';
-  while (Date.now() < deadline) {
-    if (!alive()) throw new Error('the server stopped before it was ready');
-    try {
-      const response = await fetchImpl(`${url}/health`, { signal: AbortSignal.timeout(2000) });
-      if (response.ok) return;
-      last = `/health answered ${response.status}`;
-    } catch (e) {
-      last = e.message;
-    }
-    await sleep(250);
-  }
-  throw new Error(`the server was not ready after ${Math.round(timeoutMs / 1000)} s: ${last}`);
-}
-
-/**
- * Starts the server `binary` on a free port of this machine, with a folder of its own for everything that it keeps (it
- * must not read the keys or the settings of whoever runs this), and without the proxy of the machine. Returns its `url`
- * and `stop`, which ends it and removes its folder.
- */
-export async function startServer(binary, { env = process.env, timeoutMs = 90_000 } = {}) {
-  const work = mkdtempSync(path.join(tmpdir(), 'surfmonkey-og-'));
-  const port = await freePort();
-  const config = path.join(work, 'server.yaml');
-  writeFileSync(config, SERVER_CONFIG);
-  const childEnv = { ...env };
-  for (const name of ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'http_proxy', 'https_proxy', 'all_proxy']) delete childEnv[name];
-  Object.assign(childEnv, {
-    SURFMONKEY_SERVER_PORT: String(port),
-    SURFMONKEY_LOGGING_LEVEL: 'warn',
-    SURFMONKEY_DATA_DIR: path.join(work, 'data'),
-    XDG_STATE_HOME: path.join(work, 'state'),
-    XDG_CONFIG_HOME: path.join(work, 'config'),
-    XDG_DATA_HOME: path.join(work, 'share'),
-  });
-  const child = spawn(binary, ['serve', '--config', config], { env: childEnv, stdio: ['ignore', 'pipe', 'pipe'] });
-  let said = '';
-  const listen = (chunk) => {
-    said = (said + chunk).slice(-4000);
-  };
-  child.stdout.on('data', listen);
-  child.stderr.on('data', listen);
-  let exited = false;
-  const gone = new Promise((resolve) => child.once('close', () => resolve((exited = true))));
-  child.once('error', (e) => {
-    said += `\n${e.message}`;
-    exited = true;
-  });
-
-  const stop = async () => {
-    if (!exited) {
-      child.kill('SIGTERM');
-      const killer = setTimeout(() => child.kill('SIGKILL'), 5000);
-      await gone;
-      clearTimeout(killer);
-    }
-    rmSync(work, { recursive: true, force: true });
-  };
-  const url = `http://127.0.0.1:${port}`;
-  try {
-    await waitHealthy(url, { timeoutMs, alive: () => !exited });
-  } catch (e) {
-    await stop();
-    throw new Error(`${e.message}${said.trim() ? `\n${said.trim()}` : ''}`);
-  }
-  return { url, stop };
-}
+/** Starts the server of the cards (see `SERVER_CONFIG`) from `binary`; the options are those of `startServer` in `surfmonkey-server.mjs`. */
+export const startServer = (binary, options = {}) => startAny(binary, { config: SERVER_CONFIG, name: 'og', ...options });
 
 /** Runs `fn` with a server: the one at SURFMONKEY_URL, or one that it starts from SURFMONKEY. Without either: `undefined`. */
-export async function withServer(env, fn, { healthTimeoutMs = 30_000 } = {}) {
-  if (env.SURFMONKEY_URL) {
-    const url = env.SURFMONKEY_URL.replace(/\/+$/, '');
-    await waitHealthy(url, { timeoutMs: healthTimeoutMs });
-    return fn({ url, apiKey: env.SURFMONKEY_API_KEY });
-  }
-  if (env.SURFMONKEY) {
-    const server = await startServer(env.SURFMONKEY, { env });
-    try {
-      return await fn({ url: server.url });
-    } finally {
-      await server.stop();
-    }
-  }
-  return undefined;
-}
+export const withServer = (env, fn, options = {}) => withAny(env, fn, { config: SERVER_CONFIG, name: 'og', ...options });
 
 /* ---------------------------------------------------------------------------
  * The files
