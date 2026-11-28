@@ -105,10 +105,19 @@ contract-test-tools:
 	python3 -I -W error::ResourceWarning -m unittest discover -s tools/contract -p 'test_*.py'
 	python3 -I -W error::ResourceWarning -m unittest discover -s examples/fixture -p 'test_*.py'
 
-## cover: Run tests with coverage and write coverage.html.
+## cover: Run tests with coverage, write coverage.html and hold the result to the floors (needs a browser for the full numbers).
 cover:
 	go test -race -count=1 -timeout 15m -coverprofile=coverage.txt -covermode=atomic ./...
 	go tool cover -html=coverage.txt -o coverage.html
+	go run ./tools/covergate -profile coverage.txt
+
+## cover-gate: Hold an existing coverage.txt to the floors in tools/covergate/floors.json.
+cover-gate:
+	go run ./tools/covergate -profile coverage.txt
+
+## cover-ratchet: Raise the floors to what coverage.txt reached (never lowers one); commit the file with the tests that earned it.
+cover-ratchet:
+	go run ./tools/covergate -profile coverage.txt -ratchet
 
 ## visual-test: Hold the screenshots and printed documents of the fixture pages to the goldens of the browser's major version (a version that has none is skipped; TAGS=bundled uses the embedded browser).
 visual-test:
@@ -361,4 +370,4 @@ docs-dev:
 clean:
 	rm -rf bin dist coverage.txt coverage.html docs/dist docs/.astro
 
-.PHONY: help repos-test manifests manifests-test collections collections-docs collections-test picker picker-docs picker-test examples-test playground-test mcp-test action-test setup setup-tools setup-docs setup-hooks hooks-test cli-docs cli-docs-check schema schema-check chart-schema chart-lint chart-test chart-install-test bundle bundle-all bundle-lock bundle-reproduce build build-slim install run cross test test-bundled test-short soak chaos cover contract-test contract-test-tools visual-test visual-update fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docker-slim docker-alpine docker-test docs docs-dev clean
+.PHONY: help repos-test manifests manifests-test collections collections-docs collections-test picker picker-docs picker-test examples-test playground-test mcp-test action-test setup setup-tools setup-docs setup-hooks hooks-test cli-docs cli-docs-check schema schema-check chart-schema chart-lint chart-test chart-install-test bundle bundle-all bundle-lock bundle-reproduce build build-slim install run cross test test-bundled test-short soak chaos cover cover-gate cover-ratchet contract-test contract-test-tools visual-test visual-update fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docker-slim docker-alpine docker-test docs docs-dev clean
