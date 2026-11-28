@@ -802,6 +802,7 @@ const LINK_REWRITES = [
 	[/\(README\.md\)/g, '(https://github.com/newfoundcodes/surfmonkey#readme)'],
 	[/\(ROADMAP\.md\)/g, '(/project/roadmap/)'],
 	[/\(docs\/src\/content\/docs\/([^)#]+)\.md(#[^)]*)?\)/g, '(/$1/$2)'],
+	[/\(docs\/adr\/README\.md\)/g, '(/concepts/decisions/)'],
 ];
 
 async function generateProject() {

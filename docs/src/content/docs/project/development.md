@@ -257,6 +257,19 @@ A new tool is a `Tool` in `DefaultTools`: a name, a description that tells the m
 
 The documentation is translated into Spanish: the pages are under `docs/src/content/docs/es/` and the words of the components in `docs/src/content/i18n/es.json`, and `docs/src/i18n.mjs` is the one list of languages. `node scripts/i18n.mjs --check` (in `docs/`; `npm test` fails on what it fails on) holds a translation to the English page it translates: the same code blocks, the same headings, the sidebar order, links that stay in the language; it warns when the English page has changed since. [Translating the documentation](/project/translating/) says how a page or a language is added and how the site serves what is not translated yet.
 
+### Architecture decision records
+
+The decisions that shaped the server are records in `docs/adr/` (`0001-embedded-browser.md` and its three siblings), written as plain Markdown that reads on GitHub: a first line `# NNNN. Title`, a list of fields (`Status`, `Date`, `Topic`, `Summary`, and `Supersedes` when a record replaces another), and the sections Context, Decision, Alternatives and Consequences, with Links last. `docs/scripts/adr.mjs` makes them pages of the Concepts section at build time (`docs/src/content/docs/concepts/decisions/`, not committed, with the *Edit page* link pointing at the record) and turns their relative links into the addresses of the site, the repository's files into links to GitHub.
+
+```sh
+cd docs
+node scripts/adr.mjs --check         # the format, the numbers, the supersedes pairs and every link, down to the heading
+node scripts/adr.mjs --write-index   # rewrites the table of docs/adr/README.md from the records
+npm run adr                          # makes the pages; npm run generate and the build do it too
+```
+
+The build fails when a record fails the check, so the site is never made from one that is wrong; `npm test` runs the same check on the repository's records and also holds the architecture page to link every record, so a new one cannot be left out of Concepts. A record that links to a file, a directory or a heading that has been renamed fails until the link is updated, which is how a record stays true to the code it describes. [`docs/adr/README.md`](https://github.com/newfoundcodes/surfmonkey/blob/main/docs/adr/README.md) says what deserves a record and how a decision is replaced, and the [records](/concepts/decisions/) are in Concepts.
+
 ### Where the site is served
 
 The *Docs* workflow publishes the site to GitHub Pages, served from the root of its own domain, `https://surfmonkey.newfoundcodes.com`, so Astro builds it with `site: https://surfmonkey.newfoundcodes.com` and `base: /`. The domain is set up once: a `CNAME` DNS record for `surfmonkey` pointing at `newfoundcodes.github.io`, the same name under *Settings, Pages, Custom domain* (then *Enforce HTTPS*), and `docs/public/CNAME` for deployments that publish from a branch. GitHub redirects the former project-site address, `newfoundcodes.github.io/surfmonkey`, to the domain, so links published earlier keep working. Write links in content as root-relative paths (`[Waiting](/guides/waiting/)`): the `base-links` mdast plugin prefixes a base when there is one, the components go through `withBase()` from `src/site.ts`, and the Markdown mirrors, sitemap, feed and `llms.txt` use the absolute URL. `npm run dev` serves the site at `http://localhost:4321/`.
