@@ -57,7 +57,6 @@ export function mount(win = window) {
 }
 
 function mountButtons(win, root, { send, page, lang }) {
-	const doc = win.document;
 	const ask = root.querySelector('.sm-feedback-ask');
 	if (!ask) return;
 	const form = root.querySelector('.sm-feedback-comment');
