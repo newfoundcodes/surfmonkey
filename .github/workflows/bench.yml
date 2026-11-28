@@ -1,31 +1,95 @@
 name: Benchmarks
 
+# Holds the benchmarks of a change to those of the commit it is based on (tools/benchgate).
+#
+# A pull request is checked out as the merge of its head into the base branch, so the first parent of what is checked out is
+# the base: what the pull request adds to it. A push to main is compared with where main was before it. Both are built
+# and run side by side in this one job, in turns and on the same machine, because two runs on two runners differ by more
+# than a change does. benchstat tells a difference from noise; a hot path (tools/benchgate/hotpaths.txt) that is more than
+# 10 % worse in time, memory or allocations is measured once more, and is reported if it still is.
+#
+# This workflow runs the code of the pull request, so it can only read. What it found is written to the pull request by
+# bench-comment.yml, which runs from the default branch and never runs anything that the pull request wrote.
+
 on:
   push:
     branches: [main]
-    paths: ["internal/**", "go.mod"]
+    paths:
+      - "internal/**"
+      - "cmd/**"
+      - "go.mod"
+      - "go.sum"
+      - "tools/benchgate/**"
+      - ".github/workflows/bench.yml"
   pull_request:
-    paths: ["internal/**", "go.mod"]
+    paths:
+      - "internal/**"
+      - "cmd/**"
+      - "go.mod"
+      - "go.sum"
+      - "tools/benchgate/**"
+      - ".github/workflows/bench.yml"
   workflow_dispatch:
+    inputs:
+      base:
+        description: "Commit, branch or tag to compare with (default: the commit before)"
+        required: false
+        type: string
 
 permissions:
   contents: read
 
+concurrency:
+  group: bench-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   bench:
-    name: go test -bench
+    name: Against the base
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
           cache: true
-      - name: Run benchmarks
+      - name: Check out the base next to the change
+        id: base
         env:
-          SURFMONKEY_SKIP_BROWSER_TESTS: "1"
-        run: go test -run '^$' -bench . -benchmem -count=3 ./internal/openapi/ ./internal/urlpolicy/ ./internal/metrics/ ./internal/imagediff/ ./internal/api/ ./internal/browser/ | tee bench.txt
-      - uses: actions/upload-artifact@v4
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          INPUT: ${{ inputs.base }}
+        run: |
+          set -euo pipefail
+          base=$(git rev-parse HEAD^1)
+          if [ "$EVENT" = push ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            base="$BEFORE"
+          fi
+          if [ "$EVENT" = workflow_dispatch ] && [ -n "$INPUT" ]; then
+            base=$(git rev-parse --verify "$INPUT^{commit}")
+          fi
+          echo "short=$(git rev-parse --short=9 "$base")" >> "$GITHUB_OUTPUT"
+          git worktree add --detach "$RUNNER_TEMP/base" "$base"
+      - name: Measure both and judge them
+        env:
+          BASE_SHORT: ${{ steps.base.outputs.short }}
+        run: |
+          go run ./tools/benchgate check -base "$RUNNER_TEMP/base" -head . -out "$RUNNER_TEMP/bench" \
+            -base-label "$BASE_SHORT" -annotate
+          cat "$RUNNER_TEMP/bench/report.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep what was measured
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
         with:
           name: benchmarks
-          path: bench.txt
+          path: |
+            ${{ runner.temp }}/bench/base.txt
+            ${{ runner.temp }}/bench/head.txt
+            ${{ runner.temp }}/bench/benchstat.txt
+            ${{ runner.temp }}/bench/report.md
+            ${{ runner.temp }}/bench/result.json
+          if-no-files-found: ignore
+          retention-days: ${{ github.event_name == 'push' && 90 || 30 }}
