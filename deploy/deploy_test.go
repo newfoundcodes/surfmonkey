@@ -469,9 +469,10 @@ func TestImageNameAndPackageName(t *testing.T) {
 	}
 
 	// surfmonkey_<version>-1_<architecture>.deb is what nfpm names the package
-	// (release 1: packaging/nfpm.yaml), and what the release notes install.
-	if !strings.Contains(read(t, "../.github/workflows/release.yml"), `surfmonkey_${V}-1_amd64.deb`) {
-		t.Fatal("the release no longer names its packages surfmonkey_<version>-1_<arch>.deb: update the examples")
+	// (release 1: packaging/nfpm.yaml), and what the release notes install (the
+	// release workflow writes them from tools/release/notes.md.tmpl).
+	if !strings.Contains(read(t, "../tools/release/notes.md.tmpl"), `surfmonkey_{{.Version}}-1_amd64.deb`) {
+		t.Fatal("the release notes no longer name the package surfmonkey_<version>-1_<arch>.deb: update the examples")
 	}
 	name := map[string]*regexp.Regexp{
 		"terraform/aws-ec2/main.tf": regexp.MustCompile(`releases/download/v\$\{var\.surfmonkey_version\}/surfmonkey_\$\{var\.surfmonkey_version\}-1_\$\{var\.architecture\}\.deb`),
