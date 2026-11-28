@@ -9,8 +9,10 @@ name: Playground
 # docs/scripts/site-smoke.sh: the keyboard shortcuts, the button that copies the link of a heading, the language switch and the links
 # of the glossary, and what else is added to the pages. The site of this workflow is built for a feedback collector on the machine
 # (DOCS_FEEDBACK_URL), and the collector of tools/docsfeedback is started for the run, so that the "Was this page helpful?" buttons
-# and the statistics of the search are used in the browser and what the collector kept is read back. The state of the translations is
-# in the summary of the run. The docs workflow builds and publishes the site; this one only tests it.
+# and the statistics of the search are used in the browser and what the collector kept is read back. The pages are also checked as
+# a site that has a release: the same pages are built again as a pretend v1 and put together with the first build by
+# tools/docsversions, which is the site that the version switcher and /latest/ are used on, and the switcher is held to axe-core.
+# The state of the translations is in the summary of the run. The docs workflow builds and publishes the site; this one only tests it.
 on:
   push:
     branches: [main]
@@ -20,6 +22,7 @@ on:
       - "cmd/**"
       - "tools/apicollections/**"
       - "tools/docsfeedback/**"
+      - "tools/docsversions/**"
       - ".github/workflows/playground.yml"
   pull_request:
     paths:
@@ -28,6 +31,7 @@ on:
       - "cmd/**"
       - "tools/apicollections/**"
       - "tools/docsfeedback/**"
+      - "tools/docsversions/**"
       - ".github/workflows/playground.yml"
   workflow_dispatch:
 
@@ -60,7 +64,7 @@ jobs:
       - uses: browser-actions/setup-chrome@v1
         id: chrome
       - name: Lint the smoke scripts
-        run: shellcheck -x docs/scripts/playground-smoke.sh docs/scripts/site-smoke.sh
+        run: shellcheck -x docs/scripts/playground-smoke.sh docs/scripts/site-smoke.sh docs/scripts/build-snapshot.sh
       - name: Install the documentation toolchain
         working-directory: docs
         run: npm ci
@@ -81,7 +85,24 @@ jobs:
         env:
           # For the collector that the browser checks start on this port; the site that is published is built by the docs workflow.
           DOCS_FEEDBACK_URL: http://127.0.0.1:39199
+          # The pages have the list of versions, which stays hidden until the site has a release.
+          DOCS_VERSIONS: "1"
         run: npm run build
+      - name: Build the same pages as the documentation of a release
+        # What docs/scripts/build-snapshot.sh builds from a tag (the pages for /v1/) without the cards and the handbook, from this
+        # commit: it is the mechanics of the versions that are tested here, and the pages are the ones just built.
+        working-directory: docs
+        env:
+          DOCS_VERSION: v1
+          DOCS_FEEDBACK_URL: http://127.0.0.1:39199
+        run: npx astro build --outDir "$RUNNER_TEMP/v1"
+      - name: Put the site together with that release
+        run: |
+          mkdir -p "$RUNNER_TEMP/builds"
+          mv "$RUNNER_TEMP/v1" "$RUNNER_TEMP/builds/v1"
+          printf 'v1.0.0 %s\n' "$(git rev-parse HEAD)" | go run ./tools/docsversions plan -tags - > "$RUNNER_TEMP/plan.json"
+          go run ./tools/docsversions assemble -root docs/dist -plan "$RUNNER_TEMP/plan.json" -snapshots "$RUNNER_TEMP/builds" -out dist/site
+          go run ./tools/docsversions check -site dist/site
       - name: Build the server
         run: go build -o dist/surfmonkey ./cmd/surfmonkey
       - name: Build the feedback collector
@@ -95,4 +116,13 @@ jobs:
         env:
           SURFMONKEY_BROWSER_PATH: ${{ steps.chrome.outputs.chrome-path }}
           SURFMONKEY_BROWSER_NO_SANDBOX: "true"
-        run: docs/scripts/site-smoke.sh dist/surfmonkey docs/dist dist/docsfeedback
+        run: docs/scripts/site-smoke.sh dist/surfmonkey dist/site dist/docsfeedback
+      - name: Install the accessibility check
+        working-directory: tools/sitecheck
+        run: npm ci
+      - name: Accessibility of the version switcher (axe-core, dark and light theme)
+        # The switcher is hidden until the page has read versions.json, which only the assembled site has.
+        working-directory: tools/sitecheck
+        env:
+          CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
+        run: node a11y.mjs --dist ../../dist/site --only /guides/pdf/ --only /es/guides/pdf/ --only /v1/guides/pdf/

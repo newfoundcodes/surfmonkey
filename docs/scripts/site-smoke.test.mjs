@@ -15,7 +15,7 @@ function requests() {
 	const found = [];
 	const re = /^drive ([a-z0-9-]+) <<'EOF'\n([\s\S]*?)\nEOF$/gm;
 	for (const m of script.matchAll(re)) {
-		const body = m[2].replaceAll('__API__', 'http://127.0.0.1:9876').replaceAll('__DOCS__', 'http://127.0.0.1:4321').replaceAll('__API_FEEDBACK__', 'http://127.0.0.1:39199');
+		const body = m[2].replaceAll('__API__', 'http://127.0.0.1:9876').replaceAll('__DOCS__', 'http://127.0.0.1:4321').replaceAll('__API_FEEDBACK__', 'http://127.0.0.1:39199').replaceAll('__LATEST__', 'v1');
 		found.push({ name: m[1], body });
 	}
 	return found;
@@ -65,6 +65,8 @@ test('the pages that the checks open are pages of the site', () => {
 		const urls = [request.url, ...request.steps.filter((s) => s.type === 'navigate').map((s) => s.url)];
 		for (const url of urls) {
 			const { pathname } = new URL(url);
+			// versions.json is not a page: tools/docsversions writes it when it puts the versions together.
+			if (pathname === '/versions.json') continue;
 			assert.ok(isPage(pathname), `${name} opens ${pathname}, which is no page of the documentation`);
 		}
 	}
@@ -127,4 +129,72 @@ test('the checks of the feedback have a check of what the collector kept for eac
 	const names = feedbackChecks().map((r) => r.name);
 	for (const name of ['feedback-yes', 'feedback-no-es', 'feedback-leave', 'feedback-search', 'feedback-refused']) assert.ok(names.includes(name), `${name} is missing`);
 	for (const kept of ['feedback-kept-votes', 'feedback-kept-comment', 'feedback-kept-searches']) assert.ok(script.includes(`kept ${kept} `), `${kept} is missing`);
+});
+
+// The checks of the versions are tied to the component and to the tool that puts the versions together.
+const switcher = readFileSync(fileURLToPath(new URL('../src/components/VersionSwitcher.astro', import.meta.url)), 'utf8');
+const versionChecks = () => requests().filter((r) => r.name.startsWith('versions-'));
+const read = (relative) => readFileSync(fileURLToPath(new URL(relative, import.meta.url)), 'utf8');
+
+test('the checks of the versions are the ones that the switcher has to pass', () => {
+	const names = versionChecks().map((r) => r.name);
+	for (const name of ['versions-switch', 'versions-missing-page', 'versions-latest', 'versions-menu', 'versions-none', 'versions-before-the-first-release']) {
+		assert.ok(names.includes(name), `${name} is missing`);
+	}
+});
+
+test('the checks of the versions run only for a site that was put together with a release, and say so when they do not', () => {
+	const section = script.slice(script.indexOf('if [ -f "$dist/versions.json" ]'), script.indexOf('drive versions-switch'));
+	assert.match(section, /jq -r '\.latest \/\/ empty' "\$dist\/versions\.json"/);
+	assert.match(section, /echo "skip  versions /);
+	assert.match(section, /skipping=1/);
+	const after = script.slice(script.lastIndexOf('drive versions-before-the-first-release'));
+	assert.match(after.slice(after.indexOf('\nEOF\n')), /^\nEOF\nskipping=''/, 'the checks after the versions would be skipped as well');
+	assert.ok(script.indexOf("skipping=''", script.indexOf('drive versions-before-the-first-release')) < script.indexOf('feedback=\'\''), 'skipping is not put back before the feedback');
+});
+
+test('what the checks of the versions look for is what the component renders', () => {
+	for (const hook of ['data-sm-versions', 'data-manifest=', 'data-current=', 'sm-versions-${variant}', "const id = `sm-versions-${variant}`"]) {
+		assert.ok(switcher.includes(hook), `${hook} is not in VersionSwitcher.astro`);
+	}
+	assert.ok(/variant: 'header' \| 'menu'/.test(switcher), 'the places of the switcher are not the header and the menu');
+	const used = versionChecks().map((r) => r.body).join('\n');
+	for (const selector of ['.sm-versions-header', '.sm-versions-menu', '#sm-versions-header', '#sm-versions-menu', 'label[for=sm-versions-header]', 'label[for=sm-versions-menu]']) {
+		assert.ok(used.includes(selector), `no check of the versions uses ${selector}: the list of what they look for is out of date`);
+	}
+	assert.match(read('../src/components/Header.astro'), /<VersionSwitcher variant="header" \/>/);
+	assert.match(read('../src/components/Sidebar.astro'), /<VersionSwitcher variant="menu" \/>/);
+});
+
+test('the words that the checks of the versions expect are the words of the site', () => {
+	const en = words('en');
+	const body = versionChecks().map((r) => r.body).join('\n');
+	assert.ok(body.includes(`'${en['sm.versions.development']}'`), 'the development documentation is not named as en.json names it');
+	assert.ok(body.includes(`'${en['sm.versions.label']}'`), 'the label is not the one of en.json');
+	assert.ok(body.includes(`(${en['sm.versions.latest']})`), 'the newest release is not marked as en.json marks it');
+});
+
+test('a check of the versions that changes the page waits for the address and the load before it looks at the new one', () => {
+	for (const { name, body } of versionChecks()) {
+		const { steps } = JSON.parse(body);
+		for (const [i, step] of steps.entries()) {
+			if (step.type !== 'evaluate' || !/location\.assign|new Event\('change'/.test(step.expression)) continue;
+			assert.ok(steps[i + 1]?.type === 'wait' && steps[i + 1].url && steps[i + 2]?.type === 'wait' && steps[i + 2].loadState, `${name} step ${i}: the page is left and the next steps are not a wait for the address and one for the load`);
+		}
+	}
+});
+
+test('the pages that the stub of /latest/ is for are pages of the site', () => {
+	for (const { name, body } of versionChecks()) {
+		for (const m of body.matchAll(/location\.assign\('\/latest(\/[^'#]*)/g)) {
+			assert.ok(m[1] === '/' || isPage(m[1]), `${name} sends the browser to /latest${m[1]}, which is no page of the documentation`);
+		}
+	}
+});
+
+test('the answers that the checks give to a page that asks for versions.json are what the tool writes', () => {
+	const none = versionChecks().find((r) => r.name === 'versions-before-the-first-release');
+	const manifest = /JSON\.stringify\((\{[^)]*\})\)/.exec(JSON.parse(none.body).injectScripts[0])?.[1];
+	assert.ok(manifest, 'the manifest of the site before its first release is not in the check');
+	assert.deepEqual(Function(`return (${manifest})`)(), { schema: 1, versions: [{ id: 'next', kind: 'development', path: '/' }] });
 });

@@ -19,6 +19,12 @@
 #               and the search send what they should, in the language of the page, a tab that is left for a moment does not
 #               close the box of a comment, a "no" is sent when the page is left, a browser that says Global Privacy Control sees
 #               no buttons and sends nothing, and what the collector kept is what the readers did and no more
+#   versions    only for a site that was put together with its versions (tools/docsversions: a versions.json and the folder of a
+#               release, from a build with DOCS_VERSIONS=1 and one with DOCS_VERSION=v1): the list of the header offers the
+#               development documentation and the releases, a choice goes to the same page there, or to the first page of the
+#               version in the language of the reader when the page is not there, the pages of a release are not indexed,
+#               /latest/ goes to the newest release with the page and the place in it, the menu of a phone has the list too,
+#               and a site that cannot say which versions it has shows none
 #
 # The binary needs a browser it can find (SURFMONKEY_BROWSER_PATH, or Chrome in its usual place). Nothing leaves the machine: a
 # site that was built for a collector somewhere else is driven by a browser that says Global Privacy Control, so what the checks
@@ -26,7 +32,7 @@
 set -euo pipefail
 
 if [ "$#" -lt 1 ]; then
-  sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//' >&2
+  sed -n '2,31p' "$0" | sed 's/^# \{0,1\}//' >&2
   exit 2
 fi
 here=$(cd "$(dirname "$0")" && pwd)
@@ -94,6 +100,8 @@ privacy_signal="Object.defineProperty(Navigator.prototype, 'globalPrivacyControl
 
 # Set while a section of checks does not apply: drive then reads its steps and sends nothing.
 skipping=''
+# The newest release of a site that has releases (versions.json, from tools/docsversions); empty for one that has none.
+latest=''
 
 # drive NAME: runs the steps on stdin in the browser of the server; a failed step prints what it said.
 drive() {
@@ -102,7 +110,7 @@ drive() {
     cat >/dev/null
     return 0
   fi
-  request=$(sed -e "s|__API__|$API|g" -e "s|__DOCS__|$DOCS|g" -e "s|__API_FEEDBACK__|$endpoint|g" |
+  request=$(sed -e "s|__API__|$API|g" -e "s|__DOCS__|$DOCS|g" -e "s|__API_FEEDBACK__|$endpoint|g" -e "s|__LATEST__|$latest|g" |
     jq -c --arg script "$privacy_signal" '. + {injectScripts: ((.injectScripts // []) + (if $script == "" then [] else [$script] end))}')
   report="$work/$name.json"
   code=$(curl -s -m 240 -o "$report" -w '%{http_code}' -X POST "$API/api/v1/automate" \
@@ -262,6 +270,123 @@ drive glossary <<'EOF'
   ]
 }
 EOF
+
+# The versions of the documentation, for a site that was put together with them: the development documentation is the root of the site,
+# a release is a folder (/v1/) and /latest/ goes to the newest one. The list of the header (the menu has another for a phone) is read
+# from versions.json when the page is read. A choice is a select that is set and told to the page, as for the language. The page of the
+# other version is looked for before the reader is sent there: a page that it does not have sends the reader to its first page, which
+# is made to happen here by a browser that is told that every page is missing (the pages of both builds are the same).
+if [ -f "$dist/versions.json" ]; then latest=$(jq -r '.latest // empty' "$dist/versions.json"); fi
+if [ -z "$latest" ] || [ ! -f "$dist/$latest/guides/pdf/index.html" ]; then
+  echo "skip  versions (the site was not put together with a release: tools/docsversions assemble)"
+  skipping=1
+fi
+
+drive versions-switch <<'EOF'
+{
+  "url": "__DOCS__/guides/pdf/",
+  "viewport": {"width": 1280, "height": 900},
+  "steps": [
+    {"type": "wait", "function": "document.querySelector('.sm-versions-header') && !document.querySelector('.sm-versions-header').hidden", "timeout": 15000},
+    {"type": "assert", "message": "the list does not start with the development documentation, or does not mark the newest release",
+     "expression": "(() => { const o = [...document.querySelectorAll('#sm-versions-header option')]; return o[0].value === 'next' && o[0].textContent === 'Development' && o[0].selected && o.some((x) => x.value === '__LATEST__' && x.textContent === '__LATEST__ (latest)'); })()"},
+    {"type": "assert", "message": "the list has no name, or the development documentation is not indexed",
+     "expression": "document.querySelector('label[for=sm-versions-header]').textContent === 'Version' && document.querySelector('meta[name=robots]').content.startsWith('index')"},
+    {"type": "evaluate", "expression": "const s = document.querySelector('#sm-versions-header'); s.value = '__LATEST__'; s.dispatchEvent(new Event('change', {bubbles: true})); true"},
+    {"type": "wait", "url": "__DOCS__/__LATEST__/guides/pdf/", "timeout": 15000},
+    {"type": "wait", "loadState": "load", "timeout": 15000},
+    {"type": "assert", "message": "the page of a release is indexed, or links to somewhere that is not its own version",
+     "expression": "document.querySelector('meta[name=robots]').content === 'noindex, follow' && [...document.querySelectorAll('.sm-header-nav a')].every((a) => a.getAttribute('href').startsWith('/__LATEST__/'))"},
+    {"type": "wait", "function": "document.querySelector('.sm-versions-header') && !document.querySelector('.sm-versions-header').hidden", "timeout": 15000},
+    {"type": "assert", "message": "the list of a release does not say that the reader is in it", "expression": "document.querySelector('#sm-versions-header').value === '__LATEST__'"},
+    {"type": "evaluate", "expression": "const s = document.querySelector('#sm-versions-header'); s.value = 'next'; s.dispatchEvent(new Event('change', {bubbles: true})); true"},
+    {"type": "wait", "url": "__DOCS__/guides/pdf/", "timeout": 15000},
+    {"type": "wait", "loadState": "load", "timeout": 15000},
+    {"type": "assert", "message": "the reader did not come back to the development documentation", "expression": "location.pathname === '/guides/pdf/' && document.querySelector('meta[name=robots]').content.startsWith('index')"}
+  ]
+}
+EOF
+
+drive versions-missing-page <<'EOF'
+{
+  "url": "__DOCS__/es/guides/pdf/",
+  "viewport": {"width": 1280, "height": 900},
+  "injectScripts": ["const asked = window.fetch.bind(window); window.fetch = (url, options) => (options && options.method === 'HEAD' ? Promise.resolve(new Response(null, {status: 404})) : asked(url, options));"],
+  "steps": [
+    {"type": "wait", "function": "document.querySelector('.sm-versions-header') && !document.querySelector('.sm-versions-header').hidden", "timeout": 15000},
+    {"type": "evaluate", "expression": "const s = document.querySelector('#sm-versions-header'); s.value = '__LATEST__'; s.dispatchEvent(new Event('change', {bubbles: true})); true"},
+    {"type": "wait", "url": "__DOCS__/__LATEST__/es/", "timeout": 15000},
+    {"type": "wait", "loadState": "load", "timeout": 15000},
+    {"type": "assert", "message": "a page that the version does not have did not send the reader to the first page of the version, in Spanish", "expression": "location.pathname === '/__LATEST__/es/' && document.documentElement.lang === 'es'"}
+  ]
+}
+EOF
+
+# The page that the stub of /latest/ is for another page, and the place in it is kept. The browser is sent to the stub by the page
+# (the stub redirects while it loads, and a navigation that is interrupted by another has no load event to wait for).
+drive versions-latest <<'EOF'
+{
+  "url": "__DOCS__/versions.json",
+  "viewport": {"width": 1280, "height": 900},
+  "steps": [
+    {"type": "evaluate", "expression": "setTimeout(() => location.assign('/latest/guides/pdf/#options'), 0); true"},
+    {"type": "wait", "url": "__DOCS__/__LATEST__/guides/pdf/#options", "timeout": 15000},
+    {"type": "wait", "loadState": "load", "timeout": 15000},
+    {"type": "assert", "message": "/latest/ did not go to the page of the newest release, with the place in it", "expression": "location.pathname === '/__LATEST__/guides/pdf/' && location.hash === '#options'"},
+    {"type": "evaluate", "expression": "setTimeout(() => location.assign('/latest/'), 0); true"},
+    {"type": "wait", "url": "__DOCS__/__LATEST__/", "timeout": 15000},
+    {"type": "wait", "loadState": "load", "timeout": 15000},
+    {"type": "assert", "message": "/latest/ did not go to the first page of the newest release", "expression": "location.pathname === '/__LATEST__/'"}
+  ]
+}
+EOF
+
+# On a phone the list is in the menu, below the sections, and not in the header.
+drive versions-menu <<'EOF'
+{
+  "url": "__DOCS__/guides/pdf/",
+  "viewport": {"width": 400, "height": 800},
+  "steps": [
+    {"type": "wait", "function": "document.querySelector('.sm-versions-menu') && !document.querySelector('.sm-versions-menu').hidden", "timeout": 15000},
+    {"type": "assert", "message": "the list of the header is shown on a phone", "expression": "document.querySelector('.sm-versions-header').offsetParent === null"},
+    {"type": "click", "selector": "button.sl-menu-button"},
+    {"type": "wait", "function": "document.getElementById('starlight__sidebar').matches(':popover-open') && document.querySelector('.sm-versions-menu').getBoundingClientRect().height > 0", "timeout": 10000},
+    {"type": "assert", "message": "the list of the menu has no label, or says that the reader is elsewhere", "expression": "document.querySelector('label[for=sm-versions-menu]').getBoundingClientRect().width > 20 && document.querySelector('#sm-versions-menu').value === 'next'"},
+    {"type": "evaluate", "expression": "const s = document.querySelector('#sm-versions-menu'); s.value = '__LATEST__'; s.dispatchEvent(new Event('change', {bubbles: true})); true"},
+    {"type": "wait", "url": "__DOCS__/__LATEST__/guides/pdf/", "timeout": 15000},
+    {"type": "wait", "loadState": "load", "timeout": 15000},
+    {"type": "assert", "message": "a choice in the menu did not go to the page of the version", "expression": "location.pathname === '/__LATEST__/guides/pdf/'"}
+  ]
+}
+EOF
+
+# A site that cannot say which versions it has shows no list: a manifest that is not there, and one with the development documentation
+# alone (the site before its first release). The page is given the answer that the site would, and waits for it to be asked.
+drive versions-none <<'EOF'
+{
+  "url": "__DOCS__/guides/pdf/",
+  "viewport": {"width": 1280, "height": 900},
+  "injectScripts": ["const asked = window.fetch.bind(window); window.__manifests = []; window.fetch = (url, options) => { if (!String(url).endsWith('/versions.json')) return asked(url, options); window.__manifests.push(url); return Promise.resolve(window.__manifests.length === 1 ? new Response('not found', {status: 404}) : new Response(JSON.stringify({schema: 1, versions: [{id: 'next', kind: 'development', path: '/'}]}), {status: 200})); };"],
+  "steps": [
+    {"type": "wait", "function": "window.__manifests.length === 1", "timeout": 15000},
+    {"type": "sleep", "ms": 500},
+    {"type": "assert", "message": "the list is shown for a site that has no versions.json", "expression": "document.querySelector('.sm-versions-header').hidden && document.querySelector('.sm-versions-menu').hidden"}
+  ]
+}
+EOF
+drive versions-before-the-first-release <<'EOF'
+{
+  "url": "__DOCS__/guides/pdf/",
+  "viewport": {"width": 1280, "height": 900},
+  "injectScripts": ["const asked = window.fetch.bind(window); window.__manifests = []; window.fetch = (url, options) => { if (!String(url).endsWith('/versions.json')) return asked(url, options); window.__manifests.push(url); return Promise.resolve(new Response(JSON.stringify({schema: 1, versions: [{id: 'next', kind: 'development', path: '/'}]}), {status: 200})); };"],
+  "steps": [
+    {"type": "wait", "function": "window.__manifests.length === 1", "timeout": 15000},
+    {"type": "sleep", "ms": 500},
+    {"type": "assert", "message": "the list is shown for a site that has no release", "expression": "document.querySelector('.sm-versions-header').hidden && document.querySelector('.sm-versions-menu').hidden"}
+  ]
+}
+EOF
+skipping=''
 
 # The feedback buttons and the statistics of the search, for a site that was built for a collector on this machine: the collector
 # (tools/docsfeedback) is started on the port that the site was built for, the buttons and the search are used in the browser, and
