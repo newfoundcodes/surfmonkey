@@ -1,9 +1,9 @@
 ---
 title: Using this site
-description: What the documentation site does for a reader — the keyboard shortcuts, the link of every heading, the glossary links, what's new in each release, the feedback buttons, printing and the PDF of the whole documentation, the Markdown of every page — and how each of them is built and tested.
+description: What the documentation site does for a reader — the keyboard shortcuts, the link of every heading, the glossary links, what's new in each release, the version list, the feedback buttons, printing and the PDF of the whole documentation, the Markdown of every page — and how each of them is built and tested.
 sidebar:
   order: 5
-keywords: [documentation, keyboard shortcuts, copy link, glossary, what's new, search, theme, markdown, print, pdf, handbook, feedback, privacy]
+keywords: [documentation, keyboard shortcuts, copy link, glossary, what's new, versions, search, theme, markdown, print, pdf, handbook, feedback, privacy]
 ---
 
 The pages are plain HTML with a little script on top. Everything below works without an account, without cookies and without a request to a third party; each part has a test that runs in CI.
@@ -37,6 +37,10 @@ The first time a page uses a term of the [glossary](/reference/glossary/) (brows
 
 [What's new](/project/whats-new/) lists the highlights of each release, newest first, with its date, the browser it embeds and links to its notes and to the [changelog](/project/changelog/) for everything else. The page is made from `CHANGELOG.md` at every build, so no one has to keep it up to date; [how highlights are written](/project/release-process/#highlights) is in the release process. To hear of a release when it ships, follow the [release feed](/feed.xml).
 
+## Versions
+
+From the first release on, the header has a *Version* list (the menu has it on a phone): the root of the site is the development documentation, built from `main`, and each release has its documentation at `/v1/`, `/v2/`, … as it was when the release was made. Choosing a version takes you to the same page in it, or to its first page when it does not have that page, and `/latest/…` always goes to the newest release. Until there is a release the list is not shown. [Versions of the documentation](/project/versions/) says which releases get a version and how the site is put together.
+
 ## Feedback
 
 When the site is built for a collector (`DOCS_FEEDBACK_URL`), the foot of a page asks *Was this page helpful?*, and the search reports what it was asked for and whether it showed anything. Both are first-party: one request to the collector of the project, no script of anybody else's, no cookie, no address kept, and nothing at all for a browser that says Do Not Track or Global Privacy Control. A build without the setting has neither buttons nor requests. [Privacy](/project/privacy/) says exactly what is sent, what is kept and for how long.
@@ -54,6 +58,8 @@ The decisions are in `docs/src/shortcuts/logic.js`, as functions of plain values
 `docs/scripts/site-smoke.sh` is the test of the real thing, and it is Surfmonkey testing its own documentation: the built site is served, a Surfmonkey server opens it in its browser and presses the keys (`press` steps), clicks the link of a heading and the link of a glossary term, switches the language and asserts what the page did, the same way `playground-smoke.sh` checks the *Try it* panels. The *Playground* workflow runs both on every change to the site, and `docs/scripts/site-smoke.test.mjs` checks without a browser that every request in the script is valid JSON of steps the server has.
 
 The glossary links come from a plugin of the Markdown processor, `docs/src/plugins/glossary-links.mjs`, and `docs/src/glossary.mjs`, which reads the glossary page into the list of terms it works from; the tests run without Astro, and one holds every term of the real glossary to being found in its own words. `docs/src/changelog.mjs` and `docs/scripts/whats-new.mjs` read the changelog and write the *What's new* page, with tests of their own and one of the repository's real changelog. The release feed reads the changelog through the same module, so the page and the feed cannot disagree about a release.
+
+The version list is `src/components/VersionSwitcher.astro`, which renders the list of the version of the build (hidden), and `src/versions/`: `config.mjs` (which version a build is, from `DOCS_VERSION`, `DOCS_VERSIONS` and `SITE_BASE`), `logic.js` (what a manifest has to look like, what the list shows and where a choice goes, as functions of plain values with `logic.test.mjs`) and `mount.js` (reads `versions.json`, fills the lists, looks for the page in the other version and goes). `tools/docsversions` puts the site together, and `docs/scripts/site-smoke.sh` uses the list on an assembled site; [Versions of the documentation](/project/versions/#what-is-checked) has the rest.
 
 The feedback buttons and the search statistics are `src/components/Feedback.astro`, `src/feedback/logic.js` (what is sent, to whom and when: the address of the collector, Do Not Track, the rules about what looks private, the steps of the buttons, when a search has settled) and `mount.js`, which sends. Like the shortcuts, the decisions are tested without a browser (`logic.test.mjs`). The collector is `tools/docsfeedback`, a Go program with its own tests that keeps a SQLite file and applies the privacy rules a second time, so a page that was changed to send more would not get it kept; its README says how to run it and read it. Nothing in `Feedback.astro` renders unless `DOCS_FEEDBACK_URL` is a valid address, so the default site has no trace of it. What the page does with the search box of the site (Pagefind's) depends on its markup, so `docs/scripts/site-smoke.sh` is where it is held: the playground workflow builds the site for a collector on the machine, starts the real collector, uses the buttons and a search in a real browser and reads back what the collector kept, and a browser that says Global Privacy Control is shown nothing and sends nothing.
 
