@@ -19,6 +19,12 @@ var mirrored = map[string]string{
 	"ROADMAP.md":         "/project/roadmap/",
 }
 
+// alsoMade are the pages that a file makes besides the one that pageOf names: the highlights of CHANGELOG.md are the page
+// "What's new" (docs/scripts/whats-new.mjs), so a change to the changelog can change both.
+var alsoMade = map[string][]string{
+	"CHANGELOG.md": {"/project/whats-new/"},
+}
+
 // The architecture decision records are files of docs/adr/ that docs/scripts/adr.mjs makes pages of the Concepts section, under
 // decisionsPage: a record NNNN-name.md is decisionsPage + "NNNN-name/", and the README is the index.
 const (
@@ -109,11 +115,13 @@ func selectPages(files []string, exists func(page string) bool, max int) selecti
 	for _, f := range files {
 		f = path.Clean(strings.ReplaceAll(f, "\\", "/"))
 		if p, ok := pageOf(f); ok {
-			if add(p) {
-				if len(sel.Pages) < max {
-					sel.Pages = append(sel.Pages, p)
-				} else {
-					sel.More++
+			for _, page := range append([]string{p}, alsoMade[f]...) {
+				if add(page) {
+					if len(sel.Pages) < max {
+						sel.Pages = append(sel.Pages, page)
+					} else {
+						sel.More++
+					}
 				}
 			}
 			continue

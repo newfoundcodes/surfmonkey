@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
@@ -49,13 +50,20 @@ func TestTheMirroredFilesAreTheOnesTheGeneratorMirrors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pairs := regexp.MustCompile(`\{ source: '([^']+)', file: '([^']+)\.md'`).FindAllStringSubmatch(string(src), -1)
-	if len(pairs) == 0 {
+	entries := regexp.MustCompile(`(?m)^\t\{ source: '([^']+)', file: '([^']+)\.md'.*$`).FindAllStringSubmatch(string(src), -1)
+	if len(entries) == 0 {
 		t.Fatal("PROJECT_FILES was not found in the generator")
 	}
+	// An entry with a derive function is a second page made from a file (alsoMade); the others are copies of it.
 	generated := map[string]string{}
-	for _, m := range pairs {
-		generated[m[1]] = "/project/" + m[2] + "/"
+	derived := map[string][]string{}
+	for _, m := range entries {
+		page := "/project/" + m[2] + "/"
+		if strings.Contains(m[0], "derive:") {
+			derived[m[1]] = append(derived[m[1]], page)
+			continue
+		}
+		generated[m[1]] = page
 	}
 	if len(generated) != len(mirrored) {
 		t.Errorf("the generator mirrors %v, docspreview knows %v", generated, mirrored)
@@ -64,6 +72,9 @@ func TestTheMirroredFilesAreTheOnesTheGeneratorMirrors(t *testing.T) {
 		if mirrored[source] != page {
 			t.Errorf("%s is %s on the site, and docspreview thinks %q", source, page, mirrored[source])
 		}
+	}
+	if !reflect.DeepEqual(derived, alsoMade) {
+		t.Errorf("the generator derives %v, docspreview knows %v", derived, alsoMade)
 	}
 }
 
@@ -110,7 +121,10 @@ func TestWhichPagesToRender(t *testing.T) {
 		{"the same page twice", []string{"docs/src/content/docs/b.md", "docs/src/content/docs/b.md"}, everything, 10, "/b/", 0},
 		{"a page that the site does not have", []string{"docs/src/content/docs/gone.md", "docs/src/content/docs/b.md"}, except("/gone/"), 10, "/b/", 0},
 		{"more pages than there is room for", []string{"docs/src/content/docs/a.md", "docs/src/content/docs/b.md", "docs/src/content/docs/c.md"}, everything, 2, "/a/ /b/", 1},
-		{"a file that a page is made from", []string{"CHANGELOG.md"}, everything, 10, "/project/changelog/", 0},
+		{"a file that a page is made from", []string{"SECURITY.md"}, everything, 10, "/project/security/", 0},
+		{"a file that two pages are made from", []string{"CHANGELOG.md"}, everything, 10, "/project/changelog/ /project/whats-new/", 0},
+		{"the second page of a file that the site does not have", []string{"CHANGELOG.md"}, except("/project/whats-new/"), 10, "/project/changelog/", 0},
+		{"the second page of a file, with room for one", []string{"CHANGELOG.md"}, everything, 1, "/project/changelog/", 1},
 		{"what every page is made of, and the pages that changed", []string{"docs/src/styles/custom.css", "docs/src/content/docs/a.md"}, everything, 10, "/a/ / /getting-started/quick-start/ /api/overview/", 0},
 		{"what every page is made of, with room for one", []string{"docs/astro.config.mjs", "docs/src/content/docs/a.md"}, everything, 2, "/a/ /", 0},
 		{"a change to the site that no page is", []string{"docs/package.json"}, everything, 10, "/ /getting-started/quick-start/ /api/overview/", 0},
