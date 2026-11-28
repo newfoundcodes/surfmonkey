@@ -99,6 +99,9 @@ func TestFunctionsThatBuildStillWorkWhereTheResultIsSmall(t *testing.T) {
 // Go's template engine has no limit on what a template does, so a loop in a loop over a list of a few thousand
 // items would run for as long as it likes without writing a byte, and so would a body of many cheap actions.
 func TestWorkIsCountedWhetherOrNotItWritesAnything(t *testing.T) {
+	// A small budget, so that the test is quick with the race detector, which makes the engine 10 to 20 times
+	// slower. Every template below is far over it, and the count of the steps does not depend on its size.
+	opts := Options{MaxSteps: 100_000}
 	data := map[string]any{"items": numbers(3000)}
 	calls := strings.Repeat(`{{add 1 2}}`, 2000)
 	cheap := strings.Repeat(`{{$x := .}}`, 2000)
@@ -114,7 +117,7 @@ func TestWorkIsCountedWhetherOrNotItWritesAnything(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			start := time.Now()
-			_, err := Render(src, data, Options{})
+			_, err := Render(src, data, opts)
 			if !errors.Is(err, ErrTooMuchWork) {
 				t.Fatalf("want ErrTooMuchWork, got %v", err)
 			}
@@ -189,6 +192,9 @@ func TestTheCounterWritesNothingInAnyContext(t *testing.T) {
 // The limits are in the count of what a template does, not in how long it takes, so what a limit costs is what the
 // default limits let a hostile template take: that is worth knowing, and worth keeping short.
 func TestWhatTheDefaultLimitsCostInTime(t *testing.T) {
+	if raceBuild {
+		t.Skip("the cost of the default limits is measured without the race detector, which slows the engine 10 to 20 times")
+	}
 	items := make([]any, 3000)
 	for i := range items {
 		items[i] = float64(i)
