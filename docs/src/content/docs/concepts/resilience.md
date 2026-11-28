@@ -44,7 +44,7 @@ sequenceDiagram
     E-->>C: 503 browser_unavailable (if no healthy instance)
     W->>E: go restart(dead)
     loop until launched
-        E->>E: sleep(backoff); backoff×2 ≤ 1 min
+        E->>E: sleep(backoff), then backoff×2 (at most 1 min)
         E->>B: launch
     end
     E->>E: replace instance in pool
