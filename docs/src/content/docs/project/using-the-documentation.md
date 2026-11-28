@@ -25,6 +25,10 @@ A shortcut is not taken when a modifier key is held (the browser has <kbd>Ctrl</
 
 Every heading has a small link icon that shows when you point at it or tab to it. Following it goes to the heading, as it always did, and now the address (the page and the heading, without a query string that a campaign may have added) is also on the clipboard, with *Link copied* beside the icon and in the live region that screen readers read. When the browser does not let the page write to the clipboard, which it does not on an unencrypted address that is not `localhost`, the page falls back to the old way of copying, and says *Could not copy the link* when that fails as well.
 
+## Language
+
+The translate icon in the header (in the menu of a narrow screen) changes a page into the same page in the other language; Spanish is the first. A page that is not translated yet is shown in English under the language, with a notice, so no link of a translated page is dead. The keyboard shortcuts, the page menu and the other words that the site draws itself follow the language. [Translating the documentation](/project/translating/) says which pages are translated and how to add one.
+
 ## How it is built
 
 The decisions are in `docs/src/shortcuts/logic.js`, as functions of plain values, and tested without a browser (`npm test` in `docs/`). `mount.js` is what touches the page, and `Shortcuts.astro` renders what it works with: the dialog that lists the shortcuts and the live region, in the words of the language of the page.
