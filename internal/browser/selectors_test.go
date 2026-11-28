@@ -943,3 +943,83 @@ for (const ev of ["compositionstart", "compositionupdate", "compositionend", "in
 		t.Fatalf("bad mode: %v", err)
 	}
 }
+
+// A popup that closes itself (an OAuth window does, when it is done) is ended by the browser. The page of the session
+// is then a closed one, and every operation on it says so: a 409, whichever operation it is.
+func TestIntegrationAPopupThatClosesItselfIsClosedForEveryOperation(t *testing.T) {
+	eng := testEngine(t)
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		fmt.Fprint(w, `<!doctype html><html><body><button id="open" onclick="window.open('/child', 'child')">open</button></body></html>`)
+	})
+	mux.HandleFunc("/child", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		fmt.Fprint(w, `<!doctype html><html><head><title>Child</title></head><body><h1 id="h">child</h1></body></html>`)
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	sess, pg := newTestPage(t, eng)
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	if _, err := pg.Navigate(ctx, NavigateOptions{URL: srv.URL + "/"}); err != nil {
+		t.Fatal(err)
+	}
+	before := pg.PopupCount()
+	if _, err := pg.Click(ctx, ClickOptions{Selector: "#open"}); err != nil {
+		t.Fatal(err)
+	}
+	popup, err := pg.WaitForPopup(ctx, before, 15*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := popup.WaitFor(ctx, WaitOptions{Selector: "#h", State: "visible", Timeout: 10000}); err != nil {
+		t.Fatal(err)
+	}
+	_, _ = popup.Evaluate(ctx, EvaluateOptions{Expression: "window.close()"}) // the answer may not arrive: the tab is going
+
+	// Nothing tells the server that the tab is gone but the first command that reaches it.
+	gone := func() error {
+		_, err := popup.NavigationHistory(ctx)
+		return err
+	}
+	deadline := time.Now().Add(15 * time.Second)
+	var first error
+	for first = gone(); first == nil; first = gone() {
+		if time.Now().After(deadline) {
+			t.Fatal("the popup did not close")
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if e := AsError(first); e.Code != CodeSessionClosed {
+		t.Fatalf("the first command to find the tab gone: %v (%s)", first, e.Code)
+	}
+	if !popup.Dead() {
+		t.Fatal("the page is not marked closed")
+	}
+	if _, err := sess.Page(popup.ID); AsError(err).Code != CodeSessionClosed {
+		t.Fatalf("the session hands out a page that is closed: %v", err)
+	}
+	for name, run := range map[string]func() error{
+		"set viewport":    func() error { return popup.SetViewport(ctx, Viewport{Width: 800, Height: 600, DeviceScaleFactor: 1}) },
+		"bring to front":  func() error { return popup.BringToFront(ctx) },
+		"user agent":      func() error { return popup.SetUserAgent(ctx, "x", "", "") },
+		"blocked urls":    func() error { return popup.SetBlockedURLs(ctx, []string{"*x*"}) },
+		"screenshot":      func() error { _, err := popup.Screenshot(ctx, ScreenshotOptions{}); return err },
+		"pdf":             func() error { _, err := popup.PDF(ctx, PDFOptions{}); return err },
+		"reload":          func() error { _, err := popup.Reload(ctx, false, "load", 5*time.Second); return err },
+		"content":         func() error { _, err := popup.Content(ctx, ElementRef{}); return err },
+		"navigate":        func() error { _, err := popup.Navigate(ctx, NavigateOptions{URL: srv.URL + "/child"}); return err },
+		"history":         func() error { _, err := popup.NavigationHistory(ctx); return err },
+		"apply emulation": func() error { return popup.ApplyEmulation(ctx, EmulationOptions{ColorScheme: "dark"}) },
+	} {
+		if e := AsError(run()); e == nil || e.Code != CodeSessionClosed {
+			t.Errorf("%s on a page that closed: %v", name, e)
+		}
+	}
+	// The opener is not affected.
+	if _, err := pg.NavigationHistory(ctx); err != nil {
+		t.Errorf("the opener of the popup: %v", err)
+	}
+}
