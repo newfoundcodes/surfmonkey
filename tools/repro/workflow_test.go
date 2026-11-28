@@ -220,7 +220,7 @@ func TestTheBuildsThatDifferAreKeptWhereTheWorkflowLooksForThem(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	var binaries []string
+	binaries := make([]string, 0, len(variants)*len(defaultTargets))
 	for _, v := range variants {
 		for _, target := range defaultTargets {
 			binaries = append(binaries, "repro/"+filepath.ToSlash(filepath.Join(v.path, binaryPath(target))))
