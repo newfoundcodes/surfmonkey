@@ -96,6 +96,15 @@ soak: bundle
 chaos: bundle
 	go test -tags 'bundled chaos' -run '^TestChaos' -count=1 -timeout $(or $(CHAOS_TIMEOUT),2h) -v ./internal/api/
 
+## contract-test: Hold the server to docs/public/openapi.json (Schemathesis and probes against a real server; PROFILE=nightly for the long run). Needs schemathesis and a Chromium.
+contract-test:
+	tools/contract/run.sh $(or $(PROFILE),pr)
+
+## contract-test-tools: Test the scripts of the contract run and the routes of the fixture site it uses (no server needed).
+contract-test-tools:
+	python3 -I -W error::ResourceWarning -m unittest discover -s tools/contract -p 'test_*.py'
+	python3 -I -W error::ResourceWarning -m unittest discover -s examples/fixture -p 'test_*.py'
+
 ## cover: Run tests with coverage and write coverage.html.
 cover:
 	go test -race -count=1 -timeout 15m -coverprofile=coverage.txt -covermode=atomic ./...
@@ -343,4 +352,4 @@ docs-dev:
 clean:
 	rm -rf bin dist coverage.txt coverage.html docs/dist docs/.astro
 
-.PHONY: help repos-test manifests manifests-test collections collections-docs collections-test picker picker-docs picker-test examples-test playground-test mcp-test action-test setup setup-tools setup-docs setup-hooks hooks-test cli-docs cli-docs-check schema schema-check chart-schema chart-lint chart-test chart-install-test bundle bundle-all bundle-lock bundle-reproduce build build-slim install run cross test test-bundled test-short soak chaos cover fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docker-slim docker-alpine docker-test docs docs-dev clean
+.PHONY: help repos-test manifests manifests-test collections collections-docs collections-test picker picker-docs picker-test examples-test playground-test mcp-test action-test setup setup-tools setup-docs setup-hooks hooks-test cli-docs cli-docs-check schema schema-check chart-schema chart-lint chart-test chart-install-test bundle bundle-all bundle-lock bundle-reproduce build build-slim install run cross test test-bundled test-short soak chaos cover contract-test contract-test-tools fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docker-slim docker-alpine docker-test docs docs-dev clean
