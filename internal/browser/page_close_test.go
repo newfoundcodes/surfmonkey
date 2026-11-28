@@ -97,3 +97,40 @@ func TestWrapErrorSaysThePageIsGoneWhenTheTabIs(t *testing.T) {
 		t.Fatalf("a timeout became %s", kept.Code)
 	}
 }
+
+// A browser-level command that the browser did not live to answer ends in a canceled context of the instance. The
+// client is still there, so it is told that the session is closed: a 499 says that the client went away, and it
+// did not.
+func TestABrowserCommandThatTheBrowserDidNotAnswerIsTheEndOfTheSession(t *testing.T) {
+	gone, end := context.WithCancel(context.Background())
+	end()
+	alive, stop := context.WithCancel(context.Background())
+	defer stop()
+	left, leave := context.WithCancel(context.Background())
+	leave()
+
+	cases := []struct {
+		name     string
+		instance context.Context
+		request  context.Context
+		err      error
+		want     string
+	}{
+		{"the browser exited under the command", gone, context.Background(), context.Canceled, CodeSessionClosed},
+		{"the browser exited and the client left", gone, left, context.Canceled, CodeCanceled},
+		{"the client left", alive, left, context.Canceled, CodeCanceled},
+		{"the browser does not know the method", alive, context.Background(), errors.New("'Nope.nope' wasn't found (-32601)"), CodeNotFound},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			s := &Session{inst: &Instance{ctx: tc.instance}}
+			var be *Error
+			if err := s.rawCallError(tc.request, tc.err); !errors.As(err, &be) || be.Code != tc.want {
+				t.Fatalf("got %v, want code %s", err, tc.want)
+			}
+		})
+	}
+	if got := (&Error{Code: CodeSessionClosed}).HTTPStatus(); got != 409 {
+		t.Fatalf("a closed session is a %d", got)
+	}
+}

@@ -95,12 +95,21 @@ func (s *Session) RawBrowserCall(ctx context.Context, cmd RawCommand) (*RawResul
 	}
 	var res json.RawMessage
 	if err := c.Browser.Call(cctx, method, params, &res); err != nil {
-		return nil, classifyRawError(err)
+		return nil, s.rawCallError(ctx, err)
 	}
 	if len(res) == 0 {
 		res = json.RawMessage("{}")
 	}
 	return &RawResult{Method: method, Result: res, DurationMs: time.Since(start).Milliseconds()}, nil
+}
+
+// rawCallError classifies the failure of a browser-level command. A command that was cut short because the browser
+// process hosting the session has exited is the end of the session, and not a client that went away.
+func (s *Session) rawCallError(ctx context.Context, err error) error {
+	if ctx.Err() == nil && s.inst.ctx.Err() != nil {
+		return NewError(CodeSessionClosed, "the browser process hosting the session has exited")
+	}
+	return classifyRawError(err)
 }
 
 func classifyRawError(err error) error {
