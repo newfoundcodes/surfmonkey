@@ -9,14 +9,16 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/newfoundcodes/surfmonkey/tools/internal/prcomment"
 )
 
-func testDeps(t *testing.T, st *statSequence, api commentAPI) deps {
+func testDeps(t *testing.T, st *statSequence, api prcomment.API) deps {
 	t.Helper()
 	return deps{
 		cmd:  (&fakeGo{}).run,
 		stat: st.stat,
-		api:  func(repo, author string) commentAPI { return api },
+		api:  func(repo, author string) prcomment.API { return api },
 		hot:  testHot(t),
 	}
 }
@@ -114,7 +116,7 @@ func TestTheCommentCommand(t *testing.T) {
 	d := testDeps(t, &statSequence{t: t}, api)
 
 	code, stdout, stderr := runMain(t, d, "comment", "-result", result, "-head-sha", sha, "-repo", "o/r", "-run-url", "https://github.com/o/r/actions/runs/9")
-	if code != 0 || !strings.Contains(stdout, "#5: commented on 3 measurements") {
+	if code != 0 || !strings.Contains(stdout, "#5: wrote the comment") {
 		t.Fatalf("exit %d\n%s\n%s", code, stdout, stderr)
 	}
 	if body := api.created[5]; !strings.Contains(body, "summary of the run](https://github.com/o/r/actions/runs/9)") || !strings.Contains(body, "`0123456789ab`") {

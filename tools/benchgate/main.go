@@ -30,13 +30,15 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/newfoundcodes/surfmonkey/tools/internal/prcomment"
 )
 
 // deps are the parts of the world that the commands use, so that the tests can replace them.
 type deps struct {
 	cmd  commander
 	stat statFunc
-	api  func(repo, author string) commentAPI
+	api  func(repo, author string) prcomment.API
 	hot  HotPaths
 }
 
@@ -48,8 +50,10 @@ func realDeps() (deps, error) {
 	return deps{
 		cmd:  execCommander,
 		stat: runBenchstat,
-		api:  func(repo, author string) commentAPI { return ghComments{repo: repo, author: author} },
-		hot:  hot,
+		api: func(repo, author string) prcomment.API {
+			return prcomment.GH{Repo: repo, Author: author, Marker: commentMarker}
+		},
+		hot: hot,
 	}, nil
 }
 
