@@ -30,6 +30,7 @@ go.work.sum
 /coverage/
 coverage.txt
 coverage.html
+/coverage-parts/
 
 # Node / docs
 /docs/node_modules/

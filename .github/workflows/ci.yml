@@ -79,11 +79,27 @@ jobs:
         env:
           SURFMONKEY_BROWSER_PATH: ${{ steps.chrome.outputs.chrome-path }}
         run: go test -count=1 -timeout 20m -run 'TestIntegrationNavigateAndCapture|TestAPIOneShot' ./internal/browser/ ./internal/api/
-      - name: Upload coverage
+      # The gate is a program of this repository, so that a Codecov outage cannot hide a drop in coverage
+      # and a failed upload cannot block a merge. It writes the table into the job summary and splits the
+      # profile into the packages that run without a browser and the ones that need Chromium.
+      - name: Hold coverage to the floors
         if: runner.os == 'Linux'
+        run: go run ./tools/covergate -profile coverage.txt -config tools/covergate/floors.json -summary "$GITHUB_STEP_SUMMARY" -split coverage-parts
+      - name: Upload coverage (packages that run without a browser)
+        if: always() && runner.os == 'Linux' && hashFiles('coverage-parts/core.out') != ''
         uses: codecov/codecov-action@v4
         with:
-          files: coverage.txt
+          files: coverage-parts/core.out
+          flags: core
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: false
+      - name: Upload coverage (packages that need a browser)
+        if: always() && runner.os == 'Linux' && hashFiles('coverage-parts/browser.out') != ''
+        uses: codecov/codecov-action@v4
+        with:
+          files: coverage-parts/browser.out
+          flags: browser
+          token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: false
 
   bundled:

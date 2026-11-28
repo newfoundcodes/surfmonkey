@@ -1,0 +1,44 @@
+# Coverage as Codecov reports it on a pull request. The hard gate is tools/covergate (floors per package
+# and per group, see tools/covergate/floors.json), which runs in the Test job and fails the build; this
+# file adds the comparison with the base branch and the comment on the pull request.
+#
+# The profile is uploaded in two parts, with the flags "core" (packages that run without a browser) and
+# "browser" (packages whose tests need Chromium), so that a drop in one is not hidden by the other.
+coverage:
+  precision: 1
+  round: down
+  range: "60...90"
+  status:
+    project:
+      default:
+        target: auto
+        threshold: 1%
+      core:
+        flags: [core]
+        target: auto
+        threshold: 1%
+      browser:
+        flags: [browser]
+        target: auto
+        threshold: 2%
+    patch:
+      default:
+        target: 70%
+        threshold: 5%
+
+flags:
+  core:
+    carryforward: false
+  browser:
+    carryforward: false
+
+comment:
+  layout: "diff, flags, files"
+  behavior: default
+  require_changes: true
+
+ignore:
+  - "tools/**"
+  - "examples/**"
+  - "docs/**"
+  - "internal/bundled/assets/**"
