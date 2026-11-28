@@ -7,20 +7,22 @@
  * Every dimension (64px bar, 32px controls, 13px/510 labels, 8px gaps) is the
  * one measured on linear.app.
  */
+import LanguageSelect from '@astrojs/starlight/components/LanguageSelect.astro';
 import Search from '@astrojs/starlight/components/Search.astro';
 import ThemeSelect from '@astrojs/starlight/components/ThemeSelect.astro';
 import SiteTitle from './SiteTitle.astro';
 import Shortcuts from './Shortcuts.astro';
-import { stripBase, withBase } from '../site';
+import { link, sitePath } from '../site';
 
-const pathname = stripBase(Astro.url.pathname).replace(/\/+$/, '') + '/';
+const t = Astro.locals.t;
+const { hasSidebar, locale } = Astro.locals.starlightRoute;
+const pathname = sitePath(Astro.url.pathname).replace(/\/+$/, '') + '/';
 const nav = [
-	{ label: 'Documentation', href: '/getting-started/introduction/', match: /^\/(getting-started|guides|cookbook|concepts|configuration|operations)\// },
-	{ label: 'API reference', href: '/api/overview/', match: /^\/(api|reference)\// },
-	{ label: 'Deployment', href: '/deployment/overview/', match: /^\/deployment\// },
-	{ label: 'Changelog', href: '/project/changelog/', match: /^\/project\// },
+	{ label: t('sm.nav.documentation'), href: '/getting-started/introduction/', match: /^\/(getting-started|guides|cookbook|concepts|configuration|operations)\// },
+	{ label: t('sm.nav.api'), href: '/api/overview/', match: /^\/(api|reference)\// },
+	{ label: t('sm.nav.deployment'), href: '/deployment/overview/', match: /^\/deployment\// },
+	{ label: t('sm.nav.changelog'), href: '/project/changelog/', match: /^\/project\// },
 ];
-const { hasSidebar } = Astro.locals.starlightRoute;
 ---
 
 <div class="sm-header" data-has-sidebar={hasSidebar ? '' : undefined}>
@@ -29,9 +31,9 @@ const { hasSidebar } = Astro.locals.starlightRoute;
 		<div class="sm-header-search print:hidden"><Search /></div>
 	</div>
 
-	<nav class="sm-header-nav sl-hidden md:sl-flex print:hidden" aria-label="Primary">
+	<nav class="sm-header-nav sl-hidden md:sl-flex print:hidden" aria-label={t('sm.nav.label')}>
 		{nav.map((item) => (
-			<a href={withBase(item.href)} aria-current={item.match.test(pathname) ? 'page' : undefined}>{item.label}</a>
+			<a href={link(item.href, locale)} aria-current={item.match.test(pathname) ? 'page' : undefined}>{item.label}</a>
 		))}
 	</nav>
 
@@ -41,13 +43,14 @@ const { hasSidebar } = Astro.locals.starlightRoute;
 			href="https://github.com/newfoundcodes/surfmonkey"
 			target="_blank"
 			rel="noopener noreferrer"
-			aria-label="Surfmonkey on GitHub"
+			aria-label={t('sm.nav.github')}
 			title="GitHub"
 		>
 			<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2 0 1.9 1.2 1.9 1.2 1 1.8 2.8 1.3 3.5 1 0-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.2.5-2.3 1.3-3.1-.2-.4-.6-1.6 0-3.2 0 0 1-.3 3.4 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.6 1.6.2 2.8 0 3.2.9.8 1.3 1.9 1.3 3.1 0 4.6-2.8 5.6-5.5 5.9.5.4.9 1 .9 2.2v3.3c0 .3.1.7.8.6A12 12 0 0 0 12 .3Z" /></svg>
 		</a>
+		<LanguageSelect />
 		<ThemeSelect />
-		<a class="sm-button-primary" href={withBase('/getting-started/quick-start/')}>Get started</a>
+		<a class="sm-button-primary" href={link('/getting-started/quick-start/', locale)}>{t('sm.nav.getStarted')}</a>
 	</div>
 </div>
 

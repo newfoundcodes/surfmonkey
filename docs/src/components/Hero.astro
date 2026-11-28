@@ -2,9 +2,10 @@
 const PAGE_TITLE_ID = '_top';
 import openapi from '../../public/openapi.json';
 import reference from '../../public/reference.json';
-import { withBase } from '../site';
+import { link as pageLink } from '../site';
 
-const { entry } = Astro.locals.starlightRoute;
+const t = Astro.locals.t;
+const { entry, locale } = Astro.locals.starlightRoute;
 const { data } = entry;
 const notFound = entry.id === '404';
 
@@ -38,10 +39,10 @@ const operations = Object.values(spec.paths).reduce(
 	0,
 );
 const stats = [
-	{ value: operations, label: 'API operations' },
-	{ value: ref.devices.length, label: 'device presets' },
-	{ value: ref.actions.length, label: 'automation steps' },
-	{ value: 'Chromium', label: 'embedded in the binary' },
+	{ value: operations, label: t('sm.hero.operations') },
+	{ value: ref.devices.length, label: t('sm.hero.devices') },
+	{ value: ref.actions.length, label: t('sm.hero.steps') },
+	{ value: 'Chromium', label: t('sm.hero.chromium') },
 ];
 
 // "Headless Chromium, as an HTTP API." → first clause white, the rest muted,
@@ -63,7 +64,7 @@ const rest = split > 0 ? headline.slice(split + 1).trim() : '';
 			<div class="sm-actions">
 				{actions.map(({ attrs: { class: className, ...attrs } = {}, link, text, variant }) => (
 					<a
-						href={withBase(link)}
+						href={pageLink(link, locale)}
 						class:list={[
 							variant === 'primary' ? 'sm-button-primary sm-button-lg' : variant === 'secondary' ? 'sm-button-secondary sm-button-lg' : 'sm-hero-link',
 							className,

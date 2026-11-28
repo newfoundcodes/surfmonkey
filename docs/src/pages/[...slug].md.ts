@@ -3,6 +3,7 @@ import { getCollection, render, type CollectionEntry } from 'astro:content';
 import { experimental_AstroContainer } from 'astro/container';
 import mdxServer from '@astrojs/mdx/server.js';
 import { absolutizeLinks, createHtmlToMarkdown, withoutPlayground } from '../markdown-mirror.mjs';
+import { mirrorPath, pagePath } from '../i18n.mjs';
 import { SITE_ORIGIN, SITE_URL as SITE, withBase } from '../site';
 
 export const prerender = true;
@@ -18,7 +19,7 @@ type Entry = CollectionEntry<'docs'>;
 export const getStaticPaths: GetStaticPaths = async () => {
 	const entries = await getCollection('docs', (e) => !e.data.draft && e.id !== '404');
 	return entries.map((entry) => ({
-		params: { slug: entry.id === 'index' || entry.id === '' ? 'index' : entry.id },
+		params: { slug: mirrorPath(entry.id) },
 		props: { entry },
 	}));
 };
@@ -42,15 +43,15 @@ async function toMarkdown(entry: Entry, context: Parameters<APIRoute>[0]): Promi
 
 export const GET: APIRoute = async (context) => {
 	const entry = context.props.entry as Entry;
-	const slug = entry.id === 'index' || entry.id === '' ? '' : entry.id;
-	const url = `${SITE}/${slug}${slug ? '/' : ''}`;
+	const url = `${SITE}${pagePath(entry.id)}`;
+	const source = `${SITE}/${mirrorPath(entry.id)}.md`;
 	const body = await toMarkdown(entry, context);
 	const lines = [
 		'---',
 		`title: ${JSON.stringify(entry.data.title)}`,
 		...(entry.data.description ? [`description: ${JSON.stringify(entry.data.description)}`] : []),
 		`url: ${url}`,
-		`source: ${url.replace(/\/$/, '')}${slug ? '' : '/index'}.md`,
+		`source: ${source}`,
 		'site: Surfmonkey Documentation',
 		'license: MIT',
 		'---',

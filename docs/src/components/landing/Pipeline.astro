@@ -1,11 +1,13 @@
 ---
-const steps = [
-	{ n: '01', title: 'Validate', text: 'Strict JSON binding, limits and the URL policy reject bad input before a browser is touched.' },
-	{ n: '02', title: 'Acquire', text: 'A browser slot and a fresh, isolated browser context are taken from the Chromium pool.' },
-	{ n: '03', title: 'Emulate', text: 'Viewport, device, locale, timezone, headers, cookies, scripts and interception rules are applied.' },
-	{ n: '04', title: 'Navigate', text: 'The page loads until the requested lifecycle event, then optional waits and actions run.' },
-	{ n: '05', title: 'Deliver', text: 'The capture or extraction is streamed back with timing headers; the context is disposed.' },
-];
+import { pageContext } from '../../site';
+
+const { t } = pageContext(Astro.locals);
+// The words of each step are the `sm.landing.pipeline.<id>.title|text` strings.
+const steps = ['validate', 'acquire', 'emulate', 'navigate', 'deliver'].map((id, i) => ({
+	n: String(i + 1).padStart(2, '0'),
+	title: t(`sm.landing.pipeline.${id}.title` as 'sm.landing.pipeline.validate.title'),
+	text: t(`sm.landing.pipeline.${id}.text` as 'sm.landing.pipeline.validate.text'),
+}));
 ---
 
 <ol class="sm-pipeline not-content">

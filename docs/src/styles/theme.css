@@ -495,9 +495,10 @@ site-search dialog {
 	border-color: var(--sm-border-strong);
 }
 
-/* Theme switch in the header: a 32px round icon button (the select stays,
- * invisible, on top so the native menu still opens). */
-.header starlight-theme-select label {
+/* Theme and language switches in the header: a 32px round icon button (the select
+ * stays, invisible, on top so the native menu still opens). */
+.header starlight-theme-select label,
+.header starlight-lang-select label {
 	--sl-label-icon-size: 1rem;
 	position: relative;
 	display: inline-flex;
@@ -514,21 +515,25 @@ site-search dialog {
 		border-color 0.15s ease;
 }
 
-.header starlight-theme-select label:hover {
+.header starlight-theme-select label:hover,
+.header starlight-lang-select label:hover {
 	color: var(--sm-text);
 	border-color: var(--sm-border-strong);
 }
 
-.header starlight-theme-select label .icon.label-icon {
+.header starlight-theme-select label .icon.label-icon,
+.header starlight-lang-select label .icon.label-icon {
 	position: static;
 	font-size: 1rem;
 }
 
-.header starlight-theme-select label .icon.caret {
+.header starlight-theme-select label .icon.caret,
+.header starlight-lang-select label .icon.caret {
 	display: none;
 }
 
-.header starlight-theme-select select {
+.header starlight-theme-select select,
+.header starlight-lang-select select {
 	position: absolute;
 	inset: 0;
 	width: 100%;

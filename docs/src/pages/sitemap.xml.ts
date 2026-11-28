@@ -2,11 +2,14 @@ import type { APIRoute } from 'astro';
 import { getCollection } from 'astro:content';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
+import { ENGLISH, TRANSLATIONS, mirrorPath, pagePath, pagesByLanguage, stripLocale } from '../i18n.mjs';
 import { SITE_URL as SITE } from '../site';
 
 export const prerender = true;
 
-function priorityFor(id: string): string {
+function priorityFor(raw: string): string {
+	// A translation ranks as the page it translates.
+	const id = stripLocale(raw);
 	if (id === 'index' || id === '') return '1.0';
 	if (id.startsWith('getting-started/')) return '0.9';
 	if (id.startsWith('api/') || id.startsWith('guides/') || id.startsWith('cookbook/')) return '0.8';
@@ -14,7 +17,8 @@ function priorityFor(id: string): string {
 	return '0.7';
 }
 
-function changefreqFor(id: string): string {
+function changefreqFor(raw: string): string {
+	const id = stripLocale(raw);
 	if (id.startsWith('api/endpoints/') || id.startsWith('reference/')) return 'weekly';
 	if (id.startsWith('project/changelog')) return 'weekly';
 	return 'monthly';
@@ -43,15 +47,19 @@ const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').rep
 export const GET: APIRoute = async () => {
 	const now = new Date().toISOString();
 	const entries = await getCollection('docs', (e) => !e.data.draft && e.id !== '404');
+	// The pages that exist in more than one language list each other as alternates, and only those: a
+	// page that is not translated has no address under the language but the fallback one, which says so.
+	const languages = pagesByLanguage(entries.map((entry) => entry.id));
 	const urls = entries
 		.map((entry) => {
-			const slug = entry.id === 'index' || entry.id === '' ? '' : `${entry.id}/`;
+			const group = languages.get(stripLocale(entry.id === 'index' ? '' : entry.id)) ?? {};
 			return {
-				loc: `${SITE}/${slug}`,
+				loc: `${SITE}${pagePath(entry.id)}`,
 				lastmod: lastModified(entry.filePath, now),
 				changefreq: changefreqFor(entry.id),
 				priority: priorityFor(entry.id),
-				alternate: `${SITE}/${slug ? entry.id : 'index'}.md`,
+				alternate: `${SITE}/${mirrorPath(entry.id)}.md`,
+				languages: Object.keys(group).length > 1 ? Object.entries(group).map(([code, id]) => ({ lang: code === 'en' ? ENGLISH.lang : TRANSLATIONS[code as keyof typeof TRANSLATIONS].lang, href: `${SITE}${pagePath(id)}` })) : [],
 			};
 		})
 		.sort((a, b) => a.loc.localeCompare(b.loc));
@@ -74,6 +82,7 @@ export const GET: APIRoute = async () => {
 				`    <lastmod>${u.lastmod}</lastmod>`,
 				`    <changefreq>${u.changefreq}</changefreq>`,
 				`    <priority>${u.priority}</priority>`,
+				...u.languages.map((l) => `    <xhtml:link rel="alternate" hreflang="${l.lang}" href="${escape(l.href)}"/>`),
 				`    <xhtml:link rel="alternate" type="text/markdown" href="${escape(u.alternate)}"/>`,
 				'  </url>',
 			].join('\n'),

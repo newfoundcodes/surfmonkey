@@ -6,41 +6,29 @@
  * the lead paragraph. Type sizes are linear.app/docs': 32px / 590 title,
  * 15px lead on #8a8f98.
  */
+import { stripLocale, mirrorPath } from '../i18n.mjs';
 import { withBase } from '../site';
 
 const PAGE_TITLE_ID = '_top';
 
-const { entry, editUrl } = Astro.locals.starlightRoute;
+const t = Astro.locals.t;
+const { entry, editUrl, id, isFallback } = Astro.locals.starlightRoute;
 const { title, description } = entry.data;
 const generated = (entry.data as { generated?: string }).generated;
 const pathname = Astro.url.pathname.replace(/\/+$/, '');
-const isIndex = entry.id === 'index' || entry.id === '';
 const site = Astro.site ?? new URL('https://surfmonkey.newfoundcodes.com');
-const markdownUrl = new URL(isIndex ? withBase('/index.md') : `${pathname}.md`, site).href;
+// A translated page is mirrored as Markdown in its own language; a page that is not translated yet is the English one.
+const markdownUrl = new URL(withBase(`/${mirrorPath(isFallback ? stripLocale(id) : id)}.md`), site).href;
 const pageUrl = new URL(`${pathname}/`, site).href;
 const prompt = encodeURIComponent(
 	`Read ${markdownUrl} (the Markdown version of "${title}" from the Surfmonkey documentation at ${pageUrl}) so I can ask questions about it.`,
 );
-const section = entry.id.split('/')[0] ?? '';
-const sectionLabels: Record<string, string> = {
-	'getting-started': 'Getting started',
-	guides: 'Guides',
-	cookbook: 'Cookbook',
-	concepts: 'Concepts',
-	configuration: 'Configuration',
-	deployment: 'Deployment',
-	operations: 'Operations',
-	api: 'API',
-	reference: 'Reference',
-	project: 'Project',
-};
-const eyebrow = sectionLabels[section];
+const section = stripLocale(entry.id).split('/')[0] ?? '';
+const eyebrow = ['getting-started', 'guides', 'cookbook', 'concepts', 'configuration', 'deployment', 'operations', 'api', 'reference', 'project'].includes(section)
+	? t(`sm.section.${section}` as 'sm.section.guides')
+	: undefined;
 const generatedLabel =
-	generated === 'openapi'
-		? 'Generated from openapi.json'
-		: generated === 'reference'
-			? 'Generated from reference.json'
-			: undefined;
+	generated === 'openapi' ? t('sm.page.generatedOpenapi') : generated === 'reference' ? t('sm.page.generatedReference') : undefined;
 ---
 
 <header class="sm-page-header">
@@ -48,41 +36,47 @@ const generatedLabel =
 		<div class="sm-page-meta">
 			{eyebrow && <span class="sm-eyebrow">{eyebrow}</span>}
 			{generatedLabel && (
-				<span class="sm-generated" title="This page is generated at build time">{generatedLabel}</span>
+				<span class="sm-generated" title={t('sm.page.generatedTitle')}>{generatedLabel}</span>
 			)}
 		</div>
 	)}
 	<div class="sm-title-row">
 		<h1 id={PAGE_TITLE_ID}>{title}</h1>
-		<div class="sm-copy-page print:hidden" data-markdown-url={markdownUrl} data-pagefind-ignore>
+		<div
+			class="sm-copy-page print:hidden"
+			data-markdown-url={markdownUrl}
+			data-copied={t('sm.page.copied')}
+			data-failed={t('sm.page.copyFailed')}
+			data-pagefind-ignore
+		>
 			<button type="button" class="sm-copy-main" data-copy-markdown aria-live="polite">
 				<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>
-				<span data-label>Copy page</span>
+				<span data-label>{t('sm.page.copy')}</span>
 			</button>
-			<button type="button" class="sm-copy-toggle" data-menu-toggle aria-haspopup="menu" aria-expanded="false" aria-label="More ways to use this page">
+			<button type="button" class="sm-copy-toggle" data-menu-toggle aria-haspopup="menu" aria-expanded="false" aria-label={t('sm.page.more')}>
 				<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
 			</button>
 			<div class="sm-copy-menu" role="menu" hidden>
 				<a role="menuitem" href={markdownUrl} rel="alternate" type="text/markdown">
 					<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /></svg>
-					<span>View as Markdown</span>
-					<small>Plain text for agents and tools</small>
+					<span>{t('sm.page.markdown')}</span>
+					<small>{t('sm.page.markdownHint')}</small>
 				</a>
 				<a role="menuitem" href={`https://chatgpt.com/?hints=search&q=${prompt}`} target="_blank" rel="noopener noreferrer">
 					<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" /><path d="M8 12h8M12 8v8" /></svg>
-					<span>Open in ChatGPT</span>
-					<small>Ask questions about this page</small>
+					<span>{t('sm.page.chatgpt')}</span>
+					<small>{t('sm.page.ask')}</small>
 				</a>
 				<a role="menuitem" href={`https://claude.ai/new?q=${prompt}`} target="_blank" rel="noopener noreferrer">
 					<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4z" /></svg>
-					<span>Open in Claude</span>
-					<small>Ask questions about this page</small>
+					<span>{t('sm.page.claude')}</span>
+					<small>{t('sm.page.ask')}</small>
 				</a>
 				{editUrl && (
 					<a role="menuitem" href={editUrl.href} target="_blank" rel="noopener noreferrer">
 						<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>
-						<span>Edit on GitHub</span>
-						<small>Propose a change to this page</small>
+						<span>{t('sm.page.edit')}</span>
+						<small>{t('sm.page.editHint')}</small>
 					</a>
 				)}
 			</div>
@@ -106,9 +100,9 @@ const generatedLabel =
 				const res = await fetch(url, { headers: { Accept: 'text/markdown' } });
 				if (!res.ok) throw new Error(String(res.status));
 				await navigator.clipboard.writeText(await res.text());
-				label.textContent = 'Copied';
+				label.textContent = root.dataset.copied ?? 'Copied';
 			} catch {
-				label.textContent = 'Copy failed';
+				label.textContent = root.dataset.failed ?? 'Copy failed';
 			}
 			setTimeout(() => {
 				label.textContent = original;

@@ -4,18 +4,19 @@
  * section name at 17px / 510, with 12px between each part.
  */
 import logo from '../assets/logo.svg';
-import { withBase } from '../site';
+import { link } from '../site';
 
-const { siteTitle, siteTitleHref } = Astro.locals.starlightRoute;
+const { siteTitle, siteTitleHref, locale } = Astro.locals.starlightRoute;
+const t = Astro.locals.t;
 ---
 
 <div class="sm-site-title">
-	<a href={siteTitleHref} class="sm-brand" aria-label={`${siteTitle} home`}>
+	<a href={siteTitleHref} class="sm-brand" aria-label={t('sm.nav.home')}>
 		<img alt="" src={logo.src} width={logo.width} height={logo.height} class="sm-mark" />
 		<span class="sm-wordmark" translate="no">{siteTitle}</span>
 	</a>
 	<span class="sm-divider" aria-hidden="true"></span>
-	<a href={withBase('/getting-started/introduction/')} class="sm-section">Docs</a>
+	<a href={link('/getting-started/introduction/', locale)} class="sm-section">{t('sm.nav.docs')}</a>
 </div>
 
 <style>

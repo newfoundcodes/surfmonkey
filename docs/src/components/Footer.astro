@@ -3,31 +3,33 @@ import EditLink from '@astrojs/starlight/components/EditLink.astro';
 import LastUpdated from '@astrojs/starlight/components/LastUpdated.astro';
 import Pagination from '@astrojs/starlight/components/Pagination.astro';
 import logo from '../assets/logo.svg';
-import { withBase } from '../site';
+import { link } from '../site';
 
+const t = Astro.locals.t;
+const { locale } = Astro.locals.starlightRoute;
 const year = new Date().getFullYear();
 const columns = [
 	{
-		title: 'Documentation',
+		title: t('sm.footer.documentation'),
 		links: [
-			{ label: 'Getting started', href: '/getting-started/introduction/' },
-			{ label: 'Guides', href: '/guides/screenshots/' },
-			{ label: 'Cookbook', href: '/cookbook/' },
-			{ label: 'Configuration', href: '/configuration/overview/' },
-			{ label: 'Deployment', href: '/deployment/overview/' },
+			{ label: t('sm.footer.gettingStarted'), href: '/getting-started/introduction/' },
+			{ label: t('sm.footer.guides'), href: '/guides/screenshots/' },
+			{ label: t('sm.footer.cookbook'), href: '/cookbook/' },
+			{ label: t('sm.footer.configuration'), href: '/configuration/overview/' },
+			{ label: t('sm.footer.deployment'), href: '/deployment/overview/' },
 		],
 	},
 	{
 		title: 'API',
 		links: [
-			{ label: 'Overview', href: '/api/overview/' },
-			{ label: 'Conventions', href: '/api/conventions/' },
-			{ label: 'Errors', href: '/api/errors/' },
+			{ label: t('sm.footer.overview'), href: '/api/overview/' },
+			{ label: t('sm.footer.conventions'), href: '/api/conventions/' },
+			{ label: t('sm.footer.errors'), href: '/api/errors/' },
 			{ label: 'openapi.json', href: '/openapi.json' },
 		],
 	},
 	{
-		title: 'Machine readable',
+		title: t('sm.footer.machine'),
 		links: [
 			{ label: 'llms.txt', href: '/llms.txt' },
 			{ label: 'llms-full.txt', href: '/llms-full.txt' },
@@ -36,12 +38,12 @@ const columns = [
 		],
 	},
 	{
-		title: 'Project',
+		title: t('sm.footer.project'),
 		links: [
 			{ label: 'GitHub', href: 'https://github.com/newfoundcodes/surfmonkey' },
-			{ label: 'Releases', href: 'https://github.com/newfoundcodes/surfmonkey/releases' },
-			{ label: 'Changelog', href: '/project/changelog/' },
-			{ label: 'Security', href: '/project/security/' },
+			{ label: t('sm.footer.releases'), href: 'https://github.com/newfoundcodes/surfmonkey/releases' },
+			{ label: t('sm.footer.changelog'), href: '/project/changelog/' },
+			{ label: t('sm.footer.security'), href: '/project/security/' },
 		],
 	},
 ];
@@ -56,7 +58,7 @@ const columns = [
 
 	<div class="sm-footer-grid not-content">
 		<div class="sm-footer-brand">
-			<a href={withBase('/')} aria-label="Surfmonkey home"><img alt="" src={logo.src} width="20" height="20" /></a>
+			<a href={link('/', locale)} aria-label={t('sm.nav.home')}><img alt="" src={logo.src} width="20" height="20" /></a>
 		</div>
 		{columns.map((col) => (
 			<div class="sm-footer-col">
@@ -64,7 +66,7 @@ const columns = [
 				<ul>
 					{col.links.map((l) => (
 						<li>
-							<a href={withBase(l.href)} {...(l.href.startsWith('http') ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{l.label}</a>
+							<a href={link(l.href, locale)} {...(l.href.startsWith('http') ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{l.label}</a>
 						</li>
 					))}
 				</ul>
@@ -72,8 +74,8 @@ const columns = [
 		))}
 	</div>
 	<div class="sm-footer-bottom not-content">
-		<p>© {year} Nathanne Isip. Released under the MIT License.</p>
-		<p class="sm-footer-note">Every page is available as Markdown by appending <code>.md</code> to its URL.</p>
+		<p>{t('sm.footer.license', { year })}</p>
+		<p class="sm-footer-note" set:html={t('sm.footer.markdown')} />
 	</div>
 </footer>
 
@@ -163,7 +165,7 @@ const columns = [
 	.sm-footer-bottom p {
 		margin: 0;
 	}
-	.sm-footer-bottom code {
+	.sm-footer-bottom :global(code) {
 		font-family: var(--sm-font-mono);
 		font-size: 0.9em;
 	}

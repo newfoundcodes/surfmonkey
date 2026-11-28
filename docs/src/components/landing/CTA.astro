@@ -1,13 +1,15 @@
 ---
-import { withBase } from '../../site';
+import { link, pageContext } from '../../site';
+
+const { t, locale } = pageContext(Astro.locals);
 ---
 
 <div class="sm-cta not-content">
-	<h2>Start rendering in a minute.</h2>
-	<p>Install a package or unpack the binary — the browser is inside — and send your first request. The whole API is one <code>curl</code> away.</p>
+	<h2>{t('sm.landing.cta.title')}</h2>
+	<p set:html={t('sm.landing.cta.text')} />
 	<div class="sm-cta-actions">
-		<a href={withBase('/getting-started/quick-start/')} class="sm-button-primary sm-button-lg">Quick start</a>
-		<a href="https://github.com/newfoundcodes/surfmonkey" class="sm-button-secondary sm-button-lg" target="_blank" rel="noopener noreferrer">Star on GitHub</a>
+		<a href={link('/getting-started/quick-start/', locale)} class="sm-button-primary sm-button-lg">{t('sm.landing.cta.quickStart')}</a>
+		<a href="https://github.com/newfoundcodes/surfmonkey" class="sm-button-secondary sm-button-lg" target="_blank" rel="noopener noreferrer">{t('sm.landing.cta.star')}</a>
 	</div>
 </div>
 
@@ -40,7 +42,7 @@ import { withBase } from '../../site';
 		max-width: 40rem;
 		text-wrap: pretty;
 	}
-	code {
+	p :global(code) {
 		font-family: var(--sm-font-mono);
 		font-size: 0.85em;
 		color: var(--sm-text-secondary);

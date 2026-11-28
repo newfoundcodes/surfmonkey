@@ -1,4 +1,5 @@
 // @ts-check
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import starlightLlmsTxt from 'starlight-llms-txt';
@@ -9,6 +10,7 @@ import { taskListLabelsPlugin } from './src/plugins/task-list-labels.mjs';
 import { seoAssets } from './src/integrations/seo-assets.mjs';
 import reference from './public/reference.json' with { type: 'json' };
 import { cookbookSidebar } from './scripts/cookbook.mjs';
+import { localeCodes, starlightLocales } from './src/i18n.mjs';
 
 // The site is served from the root of its own domain, surfmonkey.newfoundcodes.com
 // (GitHub Pages with a custom domain; docs/public/CNAME names it). SITE_URL and
@@ -27,32 +29,46 @@ const errorRedirects = Object.fromEntries(
 	(reference.errorCodes ?? []).map((e) => [`/errors/${e.code}`, withBase(`/reference/error-codes/#${e.code}`)]),
 );
 
+/**
+ * The words of a sidebar label in every language: the English label, and under
+ * `translations` what src/content/i18n/<language>.json says for the key, the
+ * same file the components read, so a word is translated in one place.
+ * @param {string} key
+ * @param {string} english
+ */
+const labelled = (key, english) => ({
+	label: english,
+	translations: Object.fromEntries(
+		localeCodes().map((code) => [code, JSON.parse(readFileSync(new URL(`./src/content/i18n/${code}.json`, import.meta.url), 'utf8'))[key]]),
+	),
+});
+
 /** @type {import('@astrojs/starlight/types').StarlightUserConfig['sidebar']} */
 const sidebar = [
-	{ label: 'Getting started', items: [{ autogenerate: { directory: 'getting-started' } }] },
-	{ label: 'Guides', items: [{ autogenerate: { directory: 'guides' } }] },
+	{ ...labelled('sm.section.getting-started', 'Getting started'), items: [{ autogenerate: { directory: 'getting-started' } }] },
+	{ ...labelled('sm.section.guides', 'Guides'), items: [{ autogenerate: { directory: 'guides' } }] },
 	// Generated from examples/*.sh by scripts/generate-cookbook.mjs; the sidebar reads the same headers.
-	{ label: 'Cookbook', items: cookbookSidebar() },
-	{ label: 'Concepts', items: [{ autogenerate: { directory: 'concepts' } }] },
-	{ label: 'Configuration', items: [{ autogenerate: { directory: 'configuration' } }] },
-	{ label: 'Deployment', items: [{ autogenerate: { directory: 'deployment' } }] },
-	{ label: 'Operations', items: [{ autogenerate: { directory: 'operations' } }] },
+	{ ...labelled('sm.section.cookbook', 'Cookbook'), items: cookbookSidebar() },
+	{ ...labelled('sm.section.concepts', 'Concepts'), items: [{ autogenerate: { directory: 'concepts' } }] },
+	{ ...labelled('sm.section.configuration', 'Configuration'), items: [{ autogenerate: { directory: 'configuration' } }] },
+	{ ...labelled('sm.section.deployment', 'Deployment'), items: [{ autogenerate: { directory: 'deployment' } }] },
+	{ ...labelled('sm.section.operations', 'Operations'), items: [{ autogenerate: { directory: 'operations' } }] },
 	{
-		label: 'API',
+		...labelled('sm.section.api', 'API'),
 		items: [
-			{ label: 'Overview', slug: 'api/overview' },
-			{ label: 'Conventions', slug: 'api/conventions' },
-			{ label: 'Versioning', slug: 'api/versioning' },
-			{ label: 'Authentication', slug: 'api/authentication' },
-			{ label: 'Errors', slug: 'api/errors' },
-			{ label: 'OpenAPI document', slug: 'api/openapi' },
-			{ label: 'Client examples', slug: 'api/clients' },
-			{ label: 'Postman, Insomnia and Bruno', slug: 'api/collections' },
-			{ label: 'Endpoints', items: [{ autogenerate: { directory: 'api/endpoints' } }] },
+			{ ...labelled('sm.sidebar.api.overview', 'Overview'), slug: 'api/overview' },
+			{ ...labelled('sm.sidebar.api.conventions', 'Conventions'), slug: 'api/conventions' },
+			{ ...labelled('sm.sidebar.api.versioning', 'Versioning'), slug: 'api/versioning' },
+			{ ...labelled('sm.sidebar.api.authentication', 'Authentication'), slug: 'api/authentication' },
+			{ ...labelled('sm.sidebar.api.errors', 'Errors'), slug: 'api/errors' },
+			{ ...labelled('sm.sidebar.api.openapi', 'OpenAPI document'), slug: 'api/openapi' },
+			{ ...labelled('sm.sidebar.api.clients', 'Client examples'), slug: 'api/clients' },
+			{ ...labelled('sm.sidebar.api.collections', 'Postman, Insomnia and Bruno'), slug: 'api/collections' },
+			{ ...labelled('sm.sidebar.api.endpoints', 'Endpoints'), items: [{ autogenerate: { directory: 'api/endpoints' } }] },
 		],
 	},
-	{ label: 'Reference', items: [{ autogenerate: { directory: 'reference' } }] },
-	{ label: 'Project', items: [{ autogenerate: { directory: 'project' } }] },
+	{ ...labelled('sm.section.reference', 'Reference'), items: [{ autogenerate: { directory: 'reference' } }] },
+	{ ...labelled('sm.section.project', 'Project'), items: [{ autogenerate: { directory: 'project' } }] },
 ];
 
 export default defineConfig({
@@ -82,6 +98,9 @@ export default defineConfig({
 	integrations: [
 		starlight({
 			title: 'Surfmonkey',
+			// English at the root of the domain, every translation under its code (src/i18n.mjs).
+			defaultLocale: 'root',
+			locales: starlightLocales(),
 			description:
 				'Surfmonkey turns headless Chromium into a production-ready HTTP API with the browser embedded in the binary: screenshots, PDFs, scraping, device emulation, stateful browser sessions, network interception and scripted automation through 200+ documented endpoints.',
 			logo: {
@@ -245,7 +264,8 @@ export default defineConfig({
 					],
 					promote: ['index*', 'getting-started/**'],
 					demote: ['project/**'],
-					exclude: ['404'],
+					// The files for agents are in English; the translations are still mirrored as Markdown at /es/<page>.md.
+					exclude: ['404', ...localeCodes().map((code) => `${code}/**`), ...localeCodes()],
 				}),
 			],
 		}),
