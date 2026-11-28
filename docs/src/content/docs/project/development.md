@@ -59,6 +59,8 @@ make mutation-test    # change the URL policy, the limiter, the quotas and the q
 make mutation-tools   # test the scripts of the mutation run (no gremlins, no Go)
 make docs-verify-examples        # run the curl examples of the hand-written docs pages against a real server and the fixture site (ARGS="--only guides/pdf.md" for one page, ARGS=--list for the plan; needs node, jq and a Chromium)
 make docs-verify-examples-tools  # test the script that runs them (no server, no browser)
+make docs-preview                # render the pages that your changes make different (BASE=origin/main) from the built site, as a pull request is shown them: screenshots and a gallery in tools/docspreview/out (needs `make docs`, Python 3 and a Chromium)
+make docs-preview-tools          # test the tool that does it (no server, no browser)
 make docs-a11y                   # axe-core over every page of the built site, in the dark and the light theme (ARGS="--only /guides/pdf/ --theme dark" for less, ARGS=--list for the plan; needs `make docs` and a Chrome)
 make docs-lighthouse             # Lighthouse CI on six pages of the built site, held to the budgets of tools/sitecheck/lighthouserc.cjs (needs `make docs` and a Chrome)
 make docs-sitecheck-tools        # test the scripts of the two checks above (the runs in a browser skip without one)
