@@ -51,13 +51,30 @@ test('every check has its own name', () => {
 	assert.equal(new Set(names).size, names.length, `the names of the checks repeat: ${names}`);
 });
 
+/** Whether the documentation has a page at an address: a file of that name, or, under a language, the English page that is served there. */
+function isPage(pathname) {
+	const slug = pathname.replace(/^\/|\/$/g, '');
+	const files = (name) => [`${name}.md`, `${name}.mdx`, `${name}/index.md`, `${name}/index.mdx`].map((f) => fileURLToPath(new URL(`../src/content/docs/${f}`, import.meta.url)));
+	const english = slug.replace(/^es(\/|$)/, '');
+	return files(slug).some((f) => existsSync(f)) || (slug !== english && files(english).some((f) => existsSync(f)));
+}
+
 test('the pages that the checks open are pages of the site', () => {
 	for (const { name, body } of requests()) {
-		const { pathname } = new URL(JSON.parse(body).url);
-		const slug = pathname.replace(/^\/|\/$/g, '');
-		const file = fileURLToPath(new URL(`../src/content/docs/${slug}.md`, import.meta.url));
-		const alt = fileURLToPath(new URL(`../src/content/docs/${slug}.mdx`, import.meta.url));
-		const idx = fileURLToPath(new URL(`../src/content/docs/${slug}/index.md`, import.meta.url));
-		assert.ok([file, alt, idx].some((f) => existsSync(f)), `${name} opens ${pathname}, which is no page of the documentation`);
+		const request = JSON.parse(body);
+		const urls = [request.url, ...request.steps.filter((s) => s.type === 'navigate').map((s) => s.url)];
+		for (const url of urls) {
+			const { pathname } = new URL(url);
+			assert.ok(isPage(pathname), `${name} opens ${pathname}, which is no page of the documentation`);
+		}
 	}
+});
+
+test('a page that is not translated is a page, in English, under the language; one that does not exist is not', () => {
+	assert.equal(isPage('/getting-started/quick-start/'), true);
+	assert.equal(isPage('/es/getting-started/quick-start/'), true, 'translated');
+	assert.equal(isPage('/es/guides/screenshots/'), true, 'not translated: the English page under /es/');
+	assert.equal(isPage('/es/'), true);
+	assert.equal(isPage('/es/guides/no-such-page/'), false);
+	assert.equal(isPage('/fr/guides/screenshots/'), false);
 });

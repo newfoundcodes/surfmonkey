@@ -9,12 +9,15 @@
 #
 #   shortcuts   / opens the search and puts the cursor in it, [ and ] go to the previous and the next page, t switches the theme
 #               and ? lists the shortcuts; none of them is taken while a field has the keys, and the link of a heading is copied
+#   language    the switch changes an English page into its Spanish one and back, the Spanish page and its shortcuts are in
+#               Spanish and its links stay under /es/, and a page that is not translated yet says so, in English, with the
+#               English page as its canonical address
 #
 # The binary needs a browser it can find (SURFMONKEY_BROWSER_PATH, or Chrome in its usual place). Nothing leaves the machine.
 set -euo pipefail
 
 if [ "$#" -lt 1 ]; then
-  sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//' >&2
+  sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//' >&2
   exit 2
 fi
 here=$(cd "$(dirname "$0")" && pwd)
@@ -149,6 +152,47 @@ drive copy-link <<'EOF'
      "expression": "anchor.dataset.feedback === 'Link copied' && document.getElementById('sm-announcer').textContent === 'Link copied'"},
     {"type": "sleep", "ms": 2000},
     {"type": "assert", "message": "the word stayed", "expression": "!('feedback' in anchor.dataset)"}
+  ]
+}
+EOF
+
+# The language. The switch of the header (the sidebar has another for a narrow screen) is a select that is invisible on top of its button, so a person's choice is made by setting its value
+# and telling the page, which is what the browser does when the menu closes. A page that is not translated is served under the
+# language in English (Starlight's fallback), and says in the language of the person that it is not translated.
+drive language <<'EOF'
+{
+  "url": "__DOCS__/getting-started/quick-start/",
+  "viewport": {"width": 1280, "height": 900},
+  "steps": [
+    {"type": "wait", "function": "window.__smShortcuts === true && document.querySelector('.sm-header-end starlight-lang-select select') !== null", "timeout": 15000},
+    {"type": "assert", "message": "the English page is not in English, or its switch does not offer English and Spanish with English chosen",
+     "expression": "document.documentElement.lang === 'en' && [...document.querySelectorAll('.sm-header-end starlight-lang-select option')].map((o) => o.textContent.trim()).join() === 'English,Español' && document.querySelector('.sm-header-end starlight-lang-select option:checked').textContent.trim() === 'English'"},
+    {"type": "assert", "message": "the English page lists a Spanish page that does not exist as an alternate, or none for the one that does",
+     "expression": "[...document.querySelectorAll('link[rel=alternate][hreflang]')].map((l) => l.hreflang).sort().join() === 'en,es,x-default'"},
+    {"type": "evaluate", "expression": "(() => { const s = document.querySelector('.sm-header-end starlight-lang-select select'); s.value = [...s.options].find((o) => o.textContent.trim() === 'Español').value; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()"},
+    {"type": "wait", "function": "location.pathname === '/es/getting-started/quick-start/' && window.__smShortcuts === true", "timeout": 20000},
+    {"type": "assert", "message": "the Spanish page is not in Spanish: its language, its title, its switch or the words of its menu",
+     "expression": "document.documentElement.lang === 'es' && document.querySelector('h1').textContent.trim() === 'Inicio rápido' && document.querySelector('.sm-header-end starlight-lang-select option:checked').textContent.trim() === 'Español' && [...document.querySelectorAll('.sm-header-nav a')].map((a) => a.textContent.trim()).join() === 'Documentación,Referencia de la API,Despliegue,Registro de cambios'"},
+    {"type": "assert", "message": "a link to a page, in the menu, at the foot of the page or in the sidebar, leaves the Spanish pages (a file such as openapi.json has one address)",
+     "expression": "[...document.querySelectorAll('.sm-header-nav a, .pagination-links a, .sidebar-content a[href]')].filter((a) => new URL(a.href).origin === location.origin && !/\\.[a-z0-9]+$/.test(new URL(a.href).pathname)).every((a) => new URL(a.href).pathname.startsWith('/es/'))"},
+    {"type": "press", "key": "?"},
+    {"type": "assert", "message": "the list of shortcuts is not in Spanish", "expression": "document.getElementById('sm-shortcuts').open && document.getElementById('sm-shortcuts-title').textContent === 'Atajos de teclado'"},
+    {"type": "press", "key": "Escape"},
+    {"type": "press", "key": "t"},
+    {"type": "assert", "message": "the theme is not announced in Spanish", "expression": "document.getElementById('sm-announcer').textContent === 'Tema claro'"},
+    {"type": "press", "key": "t"},
+
+    {"type": "navigate", "url": "__DOCS__/es/guides/screenshots/"},
+    {"type": "wait", "function": "window.__smShortcuts === true", "timeout": 15000},
+    {"type": "assert", "message": "a page that is not translated does not say so in Spanish, or its text is not marked as English",
+     "expression": "document.body.innerText.includes('Esta página aún no está disponible en tu idioma.') && document.querySelector('main').lang === 'en' && document.documentElement.lang === 'es'"},
+    {"type": "assert", "message": "a page that is not translated is not the English page for a search engine: its canonical address, its alternates",
+     "expression": "new URL(document.querySelector('link[rel=canonical]').href).pathname === '/guides/screenshots/' && document.querySelectorAll('link[rel=alternate][hreflang]').length === 0 && new URL(document.querySelector('link[rel=alternate][type=\"text/markdown\"]').href).pathname === '/guides/screenshots.md'"},
+    {"type": "assert", "message": "the switch of a page that is not translated does not offer the English page",
+     "expression": "[...document.querySelectorAll('.sm-header-end starlight-lang-select option')].find((o) => o.textContent.trim() === 'English').value.endsWith('/guides/screenshots/')"},
+    {"type": "evaluate", "expression": "(() => { const s = document.querySelector('.sm-header-end starlight-lang-select select'); s.value = [...s.options].find((o) => o.textContent.trim() === 'English').value; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()"},
+    {"type": "wait", "function": "location.pathname === '/guides/screenshots/' && window.__smShortcuts === true", "timeout": 20000},
+    {"type": "assert", "message": "the English page after the switch is not in English", "expression": "document.documentElement.lang === 'en' && document.querySelector('h1').textContent.trim() === 'Screenshots'"}
   ]
 }
 EOF
