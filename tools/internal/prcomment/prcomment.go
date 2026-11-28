@@ -11,9 +11,29 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
+	"regexp"
 	"strconv"
 	"strings"
 )
+
+var (
+	shaRE  = regexp.MustCompile(`^[0-9a-f]{7,64}$`)
+	repoRE = regexp.MustCompile(`^[A-Za-z0-9_-][A-Za-z0-9._-]*/[A-Za-z0-9._-]+$`)
+	urlRE  = regexp.MustCompile(`^https://[A-Za-z0-9._~:/?#@!$&'*+,;=%-]+$`)
+)
+
+// ValidSHA reports whether s is the hash of a commit, as the workflows pass it in.
+func ValidSHA(s string) bool { return shaRE.MatchString(s) }
+
+// ValidRepo reports whether s is owner/name, with nothing in it that makes a path of the API go elsewhere.
+func ValidRepo(s string) bool {
+	_, name, _ := strings.Cut(s, "/")
+	return repoRE.MatchString(s) && name != "." && name != ".."
+}
+
+// ValidLink reports whether s can be the target of a link in a comment: an https address with no space, no bracket and no
+// parenthesis in it, which would end the link and begin another.
+func ValidLink(s string) bool { return urlRE.MatchString(s) }
 
 // API is what the comment needs of GitHub. The tests of the tools give it a fake.
 type API interface {
@@ -115,4 +135,13 @@ func (g GH) Create(pr int, body string) error {
 func (g GH) Update(id int64, body string) error {
 	_, err := g.gh("api", "-X", "PATCH", "repos/"+g.Repo+"/issues/comments/"+strconv.FormatInt(id, 10), "-f", "body="+body)
 	return err
+}
+
+// ChangedFiles lists the files that a pull request changes, as GitHub names them.
+func (g GH) ChangedFiles(pr int) ([]string, error) {
+	out, err := g.gh("api", "--paginate", "repos/"+g.Repo+"/pulls/"+strconv.Itoa(pr)+"/files", "--jq", ".[].filename")
+	if err != nil || out == "" {
+		return nil, err
+	}
+	return strings.Split(out, "\n"), nil
 }

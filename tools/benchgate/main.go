@@ -26,7 +26,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -257,12 +256,6 @@ func modeSamples(rows []Row) int {
 // ---------------------------------------------------------------------------
 // comment
 
-var (
-	shaText = regexp.MustCompile(`^[0-9a-f]{7,64}$`)
-	repoRE  = regexp.MustCompile(`^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$`)
-	urlRE   = regexp.MustCompile(`^https://[A-Za-z0-9._~:/?#@!$&'*+,;=%-]+$`)
-)
-
 func cmdComment(args []string, d deps, stdout, stderr io.Writer) error {
 	fs := flag.NewFlagSet("comment", flag.ContinueOnError)
 	fs.SetOutput(stderr)
@@ -279,13 +272,13 @@ func cmdComment(args []string, d deps, stdout, stderr io.Writer) error {
 	if *result == "" || *sha == "" {
 		return errors.New("-result and -head-sha are required")
 	}
-	if !shaText.MatchString(*sha) {
+	if !prcomment.ValidSHA(*sha) {
 		return fmt.Errorf("-head-sha %q is not a commit hash", *sha)
 	}
-	if !repoRE.MatchString(*repo) {
+	if !prcomment.ValidRepo(*repo) {
 		return fmt.Errorf("-repo %q is not owner/name", *repo)
 	}
-	if *runURL != "" && !urlRE.MatchString(*runURL) {
+	if *runURL != "" && !prcomment.ValidLink(*runURL) {
 		return fmt.Errorf("-run-url %q is not an https link", *runURL)
 	}
 	if err := checkRules(*rules); err != nil {

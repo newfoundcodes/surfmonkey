@@ -175,3 +175,39 @@ func TestTheGhCommentsThatGoWrong(t *testing.T) {
 		t.Error("a gh that fails was not noticed")
 	}
 }
+
+func TestTheFilesOfAPullRequest(t *testing.T) {
+	calls := ghScript(t, [][2]string{{"pulls/12/files", "docs/a.md\ndocs/b dir/c.md"}, {"pulls/13/files", ""}})
+	g := GH{Repo: "o/r"}
+	files, err := g.ChangedFiles(12)
+	if err != nil || len(files) != 2 || files[0] != "docs/a.md" || files[1] != "docs/b dir/c.md" {
+		t.Errorf("ChangedFiles(12) = %q, %v", files, err)
+	}
+	if files, err := g.ChangedFiles(13); err != nil || len(files) != 0 {
+		t.Errorf("ChangedFiles(13) = %q, %v", files, err)
+	}
+	if data, _ := os.ReadFile(calls); !strings.Contains(string(data), "api --paginate repos/o/r/pulls/12/files --jq .[].filename") {
+		t.Errorf("gh was called as:\n%s", data)
+	}
+	if _, err := g.ChangedFiles(14); err == nil {
+		t.Error("a gh that fails was not noticed")
+	}
+}
+
+func TestWhatAWorkflowMayPassIn(t *testing.T) {
+	for in, want := range map[string]bool{"abcdef0": true, "0123456789abcdef0123456789abcdef01234567": true, "abcdef": false, "ABCDEF0": false, "main": false, "abcdef0; rm -rf /": false, "": false} {
+		if got := ValidSHA(in); got != want {
+			t.Errorf("ValidSHA(%q) = %v", in, got)
+		}
+	}
+	for in, want := range map[string]bool{"o/r": true, "new-found_codes/sur.fmonkey": true, "o/.github": true, "../x": false, "o/..": false, "o/.": false, "o": false, "o/r/s": false, "o/r s": false, "": false, "/r": false} {
+		if got := ValidRepo(in); got != want {
+			t.Errorf("ValidRepo(%q) = %v", in, got)
+		}
+	}
+	for in, want := range map[string]bool{"https://github.com/o/r/actions/runs/7": true, "http://github.com/": false, "javascript:alert(1)": false, "https://x.example/a)[b](https://evil.example": false, "https://x.example/a b": false, "": false} {
+		if got := ValidLink(in); got != want {
+			t.Errorf("ValidLink(%q) = %v", in, got)
+		}
+	}
+}
