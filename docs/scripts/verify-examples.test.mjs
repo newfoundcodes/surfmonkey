@@ -152,6 +152,12 @@ test('the policy of the repository only names pages that exist and gives every e
   assert.deepEqual(policyProblems(loadPolicy(), pages()), []);
 });
 
+test('the pages that are run are the English ones: a translation has the code of the page it translates', () => {
+  const all = pages();
+  assert.ok(all.includes('getting-started/quick-start.md'));
+  assert.deepEqual(all.filter((file) => /^(es)\//.test(file)), []);
+});
+
 test('the script of a page starts with what the page starts with, then runs the blocks in order, each one marked', () => {
   const script = pageScript([{ text: 'curl one', line: 4 }, { text: 'curl two', line: 12, seconds: 3 }], { setup: 'ID=7', teardown: 'echo bye' });
   assert.ok(script.indexOf('ID=7') < script.indexOf('@@ block 0 (line 4)'));

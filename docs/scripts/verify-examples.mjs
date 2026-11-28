@@ -37,6 +37,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'n
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { localeCodes } from '../src/i18n.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const docsDir = path.resolve(here, '..', 'src', 'content', 'docs');
@@ -44,13 +45,19 @@ export const policyFile = path.join(here, 'verify-examples.json');
 
 const SHELLS = new Set(['sh', 'bash', 'shell', 'zsh']);
 
-/** Every page of the docs, as a path relative to the docs directory with forward slashes. */
+/**
+ * Every page of the docs that is written in English, as a path relative to the docs directory with forward slashes.
+ * The translations are not run: the code of a translated page is the code of the page it translates, and
+ * scripts/i18n.mjs fails a translation whose code is not, so running the English page runs both.
+ */
 export function pages(dir = docsDir, sub = '') {
   const out = [];
   for (const entry of readdirSync(path.join(dir, sub), { withFileTypes: true })) {
     const rel = sub ? `${sub}/${entry.name}` : entry.name;
-    if (entry.isDirectory()) out.push(...pages(dir, rel));
-    else if (/\.mdx?$/.test(entry.name)) out.push(rel);
+    if (entry.isDirectory()) {
+      if (!sub && localeCodes().includes(entry.name)) continue;
+      out.push(...pages(dir, rel));
+    } else if (/\.mdx?$/.test(entry.name)) out.push(rel);
   }
   return out.sort();
 }
