@@ -1,0 +1,45 @@
+---
+/**
+ * The keyboard shortcuts of the documentation (/ to search, [ and ] for the previous and the next page, t for the theme, ? for
+ * this list) and the button that copies the link of a heading. src/shortcuts/logic.js decides what a key does and mount.js
+ * does it; this renders what they work with: the dialog that lists the shortcuts and the live region that says what happened,
+ * with the words of the language of the page.
+ */
+import { SHORTCUTS } from '../shortcuts/logic.js';
+
+const t = Astro.locals.t as (key: string) => string;
+---
+
+<dialog id="sm-shortcuts" class="sm-shortcuts not-content" aria-labelledby="sm-shortcuts-title" data-pagefind-ignore>
+	<form method="dialog">
+		<h2 id="sm-shortcuts-title">{t('sm.shortcuts.title')}</h2>
+		<dl>
+			{SHORTCUTS.map((shortcut) => (
+				<div>
+					<dt><kbd>{shortcut.key}</kbd></dt>
+					<dd>{t(`sm.shortcuts.${shortcut.action}`)}</dd>
+				</div>
+			))}
+		</dl>
+		<p class="sm-shortcuts-note">{t('sm.shortcuts.note')}</p>
+		<button type="submit" class="sm-button-secondary">{t('sm.shortcuts.close')}</button>
+	</form>
+</dialog>
+<div
+	id="sm-announcer"
+	class="sr-only"
+	role="status"
+	aria-live="polite"
+	data-pagefind-ignore
+	data-theme-light={t('sm.shortcuts.themeLight')}
+	data-theme-dark={t('sm.shortcuts.themeDark')}
+	data-copy-link={t('sm.heading.copyLink')}
+	data-copied={t('sm.heading.copied')}
+	data-copy-failed={t('sm.heading.copyFailed')}
+>
+</div>
+
+<script>
+	import { mount } from '../shortcuts/mount.js';
+	mount();
+</script>

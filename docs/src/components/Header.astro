@@ -10,6 +10,7 @@
 import Search from '@astrojs/starlight/components/Search.astro';
 import ThemeSelect from '@astrojs/starlight/components/ThemeSelect.astro';
 import SiteTitle from './SiteTitle.astro';
+import Shortcuts from './Shortcuts.astro';
 import { stripBase, withBase } from '../site';
 
 const pathname = stripBase(Astro.url.pathname).replace(/\/+$/, '') + '/';
@@ -49,6 +50,8 @@ const { hasSidebar } = Astro.locals.starlightRoute;
 		<a class="sm-button-primary" href={withBase('/getting-started/quick-start/')}>Get started</a>
 	</div>
 </div>
+
+<Shortcuts />
 
 <style>
 	.sm-header {

@@ -1,1 +1,15 @@
-{}
+{
+	"sm.shortcuts.title": "Keyboard shortcuts",
+	"sm.shortcuts.search": "Search the documentation",
+	"sm.shortcuts.previous": "Previous page",
+	"sm.shortcuts.next": "Next page",
+	"sm.shortcuts.theme": "Switch between the light and the dark theme",
+	"sm.shortcuts.help": "Show this list",
+	"sm.shortcuts.note": "The shortcuts are off while you type in a field.",
+	"sm.shortcuts.close": "Close",
+	"sm.shortcuts.themeLight": "Light theme",
+	"sm.shortcuts.themeDark": "Dark theme",
+	"sm.heading.copyLink": "Copy link to heading",
+	"sm.heading.copied": "Link copied",
+	"sm.heading.copyFailed": "Could not copy the link"
+}
