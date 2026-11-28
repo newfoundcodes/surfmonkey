@@ -18,6 +18,10 @@ go.work.sum
 /out/
 /examples/out/
 
+# What the contract run writes (tools/contract/run.sh): logs, observations and Schemathesis' own state.
+/tools/contract/out/
+.schemathesis/
+
 # Test and fuzz artifacts
 /testdata/fuzz/*/
 /coverage/
