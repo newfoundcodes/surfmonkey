@@ -371,3 +371,20 @@ jobs:
     uses: ./.github/workflows/ami.yml
     with:
       version: ${{ needs.version.outputs.version }}
+
+  # The documentation of a stable release is a version of the site of its own (/v1/, and /latest/ when it is the newest). The docs
+  # workflow finds the tag by itself, so all that it needs is to run, on main, now that the release is out; a run started with the
+  # token of a workflow is one of the two kinds that start another workflow. Prereleases have no version of the documentation.
+  docs-version:
+    name: Publish the documentation of the release
+    needs: [version, release]
+    if: ${{ !contains(needs.version.outputs.version, '-') }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Run the docs workflow on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run docs.yml --ref main
