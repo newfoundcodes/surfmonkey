@@ -51,6 +51,9 @@ coverage.html
 /docs/public/picker/
 # Made from docs/public/openapi.json and reference.json by npm run generate.
 /docs/public/playground.json
+# The checks of the built site (tools/sitecheck): what npm ci installs and what its runs write.
+/tools/sitecheck/node_modules/
+/tools/sitecheck/out/
 /docs/.vercel/
 /docs/.netlify/
 npm-debug.log*

@@ -1,0 +1,21 @@
+{
+  "name": "surfmonkey-sitecheck",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Accessibility and Lighthouse checks of the documentation site: what docs/dist is held to on every docs build.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test \"*.test.mjs\"",
+    "a11y": "node a11y.mjs",
+    "prelighthouse": "node -e \"require('node:fs').mkdirSync('out', { recursive: true })\"",
+    "lighthouse": "cd out && lhci autorun --config=../lighthouserc.cjs"
+  },
+  "devDependencies": {
+    "@lhci/cli": "^0.16.1",
+    "axe-core": "^4.14.1",
+    "puppeteer-core": "^25.19.0"
+  }
+}
