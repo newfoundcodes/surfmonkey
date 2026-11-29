@@ -1,0 +1,61 @@
+{
+  "description": "What tools/mutation/run.sh mutates and what the repository accepts of the result (tools/mutation/summary.py reads it). A target is a package, optionally one file of it and the tests that go with that file. The floors are the numbers that were measured, less three points: efficacy is killed / (killed + survived), mutator coverage is the share of the mutants that a test reaches. accepted lists the mutants that survive and make no difference, by file, kind of change and line of code as it is written, each with the reason.",
+  "gremlins": "v0.6.0",
+  "targets": {
+    "urlpolicy": {
+      "package": "./internal/urlpolicy",
+      "efficacy": 93,
+      "coverage": 88,
+      "accepted": [
+        {
+          "file": "host.go",
+          "type": "CONDITIONALS_BOUNDARY",
+          "code": "return c < ' '",
+          "reason": "The space is in the list of the switch above, so a space is refused whether the comparison keeps it or not."
+        },
+        {
+          "file": "host.go",
+          "type": "CONDITIONALS_BOUNDARY",
+          "code": "if p[i] >= 0x80 {",
+          "reason": "A pattern whose only byte of 0x80 or more is 0x80 itself is not valid UTF-8; the conversion refuses it and the pattern comes back as written, which is what a pattern with no such byte does."
+        },
+        {
+          "file": "policy.go",
+          "type": "ARITHMETIC_BASE",
+          "code": "p := &Policy{resolver: net.DefaultResolver, cache: map[string]cacheEntry{}, now: time.Now, dial: (&net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}).DialContext}",
+          "count": 2,
+          "reason": "The dial timeout and the keep-alive of the dialer of the pinned connections: to tell 10 seconds from 10 nanoseconds a test would have to wait on an address that does not answer."
+        },
+        {
+          "file": "policy.go",
+          "type": "ARITHMETIC_BASE",
+          "code": "starPx, starSx := -1, -1",
+          "reason": "starSx is only read once starPx is set, and they are set together: its first value is never used."
+        },
+        {
+          "file": "policy.go",
+          "type": "INVERT_NEGATIVES",
+          "code": "starPx, starSx := -1, -1",
+          "reason": "The same: the first value of starSx is never used."
+        }
+      ]
+    },
+    "ratelimit": {
+      "package": "./internal/ratelimit",
+      "efficacy": 97,
+      "coverage": 97
+    },
+    "quota": {
+      "package": "./internal/quota",
+      "efficacy": 97,
+      "coverage": 91
+    },
+    "querydecoder": {
+      "package": "./internal/api",
+      "only": "query.go",
+      "tests": "^(TestQueryDecoder|FuzzDecodeQuery)",
+      "efficacy": 97,
+      "coverage": 97
+    }
+  }
+}
