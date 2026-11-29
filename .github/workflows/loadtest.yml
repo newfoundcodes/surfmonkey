@@ -1,0 +1,125 @@
+name: Load test
+
+# tools/loadtest/run.sh drives a real server with a real browser with k6 and measures what a reader gets first:
+# the throughput and the latency of each scenario on a default install. The numbers of a release are in the
+# Performance tuning page.
+#
+#   pull request  the smoke profile, when the harness changes: it only has to run, its numbers mean nothing
+#   tag           the baseline of the release, kept as an artifact of the run, and a pull request that puts it in
+#                 the Performance tuning page
+#   manual        the baseline of the version that you name; the page is changed only when you ask for it
+#
+# A GitHub runner is a shared machine, so the numbers are a baseline to compare one release with the next on the
+# same kind of machine and not what a server of yours does. The table says which machine they come from.
+
+on:
+  pull_request:
+    paths: ["tools/loadtest/**", "examples/fixture/**", ".github/workflows/loadtest.yml"]
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to measure and to name the numbers after (default: the commit that you run on)"
+        required: false
+      publish:
+        description: "Open a pull request that puts the numbers in the Performance tuning page"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  GOTOOLCHAIN: auto
+  SURFMONKEY_BUNDLE_CACHE: ${{ github.workspace }}/.bundle-cache
+
+jobs:
+  tools:
+    name: Scripts of the run
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tests
+        run: make loadtest-tools
+
+  measure:
+    name: ${{ github.event_name == 'pull_request' && 'Smoke' || 'Baseline' }} run
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/cache@v4
+        with:
+          path: .bundle-cache
+          key: browser-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('internal/bundled/browsers.lock.json') }}
+      - uses: grafana/setup-k6-action@v1
+      # The default install: the binary of a release, with the browser that is embedded in it.
+      - name: Build the server
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+        run: |
+          version=${INPUT_VERSION:-}
+          if [ -z "$version" ] && [ "$GITHUB_REF_TYPE" = tag ]; then version=${GITHUB_REF_NAME#v}; fi
+          make build ${version:+VERSION="$version"}
+      - name: Run
+        env:
+          SURFMONKEY: ${{ github.workspace }}/bin/surfmonkey
+        run: tools/loadtest/run.sh ${{ github.event_name == 'pull_request' && 'smoke' || 'baseline' }}
+      - name: Keep the numbers
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: loadtest-${{ github.run_id }}
+          path: |
+            tools/loadtest/out/baseline.json
+            tools/loadtest/out/baseline.md
+            tools/loadtest/out/summary.json
+            tools/loadtest/out/info.json
+            tools/loadtest/out/k6.txt
+            tools/loadtest/out/server.log
+          if-no-files-found: ignore
+          retention-days: 90
+      - name: Summary
+        if: always()
+        run: |
+          if [ -f tools/loadtest/out/baseline.md ]; then cat tools/loadtest/out/baseline.md >> "$GITHUB_STEP_SUMMARY"; fi
+
+  publish:
+    name: Performance tuning page
+    needs: measure
+    if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.publish == 'true') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          name: loadtest-${{ github.run_id }}
+          path: ${{ runner.temp }}/loadtest
+      - name: Put the numbers in the page
+        run: |
+          # The run measured these; the page is written from the same files, with the tool and the callers that they name.
+          python3 -I tools/loadtest/report.py --summary "$RUNNER_TEMP/loadtest/summary.json" --info "$RUNNER_TEMP/loadtest/info.json" \
+            --profile baseline --callers "$(jq -r .callers "$RUNNER_TEMP/loadtest/baseline.json")" --seconds "$(jq -r .seconds "$RUNNER_TEMP/loadtest/baseline.json")" --k6 "$(jq -r .tool "$RUNNER_TEMP/loadtest/baseline.json")" \
+            --update-docs docs/src/content/docs/operations/performance-tuning.md
+      - name: Open the pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.BROWSER_UPDATE_TOKEN || github.token }}
+          branch: loadtest-baseline
+          delete-branch: true
+          commit-message: "docs: record the load test baseline of ${{ github.ref_name }}"
+          title: "docs: record the load test baseline of ${{ github.ref_name }}"
+          labels: documentation
+          body: |
+            The baseline of the load test of `${{ github.ref_name }}` (`tools/loadtest/run.sh baseline`), put in the Performance tuning page by `tools/loadtest/report.py`.
+            The files that the run measured from are in the artifact `loadtest-${{ github.run_id }}` of [the run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}).
