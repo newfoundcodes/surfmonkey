@@ -1,0 +1,323 @@
+{
+  "env": {
+    "ADMIN": "docs-admin-key",
+    "OPS_KEY": "docs-admin-key",
+    "KEY": "docs-key"
+  },
+  "setup": [
+    "SESSION=$(command curl -s -X POST \"$BASE/api/v1/sessions\" -H 'Content-Type: application/json' -d '{\"url\":\"https://example.com/\"}')",
+    "SID=$(printf %s \"$SESSION\" | jq -r .session.id)",
+    "PID=$(printf %s \"$SESSION\" | jq -r .page.id)",
+    "test \"$SID\" != null && test \"$PID\" != null"
+  ],
+  "teardown": [
+    "command curl -s -X DELETE \"$BASE/api/v1/sessions/$SID\" -o /dev/null"
+  ],
+  "skip": [
+    {
+      "file": "deployment/scaling.md",
+      "contains": "node-3",
+      "reason": "drains node-3, a node of the cluster of the reader"
+    },
+    {
+      "file": "guides/sessions.md",
+      "contains": "popups/wait",
+      "reason": "needs a page that opens a window when a button is clicked; the fixture site has none, and what follows works on the window that it opens"
+    },
+    {
+      "file": "project/documentation-design.md",
+      "contains": "127.0.0.1:4321",
+      "reason": "takes pictures of the dev server of this documentation and of a site on the internet"
+    }
+  ],
+  "tolerate": [
+    {
+      "file": "api/authentication.md",
+      "contains": "ses_x/events?token=",
+      "status": [
+        404
+      ],
+      "reason": "ses_x and smt_… stand for a session and a token that the reader has; the request is well formed and finds no such session"
+    },
+    {
+      "file": "api/authentication.md",
+      "contains": "auth/tokens",
+      "status": [
+        401
+      ],
+      "reason": "tokens are minted for a key that the server knows, and the server of this run has none: the key that the example names is the reader's"
+    },
+    {
+      "file": "api/conventions.md",
+      "contains": "cursor=",
+      "status": [
+        400
+      ],
+      "reason": "the cursor is the nextCursor of the answer before it, written as a placeholder"
+    },
+    {
+      "file": "getting-started/first-requests.md",
+      "contains": "httpbin.org",
+      "status": [
+        403
+      ],
+      "reason": "a site of the internet; the server of this run reaches only example.com and example.org, which are the fixture site"
+    },
+    {
+      "file": "getting-started/first-requests.md",
+      "contains": "news.ycombinator.com",
+      "status": [
+        403
+      ],
+      "reason": "a site of the internet; the server of this run reaches only example.com and example.org, which are the fixture site"
+    },
+    {
+      "file": "getting-started/first-requests.md",
+      "contains": "#accept-cookies",
+      "status": [
+        504
+      ],
+      "reason": "clicks and fills elements of the dashboard of the reader, which the fixture site does not have"
+    },
+    {
+      "file": "getting-started/first-requests.md",
+      "contains": ".add-to-cart",
+      "status": [
+        504
+      ],
+      "exit": [
+        28
+      ],
+      "seconds": 8,
+      "reason": "clicks elements of the shop of the reader, which the fixture site does not have, and then follows the events of the page, a stream that ends when the client goes away"
+    },
+    {
+      "file": "getting-started/first-requests.md",
+      "contains": "/jobs/$JID/result",
+      "status": [
+        409
+      ],
+      "reason": "asks for the result a moment after the submission, before the job has finished"
+    },
+    {
+      "file": "getting-started/first-requests.md",
+      "contains": "169.254.169.254",
+      "status": [
+        403
+      ],
+      "reason": "shows the refusal of an address that is not allowed, on purpose"
+    },
+    {
+      "file": "guides/cookies-and-storage.md",
+      "contains": "cookies.txt",
+      "status": [
+        400
+      ],
+      "reason": "imports cookies.txt and export.json, files that the reader has exported from another tool"
+    },
+    {
+      "file": "guides/cookies-and-storage.md",
+      "contains": "\"cookies\":[…]",
+      "status": [
+        400
+      ],
+      "reason": "the cookies of the body are elided (…)"
+    },
+    {
+      "file": "guides/diagnostics.md",
+      "contains": "text=Open menu",
+      "status": [
+        504
+      ],
+      "reason": "clicks a menu of the app of the reader, which the fixture site does not have"
+    },
+    {
+      "file": "guides/diagnostics.md",
+      "contains": "app-shell-v3",
+      "status": [
+        404
+      ],
+      "reason": "inspects app-shell-v3, a cache of the app of the reader"
+    },
+    {
+      "file": "guides/diagnostics.md",
+      "contains": "/api/v1/record",
+      "status": [
+        504
+      ],
+      "reason": "records a flow that clicks elements of the page of the reader"
+    },
+    {
+      "file": "guides/downloads-and-uploads.md",
+      "contains": "a.export-csv",
+      "status": [
+        504
+      ],
+      "reason": "clicks a link of the page of the reader"
+    },
+    {
+      "file": "guides/downloads-and-uploads.md",
+      "contains": "4e1c…",
+      "status": [
+        404
+      ],
+      "reason": "the id of a download of the reader, written as a placeholder"
+    },
+    {
+      "file": "guides/downloads-and-uploads.md",
+      "contains": "/9j/4AAQSkZJRg…",
+      "status": [
+        400
+      ],
+      "reason": "the content of the photo is elided (…)"
+    },
+    {
+      "file": "guides/element-picker.md",
+      "contains": "article.product",
+      "status": [
+        504
+      ],
+      "reason": "extracts from the catalogue of the reader"
+    },
+    {
+      "file": "guides/events.md",
+      "contains": "/events?types=",
+      "exit": [
+        28
+      ],
+      "seconds": 5,
+      "reason": "follows the events of the page, a stream that does not end until the client goes away"
+    },
+    {
+      "file": "guides/events.md",
+      "contains": "mode=mjpeg",
+      "exit": [
+        28
+      ],
+      "seconds": 12,
+      "reason": "plays a stream that does not end until the client goes away"
+    },
+    {
+      "file": "guides/input.md",
+      "contains": "button.buy",
+      "status": [
+        504
+      ],
+      "reason": "the elements that the example names belong to the page of the reader, which the fixture site does not have"
+    },
+    {
+      "file": "guides/input.md",
+      "contains": "#search",
+      "status": [
+        504
+      ],
+      "reason": "the elements that the example names belong to the page of the reader, which the fixture site does not have"
+    },
+    {
+      "file": "guides/input.md",
+      "contains": "text\":\"hello\",\"mode\":\"keys\"",
+      "status": [
+        504
+      ],
+      "reason": "the elements that the example names belong to the page of the reader, which the fixture site does not have"
+    },
+    {
+      "file": "guides/input.md",
+      "contains": "#editor",
+      "status": [
+        504
+      ],
+      "reason": "the elements that the example names belong to the page of the reader, which the fixture site does not have"
+    },
+    {
+      "file": "guides/input.md",
+      "contains": "#terms",
+      "status": [
+        504
+      ],
+      "reason": "the elements that the example names belong to the page of the reader, which the fixture site does not have"
+    },
+    {
+      "file": "guides/input.md",
+      "contains": ".menu > li",
+      "status": [
+        504,
+        404
+      ],
+      "reason": "the elements that the example names belong to the page of the reader, which the fixture site does not have"
+    },
+    {
+      "file": "guides/input.md",
+      "contains": "JVBERi0xLjQK…",
+      "status": [
+        400
+      ],
+      "reason": "the content of the file is elided (…)"
+    },
+    {
+      "file": "guides/input.md",
+      "contains": ".card:first-child",
+      "status": [
+        504
+      ],
+      "reason": "the elements that the example names belong to the page of the reader, which the fixture site does not have"
+    },
+    {
+      "file": "guides/jobs.md",
+      "contains": "job_7f3c9a1e2b4d",
+      "status": [
+        404
+      ],
+      "reason": "the id of the job that the submission above it answered with, written as a sample"
+    },
+    {
+      "file": "guides/network-interception.md",
+      "contains": "$REQUEST_ID",
+      "status": [
+        404
+      ],
+      "reason": "names a request or a connection by $REQUEST_ID, the id of one that the reader has listed"
+    },
+    {
+      "file": "guides/scraping.md",
+      "contains": "wikipedia.org",
+      "status": [
+        403
+      ],
+      "reason": "a site of the internet; the server of this run reaches only example.com and example.org, which are the fixture site"
+    },
+    {
+      "file": "guides/screenshots.md",
+      "contains": "#invoice",
+      "status": [
+        504
+      ],
+      "reason": "the elements that the example names belong to the page of the reader, which the fixture site does not have"
+    },
+    {
+      "file": "guides/sessions.md",
+      "contains": "\"proxy\"",
+      "status": [
+        502
+      ],
+      "reason": "names a proxy of the reader, which cannot be reached"
+    },
+    {
+      "file": "guides/waiting.md",
+      "contains": "wait-for-navigation",
+      "status": [
+        504
+      ],
+      "reason": "waits for a navigation that the page of the reader starts"
+    },
+    {
+      "file": "guides/sessions.md",
+      "contains": "waitForSelector",
+      "status": [
+        504,
+        404
+      ],
+      "reason": "waits for .results, an element of the shop of the reader, and goes to entry 3 of a history that the reader has made"
+    }
+  ]
+}
