@@ -22,6 +22,17 @@ updates:
     commit-message:
       prefix: "chore"
       include: scope
+  - package-ecosystem: npm
+    directory: /tools/sitecheck
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      sitecheck-dependencies:
+        patterns: ["*"]
+    commit-message:
+      prefix: "chore"
+      include: scope
   - package-ecosystem: github-actions
     directory: /
     schedule:
