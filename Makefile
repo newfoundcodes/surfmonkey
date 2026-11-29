@@ -113,6 +113,14 @@ loadtest:
 loadtest-tools:
 	python3 -I -W error::ResourceWarning -m unittest discover -s tools/loadtest -p 'test_*.py'
 
+## mutation-test: Change the URL policy, the rate limiter, the quota counters and the query decoder one operator at a time and hold the tests to what tools/mutation/targets.json accepts (TARGETS="urlpolicy quota" for some). Needs gremlins and jq.
+mutation-test:
+	tools/mutation/run.sh $(TARGETS)
+
+## mutation-tools: Test the scripts of the mutation run (no gremlins, no Go).
+mutation-tools:
+	python3 -I -W error::ResourceWarning -m unittest discover -s tools/mutation -p 'test_*.py'
+
 ## cover: Run tests with coverage, write coverage.html and hold the result to the floors (needs a browser for the full numbers).
 cover:
 	go test -race -count=1 -timeout 15m -coverprofile=coverage.txt -covermode=atomic ./...
@@ -378,4 +386,4 @@ docs-dev:
 clean:
 	rm -rf bin dist coverage.txt coverage.html docs/dist docs/.astro
 
-.PHONY: help repos-test manifests manifests-test collections collections-docs collections-test picker picker-docs picker-test examples-test playground-test mcp-test action-test setup setup-tools setup-docs setup-hooks hooks-test cli-docs cli-docs-check schema schema-check chart-schema chart-lint chart-test chart-install-test bundle bundle-all bundle-lock bundle-reproduce build build-slim install run cross test test-bundled test-short soak chaos cover cover-gate cover-ratchet contract-test contract-test-tools loadtest loadtest-tools visual-test visual-update fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docker-slim docker-alpine docker-test docs docs-dev clean
+.PHONY: help repos-test manifests manifests-test collections collections-docs collections-test picker picker-docs picker-test examples-test playground-test mcp-test action-test setup setup-tools setup-docs setup-hooks hooks-test cli-docs cli-docs-check schema schema-check chart-schema chart-lint chart-test chart-install-test bundle bundle-all bundle-lock bundle-reproduce build build-slim install run cross test test-bundled test-short soak chaos cover cover-gate cover-ratchet contract-test contract-test-tools loadtest loadtest-tools mutation-test mutation-tools visual-test visual-update fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docker-slim docker-alpine docker-test docs docs-dev clean
