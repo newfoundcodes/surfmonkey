@@ -130,7 +130,8 @@ import Playground from './Playground.astro';
 		const button = document.createElement('button');
 		button.type = 'button';
 		button.className = 'sm-mermaid-expand';
-		button.setAttribute('aria-label', 'Open the diagram at full size');
+		// The name has to contain the visible word (WCAG 2.5.3), so a voice command that says it finds the button.
+		button.setAttribute('aria-label', 'Expand the diagram to full size');
 		button.innerHTML =
 			'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg><span>Expand</span>';
 		button.addEventListener('click', () => openLightbox(block));
@@ -142,6 +143,7 @@ import Playground from './Playground.astro';
 		if (!source) return;
 		const dialog = document.createElement('dialog');
 		dialog.className = 'sm-lightbox';
+		dialog.setAttribute('aria-label', 'Diagram at full size');
 		const close = document.createElement('button');
 		close.type = 'button';
 		close.className = 'sm-lightbox-close';
