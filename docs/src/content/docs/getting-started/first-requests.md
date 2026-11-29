@@ -185,11 +185,11 @@ JOB=$(curl -s -X POST localhost:9876/api/v1/jobs -H 'Content-Type: application/j
   "type": "pdf",
   "request": {"url": "https://example.com", "format": "A4"},
   "callbackUrl": "https://hooks.example.com/surfmonkey",
-  "metadata": {"invoice": 42}
+  "metadata": {"invoice": "42"}
 }')
 JID=$(echo "$JOB" | jq -r .id)
 curl -s localhost:9876/api/v1/jobs/$JID | jq .status        # queued → running → succeeded
-curl -o out.pdf localhost:9876/api/v1/jobs/$JID/result
+curl -o out.pdf localhost:9876/api/v1/jobs/$JID/result       # 409 conflict until the job has succeeded
 ```
 
 ## Errors
