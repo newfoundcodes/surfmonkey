@@ -9,16 +9,17 @@ name: Embedded browser update
 #          updated" line with the links to the Chromium release notes to
 #          CHANGELOG.md, and reports how the integration tests did on Linux. A
 #          build that fails them still gets its pull request, as a draft, and
-#          the run fails. The other platforms are tested by CI, Build installers
-#          and Reproducible bundles on the pull request's branch: with a token
-#          that may start workflows they start on their own, with the default
-#          token this job starts them (a pull request made with GITHUB_TOKEN
-#          does not trigger any, except through workflow_dispatch). The tests
-#          include the visual ones (internal/browser, TestVisual*): a new patch
-#          of the major version that is pinned is held to the golden
-#          screenshots and printed documents of that version, and a new major
-#          version gets a set of goldens that goes into the pull request, with
-#          how far each is from the one before in its description.
+#          the run fails. The other platforms are tested by CI, Build installers,
+#          Reproducible bundles and Full suite on Windows and macOS on the pull
+#          request's branch: with a token that may start workflows they start on
+#          their own, with the default token this job starts them (a pull
+#          request made with GITHUB_TOKEN does not trigger any, except through
+#          workflow_dispatch). The tests include the visual ones
+#          (internal/browser, TestVisual*): a new patch of the major version
+#          that is pinned is held to the golden screenshots and printed
+#          documents of that version, and a new major version gets a set of
+#          goldens that goes into the pull request, with how far each is from
+#          the one before in its description.
 # preview  Dry run for a channel that is ahead of Stable (Beta every week). It
 #          fetches the newest build, runs the same tests, writes the result to
 #          the run's summary and keeps one issue per channel (chromium-beta)
@@ -80,7 +81,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
       BRANCH: chore/embedded-browser-update
       # The workflows a pull request would start; see the header.
-      DISPATCH: ci.yml build.yml reproducible-bundles.yml
+      DISPATCH: ci.yml build.yml reproducible-bundles.yml os-suite.yml
       HAS_PR_TOKEN: ${{ secrets.BROWSER_UPDATE_TOKEN != '' }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
