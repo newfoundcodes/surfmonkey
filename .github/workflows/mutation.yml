@@ -1,0 +1,80 @@
+name: Mutation testing
+
+# tools/mutation/run.sh changes the URL policy, the rate limiter, the quota counters and the decoder of query
+# parameters one operator at a time and runs the tests against each change. A change that no test notices fails
+# the run, unless tools/mutation/targets.json says why it makes no difference, and so does a target whose
+# efficacy or mutator coverage is under its floor. Nothing needs a browser or a network.
+#
+#   pull request  the targets, when a package of them, the settings or the scripts change
+#   every week    the same, on main: what a new Go or a new gremlins makes of the tests that were green
+#   manual        on request
+#
+# The four targets run side by side, each in about five minutes. The report of each is in the summary of its job,
+# and the result and the log of gremlins are kept as an artifact for 30 days.
+
+on:
+  pull_request:
+    paths:
+      - "internal/urlpolicy/**"
+      - "internal/ratelimit/**"
+      - "internal/quota/**"
+      - "internal/api/query.go"
+      - "internal/api/query_test.go"
+      - "tools/mutation/**"
+      - ".gremlins.yaml"
+      - ".github/workflows/mutation.yml"
+  schedule:
+    - cron: "41 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GOTOOLCHAIN: auto
+
+jobs:
+  tools:
+    name: Scripts of the run
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tests
+        run: make mutation-tools
+
+  mutate:
+    name: ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [urlpolicy, ratelimit, quota, querydecoder]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      # The version that the floors were measured with is the one that targets.json names.
+      - name: Install gremlins
+        run: |
+          go install "github.com/go-gremlins/gremlins/cmd/gremlins@$(jq -r .gremlins tools/mutation/targets.json)"
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Run
+        run: tools/mutation/run.sh ${{ matrix.target }}
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mutation-${{ matrix.target }}
+          path: |
+            tools/mutation/out/*.json
+            tools/mutation/out/*.log
+            tools/mutation/out/report.md
+          if-no-files-found: ignore
+          retention-days: 30
+      - name: Summary
+        if: always()
+        run: |
+          if [ -f tools/mutation/out/report.md ]; then cat tools/mutation/out/report.md >> "$GITHUB_STEP_SUMMARY"; fi
