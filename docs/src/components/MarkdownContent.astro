@@ -269,3 +269,27 @@ import Playground from './Playground.astro';
 		if (mutations.some((m) => m.attributeName === 'data-theme')) render();
 	}).observe(document.documentElement, { attributes: true });
 </script>
+
+<script>
+	// A table, an endpoint line or a sample that is wider than the column scrolls sideways, and a keyboard can only
+	// scroll what it can focus, so each one that does scroll is made a tab stop (and loses it when it stops
+	// scrolling, on a wider screen). Expressive Code does the same for its own code blocks.
+	const SCROLLERS = '.sl-markdown-content table, .sm-endpoint, .sm-code';
+	const OWN = 'data-sm-scroll';
+
+	function sync(element: HTMLElement) {
+		const scrolls = element.scrollWidth > element.clientWidth;
+		if (scrolls && !element.hasAttribute('tabindex')) {
+			element.setAttribute('tabindex', '0');
+			element.setAttribute(OWN, '');
+		} else if (!scrolls && element.hasAttribute(OWN)) {
+			element.removeAttribute('tabindex');
+			element.removeAttribute(OWN);
+		}
+	}
+
+	const observer = new ResizeObserver((entries) => {
+		for (const entry of entries) sync(entry.target as HTMLElement);
+	});
+	for (const element of document.querySelectorAll<HTMLElement>(SCROLLERS)) observer.observe(element);
+</script>
