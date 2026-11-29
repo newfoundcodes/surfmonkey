@@ -654,6 +654,26 @@ func (p *Page) SetChecked(ctx context.Context, ref ElementRef, checked bool) (*A
 	return p.Fill(ctx, FillOptions{Selector: ref.Selector, FrameRef: ref.FrameRef, Value: v})
 }
 
+// wheelParams is Input.dispatchMouseEvent for a wheel. The generated parameters leave a delta out when it is zero, and
+// Chromium refuses a wheel event that does not carry both ("'deltaX' and 'deltaY' are expected for mouseWheel event"),
+// which is what every wheel that moves along one axis only is.
+type wheelParams struct {
+	Type      input.DispatchMouseEventType `json:"type"`
+	X         float64                      `json:"x"`
+	Y         float64                      `json:"y"`
+	Modifiers int64                        `json:"modifiers,omitempty"`
+	DeltaX    float64                      `json:"deltaX"`
+	DeltaY    float64                      `json:"deltaY"`
+}
+
+var dispatchWheel = cdp.Command[wheelParams, cdp.Empty]{Method: input.CommandDispatchMouseEvent}
+
+// wheel turns the mouse wheel at a position of the viewport.
+func (p *Page) wheel(ctx context.Context, x, y, deltaX, deltaY float64, mods []kb.Modifier) error {
+	_, err := call(ctx, p, dispatchWheel, wheelParams{Type: chromedp.MouseWheel, X: x, Y: y, Modifiers: modifierMask(mods), DeltaX: deltaX, DeltaY: deltaY})
+	return err
+}
+
 // Scroll scrolls the page.
 func (p *Page) Scroll(ctx context.Context, o ScrollOptions) (*ActionResult, error) {
 	var res *ActionResult
@@ -665,9 +685,7 @@ func (p *Page) Scroll(ctx context.Context, o ScrollOptions) (*ActionResult, erro
 			}
 		}
 		if o.Wheel {
-			if err := chromedp.Do(ctx, chromedp.MouseEvent(chromedp.MouseWheel, o.X, o.Y, func(pm *input.DispatchMouseEventParams) {
-				pm.DeltaX, pm.DeltaY = o.DeltaX, o.DeltaY
-			})); err != nil {
+			if err := p.wheel(ctx, o.X, o.Y, o.DeltaX, o.DeltaY, nil); err != nil {
 				return AsError(err)
 			}
 		} else if !o.ScrollToBottom || o.Selector != "" || o.To != "" || o.X != 0 || o.Y != 0 || o.DeltaX != 0 || o.DeltaY != 0 {
@@ -786,8 +804,11 @@ func (p *Page) Mouse(ctx context.Context, o MouseOptions) (*ActionResult, error)
 		case "up":
 			typ = chromedp.MouseReleased
 		case "wheel":
-			typ = chromedp.MouseWheel
-			opts = append(opts, func(pm *input.DispatchMouseEventParams) { pm.DeltaX, pm.DeltaY = o.DeltaX, o.DeltaY })
+			if err := p.wheel(ctx, o.X, o.Y, o.DeltaX, o.DeltaY, mods); err != nil {
+				return AsError(err)
+			}
+			res = p.actionResult(start, nil)
+			return nil
 		case "click":
 			if err := chromedp.Do(ctx, chromedp.MouseClickXY(o.X, o.Y, opts...)); err != nil {
 				return AsError(err)
