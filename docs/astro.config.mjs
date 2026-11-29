@@ -5,6 +5,7 @@ import starlightLlmsTxt from 'starlight-llms-txt';
 import { satteri } from '@astrojs/markdown-satteri';
 import { mermaidPlugin } from './src/plugins/mermaid.mjs';
 import { baseLinksPlugin } from './src/plugins/base-links.mjs';
+import { taskListLabelsPlugin } from './src/plugins/task-list-labels.mjs';
 import { seoAssets } from './src/integrations/seo-assets.mjs';
 import reference from './public/reference.json' with { type: 'json' };
 import { cookbookSidebar } from './scripts/cookbook.mjs';
@@ -69,7 +70,7 @@ export default defineConfig({
 		defaultStrategy: 'viewport',
 	},
 	markdown: {
-		processor: satteri({ mdastPlugins: [mermaidPlugin, baseLinksPlugin(base)] }),
+		processor: satteri({ mdastPlugins: [mermaidPlugin, baseLinksPlugin(base)], hastPlugins: [taskListLabelsPlugin] }),
 	},
 	vite: {
 		build: {
