@@ -1,0 +1,73 @@
+name: Docs examples
+
+# The pages of the documentation are full of curl commands that a reader copies, so a command that stops
+# working is a defect of the page. tools/docsverify/run.sh starts a real server (with the browser of the runner,
+# and the sites that the examples name mapped to the fixture site of examples/fixture, so nothing leaves the
+# machine) and docs/scripts/verify-examples.mjs runs the curl blocks of every hand-written page against it, in
+# the order of the page, the way a reader does. What cannot run says why in docs/scripts/verify-examples.json.
+#
+#   pull request  when a page, the script or the server changes: an example that fails is a failed check
+#   every week    on main: what a new Chromium makes of the pages that were green
+#   manual        on request
+#
+# The report of the run is in the log of the job, page by page, and the log of the server is kept as an artifact.
+
+on:
+  push:
+    branches: [main]
+    paths: ["docs/src/content/docs/**", "docs/scripts/verify-examples.*", "tools/docsverify/**", "internal/**", "cmd/**", "examples/fixture/**", ".github/workflows/docs-examples.yml"]
+  pull_request:
+    paths: ["docs/src/content/docs/**", "docs/scripts/verify-examples.*", "tools/docsverify/**", "internal/**", "cmd/**", "examples/fixture/**", ".github/workflows/docs-examples.yml"]
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GOTOOLCHAIN: auto
+
+jobs:
+  tools:
+    name: Script of the run
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Tests
+        run: make docs-verify-examples-tools
+      - name: Shell script
+        run: shellcheck -x tools/docsverify/run.sh
+
+  examples:
+    name: Run the examples
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: browser-actions/setup-chrome@v1
+        id: chrome
+      - name: Run
+        env:
+          SURFMONKEY_BROWSER_PATH: ${{ steps.chrome.outputs.chrome-path }}
+        run: make docs-verify-examples
+      - name: Keep what the run wrote
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: docs-examples-${{ github.run_id }}
+          path: |
+            tools/docsverify/out/server.log
+            tools/docsverify/out/fixture.log
+          if-no-files-found: ignore
+          retention-days: 14
