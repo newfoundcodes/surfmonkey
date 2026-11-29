@@ -3,7 +3,7 @@ title: Development
 description: Repository layout, build and test targets, how the integration tests use a real browser, fuzzing, benchmarks, linting and regenerating the OpenAPI document and these docs.
 sidebar:
   order: 2
-keywords: [development, build, tests, fuzzing, make targets, repository layout]
+keywords: [development, build, tests, fuzzing, make targets, repository layout, accessibility, lighthouse]
 ---
 
 ## Layout
@@ -26,7 +26,7 @@ internal/ratelimit/     token buckets, in-process or Redis-backed
 internal/devices/       device and network presets
 internal/version/       build information
 packaging/              nfpm (deb/rpm), systemd, WiX (msi), macOS pkg, Homebrew, Docker assets
-tools/                  generators and their checks: API client collections, the element picker, package manifests, browser bundles, chart schema; devenv, the tests of the files below
+tools/                  generators and their checks: API client collections, the element picker, package manifests, browser bundles, chart schema; devenv, the tests of the files below; sitecheck, axe and Lighthouse over the built docs
 examples/               the cookbook: twenty shell recipes, the fixture site they work on and the script that tests them
 scripts/                cross compilation, the git hooks (scripts/hooks), the scripts that workflows and make targets run
 .devcontainer/         the dev container: Dockerfile and devcontainer.json
@@ -59,6 +59,9 @@ make mutation-test    # change the URL policy, the limiter, the quotas and the q
 make mutation-tools   # test the scripts of the mutation run (no gremlins, no Go)
 make docs-verify-examples        # run the curl examples of the hand-written docs pages against a real server and the fixture site (ARGS="--only guides/pdf.md" for one page, ARGS=--list for the plan; needs node, jq and a Chromium)
 make docs-verify-examples-tools  # test the script that runs them (no server, no browser)
+make docs-a11y                   # axe-core over every page of the built site, in the dark and the light theme (ARGS="--only /guides/pdf/ --theme dark" for less, ARGS=--list for the plan; needs `make docs` and a Chrome)
+make docs-lighthouse             # Lighthouse CI on six pages of the built site, held to the budgets of tools/sitecheck/lighthouserc.cjs (needs `make docs` and a Chrome)
+make docs-sitecheck-tools        # test the scripts of the two checks above (the runs in a browser skip without one)
 make fuzz FUZZTIME=1m # every Fuzz* target
 make bench            # benchmarks
 make soak             # hours of mixed traffic with leak detection (-tags soak, SURFMONKEY_SOAK_DURATION)
@@ -171,6 +174,16 @@ A reader copies the `curl` blocks of a page, so one that stops working is a defe
 Only curl and the tools that shape its answer (`jq`, `head`, `tee`, `base64`) run on the machine. A block that runs anything else, such as docker, kubectl, sudo or an installer, is skipped, and `make docs-verify-examples ARGS=--list` says which blocks and why. `docs/scripts/verify-examples.json` holds the rest. `skip` is a block that cannot run, such as the drain of a node of somebody else's cluster. `tolerate` is a block that runs and may fail in the way that its entry names: the HTTP statuses (`status`) or the exit statuses of curl (`exit`, for a stream that is cut after `seconds`), because it clicks an element of the reader's own page, names the id of a job that only the reader has or shows an error on purpose. Every entry has a reason, an entry that matches no block fails the run, and a failure that the entry does not name is a failure of the page, so a route that was renamed is not hidden by a 404 that is allowed for a placeholder on the same page.
 
 The first run found 23 examples that sent JSON without `Content-Type: application/json` (the server answers 415), a field that no endpoint reads, metadata that has to be strings, a page that deleted the page that its later examples used, examples that used `$P` before they set it, a browser-level DevTools command that Chromium refuses, and a mouse wheel along one axis that returned a 500 (fixed in the server). A run takes about six minutes on two CPUs. The *Docs examples* workflow runs it on a pull request that touches a page, the script or the server, and every week on `main`; `make docs-verify-examples-tools` tests the script and needs no server.
+
+### Accessibility and performance of the site
+
+The built site is held to two checks that the *Docs* workflow runs in the Chrome of the runner after the build and before it publishes, so a build that fails either one is not deployed. They are in `tools/sitecheck`, a package of its own with its own lockfile (`CHROME_PATH` names the Chrome, or the one on the `PATH` is used).
+
+`make docs-a11y` serves `docs/dist` with `serve.mjs`, which answers as the host of the site does (directory indexes, gzip, the 404 page) and never reads outside the directory, opens each of the 154 pages in the dark theme and in the light one (three of them also at 390 px) and runs axe-core with the WCAG 2.0 to 2.2 A and AA rules and axe's best practices. The theme is the one a reader would have stored, so the contrast of both palettes is measured, and the diagrams are drawn and the scripts of the page have run before it is looked at. The redirects that the build makes for moved addresses are left out; the page that each points to is checked. `a11y.json` holds what may fail. An entry names a rule and a page, a part of the selector or a part of the HTML, and says why; an entry that matches nothing fails a run of every page, and one that names none of the three is refused, because it would switch a rule off for the whole site. There is one entry: Expressive Code, which draws the code blocks, makes a block that scrolls sideways a tab stop and an unnamed region, with a script that the site cannot switch off. `ARGS="--only /guides/pdf/ --theme dark"` looks at less and `ARGS=--list` prints the plan. A run writes `tools/sitecheck/out/a11y-report.json`, with every element that axe found.
+
+`make docs-lighthouse` runs Lighthouse CI three times on six pages, with the desktop settings, and holds the median to `tools/sitecheck/lighthouserc.cjs`: the landing page, a page of prose, a page with a diagram (Mermaid is the one large script of the site), the largest page of endpoint tables, a reference table and the playground guide. The budgets are a performance score of at least 0.9 and 1 for accessibility, best practices and SEO; the first and largest paint, the speed index, the blocking time, the time to interactive and the layout shift; and the transferred size of the scripts, the styles, the fonts and the document of each page and of everything it loads, with no request to another host. They are what the pages measured on a machine with two CPUs, a quarter above for the sizes and two to three times above for the times, so that a page that doubles in size or a script that blocks it fails and a slower runner does not. A page that gets heavier on purpose changes its budget in the commit that does it. A page view also fetches about 1.3 MB of other pages, because Astro prefetches what the links in view point to (`prefetch.prefetchAll`), and the budget for everything a page loads counts them.
+
+The first run of axe found 3,900 elements. The faint grey of the text, in both themes (3.4:1 in the dark one and 2.7:1 in the light one), and the text of the method badges in the light theme were under 4.5:1: the palette is darker or lighter by a step where it has to be (the tokens are in the head of `theme.css`). The checkboxes of the task lists had no name, which the roadmap and the checklists of the deployment pages are made of, and a plugin now gives each the text of its item. The diagrams were an image that held a button. The tables, the endpoint lines and the sample on the home page that scroll sideways could not be reached with a keyboard, and now a script makes each one that scrolls a tab stop. The rows of the sidebar slid half under the footer that is pinned to it, so the list scrolls above the footer. Eight tables had a header cell with nothing in it. `make docs-sitecheck-tools` tests the scripts: the helpers, the static server and the runner end to end on a small site in a browser (those skip without a Chrome).
 
 ## Conventions
 
