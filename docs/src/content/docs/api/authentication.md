@@ -46,12 +46,12 @@ Keys in the configuration are read-only: they change on `SIGHUP` or `POST /api/v
 
 ```sh
 # Create: the secret is returned exactly once.
-curl -X POST localhost:9876/api/v1/admin/keys -H "X-API-Key: $ADMIN" -d '{"name":"ci-renderer","scopes":["capture"],"expiresIn":"720h","allowedHosts":["*.example.com"]}'
+curl -X POST localhost:9876/api/v1/admin/keys -H "X-API-Key: $ADMIN" -H 'Content-Type: application/json' -d '{"name":"ci-renderer","scopes":["capture"],"expiresIn":"720h","allowedHosts":["*.example.com"]}'
 # {"key":{"name":"ci-renderer","scopes":["capture"],...},"secret":"sm_…"}
 
 curl localhost:9876/api/v1/admin/keys -H "X-API-Key: $ADMIN"                    # list (no secrets; last use, expiry, source)
-curl -X PATCH localhost:9876/api/v1/admin/keys/ci-renderer -H "X-API-Key: $ADMIN" -d '{"disabled":true}'
-curl -X POST localhost:9876/api/v1/admin/keys/ci-renderer/rotate -H "X-API-Key: $ADMIN" -d '{"grace":"1h"}'   # new secret; the old one works for grace
+curl -X PATCH localhost:9876/api/v1/admin/keys/ci-renderer -H "X-API-Key: $ADMIN" -H 'Content-Type: application/json' -d '{"disabled":true}'
+curl -X POST localhost:9876/api/v1/admin/keys/ci-renderer/rotate -H "X-API-Key: $ADMIN" -H 'Content-Type: application/json' -d '{"grace":"1h"}'  # new secret; the old one works for grace
 curl -X DELETE localhost:9876/api/v1/admin/keys/ci-renderer -H "X-API-Key: $ADMIN"
 ```
 
@@ -77,8 +77,8 @@ Keys are never returned by the server, not even to admins, and are redacted in `
 ## Sending credentials
 
 ```sh
-curl -H 'X-API-Key: sm_…' localhost:9876/api/v1/metadata -d '{"url":"https://example.com"}'
-curl -H 'Authorization: Bearer sm_…' localhost:9876/api/v1/metadata -d '{"url":"https://example.com"}'
+curl -H 'X-API-Key: sm_…' localhost:9876/api/v1/metadata -H 'Content-Type: application/json' -d '{"url":"https://example.com"}'
+curl -H 'Authorization: Bearer sm_…' localhost:9876/api/v1/metadata -H 'Content-Type: application/json' -d '{"url":"https://example.com"}'
 curl 'localhost:9876/api/v1/sessions/ses_x/events?token=smt_…'                  # short-lived token in a URL
 ```
 
@@ -92,7 +92,7 @@ Browsers' `<img src>`, `EventSource` and `<video>` cannot set headers, and a key
 
 ```sh
 curl -X POST localhost:9876/api/v1/auth/tokens -H "X-API-Key: $KEY" \
-  -d '{"ttl":"10m","scopes":["sessions"],"sessionId":"ses_x"}'
+  -H 'Content-Type: application/json' -d '{"ttl":"10m","scopes":["sessions"],"sessionId":"ses_x"}'
 # {"token":"smt_…","expiresAt":"…","scopes":["sessions"],"subject":"key:ci-renderer"}
 ```
 

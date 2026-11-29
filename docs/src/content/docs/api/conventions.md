@@ -37,7 +37,10 @@ Text and JSON bodies of at least `server.compression.minBytes` (1 KiB) are compr
 JSON responses can be delivered as CBOR or MessagePack for clients that prefer a binary encoding or that receive many captures in JSON envelopes:
 
 ```sh
-curl -s -H 'Accept: application/cbor'    localhost:9876/api/v1/metadata?url=https://example.com
+curl -s -H 'Accept: application/cbor' 'localhost:9876/api/v1/metadata?url=https://example.com' --output metadata.cbor
+```
+
+```sh
 curl -s 'localhost:9876/api/v1/screenshot?url=https://example.com&encoding=json&response=msgpack' | msgpack-cli decode
 ```
 
