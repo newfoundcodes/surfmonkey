@@ -22,6 +22,9 @@ go.work.sum
 /tools/contract/out/
 .schemathesis/
 
+# What the load test writes (tools/loadtest/run.sh): k6's summary, the server's log and the baseline.
+/tools/loadtest/out/
+
 # What a failed visual test keeps: the screenshot or document the browser made, and the picture of the difference.
 /internal/browser/testdata/visual/_out/
 

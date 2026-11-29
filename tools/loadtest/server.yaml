@@ -1,0 +1,19 @@
+# The server of the load test (tools/loadtest/run.sh).
+#
+# Everything is the default of an install except what keeps the run on this machine: the browser has no proxy,
+# the host name of the pages (example.com) is mapped to the fixture site by run.sh, and the URL policy allows
+# only that name. There is no rate limit, so that the numbers are the server's and not a quota's. The key is not a
+# secret; it only exists for the length of the run.
+server:
+  requestTimeout: 60s
+browser:
+  noSandbox: true
+  proxy: direct://
+  ignoreCertificateErrors: true
+security:
+  apiKeys:
+    - loadtest-key
+  urlPolicy:
+    blockPrivateNetworks: false
+    allowedHosts:
+      - example.com
