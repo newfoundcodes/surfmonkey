@@ -105,6 +105,14 @@ contract-test-tools:
 	python3 -I -W error::ResourceWarning -m unittest discover -s tools/contract -p 'test_*.py'
 	python3 -I -W error::ResourceWarning -m unittest discover -s examples/fixture -p 'test_*.py'
 
+## loadtest: Measure a default install with k6 (PROFILE=baseline for the numbers of the Performance tuning page, smoke to see that the harness works). Needs k6 and a Chromium.
+loadtest:
+	tools/loadtest/run.sh $(or $(PROFILE),baseline)
+
+## loadtest-tools: Test the report script of the load test (no server, no k6).
+loadtest-tools:
+	python3 -I -W error::ResourceWarning -m unittest discover -s tools/loadtest -p 'test_*.py'
+
 ## cover: Run tests with coverage, write coverage.html and hold the result to the floors (needs a browser for the full numbers).
 cover:
 	go test -race -count=1 -timeout 15m -coverprofile=coverage.txt -covermode=atomic ./...
@@ -370,4 +378,4 @@ docs-dev:
 clean:
 	rm -rf bin dist coverage.txt coverage.html docs/dist docs/.astro
 
-.PHONY: help repos-test manifests manifests-test collections collections-docs collections-test picker picker-docs picker-test examples-test playground-test mcp-test action-test setup setup-tools setup-docs setup-hooks hooks-test cli-docs cli-docs-check schema schema-check chart-schema chart-lint chart-test chart-install-test bundle bundle-all bundle-lock bundle-reproduce build build-slim install run cross test test-bundled test-short soak chaos cover cover-gate cover-ratchet contract-test contract-test-tools visual-test visual-update fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docker-slim docker-alpine docker-test docs docs-dev clean
+.PHONY: help repos-test manifests manifests-test collections collections-docs collections-test picker picker-docs picker-test examples-test playground-test mcp-test action-test setup setup-tools setup-docs setup-hooks hooks-test cli-docs cli-docs-check schema schema-check chart-schema chart-lint chart-test chart-install-test bundle bundle-all bundle-lock bundle-reproduce build build-slim install run cross test test-bundled test-short soak chaos cover cover-gate cover-ratchet contract-test contract-test-tools loadtest loadtest-tools visual-test visual-update fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docker-slim docker-alpine docker-test docs docs-dev clean
