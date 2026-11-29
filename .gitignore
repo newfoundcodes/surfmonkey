@@ -25,6 +25,9 @@ go.work.sum
 # What the load test writes (tools/loadtest/run.sh): k6's summary, the server's log and the baseline.
 /tools/loadtest/out/
 
+# What the mutation run writes (tools/mutation/run.sh): the result and the log of gremlins for each target, and the report.
+/tools/mutation/out/
+
 # What a failed visual test keeps: the screenshot or document the browser made, and the picture of the difference.
 /internal/browser/testdata/visual/_out/
 

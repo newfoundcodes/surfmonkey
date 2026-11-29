@@ -1,0 +1,6 @@
+# Settings of gremlins (github.com/go-gremlins/gremlins), which tools/mutation/run.sh runs for `make mutation-test`.
+unleash:
+  # A mutant that makes a loop or a wait endless is stopped by a timeout of this many times the time that the tests
+  # take without a change. The default of 3 is too little for a package whose tests take a second and whose build takes
+  # ten: every mutant would time out and none would be tested.
+  timeout-coefficient: 20
