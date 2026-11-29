@@ -85,6 +85,7 @@ Clicking a link or submitting a form starts a navigation that your next command 
 ```
 
 ```sh
+P=localhost:9876/api/v1/sessions/$SID/pages/$PID
 curl -X POST $P/wait-for-navigation -H 'Content-Type: application/json' -d '{"waitUntil":"networkidle","timeout":10000}'
 ```
 

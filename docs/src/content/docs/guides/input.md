@@ -61,9 +61,9 @@ Use `type` when the page reacts to individual key events (autocomplete, masked i
 `type` has three `mode`s, because not every text can be produced by key presses:
 
 ```sh
-curl -X POST $P/type -d '{"selector":"#q","text":"東京タワー","mode":"insert"}'                 # paste-like, any script
-curl -X POST $P/type -d '{"selector":"#q","text":"にほん","mode":"ime"}'                        # composition events
-curl -X POST $P/type -d '{"selector":"#q","text":"hello","mode":"keys","delayMs":40}'          # the default
+curl -X POST $P/type -H 'Content-Type: application/json' -d '{"selector":"#q","text":"東京タワー","mode":"insert"}'  # paste-like, any script
+curl -X POST $P/type -H 'Content-Type: application/json' -d '{"selector":"#q","text":"にほん","mode":"ime"}'  # composition events
+curl -X POST $P/type -H 'Content-Type: application/json' -d '{"selector":"#q","text":"hello","mode":"keys","delayMs":40}'  # the default
 ```
 
 - `keys` dispatches `keydown`/`keypress`/`input`/`keyup` per character — the most realistic, limited to characters that map to key codes.
@@ -73,8 +73,8 @@ curl -X POST $P/type -d '{"selector":"#q","text":"hello","mode":"keys","delayMs"
 ### Clipboard
 
 ```sh
-curl -X PUT $P/clipboard -d '{"text":"pasted from the API","html":"<b>pasted</b> from the API"}'
-curl -X POST $P/press -d '{"key":"Control+v","selector":"#editor"}'
+curl -X PUT $P/clipboard -H 'Content-Type: application/json' -d '{"text":"pasted from the API","html":"<b>pasted</b> from the API"}'
+curl -X POST $P/press -H 'Content-Type: application/json' -d '{"key":"Control+v","selector":"#editor"}'
 curl -s $P/clipboard | jq '{text, types}'
 ```
 

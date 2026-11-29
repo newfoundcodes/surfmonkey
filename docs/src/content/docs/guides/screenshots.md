@@ -146,9 +146,10 @@ Every [emulation option](/guides/emulation/) is available on screenshot requests
 Inside a session, `media` and `colorScheme` on the screenshot request itself override the page's emulation **for that capture only** and restore it afterwards — take the light and the dark variant of the same page state back to back without touching the page's settings:
 
 ```sh
-curl -s -X POST "$P/screenshot" -d '{"colorScheme":"light"}' -o light.png
-curl -s -X POST "$P/screenshot" -d '{"colorScheme":"dark"}'  -o dark.png
-curl -s -X POST "$P/screenshot" -d '{"media":"print","fullPage":true}' -o print.png
+P=localhost:9876/api/v1/sessions/$SID/pages/$PID
+curl -s -X POST "$P/screenshot" -H 'Content-Type: application/json' -d '{"colorScheme":"light"}' -o light.png
+curl -s -X POST "$P/screenshot" -H 'Content-Type: application/json' -d '{"colorScheme":"dark"}'  -o dark.png
+curl -s -X POST "$P/screenshot" -H 'Content-Type: application/json' -d '{"media":"print","fullPage":true}' -o print.png
 ```
 
 ## Response encodings

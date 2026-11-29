@@ -62,6 +62,8 @@ Per-session proxies accept credentials either in `proxyCredentials` or embedded 
 ### Seeding and exporting state
 
 ```sh
+S=localhost:9876/api/v1/sessions/$SID
+
 # Log in once, then save everything a later session needs
 curl -s "$S/storage-state?origins=https://api.example.com" > state.json
 # … days later, start where you left off
@@ -77,15 +79,15 @@ curl -s -X POST localhost:9876/api/v1/sessions -H 'Content-Type: application/jso
 S=localhost:9876/api/v1/sessions/$SID
 
 # open another page, with its own emulation and an initial navigation
-curl -s -X POST $S/pages -H 'Content-Type: application/json' -d '{
+NEW=$(curl -s -X POST $S/pages -H 'Content-Type: application/json' -d '{
   "emulation": { "colorScheme": "dark" },
   "navigate": { "url": "https://shop.example.com/cart", "waitUntil": "networkidle" }
-}' | jq .page.id
+}' | jq -r .page.id)
 
 curl -s $S/pages | jq '.pages[] | {id, url, title}'
-curl -s $S/pages/$PID | jq .
-curl -X POST $S/pages/$PID/bring-to-front
-curl -X DELETE $S/pages/$PID
+curl -s $S/pages/$NEW | jq .
+curl -X POST $S/pages/$NEW/bring-to-front
+curl -X DELETE $S/pages/$NEW
 ```
 
 A page summary (`GET …/pages/{pageId}`) shows the current URL and title, viewport, how many console entries, requests, dialogs and downloads are buffered, whether interception is active and how many rules exist. `GET …/info` goes deeper (document state, counts, user agent, timezone, colour scheme…), `GET …/url` and `GET …/title` return just those values and `GET …/frames` the frame tree with ids you can pass to `evaluate` and to every element operation as `frameId` (see [Selectors and frames](/guides/selectors-and-frames/)).
@@ -96,11 +98,11 @@ Windows that a page opens — `window.open`, `target="_blank"` links, OAuth cons
 
 ```sh
 BEFORE=$(curl -s $S/pages/$PID | jq .popupCount)
-curl -s -X POST $S/pages/$PID/click -d '{"selector":"text=Sign in with ACME"}'
-POPUP=$(curl -s -X POST $S/pages/$PID/popups/wait -d "{\"after\": $BEFORE, \"timeout\": 10000}" | jq -r .id)
+curl -s -X POST $S/pages/$PID/click -H 'Content-Type: application/json' -d '{"selector":"text=Sign in with ACME"}'
+POPUP=$(curl -s -X POST $S/pages/$PID/popups/wait -H 'Content-Type: application/json' -d "{\"after\": $BEFORE, \"timeout\": 10000}" | jq -r .id)
 
-curl -s -X POST $S/pages/$POPUP/fill -d '{"selector":"#email","value":"ada@example.com"}'
-curl -s -X POST $S/pages/$POPUP/click -d '{"selector":"button[type=submit]"}'
+curl -s -X POST $S/pages/$POPUP/fill -H 'Content-Type: application/json' -d '{"selector":"#email","value":"ada@example.com"}'
+curl -s -X POST $S/pages/$POPUP/click -H 'Content-Type: application/json' -d '{"selector":"button[type=submit]"}'
 curl -s $S/pages/$PID/popups          # still open popups of the page, oldest first
 ```
 

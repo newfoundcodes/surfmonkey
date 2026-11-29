@@ -92,6 +92,8 @@ for ev in sseclient.SSEClient(r).events():
 `GET …/pages/{pageId}/screencast` streams the viewport as it renders, for watching an automation run, building a remote-control UI or debugging a flaky step:
 
 ```sh
+P=localhost:9876/api/v1/sessions/$SID/pages/$PID
+
 # Server-Sent Events: one `frame` event per rendered frame, JSON with base64 image data
 curl -N "$P/screencast?quality=60&maxWidth=800&everyNthFrame=2&durationMs=10000"
 
@@ -112,6 +114,7 @@ The same frames are available over the [session WebSocket](/guides/websocket-api
 The same data is available by polling:
 
 ```sh
+P=localhost:9876/api/v1/sessions/$SID/pages/$PID
 curl -s "$P/console?after=120&type=error&limit=50"
 curl -s "$P/network/requests?after=118"
 curl -s "$P/dialogs"
