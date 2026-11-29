@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -147,7 +148,8 @@ func TestBSDServiceScripts(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if info.Mode()&0o111 == 0 {
+		// A checkout on Windows has no executable bit; the mode is the one in git, which the packaging build reads.
+		if runtime.GOOS != "windows" && info.Mode()&0o111 == 0 {
 			t.Errorf("%s must be executable: it is copied into rc.d as it is", rel)
 		}
 		if sh, err := exec.LookPath("sh"); err == nil {

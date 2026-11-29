@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -18,17 +19,23 @@ func TestSecretProviders(t *testing.T) {
 	}
 	keysFile := write("keys.txt", "key-one-0123456789\nkey-two-0123456789\n")
 	pwFile := write("redis.pw", "  hunter2-hunter2  \n")
-	script := write("vault.sh", "#!/bin/sh\necho \"$1-from-exec-0123456789\"\n")
-	if err := os.Chmod(script, 0o700); err != nil {
-		t.Fatal(err)
+	// The exec provider runs a program, and a script with a shebang is not one on Windows.
+	script := ""
+	if runtime.GOOS != "windows" {
+		script = write("vault.sh", "#!/bin/sh\necho \"$1-from-exec-0123456789\"\n")
+		if err := os.Chmod(script, 0o700); err != nil {
+			t.Fatal(err)
+		}
 	}
 	cfg := Default()
 	cfg.Security.APIKeys = []string{"plain-key-0123456789", "file:" + keysFile}
-	cfg.Security.AdminKeys = []string{"exec:" + script + " admin"}
 	cfg.Security.RateLimit.Redis.Password = "file:" + pwFile
 	cfg.Security.Tenants = []TenantConfig{{Name: "acme", Keys: []string{"file:" + keysFile}}}
-	cfg.Security.Keys = []KeyConfig{{Name: "ci", Key: "exec:" + script + " ci"}}
-	cfg.Jobs.Results.S3.SecretKey = "exec:" + script + " s3"
+	if script != "" {
+		cfg.Security.AdminKeys = []string{"exec:" + script + " admin"}
+		cfg.Security.Keys = []KeyConfig{{Name: "ci", Key: "exec:" + script + " ci"}}
+		cfg.Jobs.Results.S3.SecretKey = "exec:" + script + " s3"
+	}
 	cfg.Server.Host = "file:" + pwFile // not a secret field: untouched
 	if err := ResolveSecrets(cfg); err != nil {
 		t.Fatal(err)
@@ -36,7 +43,7 @@ func TestSecretProviders(t *testing.T) {
 	if strings.Join(cfg.Security.APIKeys, ",") != "plain-key-0123456789,key-one-0123456789,key-two-0123456789" {
 		t.Fatalf("api keys: %v", cfg.Security.APIKeys)
 	}
-	if cfg.Security.AdminKeys[0] != "admin-from-exec-0123456789" || cfg.Security.Keys[0].Key != "ci-from-exec-0123456789" || cfg.Jobs.Results.S3.SecretKey != "s3-from-exec-0123456789" {
+	if script != "" && (cfg.Security.AdminKeys[0] != "admin-from-exec-0123456789" || cfg.Security.Keys[0].Key != "ci-from-exec-0123456789" || cfg.Jobs.Results.S3.SecretKey != "s3-from-exec-0123456789") {
 		t.Fatalf("exec providers: %v %v %v", cfg.Security.AdminKeys, cfg.Security.Keys[0].Key, cfg.Jobs.Results.S3.SecretKey)
 	}
 	if cfg.Security.RateLimit.Redis.Password != "hunter2-hunter2" || len(cfg.Security.Tenants[0].Keys) != 2 {

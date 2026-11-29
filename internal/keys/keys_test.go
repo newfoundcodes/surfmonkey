@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -57,7 +58,8 @@ func TestStoreLifecycle(t *testing.T) {
 	if strings.Contains(string(data), secret) || !strings.Contains(string(data), `"hash": "sha256:`) {
 		t.Fatalf("file stores the secret in the clear: %s", data)
 	}
-	if fi, _ := os.Stat(file); fi.Mode().Perm() != 0o600 {
+	// Windows has no permission bits: every file there reads as 0666.
+	if fi, _ := os.Stat(file); runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
 		t.Fatalf("file mode %v", fi.Mode().Perm())
 	}
 	k, err = st.Authenticate(secret)

@@ -240,7 +240,8 @@ func TestChangelogCommand(t *testing.T) {
 	if !strings.Contains(string(data), "### Changed") || !strings.Contains(out.String(), ": added\n") {
 		t.Errorf("file:\n%s\noutput:\n%s", data, out.String())
 	}
-	if st, _ := os.Stat(file); st.Mode().Perm() != 0o640 {
+	// Windows has no permission bits: every file there reads as 0666.
+	if st, _ := os.Stat(file); runtime.GOOS != "windows" && st.Mode().Perm() != 0o640 {
 		t.Errorf("the file mode changed to %v", st.Mode().Perm())
 	}
 	if left, _ := filepath.Glob(file + ".*"); len(left) != 0 {
