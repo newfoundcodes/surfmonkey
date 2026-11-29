@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/alicebob/miniredis/v2"
+	"github.com/redis/go-redis/v9"
 )
 
 func TestRedisLimiter(t *testing.T) {
@@ -26,8 +27,8 @@ func TestRedisLimiter(t *testing.T) {
 		}
 	}
 	ok, wait := lim.Allow("client")
-	if ok || wait <= 0 || wait > 200*time.Millisecond {
-		t.Fatalf("expected rejection with ~100ms wait, got ok=%v wait=%v", ok, wait)
+	if ok || wait != 100*time.Millisecond {
+		t.Fatalf("expected rejection with a 100ms wait, got ok=%v wait=%v", ok, wait)
 	}
 	// Another client has its own bucket.
 	if ok, _ := lim.Allow("other"); !ok {
@@ -91,5 +92,90 @@ func TestRedisOptionsParsing(t *testing.T) {
 	}
 	if o.TLSConfig == nil || o.DB != 1 || o.Password != "x" {
 		t.Fatalf("unexpected options %+v", o)
+	}
+}
+
+func TestRedisLimiterDefaults(t *testing.T) {
+	srv := miniredis.RunT(t)
+	// A burst that is not positive is a burst of one, not a bucket that never has a token.
+	for _, burst := range []int{0, -3} {
+		lim, err := NewRedis(context.Background(), 10, burst, RedisOptions{Address: srv.Addr()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if lim.burst != 1 {
+			t.Errorf("burst %d became %d", burst, lim.burst)
+		}
+		if lim.prefix != "surfmonkey:ratelimit:" || lim.timeout != 200*time.Millisecond {
+			t.Errorf("prefix = %q, timeout = %v", lim.prefix, lim.timeout)
+		}
+		lim.now = func() time.Time { return time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC) }
+		if ok, _ := lim.Allow("k"); !ok {
+			t.Errorf("burst %d: the first request is refused", burst)
+		}
+		if ok, _ := lim.Allow("k"); ok {
+			t.Errorf("burst %d: the second request passes", burst)
+		}
+		_ = lim.Close()
+		srv.FlushAll()
+	}
+	// The rate has to be something to refill at: there is no default for it.
+	for _, rps := range []float64{0, -1} {
+		if _, err := NewRedis(context.Background(), rps, 1, RedisOptions{Address: srv.Addr()}); err == nil {
+			t.Errorf("a rate of %v was accepted", rps)
+		}
+	}
+	custom, err := NewRedis(context.Background(), 1, 1, RedisOptions{Address: srv.Addr(), KeyPrefix: "x:", Timeout: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = custom.Close() }()
+	if custom.prefix != "x:" || custom.timeout != time.Second {
+		t.Errorf("prefix = %q, timeout = %v", custom.prefix, custom.timeout)
+	}
+	// An address that nothing answers on is an error at start, not at the first request.
+	if _, err := NewRedis(context.Background(), 1, 1, RedisOptions{Address: "127.0.0.1:1"}); err == nil {
+		t.Error("an unreachable server was accepted")
+	}
+}
+
+// What the script answers is trusted for whether the request passes and for how long to wait, and a refusal that
+// carries no wait still tells the client to come back, a second later.
+func TestRedisLimiterReadsTheAnswerOfTheScript(t *testing.T) {
+	srv := miniredis.RunT(t)
+	base, err := NewRedis(context.Background(), 5, 1, RedisOptions{Address: srv.Addr()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = base.Close() }()
+	with := func(body string) *RedisLimiter {
+		return &RedisLimiter{client: base.client, rps: 5, burst: 1, prefix: "p:", timeout: time.Second, script: redis.NewScript(body), now: time.Now}
+	}
+	for _, tc := range []struct {
+		name   string
+		script string
+		ok     bool
+		wait   time.Duration
+		errors int64
+	}{
+		{"allowed", "return {1, 0}", true, 0, 0},
+		{"allowed with a stale wait", "return {1, 500}", true, 0, 0},
+		{"refused for 1500 microseconds", "return {0, 1500}", false, 1500 * time.Microsecond, 0},
+		{"refused for 2 seconds", "return {0, 2000000}", false, 2 * time.Second, 0},
+		{"refused with no wait", "return {0, 0}", false, time.Second, 0},
+		{"refused with a negative wait", "return {0, -5}", false, time.Second, 0},
+		{"anything but 1 is a refusal", "return {2, 0}", false, time.Second, 0},
+		{"an answer of one number", "return {1}", false, time.Second, 1},
+		{"an answer of three", "return {1, 0, 0}", false, time.Second, 1},
+		{"a script that fails", "return redis.error_reply('nope')", false, time.Second, 1},
+	} {
+		l := with(tc.script)
+		ok, wait := l.Allow("k")
+		if ok != tc.ok || wait != tc.wait {
+			t.Errorf("%s: got ok = %v, wait = %v; want ok = %v, wait = %v", tc.name, ok, wait, tc.ok, tc.wait)
+		}
+		if l.Errors() != tc.errors {
+			t.Errorf("%s: %d errors counted, want %d", tc.name, l.Errors(), tc.errors)
+		}
 	}
 }
