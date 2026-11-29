@@ -1,0 +1,25 @@
+# The server of docs:verify-examples (tools/docsverify/run.sh).
+#
+# The examples of the docs are written for a server that someone has just started: the default port, no API keys,
+# and the sites of the examples (example.com and its subdomains) reachable. This is that server, with a browser
+# that has no proxy and a host mapping to the fixture site (run.sh adds it), so that nothing leaves the machine.
+# The admin key is only there for the length of the run; the examples read it from $ADMIN.
+server:
+  # What an operation gets when its request names no time of its own. A few seconds is plenty for a page of the fixture
+  # site, and an example that waits for an element of the reader's own page, which the fixture does not have, fails
+  # after that and not after a minute.
+  requestTimeout: 6s
+browser:
+  noSandbox: true
+  proxy: direct://
+  ignoreCertificateErrors: true
+security:
+  adminKeys:
+    - docs-admin-key
+  urlPolicy:
+    blockPrivateNetworks: false
+    allowedHosts:
+      - example.com
+      - example.org
+      - "*.example.com"
+      - "*.example.org"
