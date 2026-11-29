@@ -35,7 +35,7 @@ The same call exists as the `cdp` automation step.
 
 ```sh
 curl -s -X POST localhost:9876/api/v1/sessions/$SID/cdp -H 'Content-Type: application/json' \
-  -d '{"method":"Storage.getUsageAndQuota","params":{"origin":"https://example.com"}}'
+  -d '{"method":"Browser.getVersion"}' | jq .result.product
 ```
 
 Browser-level commands (`Browser.*`, `Target.*`, `Storage.*`, `SystemInfo.*`) run on the Chromium process hosting the session.

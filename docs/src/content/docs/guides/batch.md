@@ -57,7 +57,13 @@ Results come back in request order. Each has `ok`, the HTTP `status` the operati
 With `?stream=true` (or `Accept: application/x-ndjson`) the response is newline delimited JSON, one line per operation **in completion order** and a final summary line, so a consumer can start processing the quick metadata lookups while the PDFs are still rendering:
 
 ```sh
-curl -sN "localhost:9876/api/v1/batch?stream=true" -H 'Content-Type: application/json' -d @batch.json
+curl -sN "localhost:9876/api/v1/batch?stream=true" -H 'Content-Type: application/json' -d '{
+  "concurrency": 2,
+  "operations": [
+    {"id": "meta", "type": "metadata", "request": {"url": "https://example.com"}},
+    {"id": "pdf",  "type": "pdf",      "request": {"url": "https://example.com", "encoding": "base64"}}
+  ]
+}'
 ```
 
 ```json

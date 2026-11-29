@@ -97,8 +97,7 @@ curl -X POST localhost:9876/api/v1/pdf/merge -H 'Content-Type: application/json'
 {
   "documents": [
     { "html": "<h1>Cover</h1><p>Prepared for ACME</p>", "format": "A4" },
-    { "url": "https://app.example.com/reports/9", "format": "A4", "landscape": true, "waitUntil": "networkidle" },
-    { "pdfBase64": "JVBERi0xLjcK…" }
+    { "url": "https://app.example.com/reports/9", "format": "A4", "landscape": true, "waitUntil": "networkidle" }
   ],
   "metadata": { "title": "Report pack" },
   "info": true
@@ -106,7 +105,7 @@ curl -X POST localhost:9876/api/v1/pdf/merge -H 'Content-Type: application/json'
 JSON
 ```
 
-Every entry is a full PDF request (URL or HTML, its own paper setup, headers and footers, emulation, `actions`), or an existing PDF given as `pdfBase64` — a signed appendix, a scanned attachment — included as is. The documents are printed one after another inside the request's browser slot (each with its own fresh context, or inside the given `sessionId`), concatenated in order and returned as one file with the given metadata; `info: true` adds the total page count. Up to `limits.maxActionsPerRequest` documents are accepted per call. This replaces the "render each part, then merge with a PDF library" pipeline most report generators end up with.
+Every entry is a full PDF request (URL or HTML, its own paper setup, headers and footers, emulation, `actions`), or an existing PDF given as `{ "pdfBase64": "<the PDF, base64 encoded>" }` — a signed appendix, a scanned attachment — included as is. The documents are printed one after another inside the request's browser slot (each with its own fresh context, or inside the given `sessionId`), concatenated in order and returned as one file with the given metadata; `info: true` adds the total page count. Up to `limits.maxActionsPerRequest` documents are accepted per call. This replaces the "render each part, then merge with a PDF library" pipeline most report generators end up with.
 
 ## Printing HTML you generate
 
@@ -117,8 +116,7 @@ curl -X POST localhost:9876/api/v1/pdf -H 'Content-Type: application/json' -d @-
   "baseUrl": "https://billing.example.com/",
   "format": "A4",
   "margin": "15mm",
-  "waitUntil": "networkidle",
-  "waitForFonts": true
+  "waitUntil": "networkidle"
 }
 JSON
 ```

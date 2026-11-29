@@ -15,7 +15,7 @@ curl -s -X POST localhost:9876/api/v1/jobs -H 'Content-Type: application/json' -
   "type": "pdf",
   "request": { "url": "https://example.com/annual-report", "format": "A4", "printBackground": true, "timeout": 120000 },
   "callbackUrl": "https://hooks.example.com/surfmonkey",
-  "metadata": { "tenant": "acme", "document": 7781 },
+  "metadata": { "tenant": "acme", "document": "7781" },
   "priority": 5
 }'
 ```
@@ -27,7 +27,7 @@ curl -s -X POST localhost:9876/api/v1/jobs -H 'Content-Type: application/json' -
   "status": "queued",
   "request": { "url": "https://example.com/annual-report", "format": "A4", "…": "…" },
   "callbackUrl": "https://hooks.example.com/surfmonkey",
-  "metadata": { "tenant": "acme", "document": 7781 },
+  "metadata": { "tenant": "acme", "document": "7781" },
   "priority": 5,
   "createdAt": "2026-11-18T10:00:00Z"
 }
@@ -94,7 +94,7 @@ User-Agent: Surfmonkey/1.0.0
 X-Surfmonkey-Job: job_7f3c9a1e2b4d
 X-Surfmonkey-Event: job.succeeded
 
-{ "id": "job_7f3c9a1e2b4d", "type": "pdf", "status": "succeeded", "resultContentType": "application/pdf", "resultSize": 184233, "durationMs": 4120, "metadata": { "tenant": "acme", "document": 7781 }, "…": "…" }
+{ "id": "job_7f3c9a1e2b4d", "type": "pdf", "status": "succeeded", "resultContentType": "application/pdf", "resultSize": 184233, "durationMs": 4120, "metadata": { "tenant": "acme", "document": "7781" }, "…": "…" }
 ```
 
 Binary results are **not** included in the webhook body; fetch them from `/result`. Delivery is attempted `jobs.callbackRetries + 1` times with exponential backoff starting at one second and a per-attempt timeout of `jobs.callbackTimeout` (15 s). Any 2xx response counts as delivered; the `callback` object on the job records `attempts`, `delivered`, `lastStatus`, `lastError` and `lastAt`.
