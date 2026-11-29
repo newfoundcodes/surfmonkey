@@ -48,7 +48,7 @@ The dev container is the other way to get all of this. In VS Code run *Dev Conta
 3. Make focused commits (see below) with tests.
 4. Run `make lint test` and, if endpoints or request/response types changed, `make openapi` and commit the regenerated `docs/public/openapi.json` and `openapi.yaml`.
 5. Update `docs/` when behaviour, configuration or deployment changes, and add a line under *Unreleased* in `CHANGELOG.md`.
-6. Open a pull request. CI runs linting, unit and integration tests on Linux, macOS and Windows, fuzzing, CodeQL, vulnerability scanning, OpenAPI linting, package builds and the documentation build.
+6. Open a pull request. CI runs linting, unit and integration tests on Linux, macOS and Windows, the coverage floors of `tools/covergate` (`make cover` runs them; `make cover-ratchet` raises them after you add tests), fuzzing, CodeQL, vulnerability scanning, OpenAPI linting, package builds and the documentation build.
 
 ## Commit messages
 
