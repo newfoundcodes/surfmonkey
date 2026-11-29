@@ -62,4 +62,25 @@ Increase `-c` until p95 latency rises faster than throughput; that is your slot 
 
 ## Reference numbers
 
-On a 4 vCPU / 8 GB VM with Chromium 142, `poolSize: 2`, 10 slots, rendering `https://example.com`-class pages: ~25 screenshots/s at p95 ≈ 600 ms; heavy news sites with media blocked: ~6/s at p95 ≈ 2.5 s; A4 PDFs of 10-page documents: ~4/s. Your mileage varies with the sites; measure.
+These are measured, not estimated. `make loadtest` ([`tools/loadtest`](https://github.com/newfoundcodes/surfmonkey/tree/main/tools/loadtest)) starts a default install of the server with the browser that is embedded in the binary, a fixture site on the same machine and [k6](https://k6.io), and runs one kind of work at a time for 30 seconds after a warm-up: a health check offered at 500 requests per second; then, for screenshots, PDFs, the content of a page and a session flow (create a session, open a page, evaluate a script, delete the session), four callers that each send the next request when the last one is answered; and last the mix of 60 % screenshots, 20 % PDFs and 20 % content with eight callers. Nothing is tuned (the pool and the slots are the defaults) and nothing leaves the machine. The load generator, the fixture site, the server and the browser share the CPUs of the machine, so every group of rows says which machine it was measured on, and a release is to be compared with the one before it on the same kind of machine and not with yours.
+
+<!-- baselines:start -->
+
+### Unreleased
+
+Chrome/158.0.8127.36 (bundled), linux/amd64, 2 vCPU, 7.8 GiB; measured on 2026-11-26.
+
+| Scenario | Throughput | p50 | p95 | p99 | Failed |
+| --- | --- | --- | --- | --- | --- |
+| `GET /health`, offered at 500 requests/s | 500/s | 0 ms | 0 ms | 1 ms | 0.0 % |
+| `POST /api/v1/screenshot`, JPEG of the fixture article, 4 callers | 12.9/s | 310 ms | 374 ms | 400 ms | 0.0 % |
+| `POST /api/v1/pdf`, A4 of the fixture article, 4 callers | 14.0/s | 282 ms | 350 ms | 388 ms | 0.0 % |
+| `POST /api/v1/content`, HTML of the fixture product list, 4 callers | 14.8/s | 263 ms | 337 ms | 400 ms | 0.0 % |
+| A session flow: create the session, open a page, evaluate, delete the session, 4 callers | 15.0/s | 265 ms | 327 ms | 351 ms | 0.0 % |
+| Mixed: 60 % screenshots, 20 % PDFs, 20 % content, 8 callers | 13.9/s | 567 ms | 742 ms | 827 ms | 0.0 % |
+
+Measured with k6 v1.4.0 (commit/a9f9e3b28a, go1.25.4, linux/amd64): baseline profile, each scenario on its own for 30 seconds after a warm-up, the server a default install (pool of 1), k6 on the same machine. Throughput counts what a row names (a flow for the session row), latency is of the request (of the flow for the session row).
+
+<!-- baselines:end -->
+
+A row is what that kind of work costs at that number of callers. Latency is that of one request (of the whole flow for the session row), so at four callers on a pool of one browser it includes the wait for the others. For the numbers of your own host, run `make loadtest` (it needs k6 and a Chromium; `CONCURRENCY=8 make loadtest` sends more callers, and `make loadtest PROFILE=smoke` only shows that the harness runs) or point `hey` at your server with your own pages, as above. The *Load test* workflow measures a release when its tag is pushed and opens a pull request that adds its table here.
