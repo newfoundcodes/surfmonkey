@@ -28,6 +28,9 @@ go.work.sum
 # What the mutation run writes (tools/mutation/run.sh): the result and the log of gremlins for each target, and the report.
 /tools/mutation/out/
 
+# What the run of the examples of the docs writes (tools/docsverify/run.sh): the logs of the server and of the fixture site.
+/tools/docsverify/out/
+
 # What a failed visual test keeps: the screenshot or document the browser made, and the picture of the difference.
 /internal/browser/testdata/visual/_out/
 

@@ -382,8 +382,16 @@ docs: collections-docs picker-docs
 docs-dev:
 	cd docs && npm install && npm run dev
 
+## docs-verify-examples: Run the curl examples of the hand-written docs pages against a real server and the fixture site (ARGS="--only guides/pdf.md" for one page, ARGS=--list for the plan). Needs node, jq and a Chromium.
+docs-verify-examples:
+	tools/docsverify/run.sh $(ARGS)
+
+## docs-verify-examples-tools: Test the script that runs the examples of the docs (no server needed).
+docs-verify-examples-tools:
+	cd docs && node --test scripts/verify-examples.test.mjs
+
 ## clean: Remove build artefacts (keeps downloaded browser archives; run `go run ./tools/bundle clean` for those).
 clean:
 	rm -rf bin dist coverage.txt coverage.html docs/dist docs/.astro
 
-.PHONY: help repos-test manifests manifests-test collections collections-docs collections-test picker picker-docs picker-test examples-test playground-test mcp-test action-test setup setup-tools setup-docs setup-hooks hooks-test cli-docs cli-docs-check schema schema-check chart-schema chart-lint chart-test chart-install-test bundle bundle-all bundle-lock bundle-reproduce build build-slim install run cross test test-bundled test-short soak chaos cover cover-gate cover-ratchet contract-test contract-test-tools loadtest loadtest-tools mutation-test mutation-tools visual-test visual-update fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docker-slim docker-alpine docker-test docs docs-dev clean
+.PHONY: help repos-test manifests manifests-test collections collections-docs collections-test picker picker-docs picker-test examples-test playground-test mcp-test action-test setup setup-tools setup-docs setup-hooks hooks-test cli-docs cli-docs-check schema schema-check chart-schema chart-lint chart-test chart-install-test bundle bundle-all bundle-lock bundle-reproduce build build-slim install run cross test test-bundled test-short soak chaos cover cover-gate cover-ratchet contract-test contract-test-tools loadtest loadtest-tools mutation-test mutation-tools visual-test visual-update fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docker-slim docker-alpine docker-test docs docs-dev docs-verify-examples docs-verify-examples-tools clean
