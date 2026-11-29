@@ -1,0 +1,130 @@
+name: Full suite on Windows and macOS
+
+# The whole Go suite, every package and every test with no filter, on the two systems that are not Linux, against
+# the browser that ships in the binary (the `bundled` build tag) and, on Windows, against an installed Chrome too.
+#
+# ci.yml runs on all three systems on every push, but it skips the browser tests on Windows and only runs a
+# handful of them against the embedded browser there. This is where the rest runs. It starts on the changes that
+# can break a system (the browser, the embedded browser, native logging, the upgrade and the commands), every night,
+# on the weekly browser update pull request, and when someone asks for it.
+#
+# The Windows legs report their failures and do not fail the workflow yet: the suite has been written on Linux,
+# and a first green run on Windows is what proves it. `windows-gate` below holds that switch; when a run is green,
+# set the repository variable WINDOWS_SUITE_REQUIRED to "true" and a Windows failure fails the workflow.
+
+on:
+  schedule:
+    - cron: "37 3 * * *"
+  pull_request:
+    paths:
+      - "internal/browser/**"
+      - "internal/bundled/**"
+      - "internal/nativelog/**"
+      - "internal/upgrade/**"
+      - "internal/config/**"
+      - "internal/hostcheck/**"
+      - "cmd/**"
+      - "tools/bundle/**"
+      - "go.mod"
+      - ".github/workflows/os-suite.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: os-suite-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GOTOOLCHAIN: auto
+  SURFMONKEY_BUNDLE_CACHE: ${{ github.workspace }}/.bundle-cache
+
+jobs:
+  windows-gate:
+    name: Is the Windows suite required?
+    runs-on: ubuntu-latest
+    outputs:
+      required: ${{ steps.gate.outputs.required }}
+    steps:
+      - id: gate
+        env:
+          REQUIRED: ${{ vars.WINDOWS_SUITE_REQUIRED }}
+        run: echo "required=${REQUIRED:-false}" >> "$GITHUB_OUTPUT"
+
+  suite:
+    name: ${{ matrix.os }} / ${{ matrix.browser }} browser
+    needs: windows-gate
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    # A failure on Windows fails the workflow once the gate says so; macOS always does.
+    continue-on-error: ${{ matrix.os == 'windows-latest' && needs.windows-gate.outputs.required != 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, browser: bundled }
+          - { os: windows-latest, browser: bundled }
+          - { os: windows-latest, browser: installed }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Cache browser archive
+        if: matrix.browser == 'bundled'
+        uses: actions/cache@v4
+        with:
+          path: .bundle-cache
+          key: browser-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('internal/bundled/browsers.lock.json') }}
+      - name: Fetch the pinned Chromium build
+        if: matrix.browser == 'bundled'
+        run: go run ./tools/bundle fetch
+
+      - name: Set up Chrome
+        if: matrix.browser == 'installed'
+        id: chrome
+        uses: browser-actions/setup-chrome@v1
+        with:
+          chrome-version: stable
+
+      - name: Vet
+        run: go vet ${{ matrix.browser == 'bundled' && '-tags bundled' || '' }} ./...
+
+      - name: Full suite
+        env:
+          SURFMONKEY_BROWSER_SOURCE: ${{ matrix.browser == 'bundled' && 'bundled' || '' }}
+          SURFMONKEY_BROWSER_PATH: ${{ steps.chrome.outputs.chrome-path }}
+          # The race detector needs a C toolchain on Windows runners and doubles the run time there; macOS
+          # has it on in ci.yml already.
+        run: |
+          set -o pipefail
+          go test ${{ matrix.browser == 'bundled' && '-tags bundled' || '' }} -count=1 -timeout 60m ./... 2>&1 | tee suite.log
+
+      - name: What failed
+        if: always()
+        run: |
+          {
+            echo "### ${{ matrix.os }} / ${{ matrix.browser }} browser"
+            echo
+            if grep -qE '^(--- FAIL|FAIL|panic:)' suite.log 2>/dev/null; then
+              echo '```'
+              grep -E '^(--- FAIL|FAIL|panic:)' suite.log | sort | uniq | head -80
+              echo '```'
+            else
+              echo "No test failed."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: suite-${{ matrix.os }}-${{ matrix.browser }}
+          path: suite.log
+          retention-days: 14
