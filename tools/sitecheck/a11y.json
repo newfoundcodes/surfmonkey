@@ -1,0 +1,30 @@
+{
+  "tags": [
+    "wcag2a",
+    "wcag2aa",
+    "wcag21a",
+    "wcag21aa",
+    "wcag22aa",
+    "best-practice"
+  ],
+  "desktop": {
+    "width": 1280,
+    "height": 900
+  },
+  "mobile": {
+    "width": 390,
+    "height": 844,
+    "pages": [
+      "/",
+      "/getting-started/quick-start/",
+      "/guides/jobs/"
+    ]
+  },
+  "ignore": [
+    {
+      "rule": "landmark-unique",
+      "html": "tabindex=\"0\" role=\"region\">",
+      "reason": "Expressive Code, which draws the code blocks, makes a block that scrolls sideways a tab stop and a region once the page has loaded, so that a keyboard can scroll it (its tabindex script, which the site cannot switch off). The region has no name, which keeps browsers from listing it as a landmark; naming each one would put a landmark in the list of the page for every code block."
+    }
+  ]
+}
