@@ -37,22 +37,36 @@ const links = [
 ];
 ---
 
-<Default {...Astro.props}><slot /></Default>
+<div class="sm-sidebar-scroll">
+	<Default {...Astro.props}><slot /></Default>
+</div>
 
 <script>
-	// Starlight keeps the sidebar scroll position between in-site navigations
-	// only; on a cold load deep inside a long section the current page can sit
-	// below the fold. Centre it once, without animation, unless Starlight
-	// already restored a position for this session.
+	// On a wide screen the list scrolls on its own above the footer (theme.css), where Starlight scrolls the whole
+	// pane, so it keeps the scroll position between pages itself, and on a cold load deep inside a long section it
+	// brings the current page into view (centred, without animation) when it would be below the fold. On a phone
+	// the pane scrolls and Starlight restores it.
 	(() => {
 		const pane = document.getElementById('starlight__sidebar');
-		const current = pane?.querySelector<HTMLElement>('a[aria-current="page"]');
-		if (!pane || !current) return;
-		if (sessionStorage.getItem('sl-sidebar-scroll') !== null && history.state?.slRestored) return;
-		const paneRect = pane.getBoundingClientRect();
+		const list = document.querySelector<HTMLElement>('.sm-sidebar-scroll');
+		if (!pane || !list) return;
+		const KEY = 'sm-sidebar-scroll';
+		const scroller = () => (list.scrollHeight > list.clientHeight ? list : pane);
+		try {
+			const saved = Number(sessionStorage.getItem(KEY));
+			if (saved > 0 && scroller() === list) list.scrollTop = saved;
+		} catch {}
+		addEventListener('pagehide', () => {
+			try {
+				sessionStorage.setItem(KEY, String(list.scrollTop));
+			} catch {}
+		});
+		const current = pane.querySelector<HTMLElement>('a[aria-current="page"]');
+		if (!current) return;
+		const box = scroller().getBoundingClientRect();
 		const rect = current.getBoundingClientRect();
-		if (rect.top >= paneRect.top && rect.bottom <= paneRect.bottom) return;
-		pane.scrollTop += rect.top - paneRect.top - paneRect.height / 2 + rect.height / 2;
+		if (rect.top >= box.top && rect.bottom <= box.bottom) return;
+		scroller().scrollTop += rect.top - box.top - box.height / 2 + rect.height / 2;
 	})();
 </script>
 
@@ -75,8 +89,6 @@ const links = [
 <style>
 	.sm-sidebar-footer {
 		margin-top: auto;
-		position: sticky;
-		bottom: 0;
 		padding: 1rem 0.375rem 0.25rem;
 		border-top: 1px solid var(--sm-border);
 		background: var(--sm-bg);
@@ -129,7 +141,6 @@ const links = [
 	}
 	@media (max-width: 50rem) {
 		.sm-sidebar-footer {
-			position: static;
 			background: transparent;
 		}
 	}

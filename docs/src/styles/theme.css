@@ -599,6 +599,35 @@ starlight-lang-select select {
 	gap: 0;
 }
 
+/*
+ * On a wide screen the list scrolls above the footer, not under a footer that is pinned over it: a row that had
+ * slid half under the footer could not be hit whole (WCAG 2.5.8, target size). The pane stops scrolling and the
+ * list inside it does; Sidebar.astro keeps its position. On a phone the pane scrolls, as Starlight has it.
+ */
+@media (min-width: 50rem) {
+	.sidebar-pane {
+		overflow-y: hidden;
+	}
+
+	.sidebar-content {
+		min-height: 0;
+		padding-top: 0;
+	}
+
+	.sm-sidebar-scroll {
+		flex: 1 1 auto;
+		min-height: 0;
+		padding-top: 1.25rem;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		scrollbar-width: none;
+	}
+
+	.sm-sidebar-scroll::-webkit-scrollbar {
+		display: none;
+	}
+}
+
 .sidebar-content ul {
 	--sl-sidebar-item-padding-inline: 0.5rem;
 }
