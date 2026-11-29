@@ -48,7 +48,7 @@ The dev container is the other way to get all of this. In VS Code run *Dev Conta
 3. Make focused commits (see below) with tests.
 4. Run `make lint test` and, if endpoints or request/response types changed, `make openapi` and commit the regenerated `docs/public/openapi.json` and `openapi.yaml`.
 5. Update `docs/` when behaviour, configuration or deployment changes, and add a line under *Unreleased* in `CHANGELOG.md`.
-6. Open a pull request. CI runs linting, unit and integration tests on Linux, macOS and Windows, the coverage floors of `tools/covergate` (`make cover` runs them; `make cover-ratchet` raises them after you add tests), mutation tests of the URL policy, the rate limiter, the quota counters and the query decoder when one of them changes (`make mutation-test`: a change to the code that no test notices fails the run, and the fix is the test), fuzzing, CodeQL, vulnerability scanning, OpenAPI linting, package builds and the documentation build.
+6. Open a pull request. CI runs linting, unit and integration tests on Linux, macOS and Windows, the coverage floors of `tools/covergate` (`make cover` runs them; `make cover-ratchet` raises them after you add tests), mutation tests of the URL policy, the rate limiter, the quota counters and the query decoder when one of them changes (`make mutation-test`: a change to the code that no test notices fails the run, and the fix is the test), the curl examples of the documentation against a real server when a page changes (`make docs-verify-examples`), fuzzing, CodeQL, vulnerability scanning, OpenAPI linting, package builds and the documentation build.
 
 ## Commit messages
 
@@ -103,6 +103,8 @@ The Homebrew, Scoop, winget and AUR files under `packaging/` are templates: `@VE
 ## Documentation
 
 The site lives in `docs/` (Astro + Starlight). `make docs-dev` starts a live server, `make docs-build` builds it. API reference pages are generated from `docs/public/openapi.json` during the build. Mermaid code blocks render on the client.
+
+The `curl` blocks of the pages that are written by hand are run against a real server by `make docs-verify-examples`, in the order of the page, so write them to work when pasted: send JSON with `-H 'Content-Type: application/json'`, set a variable such as `P` in the block that first uses it, and use only fields that the endpoint has. An example that cannot run on the fixture site (the elements of your own page, an id that only you have, a site on the internet) goes in `docs/scripts/verify-examples.json` with the reason, and only for the status that it gets.
 
 ## Reporting bugs
 

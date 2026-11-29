@@ -57,6 +57,8 @@ make loadtest         # k6 against a default install with a real browser: the ba
 make loadtest-tools   # test the report script of the load test (no server, no k6)
 make mutation-test    # change the URL policy, the limiter, the quotas and the query decoder one operator at a time and hold the tests to tools/mutation/targets.json (TARGETS="urlpolicy quota" for some; needs gremlins and jq)
 make mutation-tools   # test the scripts of the mutation run (no gremlins, no Go)
+make docs-verify-examples        # run the curl examples of the hand-written docs pages against a real server and the fixture site (ARGS="--only guides/pdf.md" for one page, ARGS=--list for the plan; needs node, jq and a Chromium)
+make docs-verify-examples-tools  # test the script that runs them (no server, no browser)
 make fuzz FUZZTIME=1m # every Fuzz* target
 make bench            # benchmarks
 make soak             # hours of mixed traffic with leak detection (-tags soak, SURFMONKEY_SOAK_DURATION)
@@ -117,6 +119,12 @@ Nothing in `go test` can build a container, so the *Developer environment* workf
 
 - **The full suite on Windows and macOS** (`.github/workflows/os-suite.yml`). `ci.yml` runs the suite on all three systems on every push but skips the browser tests on Windows. This workflow runs every package and every test with no filter on macOS and on Windows, against the browser embedded in the binary (`-tags bundled`) and, on Windows, against an installed Chrome as well. It starts for a change to the browser, the embedded browser, native logging, the upgrade, the configuration or the commands, every night, on the weekly browser update and on request, and the job summary lists what failed. A Windows failure does not fail the workflow until the repository variable `WINDOWS_SUITE_REQUIRED` is `true`, because the suite was written on Linux (it vets clean for both systems with `GOOS=windows go vet ./...` and `GOOS=darwin go vet ./...`, and a green run on a Windows runner is what proves the rest): set the variable once a run is green. Text is checked out with LF on every system (`.gitattributes`), since the goldens are compared byte for byte, and a test of a permission bit or an executable bit skips that check on Windows, which has none.
 
+```sh
+go test ./internal/urlpolicy/ -run TestPolicy -v
+go test ./internal/api/ -run TestAPISessions -count=1 -v
+go test ./internal/browser/ -run '^$' -fuzz FuzzGlobMatch -fuzztime 30s
+```
+
 ### The contract test
 
 `make contract-test` holds the OpenAPI document to a real server with a real browser. It needs [Schemathesis](https://schemathesis.readthedocs.io) (`pip install schemathesis==4.34.2`) and a Chromium. Nothing leaves the machine: the server runs with `tools/contract/server.yaml`, its browser has no proxy, and the host names the run uses (`example.com`, `example.org` and what is under them) are mapped to the fixture site of the cookbook (`examples/fixture/server.py --tls`), with `down.example.com` and what is under it pointing at a port where nothing listens. The run checks two things.
@@ -156,11 +164,13 @@ The goldens of a browser are in the directory of its major version, `chrome-158`
 
 `internal/golden` holds the comparison (`Compare`, `DiffImage`, the tolerances), the reader of the text of a PDF (`PDFText`, which follows the text operators of the pages and the forms they draw, through the matrices that place them and the ToUnicode map and the widths of the fonts, and is meant for what a browser prints and not for every PDF) and the store of the goldens. Its tests need no browser.
 
-```sh
-go test ./internal/urlpolicy/ -run TestPolicy -v
-go test ./internal/api/ -run TestAPISessions -count=1 -v
-go test ./internal/browser/ -run '^$' -fuzz FuzzGlobMatch -fuzztime 30s
-```
+### The examples of the docs
+
+A reader copies the `curl` blocks of a page, so one that stops working is a defect of the page. `make docs-verify-examples` (`npm run verify-examples` in `docs/`) starts a server on the default port with the browser of the machine, sends example.com, example.org and their subdomains to the fixture site of `examples/fixture` (the browser has no proxy and the URL policy lets nothing else through, so nothing leaves the machine) and runs the shell blocks that call curl on every page that is written by hand. The blocks of a page run in order in one shell, the way a reader runs them: what an earlier block set is there for the next one, and a page that uses `$SID` and `$PID` starts with a session on the fixture site. curl is wrapped, so that an HTTP error status fails the block and its answer is printed. The pages that are made at build time (the API reference, the cookbook, the copies of the project files) are held to something else: the contract test and the cookbook workflow `examples.yml`.
+
+Only curl and the tools that shape its answer (`jq`, `head`, `tee`, `base64`) run on the machine. A block that runs anything else, such as docker, kubectl, sudo or an installer, is skipped, and `make docs-verify-examples ARGS=--list` says which blocks and why. `docs/scripts/verify-examples.json` holds the rest. `skip` is a block that cannot run, such as the drain of a node of somebody else's cluster. `tolerate` is a block that runs and may fail in the way that its entry names: the HTTP statuses (`status`) or the exit statuses of curl (`exit`, for a stream that is cut after `seconds`), because it clicks an element of the reader's own page, names the id of a job that only the reader has or shows an error on purpose. Every entry has a reason, an entry that matches no block fails the run, and a failure that the entry does not name is a failure of the page, so a route that was renamed is not hidden by a 404 that is allowed for a placeholder on the same page.
+
+The first run found 23 examples that sent JSON without `Content-Type: application/json` (the server answers 415), a field that no endpoint reads, metadata that has to be strings, a page that deleted the page that its later examples used, examples that used `$P` before they set it, a browser-level DevTools command that Chromium refuses, and a mouse wheel along one axis that returned a 500 (fixed in the server). A run takes about six minutes on two CPUs. The *Docs examples* workflow runs it on a pull request that touches a page, the script or the server, and every week on `main`; `make docs-verify-examples-tools` tests the script and needs no server.
 
 ## Conventions
 
