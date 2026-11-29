@@ -17,7 +17,7 @@ The [`deploy/`](https://github.com/newfoundcodes/surfmonkey/tree/main/deploy) di
 
 ## Choosing
 
-| | EC2 | Cloud Run | Fly.io | Railway |
+| Aspect | EC2 | Cloud Run | Fly.io | Railway |
 | --- | --- | --- | --- | --- |
 | **Runs** | the `.deb`, as a systemd service | the container image | the container image | the container image |
 | **TLS** | none: put a load balancer or [reverse proxy](/deployment/reverse-proxy/) in front | Google's, on by default | Fly's, on by default | Railway's, on a generated domain |

@@ -49,7 +49,7 @@ Rules of thumb: 150–400 MB per open page depending on the sites, 100–200 MB 
 
 ## What the packages set up
 
-| | Linux (.deb/.rpm) | Windows (.msi) | macOS (.pkg) | Container |
+| Aspect | Linux (.deb/.rpm) | Windows (.msi) | macOS (.pkg) | Container |
 | --- | --- | --- | --- | --- |
 | Binary | `/usr/bin/surfmonkey` | `C:\Program Files\Surfmonkey\surfmonkey.exe` (on `PATH`) | `/usr/local/bin/surfmonkey` | `/usr/local/bin/surfmonkey` |
 | Configuration | `/etc/surfmonkey/config.yaml`, `/etc/default/surfmonkey` | `C:\ProgramData\Surfmonkey\config.yaml` | `/usr/local/etc/surfmonkey/config.yaml` | `/etc/surfmonkey/config.yaml` + env |

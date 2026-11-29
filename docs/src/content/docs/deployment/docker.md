@@ -21,7 +21,7 @@ Tags: `latest` (latest release), `1`, `1.0`, `1.0.0` (immutable), `edge` (main b
 
 ### Four variants
 
-| | `<tag>` | `<tag>-distroless` | `<tag>-slim` | `<tag>-alpine` |
+| Aspect | `<tag>` | `<tag>-distroless` | `<tag>-slim` | `<tag>-alpine` |
 | --- | --- | --- | --- | --- |
 | Base | Debian bookworm-slim | `gcr.io/distroless/cc-debian12:nonroot` | Debian bookworm-slim | Alpine 3.24 |
 | Browser | the [embedded](/concepts/embedded-browser/) Chrome for Testing headless shell, pinned in `browsers.lock.json` | the same | Debian's `chromium` package | Alpine's `chromium` package |

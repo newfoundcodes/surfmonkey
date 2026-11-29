@@ -78,7 +78,7 @@ Captures only compare when the page is the same each time, so freeze what moves:
 
 Besides the red or green job, the action writes a table to the job summary and uploads `output-dir` (default `surfmonkey-output`) as an artifact, also when the job fails:
 
-| File | |
+| File | What it holds |
 | --- | --- |
 | `<name>.png` | The capture of the page in this run. |
 | `<name>.diff.png` | Where it differs from the baseline: the differing pixels painted over a faded copy of it. Only for pages that differ. |

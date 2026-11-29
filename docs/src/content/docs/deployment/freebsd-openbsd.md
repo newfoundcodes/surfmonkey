@@ -110,7 +110,7 @@ The OpenBSD `chromium` package confines every Chromium process with pledge(2) an
 
 ## What differs from Linux
 
-| | Linux, macOS, Windows | FreeBSD, OpenBSD |
+| Aspect | Linux, macOS, Windows | FreeBSD, OpenBSD |
 | --- | --- | --- |
 | Browser | Embedded in release builds, unpacked on first start | The system's `chromium` package; its version follows the package |
 | `browser install`, `verify`, `clean` | Unpack, hash and remove the embedded browser | Nothing to unpack: `browser verify` reports `not embedded`, `browser info` names the system browser |

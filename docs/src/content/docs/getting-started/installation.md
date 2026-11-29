@@ -46,7 +46,7 @@ The service reads `/etc/surfmonkey/config.yaml` and the environment file `/etc/d
 
 Instead of downloading a file you can install from a package manager, which then keeps Surfmonkey current:
 
-| | |
+| Package manager | What you get |
 | --- | --- |
 | apt, dnf | A signed repository with the `.deb` and `.rpm` packages of the newest releases |
 | Homebrew, Scoop, winget | A tap, a bucket and the winget community repository, with the checksums of each release |

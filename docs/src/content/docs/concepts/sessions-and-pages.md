@@ -99,7 +99,7 @@ Because of (2), a slow operation on a page never blocks the server — only othe
 
 ## Ephemeral versus explicit
 
-| | Ephemeral (one-shot) | Explicit (`/sessions`) |
+| Aspect | Ephemeral (one-shot) | Explicit (`/sessions`) |
 | --- | --- | --- |
 | Created by | `withPage` for each request | `POST /api/v1/sessions` |
 | Listed in `GET /sessions` | No (admin sees them) | Yes |

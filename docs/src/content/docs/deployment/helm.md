@@ -251,7 +251,7 @@ gh attestation verify oci://ghcr.io/newfoundcodes/charts/surfmonkey:1.0.0 --repo
 
 ## Other values
 
-| Value | |
+| Value | What it does |
 | --- | --- |
 | `nameOverride`, `fullnameOverride` | Resource names. |
 | `imagePullSecrets`, `image.pullPolicy` | Pulling from a private registry or mirror. |
