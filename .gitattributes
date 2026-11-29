@@ -1,0 +1,21 @@
+# Text is stored and checked out with LF on every system. A Windows runner checks files out with CRLF unless it is
+# told otherwise, which changes the bytes of every golden file, fixture, script and generated document that the
+# tests read and compare.
+* text=auto eol=lf
+
+# What is not text.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.pdf binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.zip binary
+*.zst binary
+*.gz binary
+*.tar binary
