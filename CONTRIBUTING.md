@@ -48,7 +48,7 @@ The dev container is the other way to get all of this. In VS Code run *Dev Conta
 3. Make focused commits (see below) with tests.
 4. Run `make lint test` and, if endpoints or request/response types changed, `make openapi` and commit the regenerated `docs/public/openapi.json` and `openapi.yaml`.
 5. Update `docs/` when behaviour, configuration or deployment changes, and add a line under *Unreleased* in `CHANGELOG.md`.
-6. Open a pull request. CI runs linting, unit and integration tests on Linux, macOS and Windows, the coverage floors of `tools/covergate` (`make cover` runs them; `make cover-ratchet` raises them after you add tests), fuzzing, CodeQL, vulnerability scanning, OpenAPI linting, package builds and the documentation build.
+6. Open a pull request. CI runs linting, unit and integration tests on Linux, macOS and Windows, the coverage floors of `tools/covergate` (`make cover` runs them; `make cover-ratchet` raises them after you add tests), mutation tests of the URL policy, the rate limiter, the quota counters and the query decoder when one of them changes (`make mutation-test`: a change to the code that no test notices fails the run, and the fix is the test), fuzzing, CodeQL, vulnerability scanning, OpenAPI linting, package builds and the documentation build.
 
 ## Commit messages
 
@@ -78,6 +78,7 @@ Allowed types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `buil
 - Add a reference entry (`/api/v1/reference/...`) when introducing a new enumeration that clients need to discover.
 - Prefer table driven tests. Integration tests must call `requireBrowser(t)` so they skip cleanly when no browser is installed.
 - New parsers or matchers should come with a fuzz target.
+- Code that decides what is allowed or how much (the URL policy, the limits, the decoder of parameters) is tested at the edges: the length at which a limit starts, the number at which an address stops being one. Those are the tests that `make mutation-test` asks for.
 
 ### The Helm chart
 
