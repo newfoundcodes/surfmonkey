@@ -186,11 +186,19 @@ func setScalar(v reflect.Value, raw, full string) error {
 			return BadRequest("query parameter %q expects a JSON value", full)
 		}
 	case reflect.Interface:
-		var any any
-		if err := json.Unmarshal([]byte(raw), &any); err != nil {
-			any = raw
+		// Only the empty interface can hold what JSON decodes to; any other would make Set panic.
+		if v.NumMethod() != 0 {
+			return BadRequest("query parameter %q is not supported", full)
 		}
-		v.Set(reflect.ValueOf(any))
+		var decoded any
+		if err := json.Unmarshal([]byte(raw), &decoded); err != nil {
+			decoded = raw
+		}
+		if decoded == nil { // "null": the zero Value cannot be set, the zero of the interface can
+			v.Set(reflect.Zero(v.Type()))
+		} else {
+			v.Set(reflect.ValueOf(decoded))
+		}
 	default:
 		return BadRequest("query parameter %q is not supported", full)
 	}
