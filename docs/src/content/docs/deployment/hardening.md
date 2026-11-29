@@ -72,13 +72,13 @@ Follow the layers from the outside in; each one assumes the previous may fail.
 ```sh
 # from a host that should NOT be able to reach internal services through Surfmonkey
 curl -s -X POST https://render.example.com/api/v1/text -H "X-API-Key: $KEY" \
-  -d '{"url":"http://169.254.169.254/latest/meta-data/"}' | jq .code        # "url_denied"
+  -H 'Content-Type: application/json' -d '{"url":"http://169.254.169.254/latest/meta-data/"}' | jq .code  # "url_denied"
 curl -s -X POST https://render.example.com/api/v1/text -H "X-API-Key: $KEY" \
-  -d '{"url":"http://10.0.0.5:8080/"}' | jq .code                            # "url_denied"
+  -H 'Content-Type: application/json' -d '{"url":"http://10.0.0.5:8080/"}' | jq .code  # "url_denied"
 curl -s https://render.example.com/api/v1/admin/config | jq .status          # 401 / 403
 curl -s https://render.example.com/api/v1/capabilities -H "X-API-Key: $KEY" | jq '{evaluate, scripts, rawCdp, admin, fileUrls, privateNetworks, auth, browser: {hardened: .browser.hardened}}'
 curl -s https://render.example.com/api/v1/system/info -H "X-API-Key: $ADMIN" | jq '.browserRuntime | {sandbox, sandboxFallback, hardened}'   # true, false, true
-curl -s -X POST https://render.example.com/api/v1/sessions -H "X-API-Key: $CAPTURE_ONLY_KEY" -d '{}' | jq .code                            # "insufficient_scope"
+curl -s -X POST https://render.example.com/api/v1/sessions -H "X-API-Key: $CAPTURE_ONLY_KEY" -H 'Content-Type: application/json' -d '{}' | jq .code  # "insufficient_scope"
 surfmonkey doctor                                                              # [ OK ] sandbox, user, hardened; no [WARN]
 ```
 

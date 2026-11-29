@@ -89,7 +89,7 @@ After the cooldown the circuit is **half-open**: `halfOpenProbes` navigations ar
 ```sh
 curl -s -H "X-API-Key: $ADMIN" localhost:9876/api/v1/admin/breaker | jq '.hosts[] | {host, state, failureRate, trips, until, lastFailure}'
 curl -s -X DELETE -H "X-API-Key: $ADMIN" localhost:9876/api/v1/admin/breaker/api.partner.example        # close now
-curl -s -X POST -H "X-API-Key: $ADMIN" localhost:9876/api/v1/admin/breaker/shop.example/trip -d '{"duration":"15m"}'   # spare a site during its incident
+curl -s -X POST -H "X-API-Key: $ADMIN" localhost:9876/api/v1/admin/breaker/shop.example/trip -H 'Content-Type: application/json' -d '{"duration":"15m"}'  # spare a site during its incident
 curl -s -X DELETE -H "X-API-Key: $ADMIN" localhost:9876/api/v1/admin/breaker                            # forget every host
 ```
 

@@ -26,7 +26,7 @@ Taking an instance out of rotation has a protocol, so rolling deployments do not
 
 ```sh
 curl -s -X POST -H "X-API-Key: $ADMIN" http://node-3:9876/api/v1/admin/drain \
-  -d '{"gracePeriod":"5m","reason":"deploy 1.4.0","closeSessions":true,"shutdown":true}'
+  -H 'Content-Type: application/json' -d '{"gracePeriod":"5m","reason":"deploy 1.4.0","closeSessions":true,"shutdown":true}'
 ```
 
 1. **Readiness flips.** `/readyz` answers `503` with `checks.drain` (and the reason), so balancers and Kubernetes stop sending new traffic. `/livez` stays `200`.
