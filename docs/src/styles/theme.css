@@ -10,6 +10,10 @@
  *     #23252a / #34343a / #3e3e44, translucent #ffffff0d, brand #5e6ad2,
  *     accent #7170ff, link #828fff, header #0b0b0bcc with a #ffffff14 hairline,
  *     the white pill #e5e5e6 and its stacked shadow.
+ *     Linear's faintest text, #62666d, is 3.4:1 on the page, which is short
+ *     of the 4.5:1 that the text of a page needs (WCAG 2.2 AA), so the faint
+ *     grey is #7e838b here, and Polar's #9e9e9e of the light palette (2.7:1)
+ *     is #707070. The checks of tools/sitecheck hold both to it.
  *   - light palette = Polar's docs: #161616 / #3e3e3e / #6f6f6f / #9e9e9e on
  *     white, #f2f2f2 surfaces, #eeeeee / #dedede / #cecece hairlines, plus
  *     Linear's light accent #7070ff (hover #8989f0, tint #f1f1ff).
@@ -64,7 +68,7 @@
 	--sm-text: #f7f8f8;
 	--sm-text-secondary: #d0d6e0;
 	--sm-text-muted: #8a8f98;
-	--sm-text-faint: #62666d;
+	--sm-text-faint: #7e838b;
 	--sm-brand: #5e6ad2;
 	--sm-accent: #7170ff;
 	--sm-accent-hover: #828fff;
@@ -77,6 +81,11 @@
 	--sm-danger: #eb5757;
 	--sm-info: #4ea7fc;
 	--sm-orange: #fc7840;
+	/* The colours above as text on a tint of themselves; the light theme darkens them (below). */
+	--sm-success-text: var(--sm-success);
+	--sm-warning-text: var(--sm-warning);
+	--sm-danger-text: var(--sm-danger);
+	--sm-info-text: var(--sm-info);
 	--sm-selection: color-mix(in lch, #5e6ad2, black 10%);
 	--sm-header-bg: rgba(11, 11, 11, 0.8);
 	--sm-header-border: rgba(255, 255, 255, 0.08);
@@ -208,7 +217,7 @@
 	--sm-text: #161616;
 	--sm-text-secondary: #3e3e3e;
 	--sm-text-muted: #6f6f6f;
-	--sm-text-faint: #9e9e9e;
+	--sm-text-faint: #707070;
 	--sm-brand: #7070ff;
 	--sm-accent: #7170ff;
 	--sm-accent-hover: #8989f0;
@@ -221,6 +230,11 @@
 	--sm-danger: #e40014;
 	--sm-info: #1b74e4;
 	--sm-orange: #dd7400;
+	/* Darker than the colours above, so that they are 4.5:1 as text on a 10% tint of themselves. */
+	--sm-success-text: #00714d;
+	--sm-warning-text: #9c4400;
+	--sm-danger-text: #c20011;
+	--sm-info-text: #165db6;
 	--sm-selection: color-mix(in lch, #7070ff, transparent 64%);
 	--sm-header-bg: rgba(255, 255, 255, 0.8);
 	--sm-header-border: rgba(0, 0, 0, 0.08);
@@ -1502,26 +1516,26 @@ starlight-tabs [role='tab'][aria-selected='true'] {
 }
 
 .sm-method-get {
-	color: var(--sm-success);
+	color: var(--sm-success-text);
 	background: color-mix(in srgb, var(--sm-success) 10%, transparent);
 	border-color: color-mix(in srgb, var(--sm-success) 25%, transparent);
 }
 
 .sm-method-post {
-	color: var(--sm-info);
+	color: var(--sm-info-text);
 	background: color-mix(in srgb, var(--sm-info) 10%, transparent);
 	border-color: color-mix(in srgb, var(--sm-info) 25%, transparent);
 }
 
 .sm-method-put,
 .sm-method-patch {
-	color: var(--sm-warning);
+	color: var(--sm-warning-text);
 	background: color-mix(in srgb, var(--sm-warning) 10%, transparent);
 	border-color: color-mix(in srgb, var(--sm-warning) 25%, transparent);
 }
 
 .sm-method-delete {
-	color: var(--sm-danger);
+	color: var(--sm-danger-text);
 	background: color-mix(in srgb, var(--sm-danger) 10%, transparent);
 	border-color: color-mix(in srgb, var(--sm-danger) 25%, transparent);
 }
@@ -1575,16 +1589,16 @@ starlight-tabs [role='tab'][aria-selected='true'] {
 
 .sm-tag-warn {
 	border-color: color-mix(in srgb, var(--sm-warning) 35%, transparent);
-	color: var(--sm-warning);
+	color: var(--sm-warning-text);
 }
 
 .sm-tag-danger {
 	border-color: color-mix(in srgb, var(--sm-danger) 35%, transparent);
-	color: var(--sm-danger);
+	color: var(--sm-danger-text);
 }
 
 .sm-required {
-	color: var(--sm-danger);
+	color: var(--sm-danger-text);
 	font-size: var(--sl-text-2xs);
 	font-weight: var(--sm-weight-medium);
 	margin-inline-start: 0.3rem;
