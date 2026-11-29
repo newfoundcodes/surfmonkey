@@ -390,8 +390,20 @@ docs-verify-examples:
 docs-verify-examples-tools:
 	cd docs && node --test scripts/verify-examples.test.mjs
 
+## docs-a11y: Hold every page of the built site (docs/dist, made by `make docs`) to axe-core in the dark and the light theme (ARGS="--only /guides/pdf/" for one page, ARGS=--list for the plan). Needs node and a Chrome (CHROME_PATH).
+docs-a11y:
+	cd tools/sitecheck && (test -d node_modules || npm ci) && node a11y.mjs $(ARGS)
+
+## docs-lighthouse: Hold six pages of the built site to the Lighthouse budgets of tools/sitecheck/lighthouserc.cjs. Needs node and a Chrome (CHROME_PATH).
+docs-lighthouse:
+	cd tools/sitecheck && (test -d node_modules || npm ci) && npm run lighthouse
+
+## docs-sitecheck-tools: Test the scripts of the two checks above (no browser needed).
+docs-sitecheck-tools:
+	cd tools/sitecheck && node --test "*.test.mjs"
+
 ## clean: Remove build artefacts (keeps downloaded browser archives; run `go run ./tools/bundle clean` for those).
 clean:
 	rm -rf bin dist coverage.txt coverage.html docs/dist docs/.astro
 
-.PHONY: help repos-test manifests manifests-test collections collections-docs collections-test picker picker-docs picker-test examples-test playground-test mcp-test action-test setup setup-tools setup-docs setup-hooks hooks-test cli-docs cli-docs-check schema schema-check chart-schema chart-lint chart-test chart-install-test bundle bundle-all bundle-lock bundle-reproduce build build-slim install run cross test test-bundled test-short soak chaos cover cover-gate cover-ratchet contract-test contract-test-tools loadtest loadtest-tools mutation-test mutation-tools visual-test visual-update fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docker-slim docker-alpine docker-test docs docs-dev docs-verify-examples docs-verify-examples-tools clean
+.PHONY: help repos-test manifests manifests-test collections collections-docs collections-test picker picker-docs picker-test examples-test playground-test mcp-test action-test setup setup-tools setup-docs setup-hooks hooks-test cli-docs cli-docs-check schema schema-check chart-schema chart-lint chart-test chart-install-test bundle bundle-all bundle-lock bundle-reproduce build build-slim install run cross test test-bundled test-short soak chaos cover cover-gate cover-ratchet contract-test contract-test-tools loadtest loadtest-tools mutation-test mutation-tools visual-test visual-update fuzz bench lint vuln openapi openapi-check deb rpm pkg msi docker docker-slim docker-alpine docker-test docs docs-dev docs-verify-examples docs-verify-examples-tools docs-a11y docs-lighthouse docs-sitecheck-tools clean
