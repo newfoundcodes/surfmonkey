@@ -388,12 +388,65 @@ func parseLength(s string) (float64, error) {
 	return v, nil
 }
 
-// PDF prints the page.
+// pdfTraced prints the page and returns the document, held in memory: the document is asked of the browser as a
+// stream, a piece at a time, and the pieces are held up to limits.maxResponseBodyBytes. PDFStream is for the
+// callers that can do with the pieces as they come.
 func (p *Page) pdfTraced(ctx context.Context, o PDFOptions) (*Capture, error) {
+	pr, err := p.printPDF(ctx, o)
+	if err != nil {
+		return nil, err
+	}
+	data := pr.data
+	if pr.handle != "" {
+		if data, err = p.readPDF(ctx, pr.handle, p.engine.lim().MaxResponseBodyBytes); err != nil {
+			return nil, err
+		}
+	}
+	if o.Metadata != nil && !o.Metadata.IsZero() {
+		meta := *o.Metadata
+		if meta.Title == "" && pr.title != "" {
+			meta.Title = pr.title
+		}
+		if meta.Producer == "" {
+			meta.Producer = "Surfmonkey"
+		}
+		data, err = pdfx.SetMetadata(data, meta)
+		if err != nil {
+			return nil, WrapError(CodeInternal, err, "write pdf metadata")
+		}
+	}
+	p.engine.Stats.PDFs.Add(1)
+	p.engine.Stats.BytesCaptured.Add(int64(len(data)))
+	out := &Capture{Data: data, ContentType: "application/pdf", Extension: "pdf", Size: len(data), DurationMs: time.Since(pr.start).Milliseconds(), URL: pr.url, Title: pr.title}
+	if o.Info {
+		if info, err := pdfx.Describe(ctx, data); err == nil {
+			out.Info = info
+			out.Pages = info.Pages
+		} else {
+			p.engine.log.Debug("pdf info unavailable", "error", err)
+		}
+	}
+	return out, nil
+}
+
+// printedPDF is a document that the browser has printed: in a stream of its own, or in memory when the browser did
+// not offer a stream.
+type printedPDF struct {
+	handle     cdpio.StreamHandle
+	data       []byte
+	url, title string
+	start      time.Time
+}
+
+// printPDF checks the options, prepares the page and prints it. What comes back has not been read yet.
+func (p *Page) printPDF(ctx context.Context, o PDFOptions) (*printedPDF, error) {
 	params, err := pdfParams(o)
 	if err != nil {
 		return nil, err
 	}
+	// The document is read from a stream, a piece at a time: one message that holds all of it, in base64, is held
+	// by the server in three copies before the first byte can be used, and has no bound that could be enforced.
+	params.TransferMode = page.PrintToPDFTransferModeReturnAsStream
 	switch strings.ToLower(o.Encoding) {
 	case "", "binary", "base64", "json":
 	default:
@@ -433,9 +486,9 @@ func (p *Page) pdfTraced(ctx context.Context, o PDFOptions) (*Capture, error) {
 			params.FooterTemplate = "<span></span>"
 		}
 	}
-	var out *Capture
+	out := &printedPDF{}
 	err = p.Do(ctx, 0, func(ctx context.Context) error {
-		start := time.Now()
+		out.start = time.Now()
 		if o.EmulateMedia != "" {
 			if _, err := call(ctx, p, emulation.SetEmulatedMedia, emulation.SetEmulatedMediaParams{Media: o.EmulateMedia}); err != nil {
 				return WrapError(CodeInvalidArgument, err, "emulate media")
@@ -458,41 +511,14 @@ func (p *Page) pdfTraced(ctx context.Context, o PDFOptions) (*Capture, error) {
 		if err != nil {
 			return WrapError(CodeInternal, err, "print to pdf")
 		}
-		data := res.Data
-		if len(data) == 0 && res.Stream != "" {
-			data, err = p.readStream(ctx, res.Stream)
-			if err != nil {
-				return err
-			}
-		}
-		url, title := p.urlAndTitle()
-		if o.Metadata != nil && !o.Metadata.IsZero() {
-			meta := *o.Metadata
-			if meta.Title == "" && title != "" {
-				meta.Title = title
-			}
-			if meta.Producer == "" {
-				meta.Producer = "Surfmonkey"
-			}
-			data, err = pdfx.SetMetadata(data, meta)
-			if err != nil {
-				return WrapError(CodeInternal, err, "write pdf metadata")
-			}
-		}
-		p.engine.Stats.PDFs.Add(1)
-		p.engine.Stats.BytesCaptured.Add(int64(len(data)))
-		out = &Capture{Data: data, ContentType: "application/pdf", Extension: "pdf", Size: len(data), DurationMs: time.Since(start).Milliseconds(), URL: url, Title: title}
-		if o.Info {
-			if info, err := pdfx.Describe(ctx, data); err == nil {
-				out.Info = info
-				out.Pages = info.Pages
-			} else {
-				p.engine.log.Debug("pdf info unavailable", "error", err)
-			}
-		}
+		out.handle, out.data = res.Stream, res.Data
+		out.url, out.title = p.urlAndTitle()
 		return nil
 	})
-	return out, err
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // maxTemplateRedirects is how many redirects the fetch of a template follows.

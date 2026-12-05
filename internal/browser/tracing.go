@@ -61,6 +61,15 @@ func (p *Page) Screenshot(ctx context.Context, o ScreenshotOptions) (*Capture, e
 	return cap, err
 }
 
+// PDFStream prints the page for a caller that passes the document on as the browser delivers it, recording the
+// print in a span. The span ends with the print: the transfer is the caller's.
+func (p *Page) PDFStream(ctx context.Context, o PDFOptions) (*PDFStream, error) {
+	ctx, span := startSpan(ctx, p, "browser.pdf", attribute.String("surfmonkey.format", o.Format), attribute.Bool("surfmonkey.streamed", true))
+	st, err := p.pdfStreamTraced(ctx, o)
+	telemetry.End(span, err)
+	return st, err
+}
+
 // PDF prints the page, recording the capture in a span.
 func (p *Page) PDF(ctx context.Context, o PDFOptions) (*Capture, error) {
 	ctx, span := startSpan(ctx, p, "browser.pdf", attribute.String("surfmonkey.format", o.Format))

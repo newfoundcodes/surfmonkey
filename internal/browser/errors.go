@@ -32,6 +32,7 @@ const (
 	CodeHostCircuitOpen    = "host_circuit_open"
 	CodeTooManyRedirects   = "too_many_redirects"
 	CodeResourceTooLarge   = "resource_too_large"
+	CodeCaptureTooLarge    = "capture_too_large"
 )
 
 // Error is a typed engine error.
@@ -72,6 +73,8 @@ func (e *Error) HTTPStatus() int {
 		return http.StatusServiceUnavailable
 	case CodeLimitExceeded:
 		return http.StatusTooManyRequests
+	case CodeCaptureTooLarge:
+		return http.StatusRequestEntityTooLarge
 	case CodeConflict, CodeSessionClosed:
 		return http.StatusConflict
 	case CodeUnsupported:
