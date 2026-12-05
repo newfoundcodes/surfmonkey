@@ -6,10 +6,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -52,6 +54,54 @@ func waitHealthy(t *testing.T, h *apiHarness, within time.Duration) {
 	}
 	resp, data := h.do("GET", "/health", nil)
 	t.Fatalf("server did not recover: %d %s", resp.StatusCode, data)
+}
+
+// The browser that dies while a document is on its way to the client ends the response with an error that the client
+// can see, and not with a document that is short: the status of such a response was sent long before.
+func TestChaosKillBrowserMidPDFStream(t *testing.T) {
+	h := startAPIWith(t, func(c *config.Config) { c.Browser.PoolSize = 1; c.Limits.Breaker.Enabled = false })
+	site := noiseSite(t, 40) // a document of 60 MB, which no buffer between the server and the client can hold
+	for round := 0; round < 2; round++ {
+		req, err := http.NewRequest("POST", h.base+"/api/v1/pdf", strings.NewReader(mustJSON(map[string]any{"url": site.URL + "/"})))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := h.client.Do(req)
+		if err != nil {
+			t.Fatalf("round %d: %v", round, err)
+		}
+		if resp.StatusCode != 200 || resp.ContentLength != -1 {
+			t.Fatalf("round %d: status %d, length %d", round, resp.StatusCode, resp.ContentLength)
+		}
+		// The client takes a piece and stops reading, as a slow one does: the server is held in a write, with the
+		// document half read, while the browser goes.
+		first := make([]byte, 64<<10)
+		if _, err := io.ReadFull(resp.Body, first); err != nil || !strings.HasPrefix(string(first), "%PDF-") {
+			t.Fatalf("round %d: first piece: %v", round, err)
+		}
+		time.Sleep(500 * time.Millisecond)
+		pids := browserPIDs(h)
+		if len(pids) == 0 {
+			t.Fatalf("round %d: no browser process to kill", round)
+		}
+		for _, pid := range pids {
+			_ = syscall.Kill(pid, syscall.SIGKILL)
+		}
+		n, err := io.Copy(io.Discard, resp.Body)
+		_ = resp.Body.Close()
+		if err == nil {
+			t.Fatalf("round %d: the response ended as a complete one after %d more bytes, and the document is not complete", round, n)
+		}
+		t.Logf("round %d: the transfer failed after %.1f MB: %v", round, float64(n+int64(len(first)))/1e6, err)
+		waitHealthy(t, h, 30*time.Second)
+		if resp, data := h.do("POST", "/api/v1/pdf", map[string]any{"html": "<p>after</p>"}); resp.StatusCode != 200 || !strings.HasPrefix(string(data), "%PDF-") {
+			t.Fatalf("round %d: request after recovery: %d", round, resp.StatusCode)
+		}
+	}
+	if _, metrics := h.do("GET", "/metrics", nil); !strings.Contains(string(metrics), `surfmonkey_responses_aborted_total{operation="pdf"} 2`) {
+		t.Errorf("the cut responses are not counted: %s", regexp.MustCompile(`(?m)^surfmonkey_responses_aborted_total.*$`).FindString(string(metrics)))
+	}
 }
 
 // slowSite answers after a delay, or never, or cuts the connection mid-body.
