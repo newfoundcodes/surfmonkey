@@ -13,7 +13,7 @@ import (
 	"github.com/newfoundcodes/surfmonkey/internal/config"
 )
 
-func poolEngine(t *testing.T, mutate func(*config.Config)) *Engine {
+func poolEngine(t testing.TB, mutate func(*config.Config)) *Engine {
 	t.Helper()
 	if os.Getenv("SURFMONKEY_SKIP_BROWSER_TESTS") != "" {
 		t.Skip("browser tests disabled")

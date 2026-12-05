@@ -23,7 +23,7 @@ import (
 )
 
 type apiHarness struct {
-	t        *testing.T
+	t        testing.TB
 	base     string
 	site     string
 	client   *http.Client
@@ -31,11 +31,11 @@ type apiHarness struct {
 	shutdown func()
 }
 
-func startAPI(t *testing.T) *apiHarness { return startAPIWith(t, nil) }
+func startAPI(t testing.TB) *apiHarness { return startAPIWith(t, nil) }
 
 // startAPIWith starts a server with a browser and lets the test adjust the
 // configuration first.
-func startAPIWith(t *testing.T, mutate func(*config.Config)) *apiHarness {
+func startAPIWith(t testing.TB, mutate func(*config.Config)) *apiHarness {
 	t.Helper()
 	if os.Getenv("SURFMONKEY_SKIP_BROWSER_TESTS") != "" {
 		t.Skip("browser tests disabled")
