@@ -20,6 +20,7 @@ import (
 	"github.com/chromedp/cdproto/security"
 	"github.com/chromedp/chromedp"
 
+	"github.com/newfoundcodes/surfmonkey/internal/blockpresets"
 	"github.com/newfoundcodes/surfmonkey/internal/devices"
 )
 
@@ -125,6 +126,13 @@ func checkEnums(o EmulationOptions) error {
 func (p *Page) applyEmulation(ctx context.Context, o EmulationOptions) error {
 	if err := checkEnums(o); err != nil {
 		return err
+	}
+	if len(o.BlockPresets) > 0 {
+		names, err := blockpresets.Normalize(o.BlockPresets)
+		if err != nil {
+			return NewError(CodeNotFound, "%v", err)
+		}
+		o.BlockPresets = names
 	}
 	limits := p.engine.lim()
 	if o.Device != "" {
@@ -325,8 +333,8 @@ func (p *Page) applyEmulation(ctx context.Context, o EmulationOptions) error {
 			return err
 		}
 	}
-	if len(o.BlockURLs) > 0 {
-		if err := p.setBlockedURLs(ctx, o.BlockURLs); err != nil {
+	if len(o.BlockURLs) > 0 || len(o.BlockPresets) > 0 {
+		if err := p.applyBlocking(ctx, o); err != nil {
 			return err
 		}
 	}
@@ -598,6 +606,9 @@ func (p *Page) mergeEmulation(o EmulationOptions) {
 	if len(o.BlockResourceTypes) > 0 {
 		cur.BlockResourceTypes = append(cur.BlockResourceTypes, o.BlockResourceTypes...)
 	}
+	if len(o.BlockPresets) > 0 {
+		cur.BlockPresets = unionNames(cur.BlockPresets, o.BlockPresets)
+	}
 	if o.Credentials != nil {
 		cur.Credentials = &Credentials{Username: o.Credentials.Username, Password: "***"}
 	}
@@ -611,6 +622,79 @@ func (p *Page) mergeEmulation(o EmulationOptions) {
 	if o.UserAgentClientHint != nil {
 		cur.UserAgentClientHint = o.UserAgentClientHint
 	}
+}
+
+// unionNames returns the names of a followed by the names of b that are not in a, each once.
+func unionNames(a, b []string) []string {
+	out := make([]string, 0, len(a)+len(b))
+	for _, list := range [][]string{a, b} {
+		for _, n := range list {
+			if !slices.Contains(out, n) {
+				out = append(out, n)
+			}
+		}
+	}
+	return out
+}
+
+// blockedPatterns is what the browser is told to refuse by URL: the patterns of browser.blockedUrls, which no
+// request can lift, the patterns the page asked for, and the patterns of the presets it uses. The browser takes the
+// whole set with every call, so every call has to bring all of it, or a request that names a preset would lift the
+// blocklist of the server and one that names patterns would lift the preset.
+func (p *Page) blockedPatterns(own, presets []string) ([]string, error) {
+	resolved, err := blockpresets.Resolve(presets)
+	if err != nil {
+		return nil, NewError(CodeNotFound, "%v", err)
+	}
+	out := make([]string, 0, len(p.engine.cfg.BlockedURLs)+len(own))
+	seen := map[string]struct{}{}
+	add := func(list []string) {
+		for _, pat := range list {
+			if _, dup := seen[pat]; !dup {
+				seen[pat] = struct{}{}
+				out = append(out, pat)
+			}
+		}
+	}
+	add(p.engine.cfg.BlockedURLs)
+	add(own)
+	for _, pr := range resolved {
+		add(pr.Patterns())
+	}
+	return out, nil
+}
+
+// applyBlocking applies blockUrls and blockPresets. The hosts of a preset are URL patterns like the others; the
+// resource types of a preset are an interception rule of their own, named after it, which lists how many requests
+// it stopped. Callers hold the page lock.
+func (p *Page) applyBlocking(ctx context.Context, o EmulationOptions) error {
+	cur := p.Emulation()
+	own := o.BlockURLs
+	if len(own) == 0 {
+		own = cur.BlockURLs
+	}
+	patterns, err := p.blockedPatterns(own, unionNames(cur.BlockPresets, o.BlockPresets))
+	if err != nil {
+		return err
+	}
+	if len(patterns) > 0 {
+		if err := p.setBlockedURLs(ctx, patterns); err != nil {
+			return err
+		}
+	}
+	for _, name := range o.BlockPresets {
+		if slices.Contains(cur.BlockPresets, name) {
+			continue
+		}
+		pr, _ := blockpresets.Lookup(name)
+		if len(pr.ResourceTypes) == 0 {
+			continue
+		}
+		if _, err := p.AddInterceptRules(ctx, []InterceptRule{{ID: "preset-" + pr.Name, Action: "block", ResourceTypes: pr.ResourceTypes}}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // setNetworkConditions throttles the network.
@@ -874,7 +958,7 @@ func (p *Page) ResetEmulation(ctx context.Context) error {
 			{emulation.SetTimezoneOverride.Method, emulation.SetTimezoneOverrideParams{TimezoneID: ""}},
 			{emulation.SetLocaleOverride.Method, emulation.SetLocaleOverrideParams{}},
 			{network.SetExtraHTTPHeaders.Method, network.SetExtraHTTPHeadersParams{Headers: network.Headers{}}},
-			{network.SetBlockedURLs.Method, map[string]any{"urls": []string{}}},
+			{network.SetBlockedURLs.Method, map[string]any{"urls": append([]string{}, p.engine.cfg.BlockedURLs...)}},
 			{network.SetCacheDisabled.Method, network.SetCacheDisabledParams{CacheDisabled: false}},
 			{network.OverrideNetworkState.Method, network.OverrideNetworkStateParams{Offline: false, Latency: 0, DownloadThroughput: -1, UploadThroughput: -1}},
 		}

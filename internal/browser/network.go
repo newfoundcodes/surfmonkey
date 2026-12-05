@@ -407,13 +407,18 @@ func (p *Page) setBlockedURLs(ctx context.Context, patterns []string) error {
 	return nil
 }
 
-// SetBlockedURLs replaces the blocked URL patterns.
+// SetBlockedURLs replaces the blocked URL patterns of the page. The patterns of browser.blockedUrls and of the
+// presets of the page stay.
 func (p *Page) SetBlockedURLs(ctx context.Context, patterns []string) error {
 	return p.Do(ctx, 0, func(ctx context.Context) error {
 		if patterns == nil {
 			patterns = []string{}
 		}
-		if err := p.setBlockedURLs(ctx, patterns); err != nil {
+		all, err := p.blockedPatterns(patterns, p.Emulation().BlockPresets)
+		if err != nil {
+			return err
+		}
+		if err := p.setBlockedURLs(ctx, all); err != nil {
 			return err
 		}
 		p.stateMu.Lock()

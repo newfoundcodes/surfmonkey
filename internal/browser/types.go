@@ -157,6 +157,7 @@ type EmulationOptions struct {
 	ExtraHeaders        map[string]string  `json:"extraHeaders,omitempty" doc:"Headers sent with every request made by the page." example:"{\"X-Debug\":\"1\"}"`
 	BlockURLs           []string           `json:"blockUrls,omitempty" doc:"URL patterns to block (Chromium wildcard syntax)." example:"[\"*.google-analytics.com*\"]"`
 	BlockResourceTypes  []string           `json:"blockResourceTypes,omitempty" doc:"Resource types to block (Image, Stylesheet, Font, Media, Script, XHR, Fetch, WebSocket, ...)."`
+	BlockPresets        []string           `json:"blockPresets,omitempty" doc:"Named sets of requests to block: fast-text (images, media and fonts) and no-trackers (advertising, analytics and tracking hosts from the list that comes with Surfmonkey). They add to blockUrls, blockResourceTypes and browser.blockedUrls, and stay on for as long as the page does; a popup is a page of its own." enum:"fast-text,no-trackers" example:"[\"no-trackers\"]"`
 	Credentials         *Credentials       `json:"credentials,omitempty" doc:"HTTP authentication credentials."`
 	InjectScripts       []string           `json:"injectScripts,omitempty" doc:"JavaScript sources evaluated in every new document before any page script."`
 	InjectScriptIDs     []string           `json:"injectScriptIds,omitempty" doc:"Ids of scripts pre-registered on the server (security.scripts.dir) evaluated in every new document, in addition to injectScripts; allowed even when client JavaScript is disabled." example:"[\"cookie-banner\"]"`

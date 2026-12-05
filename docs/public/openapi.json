@@ -24231,6 +24231,20 @@
               "type": "string"
             }
           },
+          "blockPresets": {
+            "type": "array",
+            "description": "Named sets of requests to block: fast-text (images, media and fonts) and no-trackers (advertising, analytics and tracking hosts from the list that comes with Surfmonkey). They add to blockUrls, blockResourceTypes and browser.blockedUrls, and stay on for as long as the page does; a popup is a page of its own.",
+            "example": [
+              "no-trackers"
+            ],
+            "items": {
+              "type": "string",
+              "enum": [
+                "fast-text",
+                "no-trackers"
+              ]
+            }
+          },
           "credentials": {
             "description": "HTTP authentication credentials.",
             "allOf": [
@@ -25858,6 +25872,20 @@
               "type": "string"
             }
           },
+          "blockPresets": {
+            "type": "array",
+            "description": "Named sets of requests to block: fast-text (images, media and fonts) and no-trackers (advertising, analytics and tracking hosts from the list that comes with Surfmonkey). They add to blockUrls, blockResourceTypes and browser.blockedUrls, and stay on for as long as the page does; a popup is a page of its own.",
+            "example": [
+              "no-trackers"
+            ],
+            "items": {
+              "type": "string",
+              "enum": [
+                "fast-text",
+                "no-trackers"
+              ]
+            }
+          },
           "credentials": {
             "description": "HTTP authentication credentials.",
             "allOf": [
@@ -26541,6 +26569,20 @@
               "type": "string"
             }
           },
+          "blockPresets": {
+            "type": "array",
+            "description": "Named sets of requests to block: fast-text (images, media and fonts) and no-trackers (advertising, analytics and tracking hosts from the list that comes with Surfmonkey). They add to blockUrls, blockResourceTypes and browser.blockedUrls, and stay on for as long as the page does; a popup is a page of its own.",
+            "example": [
+              "no-trackers"
+            ],
+            "items": {
+              "type": "string",
+              "enum": [
+                "fast-text",
+                "no-trackers"
+              ]
+            }
+          },
           "credentials": {
             "description": "HTTP authentication credentials.",
             "allOf": [
@@ -27154,6 +27196,20 @@
               "type": "string"
             }
           },
+          "blockPresets": {
+            "type": "array",
+            "description": "Named sets of requests to block: fast-text (images, media and fonts) and no-trackers (advertising, analytics and tracking hosts from the list that comes with Surfmonkey). They add to blockUrls, blockResourceTypes and browser.blockedUrls, and stay on for as long as the page does; a popup is a page of its own.",
+            "example": [
+              "no-trackers"
+            ],
+            "items": {
+              "type": "string",
+              "enum": [
+                "fast-text",
+                "no-trackers"
+              ]
+            }
+          },
           "credentials": {
             "description": "HTTP authentication credentials.",
             "allOf": [
@@ -27586,6 +27642,20 @@
             "description": "Resource types to block (Image, Stylesheet, Font, Media, Script, XHR, Fetch, WebSocket, ...).",
             "items": {
               "type": "string"
+            }
+          },
+          "blockPresets": {
+            "type": "array",
+            "description": "Named sets of requests to block: fast-text (images, media and fonts) and no-trackers (advertising, analytics and tracking hosts from the list that comes with Surfmonkey). They add to blockUrls, blockResourceTypes and browser.blockedUrls, and stay on for as long as the page does; a popup is a page of its own.",
+            "example": [
+              "no-trackers"
+            ],
+            "items": {
+              "type": "string",
+              "enum": [
+                "fast-text",
+                "no-trackers"
+              ]
             }
           },
           "credentials": {
@@ -28049,6 +28119,20 @@
             "description": "Resource types to block (Image, Stylesheet, Font, Media, Script, XHR, Fetch, WebSocket, ...).",
             "items": {
               "type": "string"
+            }
+          },
+          "blockPresets": {
+            "type": "array",
+            "description": "Named sets of requests to block: fast-text (images, media and fonts) and no-trackers (advertising, analytics and tracking hosts from the list that comes with Surfmonkey). They add to blockUrls, blockResourceTypes and browser.blockedUrls, and stay on for as long as the page does; a popup is a page of its own.",
+            "example": [
+              "no-trackers"
+            ],
+            "items": {
+              "type": "string",
+              "enum": [
+                "fast-text",
+                "no-trackers"
+              ]
             }
           },
           "credentials": {
@@ -28610,6 +28694,20 @@
               "type": "string"
             }
           },
+          "blockPresets": {
+            "type": "array",
+            "description": "Named sets of requests to block: fast-text (images, media and fonts) and no-trackers (advertising, analytics and tracking hosts from the list that comes with Surfmonkey). They add to blockUrls, blockResourceTypes and browser.blockedUrls, and stay on for as long as the page does; a popup is a page of its own.",
+            "example": [
+              "no-trackers"
+            ],
+            "items": {
+              "type": "string",
+              "enum": [
+                "fast-text",
+                "no-trackers"
+              ]
+            }
+          },
           "credentials": {
             "description": "HTTP authentication credentials.",
             "allOf": [
@@ -29116,6 +29214,20 @@
             "description": "Resource types to block (Image, Stylesheet, Font, Media, Script, XHR, Fetch, WebSocket, ...).",
             "items": {
               "type": "string"
+            }
+          },
+          "blockPresets": {
+            "type": "array",
+            "description": "Named sets of requests to block: fast-text (images, media and fonts) and no-trackers (advertising, analytics and tracking hosts from the list that comes with Surfmonkey). They add to blockUrls, blockResourceTypes and browser.blockedUrls, and stay on for as long as the page does; a popup is a page of its own.",
+            "example": [
+              "no-trackers"
+            ],
+            "items": {
+              "type": "string",
+              "enum": [
+                "fast-text",
+                "no-trackers"
+              ]
             }
           },
           "credentials": {
@@ -29652,6 +29764,20 @@
             "description": "Resource types to block (Image, Stylesheet, Font, Media, Script, XHR, Fetch, WebSocket, ...).",
             "items": {
               "type": "string"
+            }
+          },
+          "blockPresets": {
+            "type": "array",
+            "description": "Named sets of requests to block: fast-text (images, media and fonts) and no-trackers (advertising, analytics and tracking hosts from the list that comes with Surfmonkey). They add to blockUrls, blockResourceTypes and browser.blockedUrls, and stay on for as long as the page does; a popup is a page of its own.",
+            "example": [
+              "no-trackers"
+            ],
+            "items": {
+              "type": "string",
+              "enum": [
+                "fast-text",
+                "no-trackers"
+              ]
             }
           },
           "credentials": {
@@ -30242,6 +30368,20 @@
               "type": "string"
             }
           },
+          "blockPresets": {
+            "type": "array",
+            "description": "Named sets of requests to block: fast-text (images, media and fonts) and no-trackers (advertising, analytics and tracking hosts from the list that comes with Surfmonkey). They add to blockUrls, blockResourceTypes and browser.blockedUrls, and stay on for as long as the page does; a popup is a page of its own.",
+            "example": [
+              "no-trackers"
+            ],
+            "items": {
+              "type": "string",
+              "enum": [
+                "fast-text",
+                "no-trackers"
+              ]
+            }
+          },
           "credentials": {
             "description": "HTTP authentication credentials.",
             "allOf": [
@@ -30703,6 +30843,20 @@
               "type": "string"
             }
           },
+          "blockPresets": {
+            "type": "array",
+            "description": "Named sets of requests to block: fast-text (images, media and fonts) and no-trackers (advertising, analytics and tracking hosts from the list that comes with Surfmonkey). They add to blockUrls, blockResourceTypes and browser.blockedUrls, and stay on for as long as the page does; a popup is a page of its own.",
+            "example": [
+              "no-trackers"
+            ],
+            "items": {
+              "type": "string",
+              "enum": [
+                "fast-text",
+                "no-trackers"
+              ]
+            }
+          },
           "credentials": {
             "description": "HTTP authentication credentials.",
             "allOf": [
@@ -31139,6 +31293,20 @@
             "description": "Resource types to block (Image, Stylesheet, Font, Media, Script, XHR, Fetch, WebSocket, ...).",
             "items": {
               "type": "string"
+            }
+          },
+          "blockPresets": {
+            "type": "array",
+            "description": "Named sets of requests to block: fast-text (images, media and fonts) and no-trackers (advertising, analytics and tracking hosts from the list that comes with Surfmonkey). They add to blockUrls, blockResourceTypes and browser.blockedUrls, and stay on for as long as the page does; a popup is a page of its own.",
+            "example": [
+              "no-trackers"
+            ],
+            "items": {
+              "type": "string",
+              "enum": [
+                "fast-text",
+                "no-trackers"
+              ]
             }
           },
           "credentials": {
@@ -31594,6 +31762,20 @@
             "description": "Resource types to block (Image, Stylesheet, Font, Media, Script, XHR, Fetch, WebSocket, ...).",
             "items": {
               "type": "string"
+            }
+          },
+          "blockPresets": {
+            "type": "array",
+            "description": "Named sets of requests to block: fast-text (images, media and fonts) and no-trackers (advertising, analytics and tracking hosts from the list that comes with Surfmonkey). They add to blockUrls, blockResourceTypes and browser.blockedUrls, and stay on for as long as the page does; a popup is a page of its own.",
+            "example": [
+              "no-trackers"
+            ],
+            "items": {
+              "type": "string",
+              "enum": [
+                "fast-text",
+                "no-trackers"
+              ]
             }
           },
           "credentials": {
@@ -32202,6 +32384,20 @@
             "description": "Resource types to block (Image, Stylesheet, Font, Media, Script, XHR, Fetch, WebSocket, ...).",
             "items": {
               "type": "string"
+            }
+          },
+          "blockPresets": {
+            "type": "array",
+            "description": "Named sets of requests to block: fast-text (images, media and fonts) and no-trackers (advertising, analytics and tracking hosts from the list that comes with Surfmonkey). They add to blockUrls, blockResourceTypes and browser.blockedUrls, and stay on for as long as the page does; a popup is a page of its own.",
+            "example": [
+              "no-trackers"
+            ],
+            "items": {
+              "type": "string",
+              "enum": [
+                "fast-text",
+                "no-trackers"
+              ]
             }
           },
           "credentials": {
@@ -32944,6 +33140,20 @@
             "description": "Resource types to block (Image, Stylesheet, Font, Media, Script, XHR, Fetch, WebSocket, ...).",
             "items": {
               "type": "string"
+            }
+          },
+          "blockPresets": {
+            "type": "array",
+            "description": "Named sets of requests to block: fast-text (images, media and fonts) and no-trackers (advertising, analytics and tracking hosts from the list that comes with Surfmonkey). They add to blockUrls, blockResourceTypes and browser.blockedUrls, and stay on for as long as the page does; a popup is a page of its own.",
+            "example": [
+              "no-trackers"
+            ],
+            "items": {
+              "type": "string",
+              "enum": [
+                "fast-text",
+                "no-trackers"
+              ]
             }
           },
           "credentials": {
@@ -33883,6 +34093,20 @@
               "type": "string"
             }
           },
+          "blockPresets": {
+            "type": "array",
+            "description": "Named sets of requests to block: fast-text (images, media and fonts) and no-trackers (advertising, analytics and tracking hosts from the list that comes with Surfmonkey). They add to blockUrls, blockResourceTypes and browser.blockedUrls, and stay on for as long as the page does; a popup is a page of its own.",
+            "example": [
+              "no-trackers"
+            ],
+            "items": {
+              "type": "string",
+              "enum": [
+                "fast-text",
+                "no-trackers"
+              ]
+            }
+          },
           "credentials": {
             "description": "HTTP authentication credentials.",
             "allOf": [
@@ -34410,6 +34634,20 @@
             "description": "Resource types to block (Image, Stylesheet, Font, Media, Script, XHR, Fetch, WebSocket, ...).",
             "items": {
               "type": "string"
+            }
+          },
+          "blockPresets": {
+            "type": "array",
+            "description": "Named sets of requests to block: fast-text (images, media and fonts) and no-trackers (advertising, analytics and tracking hosts from the list that comes with Surfmonkey). They add to blockUrls, blockResourceTypes and browser.blockedUrls, and stay on for as long as the page does; a popup is a page of its own.",
+            "example": [
+              "no-trackers"
+            ],
+            "items": {
+              "type": "string",
+              "enum": [
+                "fast-text",
+                "no-trackers"
+              ]
             }
           },
           "credentials": {
@@ -35373,6 +35611,20 @@
               "type": "string"
             }
           },
+          "blockPresets": {
+            "type": "array",
+            "description": "Named sets of requests to block: fast-text (images, media and fonts) and no-trackers (advertising, analytics and tracking hosts from the list that comes with Surfmonkey). They add to blockUrls, blockResourceTypes and browser.blockedUrls, and stay on for as long as the page does; a popup is a page of its own.",
+            "example": [
+              "no-trackers"
+            ],
+            "items": {
+              "type": "string",
+              "enum": [
+                "fast-text",
+                "no-trackers"
+              ]
+            }
+          },
           "credentials": {
             "description": "HTTP authentication credentials.",
             "allOf": [
@@ -35983,6 +36235,20 @@
             "description": "Resource types to block (Image, Stylesheet, Font, Media, Script, XHR, Fetch, WebSocket, ...).",
             "items": {
               "type": "string"
+            }
+          },
+          "blockPresets": {
+            "type": "array",
+            "description": "Named sets of requests to block: fast-text (images, media and fonts) and no-trackers (advertising, analytics and tracking hosts from the list that comes with Surfmonkey). They add to blockUrls, blockResourceTypes and browser.blockedUrls, and stay on for as long as the page does; a popup is a page of its own.",
+            "example": [
+              "no-trackers"
+            ],
+            "items": {
+              "type": "string",
+              "enum": [
+                "fast-text",
+                "no-trackers"
+              ]
             }
           },
           "credentials": {

@@ -549,6 +549,7 @@ func cmdReference(args []string, stdout, stderr io.Writer) int {
 	fmt.Fprintf(tw, "CATALOGUE\tENTRIES\tENDPOINT\n")
 	fmt.Fprintf(tw, "devices\t%d\tGET /api/v1/reference/devices\n", len(ref.Devices))
 	fmt.Fprintf(tw, "network presets\t%d\tGET /api/v1/reference/network-presets\n", len(ref.NetworkPresets))
+	fmt.Fprintf(tw, "block presets\t%d\tsurfmonkey reference --json\n", len(ref.BlockPresets))
 	fmt.Fprintf(tw, "keys\t%d\tGET /api/v1/reference/keys\n", len(ref.Keys.Keys))
 	fmt.Fprintf(tw, "resource types\t%d\tGET /api/v1/reference/resource-types\n", len(ref.ResourceTypes))
 	fmt.Fprintf(tw, "error reasons\t%d\tGET /api/v1/reference/error-reasons\n", len(ref.ErrorReasons))

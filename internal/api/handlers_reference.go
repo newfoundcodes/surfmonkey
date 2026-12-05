@@ -3,6 +3,7 @@ package api
 import (
 	"sort"
 
+	"github.com/newfoundcodes/surfmonkey/internal/blockpresets"
 	"github.com/newfoundcodes/surfmonkey/internal/browser"
 	"github.com/newfoundcodes/surfmonkey/internal/config"
 	"github.com/newfoundcodes/surfmonkey/internal/devices"
@@ -258,6 +259,7 @@ type ReferenceCatalogue struct {
 	Version        string                  `json:"version" doc:"Server version."`
 	Devices        []devices.Device        `json:"devices" doc:"Device presets."`
 	NetworkPresets []devices.NetworkPreset `json:"networkPresets" doc:"Network throttling presets."`
+	BlockPresets   []blockpresets.Preset   `json:"blockPresets" doc:"Blocking presets: the resource types and the hosts that blockPresets stops."`
 	Keys           KeysResponse            `json:"keys" doc:"Key names."`
 	ResourceTypes  []string                `json:"resourceTypes" doc:"Resource types."`
 	ErrorReasons   []string                `json:"errorReasons" doc:"Network error reasons."`
@@ -333,6 +335,7 @@ func (s *Server) Reference() ReferenceCatalogue {
 		Version:        version.Version,
 		Devices:        devices.All(),
 		NetworkPresets: devices.NetworkPresets(),
+		BlockPresets:   blockpresets.All(),
 		Keys:           KeysResponse{Keys: keys, Modifiers: []string{"Alt", "Control", "Meta", "Shift"}, Examples: []string{"Enter", "Escape", "Tab", "ArrowDown", "Control+a", "Shift+Tab", "Meta+Enter", "F5"}},
 		ResourceTypes:  browser.ResourceTypes(),
 		ErrorReasons:   browser.ErrorReasons(),
