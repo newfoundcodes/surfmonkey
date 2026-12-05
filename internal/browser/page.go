@@ -147,29 +147,58 @@ func (s *Session) NewPage(ctx context.Context, opts PageOptions) (*Page, error) 
 }
 
 // newPage creates a Page for a new tab, or adopts the existing target tid
-// (a popup opened by opener) when tid is set.
+// (a popup opened by opener) when tid is set. A session that started from a
+// ready page (browser.warmPages) opens that page first.
 func (s *Session) newPage(ctx context.Context, opts PageOptions, tid target.ID, opener *Page) (*Page, error) {
+	if err := s.checkRoom(); err != nil {
+		return nil, err
+	}
+	if tid == "" {
+		if p, err := s.takeReady(opts); p != nil || err != nil {
+			return p, err
+		}
+	}
+	p, err := s.openPage(ctx, opts, tid, opener)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.register(p, opener); err != nil {
+		return nil, err
+	}
+	return p, nil
+}
+
+// checkRoom refuses a new page when the session, its browser process or the
+// process hosting it cannot take one.
+func (s *Session) checkRoom() error {
 	s.mu.RLock()
 	closed := s.closed
 	count := len(s.order)
 	s.mu.RUnlock()
 	if closed {
-		return nil, NewError(CodeSessionClosed, "session %q is closed", s.ID)
+		return NewError(CodeSessionClosed, "session %q is closed", s.ID)
 	}
 	limit := s.engine.sessions.MaxPagesPerSession
 	if s.Options.MaxPages > 0 && s.Options.MaxPages < limit {
 		limit = s.Options.MaxPages
 	}
 	if count >= limit {
-		return nil, NewError(CodeLimitExceeded, "page limit reached for session (%d)", limit)
+		return NewError(CodeLimitExceeded, "page limit reached for session (%d)", limit)
 	}
 	if !s.inst.healthy.Load() {
-		return nil, NewError(CodeBrowserUnavailable, "browser process hosting the session is not available")
+		return NewError(CodeBrowserUnavailable, "browser process hosting the session is not available")
 	}
 	if max := s.engine.cfg.MaxPagesPerBrowser; max > 0 && int(s.inst.openPages.Load()) >= max {
-		return nil, NewError(CodeLimitExceeded, "the browser process hosting this session is at its page limit (%d)", max)
+		return NewError(CodeLimitExceeded, "the browser process hosting this session is at its page limit (%d)", max)
 	}
+	return nil
+}
 
+// openPage makes a tab in the browser context of the session, or attaches to
+// the existing target tid (a popup of opener), and sets it up. The page is not
+// yet part of the session or counted against the browser process: register
+// does that, so a page can be made ahead of the request that will use it.
+func (s *Session) openPage(ctx context.Context, opts PageOptions, tid target.ID, opener *Page) (*Page, error) {
 	pageID := opts.ID
 	if pageID == "" {
 		pageID = s.engine.nextID("pg")
@@ -279,12 +308,17 @@ func (s *Session) newPage(ctx context.Context, opts PageOptions, tid target.ID, 
 			p.evMu.Unlock()
 		}
 	}
+	return p, nil
+}
 
+// register makes a page that openPage made a page of the session and counts it
+// against the browser process. opener is the page that opened it, for popups.
+func (s *Session) register(p *Page, opener *Page) error {
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
-		pcancel()
-		return nil, NewError(CodeSessionClosed, "session %q is closed", s.ID)
+		p.cancel()
+		return NewError(CodeSessionClosed, "session %q is closed", s.ID)
 	}
 	s.pages[p.ID] = p
 	s.order = append(s.order, p.ID)
@@ -299,7 +333,7 @@ func (s *Session) newPage(ctx context.Context, opts PageOptions, tid target.ID, 
 	s.engine.Stats.PagesOpened.Add(1)
 
 	go func() {
-		<-pctx.Done()
+		<-p.ctx.Done()
 		p.markDead("page context ended")
 	}()
 	if opener != nil {
@@ -311,6 +345,66 @@ func (s *Session) newPage(ctx context.Context, opts PageOptions, tid target.ID, 
 		}
 		opener.publish(opener.nextSeq(), "popup", map[string]any{"pageId": p.ID, "targetId": string(p.tid), "url": p.CurrentURL()})
 		opener.evMu.Unlock()
+	}
+	return nil
+}
+
+// takeReady turns the blank page that came with the context of the session
+// into the page opts describe, or returns nil, nil when the session has none
+// or opts ask for what a ready page was not made with (its own id, or what is
+// recorded). The page was set up like any other, with the defaults of the
+// server; what is left is what only the request knows: its emulation, its
+// dialog policy and the restriction of the session to some hosts.
+func (s *Session) takeReady(opts PageOptions) (*Page, error) {
+	s.mu.Lock()
+	p := s.ready
+	if p == nil || opts.ID != "" || opts.RecordNetwork != nil || opts.RecordConsole != nil {
+		s.mu.Unlock()
+		return nil, nil
+	}
+	s.ready = nil
+	s.mu.Unlock()
+	if p.dead.Load() || p.ctx.Err() != nil || !s.inst.healthy.Load() {
+		// The browser lost the tab while it waited; the context is still the session's own, so a page of the
+		// ordinary way takes its place.
+		p.cancel()
+		return nil, nil
+	}
+	now := time.Now()
+	p.CreatedAt = now
+	p.evMu.Lock()
+	p.lastActivity = now
+	if s.Options.DialogPolicy != nil {
+		p.dialogPolicy = *s.Options.DialogPolicy
+	}
+	if opts.DialogPolicy != nil {
+		p.dialogPolicy = *opts.DialogPolicy
+	}
+	p.evMu.Unlock()
+	ctx, cancel := context.WithTimeout(p.ctx, s.engine.cfg.StartupTimeout.Std())
+	defer cancel()
+	if opts.Emulation != nil {
+		if err := p.applyEmulation(ctx, *opts.Emulation); err != nil {
+			p.cancel()
+			return nil, err
+		}
+	}
+	// Tenants and keys that are limited to some hosts need the URL policy on the documents of the page, which
+	// the default setup of a page only turns on when the server has a policy of its own.
+	if s.RestrictsHosts() {
+		p.intercept.mu.Lock()
+		changed := !p.intercept.policy
+		p.intercept.policy = true
+		p.intercept.mu.Unlock()
+		if changed {
+			if err := p.syncIntercept(ctx); err != nil {
+				p.cancel()
+				return nil, err
+			}
+		}
+	}
+	if err := s.register(p, nil); err != nil {
+		return nil, err
 	}
 	return p, nil
 }
@@ -1142,7 +1236,7 @@ func (i *Instance) onBrowserEvent(ev any) {
 				if e.FilePath != "" {
 					d.Path = e.FilePath
 				} else if d.Path == "" && e.State == browser.DownloadProgressStateCompleted {
-					d.Path = p.session.downloadDir + "/" + e.GUID
+					d.Path = p.session.DownloadDir() + "/" + e.GUID
 				}
 				if e.State != browser.DownloadProgressStateInProgress {
 					t := time.Now()

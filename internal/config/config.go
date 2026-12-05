@@ -257,6 +257,7 @@ type BrowserConfig struct {
 	DefaultLocale           string         `yaml:"defaultLocale" json:"defaultLocale" env:"DEFAULT_LOCALE" flag:"default-locale" doc:"Locale applied to new pages. Browser default when empty."`
 	BlockedURLs             []string       `yaml:"blockedUrls" json:"blockedUrls" env:"BLOCKED_URLS" flag:"blocked-urls" doc:"URL patterns blocked on every page (Chromium wildcard syntax)."`
 	MaxPagesPerBrowser      int            `yaml:"maxPagesPerBrowser" json:"maxPagesPerBrowser" env:"MAX_PAGES_PER_BROWSER" flag:"max-pages-per-browser" doc:"Maximum simultaneously open pages per browser process."`
+	WarmPages               int            `yaml:"warmPages" json:"warmPages" env:"WARM_PAGES" flag:"warm-pages" min:"0" max:"16" doc:"Blank pages kept ready in each of the pool's browser processes, every one in a browser context of its own. A one-shot request takes one instead of creating its context and page and setting them up, which takes about 40 ms off the request with the embedded browser (a little over half of that on a machine with two cores, which also makes the next ready page while the request runs); the context is thrown away with the request, so nothing carries over from one request to the next. A ready page is a renderer process, about 12 MB with the embedded browser and 35 MB with a full Chromium, and comes on top of maxPagesPerBrowser. Zero keeps no page ready."`
 }
 
 // ViewportConfig is the default viewport.
@@ -934,6 +935,9 @@ func (c *Config) Validate() error {
 	}
 	if c.Browser.MaxPoolSize < 0 || c.Browser.MaxPoolSize > 256 {
 		add("browser.maxPoolSize must be between 0 and 256")
+	}
+	if c.Browser.WarmPages < 0 || c.Browser.WarmPages > 16 {
+		add("browser.warmPages must be between 0 and 16")
 	}
 	if c.Browser.MaxPoolSize > 0 && c.Browser.MaxPoolSize < c.Browser.PoolSize {
 		add("browser.maxPoolSize must not be smaller than browser.poolSize")

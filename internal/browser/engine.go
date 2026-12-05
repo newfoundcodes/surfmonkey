@@ -49,6 +49,10 @@ type Stats struct {
 	BytesCaptured atomic.Int64
 	PoolGrowths   atomic.Int64
 	PoolShrinks   atomic.Int64
+	// WarmHits counts the sessions that started from a page that was ready (browser.warmPages), WarmMisses the ones
+	// that could have and found none.
+	WarmHits   atomic.Int64
+	WarmMisses atomic.Int64
 	// Egress controls: documents refused by the URL policy in flight
 	// (redirects, frames), navigations cut at limits.maxRedirects,
 	// responses refused or stopped at limits.maxResourceBytes and requests
@@ -71,6 +75,8 @@ type StatsSnapshot struct {
 	BytesCaptured int64 `json:"bytesCaptured" doc:"Bytes of screenshots and PDFs produced."`
 	PoolGrowths   int64 `json:"poolGrowths" doc:"Browser processes started on demand."`
 	PoolShrinks   int64 `json:"poolShrinks" doc:"On-demand browser processes retired."`
+	WarmHits      int64 `json:"warmPageHits" doc:"One-shot requests that started from a page that was ready (browser.warmPages)."`
+	WarmMisses    int64 `json:"warmPageMisses" doc:"One-shot requests that could have started from a ready page and found none, so they made their own."`
 	// Egress controls.
 	URLDenied           int64 `json:"urlDenied" doc:"Document requests (redirects, frames) refused in flight by the URL policy."`
 	RedirectsCut        int64 `json:"redirectsCut" doc:"Document requests stopped at limits.maxRedirects."`
@@ -91,6 +97,8 @@ func (s *Stats) Snapshot() StatsSnapshot {
 		BytesCaptured: s.BytesCaptured.Load(),
 		PoolGrowths:   s.PoolGrowths.Load(),
 		PoolShrinks:   s.PoolShrinks.Load(),
+		WarmHits:      s.WarmHits.Load(),
+		WarmMisses:    s.WarmMisses.Load(),
 
 		URLDenied:           s.URLDenied.Load(),
 		RedirectsCut:        s.RedirectsCut.Load(),
@@ -392,6 +400,7 @@ func (e *Engine) Start(ctx context.Context) error {
 		e.instances = append(e.instances, inst)
 		e.nextInst = i + 1
 		e.mu.Unlock()
+		inst.warm.start()
 	}
 	e.mu.Lock()
 	e.stopHouse = make(chan struct{})
@@ -549,6 +558,9 @@ func (e *Engine) launch(ctx context.Context, id int) (*Instance, error) {
 		unsandboxed: e.noSandbox.Load(),
 		pages:       map[target.ID]*Page{},
 	}
+	if e.cfg.WarmPages > 0 {
+		inst.warm = newWarmPool(inst, e.cfg.WarmPages)
+	}
 	inst.idleSince.Store(time.Now().UnixNano())
 
 	startCtx, cancel := context.WithTimeout(ctx, e.cfg.StartupTimeout.Std())
@@ -614,10 +626,23 @@ type Instance struct {
 
 	mu    sync.Mutex
 	pages map[target.ID]*Page
+
+	// warm keeps blank pages ready (browser.warmPages); nil when it is off.
+	warm *warmPool
 }
 
 // Draining reports whether the instance is being retired.
 func (i *Instance) Draining() bool { return i.draining.Load() }
+
+// startDraining stops the instance from taking new pages, and from keeping any ready, until it is replaced. It
+// reports false when the instance was draining already.
+func (i *Instance) startDraining() bool {
+	if !i.draining.CompareAndSwap(false, true) {
+		return false
+	}
+	i.warm.stop(false)
+	return true
+}
 
 // RSSBytes returns the last measured resident memory of the process tree.
 func (i *Instance) RSSBytes() int64 { return i.rssBytes.Load() }
@@ -631,6 +656,9 @@ func (i *Instance) Version() browser.GetVersionResult { return i.version }
 
 // Healthy reports whether the process is alive.
 func (i *Instance) Healthy() bool { return i.healthy.Load() }
+
+// WarmPages returns how many blank pages are ready in the process (browser.warmPages).
+func (i *Instance) WarmPages() int { return i.warm.count() }
 
 // Context returns the browser level chromedp context.
 func (i *Instance) Context() context.Context { return i.ctx }
@@ -652,6 +680,7 @@ type InstanceInfo struct {
 	CPUSeconds      float64   `json:"cpuSeconds,omitempty" doc:"CPU time used by the process tree in seconds, user plus system (Linux)."`
 	Draining        bool      `json:"draining,omitempty" doc:"Not accepting new pages; replaced when the last page closes."`
 	OnDemand        bool      `json:"onDemand,omitempty" doc:"Started above poolSize and retired when idle."`
+	WarmPages       int       `json:"warmPages,omitempty" doc:"Blank pages ready for one-shot requests (browser.warmPages); they are not counted in openPages."`
 }
 
 // Info returns the JSON view.
@@ -671,6 +700,7 @@ func (i *Instance) Info() InstanceInfo {
 		CPUSeconds:      i.CPUSeconds(),
 		Draining:        i.draining.Load(),
 		OnDemand:        i.onDemand,
+		WarmPages:       i.WarmPages(),
 	}
 	if c := chromedp.FromContext(i.ctx); c != nil && c.Browser != nil {
 		if p := c.Browser.Process(); p != nil {
@@ -699,6 +729,7 @@ func (i *Instance) watch() {
 }
 
 func (i *Instance) closePages() {
+	i.warm.stop(false)
 	i.mu.Lock()
 	pages := make([]*Page, 0, len(i.pages))
 	for _, p := range i.pages {
@@ -776,6 +807,7 @@ func (e *Engine) restart(dead *Instance) {
 			}
 		}
 		e.mu.Unlock()
+		inst.warm.start()
 		dead.cancel()
 		dead.allocCancel()
 		e.log.Info("browser process restarted", "instance", dead.ID, "attempt", attempt)
@@ -896,11 +928,11 @@ func (e *Engine) housekeeping() {
 			if rss, cpu := processTreeStats(instancePID(inst)); rss > 0 {
 				inst.rssBytes.Store(rss)
 				inst.cpuSeconds.Store(math.Float64bits(cpu))
-				if e.cfg.MaxRSSMB > 0 && rss > int64(e.cfg.MaxRSSMB)<<20 && inst.draining.CompareAndSwap(false, true) {
+				if e.cfg.MaxRSSMB > 0 && rss > int64(e.cfg.MaxRSSMB)<<20 && inst.startDraining() {
 					e.log.Warn("browser process exceeds its memory budget; draining", "instance", inst.ID, "rssMb", rss>>20, "limitMb", e.cfg.MaxRSSMB, "openPages", inst.openPages.Load())
 				}
 			}
-			if max := e.cfg.RecycleAfter.Std(); max > 0 && now.Sub(inst.startedAt) > max && inst.draining.CompareAndSwap(false, true) {
+			if max := e.cfg.RecycleAfter.Std(); max > 0 && now.Sub(inst.startedAt) > max && inst.startDraining() {
 				e.log.Info("browser process reached its maximum age; draining", "instance", inst.ID, "age", now.Sub(inst.startedAt).Round(time.Second))
 			}
 			idle := inst.idleSince.Load()
@@ -1065,6 +1097,7 @@ func (e *Engine) recycle(ctx context.Context, inst *Instance) error {
 	// Instances() also sees the restart.
 	e.Stats.Restarts.Add(1)
 	e.mu.Unlock()
+	fresh.warm.start()
 	inst.healthy.Store(false)
 	inst.closePages()
 	inst.cancel()
@@ -1123,6 +1156,7 @@ func (e *Engine) Stop(ctx context.Context) error {
 	var errs []error
 	for _, inst := range instances {
 		inst.healthy.Store(false)
+		inst.warm.stop(true)
 		done := make(chan struct{})
 		go func() {
 			defer close(done)

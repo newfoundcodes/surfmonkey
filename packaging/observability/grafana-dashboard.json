@@ -2418,6 +2418,109 @@
       }
     },
     {
+      "type": "timeseries",
+      "title": "Ready pages and how often they are used",
+      "description": "Blank pages the browser processes keep ready for one-shot requests (browser.warmPages), and how many requests per second took one (hits) or found none and made their own (misses).",
+      "id": 53,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 88
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(surfmonkey_browser_warm_pages{job=~\"$job\",instance=~\"$instance\"})",
+          "legendFormat": "ready",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(rate(surfmonkey_browser_warm_page_hits_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "hits / s",
+          "range": true,
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(rate(surfmonkey_browser_warm_page_misses_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "misses / s",
+          "range": true,
+          "refId": "C"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "gradientMode": "none",
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "axisPlacement": "auto",
+            "axisLabel": "",
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
       "type": "row",
       "title": "Sessions and jobs",
       "id": 32,
@@ -2426,7 +2529,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 88
+        "y": 96
       },
       "panels": []
     },
@@ -2443,7 +2546,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 89
+        "y": 97
       },
       "targets": [
         {
@@ -2551,7 +2654,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 89
+        "y": 97
       },
       "targets": [
         {
@@ -2670,7 +2773,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 97
+        "y": 105
       },
       "targets": [
         {
@@ -2773,7 +2876,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 97
+        "y": 105
       },
       "targets": [
         {
@@ -2854,7 +2957,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 105
+        "y": 113
       },
       "targets": [
         {
@@ -2981,7 +3084,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 105
+        "y": 113
       },
       "targets": [
         {
@@ -3104,7 +3207,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 113
+        "y": 121
       },
       "panels": []
     },
@@ -3121,7 +3224,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 114
+        "y": 122
       },
       "targets": [
         {
@@ -3235,7 +3338,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 114
+        "y": 122
       },
       "targets": [
         {
@@ -3316,7 +3419,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 122
+        "y": 130
       },
       "targets": [
         {
@@ -3419,7 +3522,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 122
+        "y": 130
       },
       "targets": [
         {
@@ -3533,7 +3636,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 130
+        "y": 138
       },
       "targets": [
         {
@@ -3613,7 +3716,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 138
+        "y": 146
       },
       "panels": []
     },
@@ -3630,7 +3733,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 139
+        "y": 147
       },
       "targets": [
         {
@@ -3721,7 +3824,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 139
+        "y": 147
       },
       "targets": [
         {
@@ -3802,7 +3905,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 147
+        "y": 155
       },
       "targets": [
         {
@@ -3894,7 +3997,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 147
+        "y": 155
       },
       "targets": [
         {
@@ -3986,7 +4089,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 155
+        "y": 163
       },
       "targets": [
         {
@@ -4079,7 +4182,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 155
+        "y": 163
       },
       "targets": [
         {
@@ -4171,7 +4274,7 @@
         "h": 6,
         "w": 24,
         "x": 0,
-        "y": 163
+        "y": 171
       },
       "targets": [
         {

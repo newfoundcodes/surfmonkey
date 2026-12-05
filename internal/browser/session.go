@@ -86,6 +86,9 @@ type Session struct {
 	lastActivity time.Time
 	closed       bool
 	closeReason  string
+	// ready is the blank page that came with the context of a session that started from a ready page
+	// (browser.warmPages); the first page the session opens is that one.
+	ready *Page
 }
 
 // SessionManager tracks sessions and reaps idle ones.
@@ -191,7 +194,8 @@ func (m *SessionManager) Create(ctx context.Context, opts SessionOptions, epheme
 // create builds a session; id is reused when set (snapshot restore).
 func (m *SessionManager) create(ctx context.Context, opts SessionOptions, ephemeral bool, id string) (*Session, error) {
 	cfg := m.engine.sessions
-	if id != "" {
+	restored := id != ""
+	if restored {
 		m.mu.RLock()
 		_, dup := m.sessions[id]
 		m.mu.RUnlock()
@@ -221,6 +225,26 @@ func (m *SessionManager) create(ctx context.Context, opts SessionOptions, epheme
 	if err != nil {
 		return nil, err
 	}
+	var s *Session
+	if ephemeral && !restored {
+		s = m.claimWarm(inst, opts, ttl)
+	}
+	if s == nil {
+		if s, err = m.createCold(inst, id, opts, ephemeral, ttl); err != nil {
+			return nil, err
+		}
+	}
+	m.mu.Lock()
+	m.sessions[s.ID] = s
+	m.mu.Unlock()
+	if !ephemeral {
+		m.engine.log.Info("session created", "session", s.ID, "name", opts.Name, "instance", inst.ID, "ttl", ttl)
+	}
+	return s, nil
+}
+
+// createCold makes the browser context of a session and the session of it.
+func (m *SessionManager) createCold(inst *Instance, id string, opts SessionOptions, ephemeral bool, ttl time.Duration) (*Session, error) {
 	params := target.CreateBrowserContextParams{DisposeOnDetach: ptr(true)}
 	proxyCreds := opts.ProxyCredentials
 	if opts.Proxy != "" {
@@ -243,26 +267,28 @@ func (m *SessionManager) create(ctx context.Context, opts SessionOptions, epheme
 	if err != nil {
 		return nil, WrapError(CodeBrowserUnavailable, err, "create browser context")
 	}
+	return m.newSession(inst, res.BrowserContextID, id, opts, ephemeral, ttl, proxyCreds), nil
+}
+
+// newSession builds the session of a browser context and tells the browser where the downloads of the context go.
+func (m *SessionManager) newSession(inst *Instance, bctxID cdp.BrowserContextID, id string, opts SessionOptions, ephemeral bool, ttl time.Duration, proxyCreds *Credentials) *Session {
+	now := time.Now()
 	s := &Session{
 		ID:           id,
 		Name:         opts.Name,
 		Owner:        opts.Owner,
-		CreatedAt:    time.Now(),
+		CreatedAt:    now,
 		Options:      opts,
 		Ephemeral:    ephemeral,
 		engine:       m.engine,
 		inst:         inst,
-		bctxID:       res.BrowserContextID,
+		bctxID:       bctxID,
 		ttl:          ttl,
 		proxyCreds:   proxyCreds,
 		pages:        map[string]*Page{},
-		lastActivity: time.Now(),
+		lastActivity: now,
 	}
-	s.downloadDir = filepath.Join(m.engine.downloadDir, s.ID)
-	if opts.Owner != "" {
-		// Tenants get their own download tree so files never mix.
-		s.downloadDir = filepath.Join(m.engine.downloadDir, "tenants", safePathSegment(opts.Owner), s.ID)
-	}
+	s.downloadDir = m.downloadDirFor(opts.Owner, id)
 	if opts.AcceptDownloads == nil || *opts.AcceptDownloads {
 		if err := os.MkdirAll(s.downloadDir, 0o750); err == nil {
 			_, err := chromedp.CallBrowser(inst.ctx, browser.SetDownloadBehavior, browser.SetDownloadBehaviorParams{
@@ -281,13 +307,43 @@ func (m *SessionManager) create(ctx context.Context, opts SessionOptions, epheme
 			BrowserContextID: s.bctxID,
 		})
 	}
-	m.mu.Lock()
-	m.sessions[s.ID] = s
-	m.mu.Unlock()
-	if !ephemeral {
-		m.engine.log.Info("session created", "session", s.ID, "name", opts.Name, "instance", inst.ID, "ttl", ttl)
+	return s
+}
+
+// downloadDirFor is where the downloads of a session go: tenants get their own tree so files never mix.
+func (m *SessionManager) downloadDirFor(owner, id string) string {
+	if owner != "" {
+		return filepath.Join(m.engine.downloadDir, "tenants", safePathSegment(owner), id)
 	}
-	return s, nil
+	return filepath.Join(m.engine.downloadDir, id)
+}
+
+// moveDownloads points the downloads of a session that started from a ready page, made before its owner was
+// known, to the directory of its owner.
+func (m *SessionManager) moveDownloads(s *Session) {
+	dir := m.downloadDirFor(s.Owner, s.ID)
+	old := s.DownloadDir()
+	if dir == old {
+		return
+	}
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		return
+	}
+	_, err := chromedp.CallBrowser(s.inst.ctx, browser.SetDownloadBehavior, browser.SetDownloadBehaviorParams{
+		Behavior:         browser.SetDownloadBehaviorBehaviorAllowAndName,
+		BrowserContextID: s.bctxID,
+		DownloadPath:     dir,
+		EventsEnabled:    ptr(true),
+	})
+	if err != nil {
+		m.engine.log.Debug("download behaviour not configured", "error", err)
+		_ = os.Remove(dir)
+		return
+	}
+	s.mu.Lock()
+	s.downloadDir = dir
+	s.mu.Unlock()
+	_ = os.Remove(old)
 }
 
 // splitProxyCredentials removes user:password from a proxy URL, which
@@ -360,7 +416,7 @@ func (s *Session) CheckURL(ctx context.Context, raw string) error {
 	if err := s.engine.policy.Check(ctx, raw); err != nil {
 		return err
 	}
-	for _, list := range s.Options.AllowedHosts {
+	for _, list := range s.allowedHosts() {
 		if len(list) == 0 {
 			continue
 		}
@@ -371,9 +427,17 @@ func (s *Session) CheckURL(ctx context.Context, raw string) error {
 	return nil
 }
 
+// allowedHosts returns the host lists of the session. They are read under the lock because a session that starts
+// from a ready page gets them after its page exists, and that page's listeners read them.
+func (s *Session) allowedHosts() [][]string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.Options.AllowedHosts
+}
+
 // RestrictsHosts reports whether the session carries a host allow-list.
 func (s *Session) RestrictsHosts() bool {
-	for _, list := range s.Options.AllowedHosts {
+	for _, list := range s.allowedHosts() {
 		if len(list) > 0 {
 			return true
 		}
@@ -482,7 +546,11 @@ func (s *Session) Instance() *Instance { return s.inst }
 func (s *Session) BrowserContextID() cdp.BrowserContextID { return s.bctxID }
 
 // DownloadDir returns the directory holding downloads of this session.
-func (s *Session) DownloadDir() string { return s.downloadDir }
+func (s *Session) DownloadDir() string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.downloadDir
+}
 
 // Closed reports whether the session has been closed.
 func (s *Session) Closed() bool {
@@ -581,26 +649,36 @@ func (s *Session) close(reason string) {
 	}
 	s.closed = true
 	s.closeReason = reason
-	pages := make([]*Page, 0, len(s.pages))
+	pages := make([]*Page, 0, len(s.pages)+1)
 	for _, p := range s.pages {
 		pages = append(pages, p)
 	}
+	if s.ready != nil {
+		pages = append(pages, s.ready)
+		s.ready = nil
+	}
 	s.pages = map[string]*Page{}
 	s.order = nil
+	dir := s.downloadDir
 	s.mu.Unlock()
 	for _, p := range pages {
 		p.close(reason)
 	}
+	s.dispose(dir)
+	if !s.Ephemeral {
+		s.engine.log.Info("session closed", "session", s.ID, "reason", reason)
+	}
+}
+
+// dispose throws the browser context of the session away and removes the downloads that were made in it.
+func (s *Session) dispose(downloads string) {
 	if s.inst.healthy.Load() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		_, _ = chromedp.CallBrowser(ctxWithParent(ctx, s.inst.ctx), target.DisposeBrowserContext, target.DisposeBrowserContextParams{BrowserContextID: s.bctxID})
 		cancel()
 	}
-	if s.downloadDir != "" && s.downloadDir != s.engine.downloadDir {
-		_ = os.RemoveAll(s.downloadDir)
-	}
-	if !s.Ephemeral {
-		s.engine.log.Info("session closed", "session", s.ID, "reason", reason)
+	if downloads != "" && downloads != s.engine.downloadDir {
+		_ = os.RemoveAll(downloads)
 	}
 }
 

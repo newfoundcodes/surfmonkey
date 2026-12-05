@@ -791,6 +791,14 @@
           "markdownDescription": "Maximum simultaneously open pages per browser process.\n\n`SURFMONKEY_BROWSER_MAX_PAGES_PER_BROWSER` · `--browser.max-pages-per-browser`",
           "type": "integer",
           "default": 64
+        },
+        "warmPages": {
+          "description": "Blank pages kept ready in each of the pool's browser processes, every one in a browser context of its own. A one-shot request takes one instead of creating its context and page and setting them up, which takes about 40 ms off the request with the embedded browser (a little over half of that on a machine with two cores, which also makes the next ready page while the request runs); the context is thrown away with the request, so nothing carries over from one request to the next. A ready page is a renderer process, about 12 MB with the embedded browser and 35 MB with a full Chromium, and comes on top of maxPagesPerBrowser. Zero keeps no page ready.",
+          "markdownDescription": "Blank pages kept ready in each of the pool's browser processes, every one in a browser context of its own. A one-shot request takes one instead of creating its context and page and setting them up, which takes about 40 ms off the request with the embedded browser (a little over half of that on a machine with two cores, which also makes the next ready page while the request runs); the context is thrown away with the request, so nothing carries over from one request to the next. A ready page is a renderer process, about 12 MB with the embedded browser and 35 MB with a full Chromium, and comes on top of maxPagesPerBrowser. Zero keeps no page ready.\n\n`SURFMONKEY_BROWSER_WARM_PAGES` · `--browser.warm-pages`",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16,
+          "default": 0
         }
       }
     },

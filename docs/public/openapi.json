@@ -22482,6 +22482,10 @@
           "onDemand": {
             "type": "boolean",
             "description": "Started above poolSize and retired when idle."
+          },
+          "warmPages": {
+            "type": "integer",
+            "description": "Blank pages ready for one-shot requests (browser.warmPages); they are not counted in openPages."
           }
         },
         "required": [
@@ -22985,6 +22989,16 @@
             "format": "int64",
             "description": "On-demand browser processes retired."
           },
+          "warmPageHits": {
+            "type": "integer",
+            "format": "int64",
+            "description": "One-shot requests that started from a page that was ready (browser.warmPages)."
+          },
+          "warmPageMisses": {
+            "type": "integer",
+            "format": "int64",
+            "description": "One-shot requests that could have started from a ready page and found none, so they made their own."
+          },
           "urlDenied": {
             "type": "integer",
             "format": "int64",
@@ -23017,6 +23031,8 @@
           "bytesCaptured",
           "poolGrowths",
           "poolShrinks",
+          "warmPageHits",
+          "warmPageMisses",
           "urlDenied",
           "redirectsCut",
           "oversize",
@@ -40813,6 +40829,12 @@
           "maxPagesPerBrowser": {
             "type": "integer",
             "description": "Maximum simultaneously open pages per browser process."
+          },
+          "warmPages": {
+            "type": "integer",
+            "description": "Blank pages kept ready in each of the pool's browser processes, every one in a browser context of its own. A one-shot request takes one instead of creating its context and page and setting them up, which takes about 40 ms off the request with the embedded browser (a little over half of that on a machine with two cores, which also makes the next ready page while the request runs); the context is thrown away with the request, so nothing carries over from one request to the next. A ready page is a renderer process, about 12 MB with the embedded browser and 35 MB with a full Chromium, and comes on top of maxPagesPerBrowser. Zero keeps no page ready.",
+            "minimum": 0,
+            "maximum": 16
           }
         },
         "required": [
@@ -40843,7 +40865,8 @@
           "defaultViewport",
           "defaultTimezone",
           "defaultLocale",
-          "maxPagesPerBrowser"
+          "maxPagesPerBrowser",
+          "warmPages"
         ]
       },
       "ViewportConfig": {

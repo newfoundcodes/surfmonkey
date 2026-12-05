@@ -88,6 +88,7 @@ _surfmonkey() {
         '--browser.default-locale=[Locale applied to new pages]:string: '
         '--browser.blocked-urls=[URL patterns blocked on every page (Chromium wildcard syntax)]:list: '
         '--browser.max-pages-per-browser=[Maximum simultaneously open pages per browser process]:number: '
+        '--browser.warm-pages=[Blank pages kept ready in each of the pool'\''s browser processes, every one in...]:number: '
         '--sessions.max=[Maximum number of concurrently alive sessions]:number: '
         '--sessions.default-ttl=[Idle time after which a session is reaped unless the client specifies a TTL]:duration: '
         '--sessions.max-ttl=[Upper bound for client requested TTLs]:duration: '

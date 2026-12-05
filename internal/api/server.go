@@ -552,6 +552,15 @@ func (s *Server) setupMetrics() {
 		}
 		return float64(n)
 	})
+	r.GaugeFunc("surfmonkey_browser_warm_pages", "Blank pages ready for one-shot requests across the pool (browser.warmPages).", func() float64 {
+		n := 0
+		for _, i := range s.engine.Instances() {
+			n += i.WarmPages()
+		}
+		return float64(n)
+	})
+	r.CounterFunc("surfmonkey_browser_warm_page_hits_total", "One-shot requests that started from a page that was ready.", func() float64 { return float64(s.engine.Stats.WarmHits.Load()) })
+	r.CounterFunc("surfmonkey_browser_warm_page_misses_total", "One-shot requests that could have started from a ready page and found none, so they made their own.", func() float64 { return float64(s.engine.Stats.WarmMisses.Load()) })
 	r.GaugeFunc("surfmonkey_browser_slots_in_use", "Browser slots currently in use.", func() float64 { return float64(s.slots.InUse()) })
 	r.GaugeFunc("surfmonkey_browser_slot_queue_length", "Requests waiting for a browser slot.", func() float64 { return float64(s.slots.Waiting()) })
 	r.GaugeFunc("surfmonkey_browser_slots_capacity", "Browser slots this instance offers (security.maxConcurrentRequests).", func() float64 { return float64(s.slots.Capacity()) })
