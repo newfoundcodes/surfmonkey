@@ -596,7 +596,7 @@ complete -c surfmonkey -n '__surfmonkey_config_typed' -l limits.max-batch-size -
 complete -c surfmonkey -n '__surfmonkey_config_typed' -l limits.max-actions-per-request -x -d 'Maximum steps in one automation script'
 complete -c surfmonkey -n '__surfmonkey_config_typed' -l limits.max-script-length -x -d 'Maximum length of a client supplied JavaScript snippet'
 complete -c surfmonkey -n '__surfmonkey_config_typed' -l limits.max-html-length -x -d 'Maximum length of client supplied HTML to render'
-complete -c surfmonkey -n '__surfmonkey_config_typed' -l limits.max-response-body-bytes -x -d 'Maximum size of captured resource bodies returned to clients'
+complete -c surfmonkey -n '__surfmonkey_config_typed' -l limits.max-response-body-bytes -x -d 'Largest body held in memory to be returned to a client'
 complete -c surfmonkey -n '__surfmonkey_config_typed' -l limits.max-download-bytes -x -d 'Maximum size of a page download kept on disk'
 complete -c surfmonkey -n '__surfmonkey_config_typed' -l limits.max-upload-bytes -x -d 'Maximum size of files uploaded into file inputs'
 complete -c surfmonkey -n '__surfmonkey_config_typed' -l limits.max-upload-files -x -d 'Maximum number of files in one upload request'

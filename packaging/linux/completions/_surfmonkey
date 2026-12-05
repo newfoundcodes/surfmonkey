@@ -170,7 +170,7 @@ _surfmonkey() {
         '--limits.max-actions-per-request=[Maximum steps in one automation script]:number: '
         '--limits.max-script-length=[Maximum length of a client supplied JavaScript snippet]:number: '
         '--limits.max-html-length=[Maximum length of client supplied HTML to render]:number: '
-        '--limits.max-response-body-bytes=[Maximum size of captured resource bodies returned to clients]:number: '
+        '--limits.max-response-body-bytes=[Largest body held in memory to be returned to a client]:number: '
         '--limits.max-download-bytes=[Maximum size of a page download kept on disk]:number: '
         '--limits.max-upload-bytes=[Maximum size of files uploaded into file inputs]:number: '
         '--limits.max-upload-files=[Maximum number of files in one upload request]:number: '

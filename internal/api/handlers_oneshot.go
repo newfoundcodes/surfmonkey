@@ -410,6 +410,17 @@ func (s *Server) handlePDF(c *Ctx) error {
 		return err
 	}
 	return s.withPage(c, &req.RenderRequest, func(rc *renderContext) error {
+		if req.Streamable() && c.wantsBytes(req.Encoding, "application/pdf") {
+			// The bytes, and nothing that needs the document as a whole: it goes to the client as the browser
+			// delivers it, and the server holds a piece of it.
+			st, err := rc.page.PDFStream(rc.ctx, req.PDFOptions)
+			if err != nil {
+				return err
+			}
+			defer func() { _ = st.Close() }()
+			s.mOps.Inc("pdf")
+			return c.CaptureStream(st.Meta, st, rc.navigation, filenameFor("document", rc))
+		}
 		cap, err := rc.page.PDF(rc.ctx, req.PDFOptions)
 		if err != nil {
 			return err
@@ -458,6 +469,7 @@ func (s *Server) handlePDFMerge(c *Ctx) error {
 	start := time.Now()
 	docs := make([][]byte, 0, len(req.Documents))
 	var lastNav *browser.NavigateResult
+	var printed int64 // what the browser printed, held in memory until the documents are merged
 	for i := range req.Documents {
 		d := &req.Documents[i]
 		if d.PDFBase64 != "" {
@@ -489,6 +501,11 @@ func (s *Server) handlePDFMerge(c *Ctx) error {
 				return apiErr
 			}
 			return err
+		}
+		if printed += int64(len(captured)); s.limits().MaxResponseBodyBytes > 0 && printed > s.limits().MaxResponseBodyBytes {
+			e := browser.NewError(browser.CodeCaptureTooLarge, "the documents that were printed are larger together than limits.maxResponseBodyBytes (%d bytes), and they are held in memory to be merged; merge fewer or smaller documents, or raise the limit", s.limits().MaxResponseBodyBytes)
+			e.Details = map[string]any{"limit": s.limits().MaxResponseBodyBytes, "limitName": "limits.maxResponseBodyBytes", "document": i}
+			return e
 		}
 		docs = append(docs, captured)
 	}

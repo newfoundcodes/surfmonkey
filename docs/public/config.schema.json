@@ -1898,8 +1898,8 @@
           "x-reload": "live"
         },
         "maxResponseBodyBytes": {
-          "description": "Maximum size of captured resource bodies returned to clients.",
-          "markdownDescription": "Maximum size of captured resource bodies returned to clients.\n\n`SURFMONKEY_LIMITS_MAX_RESPONSE_BODY_BYTES` · `--limits.max-response-body-bytes` · reloads live",
+          "description": "Largest body held in memory to be returned to a client. It bounds captured resource bodies and the PDFs that have to be held (asked for as base64 or JSON, with metadata or info, merged, or in a batch), which are refused with capture_too_large when larger. A PDF returned as plain bytes is sent as it is read and is not bounded by it.",
+          "markdownDescription": "Largest body held in memory to be returned to a client. It bounds captured resource bodies and the PDFs that have to be held (asked for as base64 or JSON, with metadata or info, merged, or in a batch), which are refused with capture_too_large when larger. A PDF returned as plain bytes is sent as it is read and is not bounded by it.\n\n`SURFMONKEY_LIMITS_MAX_RESPONSE_BODY_BYTES` · `--limits.max-response-body-bytes` · reloads live",
           "type": "integer",
           "default": 16777216,
           "x-reload": "live"

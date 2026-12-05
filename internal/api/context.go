@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -34,6 +35,7 @@ type Ctx struct {
 	problem   string               // error code of the response, when any
 	op        string
 	timings   *timings // Server-Timing phases
+	live      bool     // answers a request of the HTTP server, and not a batch item or a job that is recorded
 }
 
 // callerID is the stable, non-secret id of the caller for limits and
@@ -287,20 +289,24 @@ func envelope(cap *browser.Capture, nav *browser.NavigateResult) *CaptureEnvelop
 	return &CaptureEnvelope{Data: base64.StdEncoding.EncodeToString(cap.Data), ContentType: cap.ContentType, Extension: cap.Extension, Width: cap.Width, Height: cap.Height, Size: cap.Size, DurationMs: cap.DurationMs, URL: cap.URL, Title: cap.Title, Pages: cap.Pages, Info: cap.Info, Navigation: nav}
 }
 
-// Capture writes binary output honouring the requested encoding and the
-// Accept header.
-func (c *Ctx) Capture(cap *browser.Capture, encoding string, nav *browser.NavigateResult, filename string) error {
+// captureEncoding resolves how a capture is returned: the encoding that the request asked for in its body or in its
+// query, JSON for a client that accepts nothing else, and the bytes themselves otherwise.
+func (c *Ctx) captureEncoding(encoding, contentType string) string {
 	enc := strings.ToLower(encoding)
-	if enc == "" {
-		if q := c.Query("encoding"); q != "" {
-			enc = strings.ToLower(q)
-		} else if accept := c.R.Header.Get("Accept"); strings.Contains(accept, "application/json") && !strings.Contains(accept, "*/*") && !strings.Contains(accept, cap.ContentType) {
-			enc = "json"
-		} else {
-			enc = "binary"
-		}
+	if enc != "" {
+		return enc
 	}
-	h := c.W.Header()
+	if q := c.Query("encoding"); q != "" {
+		return strings.ToLower(q)
+	}
+	if accept := c.R.Header.Get("Accept"); strings.Contains(accept, "application/json") && !strings.Contains(accept, "*/*") && !strings.Contains(accept, contentType) {
+		return "json"
+	}
+	return "binary"
+}
+
+// captureHeaders sets the headers that describe a capture, whatever the encoding it goes out in.
+func (c *Ctx) captureHeaders(h http.Header, cap *browser.Capture, nav *browser.NavigateResult) {
 	c.durationHeaders(h)
 	if cap.URL != "" {
 		h.Set("X-Surfmonkey-Final-URL", sanitizeHeader(cap.URL))
@@ -315,6 +321,27 @@ func (c *Ctx) Capture(cap *browser.Capture, encoding string, nav *browser.Naviga
 	if cap.Pages > 0 {
 		h.Set("X-Surfmonkey-Pages", strconv.Itoa(cap.Pages))
 	}
+}
+
+// binaryHeaders sets the headers of a capture that goes out as the bytes it is.
+func (c *Ctx) binaryHeaders(h http.Header, cap *browser.Capture, filename string) {
+	h.Set("Content-Type", cap.ContentType)
+	if filename == "" {
+		filename = "capture"
+	}
+	disposition := "inline"
+	if d, _ := strconv.ParseBool(c.Query("download")); d {
+		disposition = "attachment"
+	}
+	h.Set("Content-Disposition", fmt.Sprintf(`%s; filename="%s.%s"`, disposition, filename, cap.Extension))
+}
+
+// Capture writes binary output honouring the requested encoding and the
+// Accept header.
+func (c *Ctx) Capture(cap *browser.Capture, encoding string, nav *browser.NavigateResult, filename string) error {
+	enc := c.captureEncoding(encoding, cap.ContentType)
+	h := c.W.Header()
+	c.captureHeaders(h, cap, nav)
 	switch enc {
 	case "json":
 		return c.OK(envelope(cap, nav))
@@ -325,20 +352,76 @@ func (c *Ctx) Capture(cap *browser.Capture, encoding string, nav *browser.Naviga
 		_, err := io.WriteString(c.W, base64.StdEncoding.EncodeToString(cap.Data))
 		return err
 	default:
-		h.Set("Content-Type", cap.ContentType)
+		c.binaryHeaders(h, cap, filename)
 		h.Set("Content-Length", strconv.Itoa(len(cap.Data)))
-		if filename == "" {
-			filename = "capture"
-		}
-		disposition := "inline"
-		if d, _ := strconv.ParseBool(c.Query("download")); d {
-			disposition = "attachment"
-		}
-		h.Set("Content-Disposition", fmt.Sprintf(`%s; filename="%s.%s"`, disposition, filename, cap.Extension))
 		c.W.WriteHeader(http.StatusOK)
 		_, err := c.W.Write(cap.Data)
 		return err
 	}
+}
+
+// wantsBytes reports whether a capture of this type goes out as the bytes it is, which is what a document needs
+// to be for it to be sent as the browser delivers it.
+func (c *Ctx) wantsBytes(encoding, contentType string) bool {
+	switch c.captureEncoding(encoding, contentType) {
+	case "json", "base64":
+		return false
+	}
+	return true
+}
+
+// abortedResponse is the error of a response that failed after it had started: there is no status left to send. The
+// connection is cut, so that the client sees a transfer that did not finish and not a document that is short.
+type abortedResponse struct {
+	err     error
+	written int64
+}
+
+func (e *abortedResponse) Error() string {
+	return fmt.Sprintf("response aborted after %d bytes: %v", e.written, e.err)
+}
+
+func (e *abortedResponse) Unwrap() error { return e.err }
+
+// deadlineWriter gives every write to a response its own deadline (server.streamWriteTimeout), so that a client
+// that stops reading is dropped and does not hold the browser page the document is read from.
+type deadlineWriter struct {
+	w   http.ResponseWriter
+	arm func(http.ResponseWriter)
+}
+
+func (d deadlineWriter) Write(b []byte) (int, error) {
+	d.arm(d.w)
+	return d.w.Write(b)
+}
+
+// documentStream is a document that is read as it is sent: a *browser.PDFStream.
+type documentStream interface {
+	// Whole returns the document when all of it has been read already.
+	Whole() ([]byte, bool)
+	// Copy writes the document to w as it reads it.
+	Copy(ctx context.Context, w io.Writer) (int64, error)
+}
+
+// CaptureStream sends a document that the browser printed and that is read as it is sent; meta describes it (the
+// Meta of a *browser.PDFStream). Most documents are small and arrive in the first piece; those go out as any other
+// capture does, with their length. The others go out in the order they are read, without a length, and what the
+// server holds of one is a piece of it and not the whole. The status of such a response is sent before the end of
+// the document is known, so a failure from then on cuts the connection (see abortedResponse).
+func (c *Ctx) CaptureStream(meta browser.Capture, st documentStream, nav *browser.NavigateResult, filename string) error {
+	if whole, ok := st.Whole(); ok {
+		meta.Data, meta.Size = whole, len(whole)
+		return c.Capture(&meta, "binary", nav, filename)
+	}
+	h := c.W.Header()
+	c.captureHeaders(h, &meta, nav)
+	c.binaryHeaders(h, &meta, filename)
+	c.W.WriteHeader(http.StatusOK)
+	n, err := st.Copy(c.R.Context(), deadlineWriter{w: c.W, arm: c.Server.armWrite})
+	if err != nil {
+		return &abortedResponse{err: err, written: n}
+	}
+	return nil
 }
 
 func sanitizeHeader(v string) string {

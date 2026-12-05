@@ -108,6 +108,7 @@ type Server struct {
 	mTenantRequests *metrics.Counter
 	mQuotaExceeded  *metrics.Counter
 	mBreakerRefused *metrics.Counter
+	mAborted        *metrics.Counter
 }
 
 // Options configure a Server.
@@ -483,6 +484,7 @@ func (s *Server) setupMetrics() {
 	s.mTenantRequests = r.Counter("surfmonkey_tenant_requests_total", "Authenticated requests by tenant (security.tenants).", "tenant")
 	s.mQuotaExceeded = r.Counter("surfmonkey_quota_exceeded_total", "Operations refused because a daily or monthly quota was exhausted.", "tenant")
 	s.mBreakerRefused = r.Counter("surfmonkey_breaker_refused_total", "Requests answered 503 host_circuit_open because the target host is short-circuited.")
+	s.mAborted = r.Counter("surfmonkey_responses_aborted_total", "Responses cut off after they had started: the document could not be read to its end, or the client stopped reading.", "operation")
 	s.mSamples = r.Counter("surfmonkey_request_samples_total", "Slow and failing requests whose body was logged (logging.sampling), by reason.", "reason")
 	s.mReqBytes = r.Counter("surfmonkey_http_request_bytes_total", "Request body bytes received, by operation.", "operation")
 	s.mRespBytes = r.Counter("surfmonkey_http_response_bytes_total", "Response body bytes sent, by operation.", "operation")

@@ -984,7 +984,7 @@
             },
             "maxResponseBodyBytes": {
               "default": 16777216,
-              "description": "Maximum size of captured resource bodies returned to clients.",
+              "description": "Largest body held in memory to be returned to a client. It bounds captured resource bodies and the PDFs that have to be held (asked for as base64 or JSON, with metadata or info, merged, or in a batch), which are refused with capture_too_large when larger. A PDF returned as plain bytes is sent as it is read and is not bounded by it.",
               "type": "integer",
               "x-reload": "live"
             },

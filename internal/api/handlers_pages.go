@@ -654,6 +654,15 @@ func (s *Server) handlePagePDF(c *Ctx) error {
 	if err != nil {
 		return err
 	}
+	if o.Streamable() && c.wantsBytes(o.Encoding, "application/pdf") {
+		st, err := pg.PDFStream(c.R.Context(), o)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = st.Close() }()
+		s.mOps.Inc("pdf")
+		return c.CaptureStream(st.Meta, st, nil, "document")
+	}
 	cap, err := pg.PDF(c.R.Context(), o)
 	if err != nil {
 		return err

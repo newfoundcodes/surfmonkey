@@ -100,7 +100,13 @@ func (s *Server) wrap(next http.Handler) http.Handler {
 		sampler := s.sampleBody(r)
 
 		defer func() {
-			if rec := recover(); rec != nil {
+			rec := recover()
+			// A response that failed after it started is cut off by panicking with http.ErrAbortHandler, which is
+			// how a handler tells the HTTP server to close the connection instead of ending the response; the
+			// request is logged and traced as any other, and the panic goes on.
+			recErr, _ := rec.(error)
+			aborted := errors.Is(recErr, http.ErrAbortHandler)
+			if rec != nil && !aborted {
 				s.log.Error("panic serving request", "panic", rec, "path", r.URL.Path, "requestId", reqID, "stack", string(debug.Stack()))
 				if sw.status == 0 {
 					writeProblem(sw, &Problem{Type: problemTypeBase + "internal_error", Title: "Internal Server Error", Status: 500, Detail: "internal server error", Code: "internal_error", RequestID: reqID, Instance: r.URL.Path})
@@ -113,6 +119,9 @@ func (s *Server) wrap(next http.Handler) http.Handler {
 			}
 			s.maybeSample(r, sampler, status, time.Since(start), reqID)
 			endSpan(status, sw.bytes)
+			if aborted {
+				panic(http.ErrAbortHandler)
+			}
 		}()
 
 		if s.cfg.Server.CORS.Enabled && !s.cors(sw, r) {
@@ -256,7 +265,7 @@ func (s *Server) cors(w http.ResponseWriter, r *http.Request) bool {
 // and error rendering.
 func (s *Server) routeHandler(h HandlerFunc, op openapi.Op) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		c := &Ctx{W: w, R: r, Server: s, Start: time.Now(), RequestID: w.Header().Get("X-Request-ID"), op: op.ID, timings: &timings{}}
+		c := &Ctx{W: w, R: r, Server: s, Start: time.Now(), RequestID: w.Header().Get("X-Request-ID"), op: op.ID, timings: &timings{}, live: true}
 		c.R = c.R.WithContext(withTimings(c.R.Context(), c.timings))
 		c.annotateSpan(op)
 		if s.auditLog != nil && !op.NoAuth {
@@ -407,6 +416,18 @@ func isLoopback(ip string) bool {
 
 // writeError renders an error as a problem document.
 func (s *Server) writeError(c *Ctx, err error) {
+	var aborted *abortedResponse
+	if errors.As(err, &aborted) {
+		// The status and the start of the document are with the client already; a problem document would be
+		// appended to them. The client has to learn that the document is not complete.
+		s.log.Warn("response cut off", "operation", c.op, "bytes", aborted.written, "error", aborted.err, "requestId", c.RequestID)
+		s.mAborted.Inc(c.op)
+		c.problem = "response_aborted"
+		if c.live {
+			panic(http.ErrAbortHandler)
+		}
+		return
+	}
 	p := toProblem(err, c.R.URL.Path, c.RequestID)
 	p.TraceID = traceIDOf(c.R)
 	p.Runbook = runbookFor(p.Code)

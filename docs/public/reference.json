@@ -3460,6 +3460,14 @@
       "action": "The document is larger than limits.maxResourceBytes; raise the limit for this deployment or render another page."
     },
     {
+      "code": "capture_too_large",
+      "status": 413,
+      "description": "A document that has to be held in memory (base64 or JSON output, metadata, info, a merge, a batch) is larger than limits.maxResponseBodyBytes; details carry limit and limitName. Binary output without metadata and info is sent as it is read and has no such limit.",
+      "retry": "no",
+      "runbook": "https://surfmonkey.newfoundcodes.com/configuration/limits/#large-documents",
+      "action": "Ask for binary output without metadata and info, which is sent as it is read and has no size limit, or raise limits.maxResponseBodyBytes."
+    },
+    {
       "code": "host_circuit_open",
       "status": 503,
       "description": "The target host is short-circuited by the circuit breaker (limits.breaker) after repeated failures or by an administrator; details carry host, retryAfterMs, since, trips and lastFailure, and Retry-After is set.",
@@ -4825,7 +4833,7 @@
       "path": "limits.maxResponseBodyBytes",
       "env": "SURFMONKEY_LIMITS_MAX_RESPONSE_BODY_BYTES",
       "flag": "limits.max-response-body-bytes",
-      "doc": "Maximum size of captured resource bodies returned to clients.",
+      "doc": "Largest body held in memory to be returned to a client. It bounds captured resource bodies and the PDFs that have to be held (asked for as base64 or JSON, with metadata or info, merged, or in a batch), which are refused with capture_too_large when larger. A PDF returned as plain bytes is sent as it is read and is not bounded by it.",
       "type": "int",
       "default": "16777216",
       "live": true
@@ -5796,6 +5804,14 @@
       "name": "surfmonkey_breaker_refused_total",
       "type": "counter",
       "help": "Requests answered 503 host_circuit_open because the target host is short-circuited."
+    },
+    {
+      "name": "surfmonkey_responses_aborted_total",
+      "type": "counter",
+      "help": "Responses cut off after they had started: the document could not be read to its end, or the client stopped reading.",
+      "labels": [
+        "operation"
+      ]
     },
     {
       "name": "surfmonkey_request_samples_total",
