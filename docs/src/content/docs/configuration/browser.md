@@ -100,6 +100,7 @@ browser:
   maxPoolSize: 0
   idleRetireAfter: 5m
   maxPagesPerBrowser: 64
+  warmPages: 0
   recycleAfterPages: 0
   recycleAfter: 0
   maxRssMb: 0
@@ -110,6 +111,7 @@ browser:
 - `poolSize` Chromium processes always run; sessions are placed on the least loaded. Two to four processes on a multi-core host improve isolation and throughput; more than that rarely helps on one machine.
 - `maxPoolSize` lets the pool grow **on demand**: when every process is at `maxPagesPerBrowser`, another one is started, up to this many. `0` (or `poolSize`) keeps the pool fixed. On-demand processes are stopped again after `idleRetireAfter` without an open page, so the pool returns to `poolSize` after a burst.
 - `maxPagesPerBrowser` caps open pages per process; with a fixed pool, requests beyond it get `429 limit_exceeded`.
+- `warmPages` keeps that many blank pages ready in every process, each in a browser context of its own, so that a one-shot request takes one instead of making its context and page first (about 40 ms with the embedded browser). `0`, the default, keeps none. A ready page is a renderer process of its own, about 12 MB with the embedded browser and 35 MB with a full Chromium, and it comes on top of `maxPagesPerBrowser`. See [Ready pages](/concepts/browser-pool/#ready-pages) for what it does and [Performance tuning](/operations/performance-tuning/#ready-pages) for what it saves.
 - `recycleAfterPages` restarts a process after it opened that many pages, `recycleAfter` once it is older than the duration, and `maxRssMb` when its process tree (browser, renderers, GPU) holds more resident memory than this many MiB (Linux, sampled every 5 s). A process that hits any of them stops taking new sessions and is replaced when its last page closes. 500–2000 pages is reasonable for scraping workloads; `maxRssMb` at a third of the container limit catches leaky pages before the OOM killer does.
 - `startupTimeout` bounds process start; raise it on slow disks or cold container starts.
 - `restartBackoff` is the initial delay before relaunching a crashed process; it doubles per failed attempt up to one minute.
@@ -159,3 +161,4 @@ These are applied in `init` of every page before session and request emulation. 
 | `browser.defaultTimezone`, `browser.defaultLocale` | — |
 | `browser.blockedUrls` | — |
 | `browser.maxPagesPerBrowser` | `64` |
+| `browser.warmPages` | `0` |

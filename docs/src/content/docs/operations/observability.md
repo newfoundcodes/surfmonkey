@@ -52,6 +52,7 @@ The CLI `surfmonkey health [--url URL]` exits 0/1 accordingly and is what the co
 | `surfmonkey_navigation_duration_seconds{wait_until}`, `surfmonkey_navigations_outcome_total{wait_until,outcome}` | How long pages take to reach the requested event and how often they do not |
 | `surfmonkey_sessions_active`, `surfmonkey_sessions_capacity`, `surfmonkey_browser_pages_open` | Open resources (leaks show as a slow climb) |
 | `surfmonkey_browser_instances_healthy` | Pool health |
+| `surfmonkey_browser_warm_pages`, `surfmonkey_browser_warm_page_hits_total`, `surfmonkey_browser_warm_page_misses_total` | Ready pages (`browser.warmPages`) and how often a one-shot request found one; a lot of misses means the setting is below what arrives together |
 | `surfmonkey_browser_restarts_total` | Crashes / OOM kills |
 | `surfmonkey_browser_instance_rss_bytes{browser}`, `surfmonkey_browser_instance_cpu_seconds_total{browser}` | Memory and CPU of each browser process tree (Linux): which process grows |
 | `surfmonkey_browser_errors_total` | Failed browser operations |

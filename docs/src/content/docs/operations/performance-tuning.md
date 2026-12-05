@@ -13,7 +13,7 @@ A one-shot request spends time in four places; the `X-Surfmonkey-Duration` heade
 | Stage | Typical | Driven by |
 | --- | --- | --- |
 | Slot wait | 0 under load; seconds when saturated | Concurrency vs slots |
-| Context + page creation | 20–60 ms | Chromium responsiveness, emulation options (each is a protocol call) |
+| Context + page creation | 20–60 ms; under 1 ms from a [ready page](#ready-pages) | Chromium responsiveness, emulation options (each is a protocol call) |
 | Navigation and waiting | 300 ms – many seconds | The site, `waitUntil`, network throttling, blocked resources |
 | Operation | 50–500 ms for screenshots, more for full-page and PDFs | Viewport/page size, format, `scale` |
 
@@ -25,6 +25,7 @@ Memory is Chromium's: 100–200 MB per process baseline, 50–400 MB per open pa
 | --- | --- |
 | `security.maxConcurrentRequests` | More parallel work until CPU/memory saturate; too high increases latency for everyone |
 | `browser.poolSize` | Spreads pages over processes; 2–4 on multi-core hosts |
+| `browser.warmPages` | Keeps blank pages ready so that a one-shot request skips its setup (about 40 ms with the embedded browser) for 12–35 MB per page; see [Ready pages](#ready-pages) |
 | `browser.recycleAfterPages` | Keeps memory flat for long-running processes (500–2000) |
 | `browser.blockedUrls` | Globally skip trackers, ads, media — often the single biggest win for scraping |
 | `browser.defaultViewport` | Smaller viewports render faster; keep the size your consumers need |
@@ -43,6 +44,36 @@ Memory is Chromium's: 100–200 MB per process baseline, 50–400 MB per open pa
 - **Batch with care**: `/batch` with `concurrency` saves HTTP round trips, not browser time.
 - **Jobs for long work**: free your client from waiting and let `jobs.workers` pace the load.
 - **`disableCache: false`** (default) lets repeat renders of the same site reuse cached assets within a process.
+
+## Ready pages
+
+A one-shot request starts from a throwaway browser context with one page in it, and makes both before it can load its URL. With `browser.warmPages` above zero each browser process keeps that many blank pages ready, every one in a browser context of its own, and a request takes one instead. The page is used once and the context is thrown away with the request, so nothing carries over from one request to the next; [Browser pool](/concepts/browser-pool/#ready-pages) says which requests take one and what they bring along.
+
+What it saves, measured with the embedded headless shell (Chrome/158.0.8127.36) on a machine with 2 vCPU and 7.8 GiB, as the median of three runs of 40 requests, each sent after the pool had made its next page:
+
+| What is timed | Without | With `warmPages: 1` |
+| --- | --- | --- |
+| Making the context and the page | 41 ms | 0.1 ms |
+| Making them and loading a small page from the same machine | 70 ms | 38 ms |
+| `POST /api/v1/content` for that page, over HTTP | 89 ms | 69 ms |
+| `POST /api/v1/screenshot` (JPEG, quality 70) of it | 121 ms | 102 ms |
+
+The setup goes from about 40 ms to nothing, and a whole request gets about 20 ms shorter, not 40, on this machine. The page that takes the place of the one taken is made at once, and on this machine that slows the load of the request that is under way: the first load of the small page takes 38 ms with a replacement being made next to it and 27 ms when the replacement waits for the load to finish (`warm-held` in the benchmark), against 29 ms in a page that was just created. The replacement is about 40 ms of work whatever the page is, so a page that takes a second to load loses a small share of its time to it. A server that is already saturated gains nothing in throughput, because the same work is done earlier and not less of it. With a full Chromium the setup is longer (125–140 ms on the same machine), and so is what a ready page takes off a request.
+
+A ready page is a renderer process and costs memory for as long as it waits: about 12 MB with the embedded headless shell and about 35 MB with a full Chromium, measured as the proportional memory of the browser's processes with 0, 1, 2 and 4 pages ready. They come on top of `maxPagesPerBrowser`, and `warmPages: 4` on a pool of two processes keeps eight of them.
+
+When to turn it on:
+
+- **For**: a server that answers one-shot requests that arrive with gaps between them and that people wait for, such as a screenshot or link-preview endpoint or a button that downloads a PDF. Set `warmPages` to how many of those typically arrive together; a request that finds none ready makes its own, so too little only means less saving.
+- **Against**: batch work that keeps the server saturated, where the setup is a small part of a request that takes seconds; sessions, which keep their page; and memory-bound hosts, where 12–35 MB per page per process is better spent on open pages.
+- **Check it works** with `surfmonkey_browser_warm_page_hits_total` against `surfmonkey_browser_warm_page_misses_total`: the share of hits is how many requests skipped their setup, and misses that stay high mean that requests arrive faster than the pool makes pages (about 40 ms each, one at a time) or in larger groups than `warmPages`.
+
+To measure it on your own hardware, from a source checkout and with `SURFMONKEY_BROWSER_PATH` pointing at the browser you run in production:
+
+```sh
+go test ./internal/browser -run '^$' -bench OneShotSetup -benchtime 40x -count 3
+go test ./internal/api -run '^$' -bench OneShotRequest -benchtime 40x -count 3
+```
 
 ## Measuring
 

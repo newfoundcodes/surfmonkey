@@ -1,9 +1,9 @@
 ---
 title: Browser pool
-description: How Chromium processes are located, launched with hardened flags, supervised, restarted with backoff, grown and shrunk on demand, recycled by age or memory and shared between sessions.
+description: How Chromium processes are located, launched with hardened flags, supervised, restarted with backoff, grown and shrunk on demand, kept stocked with ready pages, recycled by age or memory and shared between sessions.
 sidebar:
   order: 3
-keywords: [browser pool, chromium process, launch flags, restart, recycle, supervision, elasticity, memory budget, host rules]
+keywords: [browser pool, chromium process, launch flags, restart, recycle, supervision, elasticity, ready pages, warm pool, memory budget, host rules]
 ---
 
 The engine (`internal/browser.Engine`) owns a pool of Chromium processes called **instances**: `browser.poolSize` of them always, and up to `browser.maxPoolSize` when demand requires it. Sessions are placed on the least loaded healthy instance; pages belong to sessions. The pool exists for isolation and resilience as much as for throughput — a crash in one process only affects the sessions on it.
@@ -86,6 +86,30 @@ flowchart LR
     H["housekeeping, every 5 s"] --> I{"on-demand instance idle<br/>> idleRetireAfter?"}
     I -- yes --> S["stop it (poolShrinks++)"]
 ```
+
+## Ready pages
+
+A one-shot request runs in a throwaway browser context with one page in it, and it makes both before it can load its URL: a context, a tab, the protocol domains of the tab, the viewport and the default emulation. That is about 40 ms with the embedded browser. With `browser.warmPages` above zero each instance keeps that many blank pages ready, every one in a browser context of its own, and a request takes one instead.
+
+```mermaid
+flowchart LR
+    M["maintainer<br/>one page at a time"] --> Q[("ready pages<br/>of the instance")]
+    Q -- "taken by a request" --> R["the request's session<br/>(+ its emulation, dialog policy,<br/>host restriction, owner)"]
+    R --> N["navigate, capture"] --> D["page closed,<br/>context disposed"]
+    Q -. "empty" .-> C["context + page made<br/>on the spot, as without the pool"]
+    Q -- "taken" --> M
+```
+
+What keeps it safe is that a ready page is used once. It is blank, in a context nobody has used, so it has no cookies, storage, history or permissions; the request that takes it brings it to the state it asked for, and the context is disposed with the session as any other is. Nothing is put back, so nothing carries over from one request to the next.
+
+- **Who takes one.** The throwaway session of a one-shot request, which is also the one a batch item or a job makes. A request with its own `proxy` makes its context as before, because a proxy belongs to the context, and so does everything that is not a one-shot request: a session made with `POST /api/v1/sessions` has its options set before its first page exists and keeps that page for as long as the client wants it.
+- **What the request applies.** The emulation of the request, the dialog policy, the restriction to hosts (the page gets the URL policy of the session before anything loads), the name and owner of the session, and for an owner the download directory under `tenants/`.
+- **What it does not count against.** A ready page is not a session, so it is not listed and does not count against `sessions.max`; it is not an open page, so it does not count against `maxPagesPerBrowser`, `pagesOpened` or `recycleAfterPages` until a request takes it. Memory is its cost, see [Performance tuning](/operations/performance-tuning/#ready-pages).
+- **When there is none.** After a burst, right after a start or while the browser is struggling, the request makes its own context and page as it does without the pool and the miss is counted. One page is made at a time, so the work after a burst is spread out and never competes with the requests for more than one page being made.
+- **Life cycle.** The pool starts with its instance and ends with it. An instance that starts draining (for its age, its pages or its memory) lets go of its ready pages and makes no more, one that crashed or is retired or recycled disposes of them (its replacement has its own), and shutdown disposes of the rest. Instances started on demand beyond `poolSize` keep none, because they exist for a burst and are retired when it is over.
+- **When it cannot make one.** The pool logs one warning for a run of failures and tries again after 250 ms, doubling up to 30 s; requests are not held up by it.
+
+`surfmonkey_browser_warm_pages` is how many are ready now, and `surfmonkey_browser_warm_page_hits_total` and `surfmonkey_browser_warm_page_misses_total` count the requests that took one and the ones that found none. The same are `warmPages` in `GET /api/v1/admin/browser` and `warmPageHits` and `warmPageMisses` in `GET /api/v1/system/stats`.
 
 ## Draining and recycling
 

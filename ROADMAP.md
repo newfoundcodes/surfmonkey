@@ -193,7 +193,7 @@ Things observed while building and testing the current code.
 
 ## 13. Performance
 
-- [ ] **P1 · M — Page warm pool.** Keep N blank pages (or browser contexts) pre-created per browser so one-shot requests skip `Target.createBrowserContext` + `Target.createTarget` + emulation setup on the hot path; measure the saving per request and publish it.
+- [x] **P1 · M — Page warm pool.** Keep N blank pages (or browser contexts) pre-created per browser so one-shot requests skip `Target.createBrowserContext` + `Target.createTarget` + emulation setup on the hot path; measure the saving per request and publish it. — *Done: `browser.warmPages` (0 to 16, off by default) keeps that many blank pages, each in a browser context of its own, ready in every browser process of the pool; a one-shot request takes one, brings it to its own emulation, dialog policy, host restriction and owner, and the context is disposed with the request, so a page is used once and nothing carries over. Setup goes from about 41 ms to 0.1 ms with the embedded browser, but a whole request gets about 20 ms shorter on a 2-vCPU machine (`content` 89 to 69 ms, a screenshot 121 to 102 ms), because the page that replaces the one taken is made while the request loads; a ready page holds about 12 MB (35 MB with a full Chromium). Requests with their own proxy, sessions and on-demand processes do not use it. Measured by `BenchmarkOneShotSetup` and `BenchmarkOneShotRequest`, published under Performance tuning, with metrics and a dashboard panel.*
 - [ ] **P1 · S — Resource blocking presets.** `blockResourceTypes: ["image","font","media"]` exists; add named presets (`fast-text`, `no-trackers` with a bundled block list) and measure their effect in the docs.
 - [ ] **P2 · S — Response streaming for large captures.** PDFs are read fully into memory (`readStream` drains the `IO.read` handle) before the response starts; pipe the DevTools stream straight to the HTTP response for PDF and MHTML, and bound memory with `limits.maxResponseBodyBytes`.
 - [ ] **P2 · S — Zstd dictionary for the embedded archive** and parallel extraction to cut the first-start unpack from 0.7 s towards 0.3 s on slow disks.
@@ -217,6 +217,6 @@ Things observed while building and testing the current code.
 | Milestone | Contents |
 | --- | --- |
 | **0.2** | §1 fixes, job persistence (SQLite) ✓, signed webhooks ✓, idempotency keys ✓, hot reload ✓, compression and pagination ✓, OpenTelemetry ✓, Helm chart ✓, contract tests ✓ |
-| **0.3** | Frame-scoped operations ✓, selector engines ✓, popups ✓, WebSocket frames ✓, storage state ✓, per-session proxy auth ✓, warm page pool, SDKs for TypeScript/Python/Go |
+| **0.3** | Frame-scoped operations ✓, selector engines ✓, popups ✓, WebSocket frames ✓, storage state ✓, per-session proxy auth ✓, warm page pool ✓, SDKs for TypeScript/Python/Go |
 | **0.4** | WebSocket API and screencast ✓, full-Chrome flavour ✓, result storage backends ✓, shared rate limiting and quotas ✓, distributed jobs and session affinity ✓, API key management with scopes ✓, release signing and SBOMs ✓ |
 | **1.0** | Versioned docs ✓, security review (threat model ✓), stability guarantees for the API and the config schema, package repositories ✓, LTS browser policy |
