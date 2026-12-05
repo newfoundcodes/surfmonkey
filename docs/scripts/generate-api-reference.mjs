@@ -541,6 +541,32 @@ function generateReferencePages() {
 		pages['network-presets.md'] = page({ title: 'Network presets', description: 'Bandwidth and latency presets for network throttling.', order: 11, keywords: ['network', 'throttling', '3g', '4g', 'offline', 'latency'], body });
 	}
 
+	// Block presets
+	{
+		const presets = ref.blockPresets ?? [];
+		const byName = Object.fromEntries(presets.map((p) => [p.name, p]));
+		const trackers = byName['no-trackers']?.hosts ?? [];
+		const body = [
+			'Block presets are named sets of requests to refuse. Name them in the `blockPresets` field of any request or emulation object, in the `emulation` of a session or a page, or in an `emulate` step. They add to `blockUrls`, `blockResourceTypes` and the server-wide `browser.blockedUrls`, none of which a preset or a request can lift, and they stay on for as long as the page does. A popup is a page of its own; name the preset in the `emulation` of the session to cover it.',
+			'',
+			'| Preset | What it blocks |',
+			'| --- | --- |',
+			...presets.map((p) => `| ${code(p.name)} | ${cell(md(p.description ?? ''))} |`),
+			'',
+			'```json title="Request"',
+			JSON.stringify({ url: 'https://example.com', blockPresets: ['fast-text', 'no-trackers'] }, null, 2),
+			'```',
+			'',
+			...(byName['fast-text'] ? ['## fast-text', '', `Blocks the resource types ${byName['fast-text'].resourceTypes.map((t) => code(t)).join(', ')} with an interception rule named \`preset-fast-text\`, which counts what it stopped.`, ''] : []),
+			`## no-trackers (${trackers.length} entries)`,
+			'',
+			'A host stands for the host and every subdomain of it, on http and https; an entry with a path stands for that path of that host alone. The patterns are the ones `blockUrls` takes, so the browser refuses the requests itself and they never leave it. The list was written for Surfmonkey and is kept to hosts that exist to advertise, measure or track; what a page needs to look right or to work stays off it.',
+			'',
+			trackers.map((h) => code(h)).join(', '),
+		];
+		pages['block-presets.md'] = page({ title: 'Block presets', description: 'The named sets of requests that blockPresets stops: fast-text and no-trackers, with the hosts of the list.', order: 22, keywords: ['block presets', 'blockPresets', 'fast-text', 'no-trackers', 'ads', 'analytics', 'trackers'], body });
+	}
+
 	// Actions
 	{
 		const body = [

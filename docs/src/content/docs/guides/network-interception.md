@@ -125,12 +125,38 @@ curl -X POST $P/network/cache/clear
 ```json
 {
   "url": "https://example.com",
-  "blockUrls": ["*://*.doubleclick.net/*", "*/gtm.js"],
+  "blockPresets": ["no-trackers"],
+  "blockUrls": ["*://*.example-ads.test/*", "*/gtm.js"],
   "blockResourceTypes": ["Image", "Media", "Font", "Stylesheet"]
 }
 ```
 
-`blockUrls` uses Chromium's own blocklist (`Network.setBlockedURLs` wildcard syntax) and is cheaper than rules; `blockResourceTypes` is a rule under the hood. `browser.blockedUrls` in the configuration blocks patterns for every page of the server. On a page, `PUT …/blocked-urls` replaces the patterns.
+`blockUrls` uses Chromium's own blocklist (`Network.setBlockedURLs` wildcard syntax) and is cheaper than rules; `blockResourceTypes` is a rule under the hood. `browser.blockedUrls` in the configuration blocks patterns for every page of the server, and nothing that a request says lifts them. On a page, `PUT …/blocked-urls` replaces the patterns of that page, and leaves the ones of the server and of the presets where they are.
+
+### Block presets
+
+`blockPresets` names sets of requests that come with Surfmonkey, so that you do not have to write the patterns:
+
+| Preset | What it stops |
+| --- | --- |
+| `fast-text` | Images, media and fonts. Stylesheets and scripts still load, because what the text of a page is can depend on them. |
+| `no-trackers` | Requests to the hosts of advertising networks, analytics, tag managers, session recording and tracking pixels, from a list of about 240 entries. |
+
+They add to `blockUrls`, `blockResourceTypes` and `browser.blockedUrls`, and stay on for as long as the page does. The names are not case sensitive (`Fast_Text` is `fast-text`), and a name that is not a preset is a `404` that lists the ones that are. A popup is a page of its own, so it gets the presets that the session has in its `emulation` and not those of the request that opened it.
+
+```sh
+# the text of a page, without anything that is not text
+curl -s -X POST localhost:9876/api/v1/text -H 'Content-Type: application/json' \
+  -d '{"url":"https://example.com/article","blockPresets":["fast-text","no-trackers"]}'
+```
+
+`fast-text` is an interception rule named `preset-fast-text`, which `GET …/network/intercept` lists with the number of requests it has stopped. `no-trackers` is a set of `blockUrls` patterns, so the browser refuses those requests itself and they never leave the machine. What is on the list and what is not:
+
+- It is a list that was written for Surfmonkey and ships with each version: [Block presets](/reference/block-presets/) has every entry, and `surfmonkey reference --json` prints it with the rest of the catalogue.
+- A host on it stands for the host and every subdomain of it, on `http` and `https`. An entry with a path (`connect.facebook.net/*/fbevents.js`) stands for that path of that host alone, so the rest of the host is left alone.
+- It keeps to hosts that exist to advertise, measure or watch. Content delivery networks, web fonts, maps, video players, payment providers, captchas, consent banners and chat widgets are not on it, because a page that has them blocked looks or works wrong. A tracker that a site serves from its own domain is not on it either, because a list of names cannot tell it from the site.
+- `ws` and `wss` requests are not covered by the patterns, and a request for a URL that has the address of a tracker inside its own path or query (a redirect to `https://sub.doubleclick.net/`) can match a subdomain pattern.
+- Looking at every request costs the browser about 0.2 µs for each of the 930 patterns, which is some 0.1 to 0.2 ms per request. [Performance tuning](/operations/performance-tuning/#blocking-what-a-page-does-not-need) has what that comes to and what the presets save.
 
 ## How it works and what it costs
 

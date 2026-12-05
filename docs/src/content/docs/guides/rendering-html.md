@@ -139,20 +139,21 @@ By default a navigation that ends in a network error fails with `502 navigation_
 
 ## Blocking and rewriting sub-requests
 
-`blockUrls`, `blockResourceTypes` and `interceptRules` shape what the page may load:
+`blockUrls`, `blockResourceTypes`, `blockPresets` and `interceptRules` shape what the page may load:
 
 ```json
 {
   "url": "https://example.com",
   "blockResourceTypes": ["Image", "Media", "Font"],
   "blockUrls": ["*://*.googletagmanager.com/*", "*://*.doubleclick.net/*"],
+  "blockPresets": ["no-trackers"],
   "interceptRules": [
     { "urlPattern": "*/api/flags", "action": "fulfill", "status": 200, "contentType": "application/json", "body": "{\"beta\":true}" }
   ]
 }
 ```
 
-See [Network interception](/guides/network-interception/) for rules.
+See [Network interception](/guides/network-interception/) for rules, and for the presets: `no-trackers` already stops the two hosts that `blockUrls` names above, and `fast-text` stands for the three `blockResourceTypes`.
 
 ## Proxies
 

@@ -37,7 +37,7 @@ Memory is Chromium's: 100–200 MB per process baseline, 50–400 MB per open pa
 
 ## Request-level optimisations
 
-- **Block what you do not render**: `blockResourceTypes: ["Image","Media","Font"]` for text extraction; `blockUrls` for analytics/ads.
+- **Block what you do not render**: `blockPresets: ["fast-text"]` for text extraction (images, media and fonts), `["no-trackers"]` for pages that wait for advertising and analytics hosts, and `blockUrls` for what neither covers; [Blocking what a page does not need](#blocking-what-a-page-does-not-need) has the numbers.
 - **Pick the cheapest wait**: `domcontentloaded` for static HTML, `load` as default, `networkidle` only for SPAs; prefer `waitForSelector` over `waitForTimeout`.
 - **Right-size captures**: viewport screenshots instead of full page; JPEG/WebP with `quality: 70–85` instead of PNG; `scale: 1` unless retina is required; `optimizeForSpeed: true` for previews.
 - **Reuse state**: a session with `keepPage` avoids re-authentication and warm caches when rendering many pages of one site; `/render` with several `include` sections avoids loading the page several times.
@@ -73,6 +73,36 @@ To measure it on your own hardware, from a source checkout and with `SURFMONKEY_
 ```sh
 go test ./internal/browser -run '^$' -bench OneShotSetup -benchtime 40x -count 3
 go test ./internal/api -run '^$' -bench OneShotRequest -benchtime 40x -count 3
+```
+
+## Blocking what a page does not need
+
+Two presets of `blockPresets` stop requests that most captures have no use for: `fast-text` the images, media and fonts, and `no-trackers` the hosts of advertising, analytics, tag manager and tracking services ([Block presets](/guides/network-interception/#block-presets) says what is on the list). The browser refuses a blocked request itself, so it costs the page no connection and no wait for an answer, and costs the network nothing.
+
+What they save depends on the page, and the third parties of a real site are not on the machine of the browser, so these are numbers for two pages made for the purpose, not a promise. "ads" is an article with a style sheet, a script, two fonts and twelve pictures of its own and nineteen requests to tracking hosts, each of which takes 80 ms to answer, as a host that is not next to the browser would; "plain" makes 150 requests, all of them to its own host. Each load is into a new session, until the load event, with the embedded headless shell (Chrome/158.0.8127.36) on a machine with 2 vCPU and 7.8 GiB. Load times are medians of three runs of 25 loads, and the requests and the data are what reached the server:
+
+| Page | Presets | Load | Requests to the site | Requests to trackers | Data served |
+| --- | --- | --- | --- | --- | --- |
+| ads | none | 256 ms | 17 | 19 | 683 kB |
+| ads | `fast-text` | 238 ms | 3 | 13 | 522 kB |
+| ads | `no-trackers` | 74 ms | 17 | 0 | 162 kB |
+| ads | both | 63 ms | 3 | 0 | 2 kB |
+| plain | none | 328 ms | 151 | 0 | 1311 kB |
+| plain | `fast-text` | 150 ms | 11 | 0 | 7 kB |
+| plain | `no-trackers` | 346 ms | 151 | 0 | 1311 kB |
+| plain | both | 182 ms | 11 | 0 | 7 kB |
+
+What to take from them:
+
+- **`no-trackers` pays when a page waits for third parties.** The article waits for its trackers twice, once for the scripts in its head and once for what the body asks for, and each wait is the answer time of the slowest of them. Without them it loads in about a third of the time (74 to 91 ms in the three runs, against 255). The tracker scripts here do nothing; the ones of a real site also run, and ask for more, so the real saving is larger than the fetching that is measured here.
+- **`fast-text` pays when a page is heavy, and it does not help a page whose slowest part is a tracker.** The article barely changes (256 to 238 ms), because what it waits for are the trackers. "plain", whose weight is its pictures, loads in under half the time and serves 7 kB instead of 1.3 MB. For the text of a page that is what you want; for a screenshot it is not, because the page then has no pictures.
+- **The list is not free when it has nothing to stop.** The browser compares every request with every pattern, and `no-trackers` brings 930 of them. That costs about 0.2 µs for a pattern and a request, 0.1 to 0.2 ms for a request: on "plain" 19 ms more in 328 ms, and 32 ms more in the 150 ms that it takes with `fast-text`, which leaves the browser nothing else to wait for. Patterns that match nothing cost the same in proportion to their number (100 of them 1 ms, 900 of them 30 ms), so the list is kept to what advertises, measures and watches, and a long `blockUrls` is not free either. Name `no-trackers` for the pages that have trackers, not for every request of a server whose pages are all your own.
+
+The machine is shared and its speed drifts by up to a fifth over minutes: the article loaded in 74 to 91 ms with `no-trackers` in the three runs, and the sequential runs of "plain" disagreed about what the list costs, which is why that is measured by a benchmark that loads the variants in turn, in a different order every round. To measure it on your own hardware, from a source checkout and with `SURFMONKEY_BROWSER_PATH` pointing at the browser you run in production:
+
+```sh
+go test ./internal/browser -run '^$' -bench BlockPresets -benchtime 25x -count 3
+go test ./internal/browser -run '^$' -bench BlockPatternCost -benchtime 25x -count 3
 ```
 
 ## Measuring

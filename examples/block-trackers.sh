@@ -10,6 +10,12 @@
 # requests appear in the HAR with status 0, which is how you check that a pattern matches
 # what you meant it to. The same two fields work on every one-shot endpoint, so a
 # screenshot, a PDF or a scrape can skip the noise too.
+#
+# The patterns below are written for the fixture, whose "trackers" live on the page's own
+# host. For the usual third parties on a real site you do not have to write them:
+# `blockPresets: ["no-trackers"]` stops the hosts of advertising, analytics and tracking
+# services from a list that comes with Surfmonkey, and `blockPresets: ["fast-text"]` stops
+# images, media and fonts, which is all that a request for the text of a page needs to skip.
 set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "$0")/lib.sh"

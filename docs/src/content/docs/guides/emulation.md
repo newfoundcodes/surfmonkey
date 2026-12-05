@@ -105,7 +105,8 @@ Throughput is in **bytes** per second (`187500` is 1.5 Mbit/s). `offline: true` 
 ```json
 {
   "extraHeaders": { "X-Env": "staging", "Accept-Language": "de" },
-  "blockUrls": ["*://*.hotjar.com/*", "*://*/analytics.js"],
+  "blockPresets": ["no-trackers"],
+  "blockUrls": ["*://*.example-ads.test/*", "*://*/analytics.js"],
   "blockResourceTypes": ["Media", "Font"],
   "injectScripts": ["window.__TEST__ = true; Date.now = () => 1700000000000;"],
   "injectStyles": ["* { animation: none !important } .banner { display: none }"],
@@ -119,6 +120,7 @@ Throughput is in **bytes** per second (`187500` is 1.5 Mbit/s). `offline: true` 
 ```
 
 - `extraHeaders` go on every request the page makes; the navigation `headers` field only affects the document request.
+- `blockPresets` names sets of requests to stop, `fast-text` (images, media and fonts) and `no-trackers` (advertising, analytics and tracking hosts), and adds them to `blockUrls`, `blockResourceTypes` and the server's `browser.blockedUrls`; see [Block presets](/guides/network-interception/#block-presets). On a page, a second `POST …/emulation` adds to the presets it has, and `DELETE …/emulation` takes them off.
 - `injectScripts` run in every new document before the page's own scripts (ideal for mocking `Date`, `Math.random` or feature flags); `injectStyles` are inserted as the first stylesheet. In sessions, `POST …/scripts` manages such init scripts by id.
 - `bypassCsp` is needed when a strict Content-Security-Policy would block injected scripts.
 - `ignoreHttpsErrors` accepts invalid certificates for this request only; `browser.ignoreCertificateErrors` does it globally.

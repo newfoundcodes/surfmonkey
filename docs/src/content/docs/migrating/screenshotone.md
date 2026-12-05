@@ -96,6 +96,7 @@ curl -X POST localhost:9876/api/v1/screenshot -H 'Content-Type: application/json
 | `media_type` | `media` | `screen` or `print`. |
 | `hide_selectors` | `hideSelectors` | The elements keep their space on the page. `removeSelectors` takes them out of the page, so the rest moves up. |
 | `block_requests` | `blockUrls` | Patterns with `*`. |
+| `block_ads`, `block_trackers` | `blockPresets` | `"blockPresets": ["no-trackers"]` does both, because the list has advertising and tracking hosts together. It is Surfmonkey's list, not ScreenshotOne's; [Block presets](/guides/network-interception/#block-presets) says what is on it. |
 | `styles` | `injectStyles` | An array of the CSS texts. |
 | `click` | `actions` | A step: `{ "type": "click", "selector": ".accept" }`. It runs after the page loaded and before the capture. |
 | `scripts` | `actions` | An `evaluate` step: `{ "type": "evaluate", "expression": "document.title" }`. A script that has to run before the scripts of the page goes in `injectScripts`. |
@@ -181,7 +182,7 @@ curl -X POST localhost:9876/api/v1/jobs -H 'Content-Type: application/json' -d '
 ## What has no counterpart
 
 - **The cache.** `cache` and `cache_ttl` keep a result for a time, so a second request is free. Surfmonkey renders fresh every time; see [Are results cached?](/operations/faq/#are-results-cached). Put a cache in front of it, keyed on a hash of the request.
-- **`block_ads`, `block_cookie_banners`, `block_trackers`, `block_chats` and `block_banners_by_heuristics`.** Surfmonkey keeps no lists of ad servers, consent dialogs or chat widgets. Name what you want gone in `blockUrls`, `hideSelectors` or `removeSelectors`, or click the accept button with an `actions` step.
+- **`block_cookie_banners`, `block_chats` and `block_banners_by_heuristics`.** Surfmonkey keeps no lists of consent dialogs or chat widgets. Name what you want gone in `blockUrls`, `hideSelectors` or `removeSelectors`, or click the accept button with an `actions` step.
 - **`ip_country_code` and the proxy network.** Surfmonkey does not bring proxies. `proxy` takes one that you run or rent.
 - **Storage of the result.** There is no hosted copy of a result and no upload to your bucket. Write the bytes where you want them.
 - **`format=markdown`, `gif`, `jp2`, `tiff`, `avif` and `heif`.** Chromium's screenshot call does not make them. Convert a PNG, or the HTML from `POST /api/v1/content`.

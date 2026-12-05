@@ -101,6 +101,7 @@ curl -s -X POST localhost:9876/api/v1/screenshot -H 'Content-Type: application/j
 | `wait_until` | `waitUntil` | `loaded` is `load` and `domloaded` is `domcontentloaded`. The closest to `requestsfinished` is `networkidle`, and to `mostrequestsfinished` it is `networkalmostidle`. |
 | `timeout` | `timeout` | Milliseconds in both. urlbox's default is 30 seconds; Surfmonkey's is the server's `requestTimeout`, 60 seconds unless you changed it. |
 | `block_urls` | `blockUrls` | Patterns with `*`, as in urlbox. |
+| `block_ads` | `blockPresets` | `"blockPresets": ["no-trackers"]` blocks advertising, analytics and tracking hosts from a list that comes with Surfmonkey. It is not urlbox's list; [Block presets](/guides/network-interception/#block-presets) says what is on it. |
 | `css` | `injectStyles` | The text of a stylesheet. |
 | `js` | `actions` | An `evaluate` step, `{ "type": "evaluate", "expression": "document.title = 'Report'" }`, runs after the page loaded and before the capture. A script that has to run before the scripts of the page goes in `injectScripts`. |
 | `click`, `hover` | `actions` | One step each: `{ "type": "click", "selector": ".accept" }` and `{ "type": "hover", "selector": ".menu" }`. The steps run after the page loaded and before the capture. |
@@ -192,7 +193,7 @@ The token expires, and can be limited to one path prefix. See [Short-lived token
 ## What has no counterpart
 
 - **Storage, the cache and the CDN.** `ttl`, `renderUrl`, the urlbox storage options and the stored copy do not exist, because Surfmonkey keeps no results. Put the file in your own storage, or put a cache in front of the server and key it on a hash of the request; Surfmonkey renders fresh every time, see [Are results cached?](/operations/faq/#are-results-cached).
-- **`block_ads`, `hide_cookie_banners` and `click_accept`.** Surfmonkey keeps no lists of ad servers or consent dialogs. Name what you want gone in `blockUrls`, `hideSelectors` or `removeSelectors`, or click the accept button with an `actions` step.
+- **`hide_cookie_banners` and `click_accept`.** Surfmonkey keeps no list of consent dialogs. Name what you want gone in `hideSelectors` or `removeSelectors`, or click the accept button with an `actions` step.
 - **`solve_captchas` and the proxy network.** Surfmonkey does not get past a CAPTCHA, and does not bring proxies. `proxy` takes one that you run or rent.
 - **`thumb_width`, `thumb_height`, `img_fit` and `max_height`.** Surfmonkey makes the image the page makes. Resize it in your image pipeline.
 - **`avif`, `svg` and `md`.** Chromium's screenshot call does not make AVIF; convert a PNG. For Markdown, convert the HTML from `POST /api/v1/content`, or take the plain text from `POST /api/v1/text`.

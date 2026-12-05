@@ -55,7 +55,9 @@ With `handleAuthRequests` on, Chromium emits `Fetch.authRequired` for 401/407 ch
 
 ## Blocked URLs
 
-`blockUrls`/`blockResourceTypes` take a cheaper path where possible: URL patterns use `Network.setBlockedURLs`, which Chromium evaluates natively without pausing requests. Resource type blocking and glob patterns the native matcher cannot express become `block` rules. `browser.blockedUrls` in the configuration applies the same mechanism to every page.
+`blockUrls`/`blockResourceTypes` and the presets of `blockPresets` take a cheaper path where possible: URL patterns use `Network.setBlockedURLs`, which Chromium evaluates natively without pausing requests. Resource type blocking and glob patterns the native matcher cannot express become `block` rules; the `fast-text` preset is one, named `preset-fast-text`, so it shows in the rule list with its hits.
+
+`Network.setBlockedURLs` replaces the whole set each time it is called, so a page never sends one source of patterns alone. What it sends is the union of the `browser.blockedUrls` of the configuration, the patterns of the page (the `blockUrls` of the request and what `PUT …/blocked-urls` sets) and the patterns of its presets, and it sends it again when any of them changes. That is why a request that names its own `blockUrls` does not lift the server's list, and why resetting the emulation of a page clears the presets and the page's own patterns and leaves the list of the server. The patterns of `no-trackers` are matched in the browser one after the other, so the list is kept short; [Performance tuning](/operations/performance-tuning/#blocking-what-a-page-does-not-need) has what a request pays for it.
 
 ## Costs and limits
 
