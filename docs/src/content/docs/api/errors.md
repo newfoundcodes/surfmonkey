@@ -56,6 +56,7 @@ Stack traces of the server are never included. The browser's own error text (`ne
 | `conflict` | 409 | Resource in a conflicting state (recording already running, …) | Depends |
 | `session_closed` | 409 | The page or session was closed (TTL, explicit close, browser crash) | Create a new session |
 | `payload_too_large` | 413 | Body exceeds `server.maxBodyBytes` | No |
+| `capture_too_large` | 413 | A PDF that has to be held in memory (base64 or JSON output, `metadata`, `info`, a merge, a batch) is larger than `limits.maxResponseBodyBytes`; `details` has `limit` | No — ask for the bytes without metadata and info, or raise the limit: see [Large documents](/configuration/limits/#large-documents) |
 | `javascript_exception` | 422 | Client supplied JavaScript threw; `details` has the message and stack | No |
 | `assertion_failed` | 422 | An `assert` step was falsy | No |
 | `step_failed` | 422 | An automation step failed; `details` has the step index and its error | Depends |

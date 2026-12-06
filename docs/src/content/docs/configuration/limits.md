@@ -64,7 +64,7 @@ Limits are validated **before** any browser work, so a violation costs nothing a
 | `maxActionsPerRequest` | Steps per script | Scripts are sequential; long scripts hold a slot long |
 | `maxScriptLength` | Size of client JavaScript (expressions, functions, init scripts) | |
 | `maxHtmlLength` | Inline `html` | Within `server.maxBodyBytes` |
-| `maxResponseBodyBytes` | Response bodies fetched from the network log and HAR bodies | Memory in Surfmonkey |
+| `maxResponseBodyBytes` | Response bodies fetched from the network log and HAR bodies, and the PDFs that have to be held in memory | Memory in Surfmonkey; see [Large documents](#large-documents) |
 | `maxDownloadBytes` | Downloaded files served through the API | Disk under `browser.downloadDir` |
 | `maxUploadBytes`, `maxUploadFiles` | Files uploaded into inputs | Temporary disk; count per request |
 | `maxPdfPages` | Informational; reported to clients | Chromium does not enforce it |
@@ -76,6 +76,19 @@ Limits are validated **before** any browser work, so a violation costs nothing a
 | `maxRedirects`, `maxResourceBytes` | What a target site can make the browser fetch | See [Egress controls](#egress-controls) |
 
 Raise limits deliberately: each one maps to memory, disk or time on the server. Dedicated instances for heavy workloads (huge PDFs, long traces) keep the defaults sane for everyone else.
+
+## Large documents
+
+A PDF can be tens of megabytes, and what Surfmonkey holds while it sends one depends on how it is asked for. The browser prints the document into a stream and Surfmonkey reads it in pieces of 512 KiB:
+
+- **The bytes of the PDF**, which is the default and `encoding: "binary"`, without `metadata` and without `info`: each piece goes to the client as it is read. What the server holds is a piece and not the document, so `maxResponseBodyBytes` does not apply to it. A document of less than half a megabyte is sent with its `Content-Length`; a larger one is sent in chunks, without a length, and a client that has to know the size before it reads has to read it to the end.
+- **Anything that needs the document as a whole**: `encoding: "base64"` or `"json"` (the text is made from all of it), `metadata` (written into it), `info` (read from it), [`/pdf/merge`](/guides/pdf/#merging-documents) (the documents are merged in memory, and it is their sum that is bounded) and a PDF in a [batch](/guides/batch/). These are held in memory, up to `maxResponseBodyBytes`; a document that is larger ends with `413 capture_too_large`, whose details carry `limit` and `limitName`. Ask for the bytes without metadata and info, or raise the limit on a deployment that has the memory: at the moment a document is encoded, held and sent it takes about three times its size, and a base64 or JSON response is a third larger than the document.
+- **A job** keeps its result in memory until the result store has it, whatever its size, and is not refused for it.
+- **MHTML archives** are not read in pieces. The DevTools protocol has no stream for them: the browser sends the archive in one message, which the server has to hold, and `maxResponseBodyBytes` does not bound it. The archive of a page is as large as the page and what it loads, and only the memory of the server bounds it.
+
+What a document of 60 MB costs the server in each of these cases is in [Performance tuning](/operations/performance-tuning/#large-documents).
+
+A response that is sent in pieces has its status sent before its end is known, so a failure in the middle of it (the browser was killed, say) cannot be reported as a problem document. Surfmonkey cuts the connection instead: the client's read ends with an error, such as an unexpected end of the body, and not with a document that is short and looks complete. The cut responses are counted by `surfmonkey_responses_aborted_total` and logged as `response cut off`, and a client that reads slower than `server.streamWriteTimeout` for a piece is cut the same way.
 
 ## Egress controls
 

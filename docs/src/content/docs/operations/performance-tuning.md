@@ -28,6 +28,7 @@ Memory is Chromium's: 100–200 MB per process baseline, 50–400 MB per open pa
 | `browser.warmPages` | Keeps blank pages ready so that a one-shot request skips its setup (about 40 ms with the embedded browser) for 12–35 MB per page; see [Ready pages](#ready-pages) |
 | `browser.recycleAfterPages` | Keeps memory flat for long-running processes (500–2000) |
 | `browser.blockedUrls` | Globally skip trackers, ads, media — often the single biggest win for scraping |
+| `limits.maxResponseBodyBytes` | Bounds the PDFs that have to be held in memory (base64, JSON, metadata, info); PDFs sent as bytes are not held, see [Large documents](#large-documents) |
 | `browser.defaultViewport` | Smaller viewports render faster; keep the size your consumers need |
 | `browser.disableGpu` | Leave on for servers; off only with a working GPU stack |
 | `browser.args: ["--disable-dev-shm-usage"]` | Avoids `/dev/shm` pressure in containers |
@@ -103,6 +104,33 @@ The machine is shared and its speed drifts by up to a fifth over minutes: the ar
 ```sh
 go test ./internal/browser -run '^$' -bench BlockPresets -benchtime 25x -count 3
 go test ./internal/browser -run '^$' -bench BlockPatternCost -benchtime 25x -count 3
+```
+
+## Large documents
+
+A PDF can be tens of megabytes, and what the server holds while it prints one need not be its size. The browser prints into a stream and Surfmonkey reads it in pieces of 512 KiB; a PDF that goes out as its bytes, which is what you get unless you ask for base64, JSON, `metadata` or `info`, is sent as it is read, and the server holds a piece of it. Before, the browser answered the print command with the whole document in one message, in base64, and the server decoded it and held it to send it: four to five times the size of the document, whatever was done with it. [Large documents](/configuration/limits/#large-documents) says which requests are which and what the limit does to them.
+
+The table is a document of 62 MB, forty pictures of random pixels, which a document cannot make smaller, printed from a page that was open, with the embedded headless shell (Chrome/158.0.8127.36) on a machine with 2 vCPU and 7.8 GiB. "Heap" is the most that the Go heap of the server held above what it held before the print, sampled every 2 ms. It counts what the collector had not taken back yet, which is what the process takes from the machine, and it is shown at the default setting of the collector and with `GOGC=25`, which is how a deployment that is short of memory runs. The browser's own memory is another process and does not change. Two sets of three runs of three prints; the time is the lowest and the highest of the six:
+
+| How the document is asked for | Time | Heap | Heap with `GOGC=25` |
+| --- | --- | --- | --- |
+| Before: in one message, held to be sent | 2.7 to 3.3 s | 313 MB | 250 MB |
+| Held in memory: base64, JSON, `metadata`, `info` | 2.6 to 3.2 s | 235 to 349 MB | 160 to 166 MB |
+| As its bytes, sent as it is read | 2.5 to 3.0 s | 141 to 145 MB | 37 to 40 MB |
+
+What to take from it:
+
+- **The bytes of a PDF cost the server less than half of what they did** at the default setting of the collector, and about a sixth with `GOGC=25`. Memory does not grow with the document any more: what is left at the default setting is the garbage of the pieces and the heap that the rest of the process holds, which the collector takes back when it needs it.
+- **The time is the browser's.** In one run, printing the 62 MB took the browser about 1.7 s and reading them from the stream about 0.9 s, whether the pieces were sent or held. A client that reads slower than the browser prints makes the request slower, as it did before, and has `server.streamWriteTimeout` for each piece.
+- **A document that is held is not much better than before**, which is why it has a limit (`limits.maxResponseBodyBytes`, 16 MiB) and the bytes do not. It is held once, grown by appending the pieces, which took 2.6 times its size here with `GOGC=25`; base64 or JSON output then makes a copy of it as text, a third larger.
+- **A small document costs a little more.** The browser used to send a document of 15 kB in the answer to the print command. It is now read, then read again, because the browser says that a stream has ended by sending nothing, and then closed: three round trips to the browser, 0.6 to 0.9 ms (2.7 to 3.1 ms before, 3.3 to 3.7 ms after, on this machine), which is under one per cent of a request that loads a page.
+
+The machine is shared and its speed drifts by up to a fifth over minutes, as above. The heap does not: the runs of each row agree to within a few megabytes, but for the "held" row at the default setting, whose peak depends on when the collector runs against the growing buffer. To measure it on your own hardware, from a source checkout and with `SURFMONKEY_BROWSER_PATH` pointing at the browser you run in production:
+
+```sh
+go test ./internal/browser -run '^$' -bench LargePDF -benchtime 3x -count 3
+GOGC=25 go test ./internal/browser -run '^$' -bench LargePDF -benchtime 3x -count 3
+go test ./internal/browser -run '^$' -bench SmallPDF -benchtime 300x -count 3
 ```
 
 ## Measuring

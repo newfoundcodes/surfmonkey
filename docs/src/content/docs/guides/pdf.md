@@ -154,6 +154,14 @@ JSON
 
 The body is `application/pdf` with `Content-Disposition: inline; filename="<title>.pdf"`. `encoding: "base64"` returns text and `encoding: "json"` returns a [`CaptureEnvelope`](/api/endpoints/capture/#schema-captureenvelope) whose `data` is the PDF; `width`/`height` are zero for PDFs.
 
+### Large documents
+
+A document of less than half a megabyte is sent with its `Content-Length`. A larger one is sent as the browser prints it, in pieces and without a length (`Transfer-Encoding: chunked`), so the server holds a piece of it and not the whole, and the first bytes are on their way before the last are read. A client that has to know the size before it reads has to read to the end, or ask for [a job](/guides/jobs/); `curl`, `fetch` and every HTTP library read a chunked body without help.
+
+A response that is sent in pieces has said `200` before it is complete, so one that fails in the middle (the browser was killed, say) ends the connection without a proper end of the body. A client sees that as an error of the read, such as an unexpected end of the stream; check that yours raises on an incomplete body, as `curl` does with exit code 18 and `fetch` with a rejected `arrayBuffer()`, and discard the file it was writing.
+
+Anything that needs the document as a whole is held in memory instead, up to `limits.maxResponseBodyBytes` (16 MiB by default), and a larger one is refused with `413 capture_too_large`: `encoding: "base64"` and `"json"`, `metadata`, `info`, a merge and a PDF in a batch. [Large documents](/configuration/limits/#large-documents) says what each costs, and the [measurements](/operations/performance-tuning/#large-documents) what a document of 60 MB takes.
+
 ## Tips
 
 - Use `emulateMedia: "screen"` when a site's print stylesheet hides what you need, and `media: "print"` on *screenshots* to preview print styles.

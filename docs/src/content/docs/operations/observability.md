@@ -47,6 +47,7 @@ The CLI `surfmonkey health [--url URL]` exits 0/1 accordingly and is what the co
 | `surfmonkey_http_requests_total{operation,status}` | Traffic and error rates per route pattern |
 | `surfmonkey_http_request_duration_seconds` | Latency per operation (histogram) |
 | `surfmonkey_http_request_bytes_total`, `surfmonkey_http_response_bytes_total` | Bandwidth in and out per operation |
+| `surfmonkey_responses_aborted_total{operation}` | Responses cut off after they had started, because a large document could not be read to its end or the client stopped reading: the client saw an incomplete transfer. The log line `response cut off` says why, and a browser that restarted at the same time (`surfmonkey_browser_restarts_total`) is the usual reason |
 | `surfmonkey_browser_slot_wait_seconds` | Queueing before the browser — the saturation signal |
 | `surfmonkey_browser_slots_in_use`, `surfmonkey_browser_slots_capacity`, `surfmonkey_browser_slot_queue_length` | Concurrency against what the instance offers, and who is waiting |
 | `surfmonkey_navigation_duration_seconds{wait_until}`, `surfmonkey_navigations_outcome_total{wait_until,outcome}` | How long pages take to reach the requested event and how often they do not |
