@@ -22,6 +22,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/newfoundcodes/surfmonkey/internal/bundled"
 )
 
 // Outcomes of comparing a rebuilt archive with the lock file.
@@ -76,6 +78,8 @@ func cmdReproduce(ctx context.Context, args []string) error {
 	if *accept && !*update {
 		return errors.New("--accept only makes sense together with --update")
 	}
+	// The pins are those of archives made of frames of the default size.
+	frameBytes = bundled.DefaultFrameBytes
 	lock, err := readLock(*lockPath)
 	if err != nil {
 		return err

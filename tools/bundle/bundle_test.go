@@ -26,11 +26,11 @@ import (
 )
 
 // goldenArchiveSHA256 is the SHA-256 of the archive built from
-// goldenInput. It changes when the tar layout, the zstd configuration or the
-// zstd library's output changes, and any of those changes every pinned hash
+// goldenInput. It changes when the tar layout, the frame layout, the zstd
+// configuration or the zstd library's output changes, and any of those changes every pinned hash
 // in browsers.lock.json: update the constant together with the lock file
 // (go run ./tools/bundle reproduce --update --accept), on purpose.
-const goldenArchiveSHA256 = "8daeefb3fabbc77cb81b4cbd8d02d62a9fc33a126ce9b6db2c6b5b32ef7772df"
+const goldenArchiveSHA256 = "2ff672b84536ed8b789d35f662e459928a0b5f954fbf93fdd77d6fb74be72297"
 
 type zipFile struct {
 	name     string
@@ -154,11 +154,68 @@ func TestArchiveIsDeterministic(t *testing.T) {
 	}
 }
 
+// withFrameBytes packs with frames of n bytes for the rest of the test.
+func withFrameBytes(t *testing.T, n int) {
+	t.Helper()
+	old := frameBytes
+	frameBytes = n
+	t.Cleanup(func() { frameBytes = old })
+}
+
+// The archive is made of independent frames and says so, and a decoder that
+// has never heard of the frame table reads it as one stream of the same
+// tar archive.
+func TestArchiveIsMadeOfFrames(t *testing.T) {
+	quiet(t)
+	zipPath := filepath.Join(t.TempDir(), "in.zip")
+	writeZip(t, zipPath, browserFiles("chrome-headless-shell-linux64", 6<<20, time.Unix(1_700_000_000, 0), zip.Deflate))
+
+	_, one := archiveOf(t, zipPath, zstd.SpeedFastest) // the default: one frame holds this much
+	if n, err := bundled.FrameCount(one); err != nil || n != 1 {
+		t.Fatalf("frames at the default size: %d, %v, want 1", n, err)
+	}
+	withFrameBytes(t, 1<<20)
+	_, many := archiveOf(t, zipPath, zstd.SpeedFastest)
+	n, err := bundled.FrameCount(many)
+	if err != nil || n < 6 {
+		t.Fatalf("frames of 1 MiB: %d, %v, want 6 or more", n, err)
+	}
+	read := func(archive []byte) []byte {
+		dec, err := zstd.NewReader(bytes.NewReader(archive))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer dec.Close()
+		b, err := io.ReadAll(dec)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	if !bytes.Equal(read(one), read(many)) {
+		t.Fatal("the framed archive holds another tar stream than the one of a single frame")
+	}
+}
+
+func TestFrameSizeFlag(t *testing.T) {
+	old := frameBytes
+	t.Cleanup(func() { frameBytes = old })
+	for _, mib := range []int{0, -1, 65} {
+		if err := setFrameSize(mib); err == nil {
+			t.Errorf("--frame-mib %d was accepted", mib)
+		}
+	}
+	if err := setFrameSize(32); err != nil || frameBytes != 32<<20 {
+		t.Fatalf("--frame-mib 32: %v, %d", err, frameBytes)
+	}
+}
+
 // The number of CPUs of the machine that builds an archive must not matter.
 func TestArchiveIgnoresEncoderConcurrency(t *testing.T) {
 	quiet(t)
 	zipPath := filepath.Join(t.TempDir(), "in.zip")
 	writeZip(t, zipPath, browserFiles("chrome-headless-shell-linux64", 6<<20, time.Unix(1_700_000_000, 0), zip.Deflate))
+	withFrameBytes(t, 1<<20) // eight or so frames, so that several are compressed at a time
 	old := encoderConcurrency
 	t.Cleanup(func() { encoderConcurrency = old })
 	var want string
@@ -461,6 +518,13 @@ func TestFetchComparesWithThePinnedArchive(t *testing.T) {
 	if err := fetch("--level", "1"); err != nil {
 		t.Fatalf("fetch at level 1 must skip the comparison: %v", err)
 	}
+	// ...nor are frames of another size...
+	if err := fetch("--frame-mib", "1"); err != nil {
+		t.Fatalf("fetch with 1 MiB frames must skip the comparison: %v", err)
+	}
+	if err := fetch("--frame-mib", "0"); err == nil {
+		t.Fatal("a frame size of 0 was accepted")
+	}
 	// ...and the right pin makes it pass again, rebuilding what is stale.
 	lp.ArchiveSHA256 = good
 	l.Platforms["linux-amd64"] = lp
@@ -476,7 +540,7 @@ func TestFetchComparesWithThePinnedArchive(t *testing.T) {
 		t.Fatal(err)
 	}
 	if m.ArchiveSHA != good {
-		t.Fatalf("the archive on disk is %s, the pin is %s (a stale level 1 archive must be rebuilt)", m.ArchiveSHA, good)
+		t.Fatalf("the archive on disk is %s, the pin is %s (a stale archive of another level or frame size must be rebuilt)", m.ArchiveSHA, good)
 	}
 }
 

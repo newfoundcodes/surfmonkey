@@ -7,6 +7,7 @@
 //	go run ./tools/bundle fetch --all --from-dir ./mirror # build from downloaded archives, never touching the network
 //	go run ./tools/bundle fetch --flavor chrome           # the full Chrome build instead of the shell
 //	go run ./tools/bundle pack --os linux --arch amd64 --from /path/to/chromium --version 158.0.0.0
+//	go run ./tools/bundle fetch --frame-mib 32            # other frame size (only the default produces the pinned archive)
 //	go run ./tools/bundle lock [--channel Stable] [--version X.Y.Z.W] [--flavors chrome-headless-shell,chrome]
 //	go run ./tools/bundle reproduce [--update]            # rebuild every archive and compare it with the lock
 //	go run ./tools/bundle hashes --format markdown        # the archive hashes, for release notes
@@ -18,7 +19,9 @@
 // full chrome build with --flavor chrome), verifies its checksum, converts it
 // into a zstd compressed tar archive and writes it together with a manifest
 // into internal/bundled/assets/<goos>-<goarch>/. Building with -tags bundled
-// then embeds the archive into the binary.
+// then embeds the archive into the binary. The archive is made of independent
+// 16 MiB frames and a frame table (see internal/bundled/frames.go), which is
+// what lets the first start unpack it on every core.
 //
 // The archive is reproducible: the same download always becomes the same
 // bytes, on any machine. browsers.lock.json pins the SHA-256 of each archive
@@ -77,11 +80,17 @@ const (
 	defaultLevel = 4
 )
 
-// encoderConcurrency is the number of goroutines the zstd encoder may use.
-// It is a constant, not runtime.NumCPU(): the machine a bundle is built on
-// must not be an input of the archive. The encoder's output does not depend
-// on it either (TestArchiveIgnoresEncoderConcurrency proves that), so a
-// variable that tests can change is all it takes.
+// frameBytes is how much of the tar stream goes into one zstd frame. It is a
+// variable so that the flags and the tests can change it; only the default,
+// bundled.DefaultFrameBytes, produces the pinned archives.
+var frameBytes = bundled.DefaultFrameBytes
+
+// encoderConcurrency is the number of frames the packer compresses at the
+// same time. It is a constant, not runtime.NumCPU(): the machine a bundle is
+// built on must not be an input of the archive. The output does not depend on
+// it either, every frame being a function of its own input
+// (TestArchiveIgnoresEncoderConcurrency proves that), so a variable that
+// tests can change is all it takes.
 var encoderConcurrency = 4
 
 // logw receives the progress and result lines; commands that print a
@@ -237,8 +246,12 @@ func cmdFetch(ctx context.Context, args []string) error {
 	downloadOnly := flags.Bool("download-only", false, "only download and verify the archives into --cache, for copying to a machine that builds with --from-dir")
 	force := flags.Bool("force", false, "rebuild the archive even when it is up to date")
 	level := flags.Int("level", defaultLevel, "zstd level: 1 fastest, 2 default, 3 better, 4 best (only 4 produces the pinned archive)")
+	frameMiB := flags.Int("frame-mib", bundled.DefaultFrameBytes>>20, "MiB of the tar stream per zstd frame, 1 to 64 (only the default produces the pinned archive)")
 	flavor := flags.String("flavor", envOr("SURFMONKEY_BUNDLE_FLAVOR", browserName), "browser build to embed: chrome-headless-shell (default) or chrome")
 	_ = flags.Parse(args)
+	if err := setFrameSize(*frameMiB); err != nil {
+		return err
+	}
 
 	if err := validFlavor(*flavor); err != nil {
 		return err
@@ -288,8 +301,8 @@ func cmdFetch(ctx context.Context, args []string) error {
 		switch {
 		case lp.ArchiveSHA256 == "":
 			logf("%s: the lock file pins no archive hash yet (run: go run ./tools/bundle reproduce --update)\n", key)
-		case *level != defaultLevel:
-			logf("%s: built at level %d, not compared with the pinned archive hash\n", key, *level)
+		case *level != defaultLevel || frameBytes != bundled.DefaultFrameBytes:
+			logf("%s: built at level %d with %d MiB frames, not compared with the pinned archive hash\n", key, *level, frameBytes>>20)
 		case !strings.EqualFold(built.ArchiveSHA, lp.ArchiveSHA256):
 			// The archive is already in place; fail loudly so a release
 			// build never embeds bytes nobody pinned.
@@ -439,6 +452,15 @@ func encoderLevel(n int) zstd.EncoderLevel {
 	default:
 		return zstd.SpeedBestCompression
 	}
+}
+
+// setFrameSize applies --frame-mib.
+func setFrameSize(mib int) error {
+	if mib < 1 || mib > 64 {
+		return fmt.Errorf("--frame-mib %d: use 1 to 64", mib)
+	}
+	frameBytes = mib << 20
+	return nil
 }
 
 // download fetches the archive into the cache (reusing a verified copy) and
@@ -648,11 +670,12 @@ func writeArchive(ctx context.Context, entries []entry, dest string, m bundled.M
 	defer func() { _ = os.Remove(tmp) }()
 	h := sha256.New()
 	cw := &countWriter{w: io.MultiWriter(f, h)}
-	enc, err := zstd.NewWriter(cw, zstd.WithEncoderLevel(level), zstd.WithWindowSize(64<<20), zstd.WithEncoderConcurrency(encoderConcurrency))
+	fw, err := bundled.NewFrameWriter(cw, bundled.FrameOptions{Level: level, FrameBytes: frameBytes, Concurrency: encoderConcurrency})
 	if err != nil {
 		return bundled.Manifest{}, err
 	}
-	tw := tar.NewWriter(enc)
+	defer fw.Abort() // no effect once the archive is closed
+	tw := tar.NewWriter(fw)
 	var unpacked int64
 	files := 0
 	fixed := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -706,7 +729,7 @@ func writeArchive(ctx context.Context, entries []entry, dest string, m bundled.M
 	if err := tw.Close(); err != nil {
 		return bundled.Manifest{}, err
 	}
-	if err := enc.Close(); err != nil {
+	if err := fw.Close(); err != nil {
 		return bundled.Manifest{}, err
 	}
 	if err := f.Close(); err != nil {
@@ -729,7 +752,7 @@ func writeArchive(ctx context.Context, entries []entry, dest string, m bundled.M
 	if err := os.WriteFile(filepath.Join(dest, "manifest.json"), append(data, '\n'), 0o644); err != nil {
 		return bundled.Manifest{}, err
 	}
-	logf("wrote %s (%d MB compressed, %d MB unpacked, %d files, sha256 %s)\n", archivePath, cw.n>>20, unpacked>>20, files, m.ArchiveSHA[:12])
+	logf("wrote %s (%d MB compressed in %d frames, %d MB unpacked, %d files, sha256 %s)\n", archivePath, cw.n>>20, fw.Frames(), unpacked>>20, files, m.ArchiveSHA[:12])
 	return m, nil
 }
 
@@ -757,7 +780,11 @@ func cmdPack(ctx context.Context, args []string) error {
 	executable := flags.String("executable", "", "executable path relative to --from (default: derived from --name and --os)")
 	out := flags.String("out", defaultAssets, "assets directory")
 	level := flags.Int("level", defaultLevel, "zstd level: 1 fastest, 2 default, 3 better, 4 best")
+	frameMiB := flags.Int("frame-mib", bundled.DefaultFrameBytes>>20, "MiB of the tar stream per zstd frame, 1 to 64")
 	_ = flags.Parse(args)
+	if err := setFrameSize(*frameMiB); err != nil {
+		return err
+	}
 	if *from == "" || *version == "" {
 		return errors.New("pack requires --from and --version")
 	}
