@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/newfoundcodes/surfmonkey/internal/config"
+	"github.com/newfoundcodes/surfmonkey/internal/outbound"
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/propagation"
@@ -203,12 +204,11 @@ func New(cfg config.JobsConfig, log *slog.Logger, check CallbackChecker, userAge
 	if log == nil {
 		log = slog.Default()
 	}
-	return &Queue{
+	q := &Queue{
 		cfg:       cfg,
 		log:       log.With("component", "jobs"),
 		runners:   map[string]Runner{},
 		check:     check,
-		client:    &http.Client{Timeout: cfg.CallbackTimeout.Std()},
 		userAgent: userAgent,
 		store:     NewMemoryStore(),
 		persist:   NewMemoryJobStore(),
@@ -217,6 +217,35 @@ func New(cfg config.JobsConfig, log *slog.Logger, check CallbackChecker, userAge
 		wake:      make(chan struct{}, 1),
 		stop:      make(chan struct{}),
 	}
+	// A queue that was not given the connections of the server keeps its own.
+	q.SetTransport(outbound.New(outbound.Options{}).Open())
+	return q
+}
+
+// maxCallbackRedirects is how many redirects a delivery follows.
+const maxCallbackRedirects = 10
+
+// SetTransport sets what carries the webhooks. The server gives the queue the connections it shares with the
+// fetches of PDF templates (see outbound.Pool). Call it before Start.
+func (q *Queue) SetTransport(rt http.RoundTripper) {
+	client := &http.Client{Timeout: q.cfg.CallbackTimeout.Std(), Transport: rt, CheckRedirect: q.checkRedirect}
+	q.mu.Lock()
+	q.client = client
+	q.mu.Unlock()
+}
+
+// checkRedirect holds every hop of a delivery to what the target of the callback was held to when the job was
+// submitted: a receiver that answers with a redirect to a host that is not allowed does not lead the delivery there.
+func (q *Queue) checkRedirect(next *http.Request, via []*http.Request) error {
+	if len(via) > maxCallbackRedirects {
+		return fmt.Errorf("callback redirected more than %d times", maxCallbackRedirects)
+	}
+	if q.check != nil {
+		if err := q.check(next.Context(), next.URL.String()); err != nil {
+			return fmt.Errorf("callback redirect rejected: %w", err)
+		}
+	}
+	return nil
 }
 
 // SetResultStore replaces the in-memory result store. presign is the
@@ -903,6 +932,7 @@ func (q *Queue) deliverFrom(job *Job, snapshot *Job, replayed bool) {
 	if job.Callback != nil {
 		done = job.Callback.Attempts
 	}
+	client := q.client
 	q.mu.RUnlock()
 	backoff := time.Second
 	for i := done; i < maxAttempts; i++ {
@@ -934,13 +964,14 @@ func (q *Queue) deliverFrom(job *Job, snapshot *Job, replayed bool) {
 			ts := time.Now().Unix()
 			req.Header.Set("Surfmonkey-Signature", Sign(secret, ts, body))
 		}
-		resp, err := q.client.Do(req)
+		resp, err := client.Do(req) //nolint:bodyclose // outbound.Discard reads what is left of it and closes it
 		if err != nil {
 			q.recordCallback(job, i+1, 0, err, time.Since(started), replayed)
 			q.webhookOutcome(job, i+1, i+1 >= maxAttempts, time.Since(started))
 			continue
 		}
-		_ = resp.Body.Close()
+		// What the receiver answers is of no use, but a connection is only kept when it was read to its end.
+		outbound.Discard(resp.Body)
 		if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 			q.recordCallback(job, i+1, resp.StatusCode, nil, time.Since(started), replayed)
 			if h := q.hook().Webhook; h != nil {
