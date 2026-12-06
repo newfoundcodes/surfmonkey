@@ -248,6 +248,7 @@ func New(opts Options) (*Server, error) {
 		}, version.UserAgent())
 		s.jobs = queue
 		s.jobs.SetNode(s.node)
+		queue.SetTransport(s.callbackTransport(opts.Config.Jobs))
 		queue.SetHooks(s.jobHooks())
 		store, err := newResultStore(opts.Config.Jobs.Results)
 		if err != nil {
@@ -573,6 +574,8 @@ func (s *Server) setupMetrics() {
 		}
 		return 0
 	})
+	r.CounterFunc("surfmonkey_outbound_requests_total", "Requests the server sends by itself: webhook deliveries and the fetches of PDF header and footer templates.", func() float64 { return float64(s.engine.Outbound().Stats().Requests) })
+	r.CounterFunc("surfmonkey_outbound_connections_opened_total", "Connections opened for them; the difference to the requests is what reusing connections saved.", func() float64 { return float64(s.engine.Outbound().Stats().Dials) })
 	r.CounterFunc("surfmonkey_browser_pages_opened_total", "Pages opened since start.", func() float64 { return float64(s.engine.Stats.PagesOpened.Load()) })
 	r.CounterFunc("surfmonkey_browser_navigations_total", "Navigations since start.", func() float64 { return float64(s.engine.Stats.Navigations.Load()) })
 	r.CounterFunc("surfmonkey_browser_screenshots_total", "Screenshots since start.", func() float64 { return float64(s.engine.Stats.Screenshots.Load()) })
@@ -618,6 +621,18 @@ func (s *Server) setupMetrics() {
 		}
 		return float64(s.jobs.Stats().Running)
 	})
+}
+
+// callbackTransport is what carries the webhooks: the connections that the server shares with the fetches of PDF
+// templates. With jobs.allowedCallbacks the operator named the hosts, and a receiver may well be on a private
+// network, so the connection goes where the name leads. Without the list the URL policy judges the address that each
+// connection goes to, as it judged the URL when the job was submitted, so that a name that moved since then does not
+// lead the delivery somewhere that the policy refuses.
+func (s *Server) callbackTransport(cfg config.JobsConfig) http.RoundTripper {
+	if len(cfg.AllowedCallbacks) > 0 {
+		return s.engine.Outbound().Open()
+	}
+	return s.engine.Outbound().Guarded()
 }
 
 // limits is the live limits snapshot: the engine holds it so that a

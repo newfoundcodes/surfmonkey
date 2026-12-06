@@ -6111,6 +6111,16 @@
       "help": "1 while /readyz answers 200: a healthy browser, no drain and no resource guard tripped."
     },
     {
+      "name": "surfmonkey_outbound_requests_total",
+      "type": "counter",
+      "help": "Requests the server sends by itself: webhook deliveries and the fetches of PDF header and footer templates."
+    },
+    {
+      "name": "surfmonkey_outbound_connections_opened_total",
+      "type": "counter",
+      "help": "Connections opened for them; the difference to the requests is what reusing connections saved."
+    },
+    {
       "name": "surfmonkey_browser_pages_opened_total",
       "type": "counter",
       "help": "Pages opened since start."

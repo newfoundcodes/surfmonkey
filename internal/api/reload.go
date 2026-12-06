@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"reflect"
 	"strings"
 
 	"github.com/newfoundcodes/surfmonkey/internal/config"
@@ -163,7 +164,11 @@ func (s *Server) reload(dryRun bool) (ReloadResponse, error) {
 // piece is a single atomic swap, so requests in flight finish with the
 // values they started with and new ones see the new values.
 func (s *Server) applyLive(next *config.Config) {
-	s.policy.Update(next.Security.URLPolicy)
+	if !reflect.DeepEqual(s.policy.Config(), next.Security.URLPolicy) {
+		s.policy.Update(next.Security.URLPolicy)
+		// A connection that was judged under the old rules is not trusted under the new ones.
+		s.engine.Outbound().Reset()
+	}
 	s.engine.SetLimits(next.Limits)
 	sampling := next.Logging.Sampling
 	s.sampling.Store(&sampling)
