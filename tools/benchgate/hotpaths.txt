@@ -28,4 +28,5 @@ internal/metrics    HistogramObserve     hot   # every request
 internal/metrics    Exposition           hot   # every scrape
 internal/openapi    SchemaGeneration     cold  # start-up
 internal/openapi    SpecJSON             cold  # start-up
+internal/outbound   Webhook              cold  # measures what a delivery saves by keeping its connection, which is a study and not a path
 internal/urlpolicy  Check                hot   # every URL that is given to a render
