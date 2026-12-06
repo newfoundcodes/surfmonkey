@@ -225,3 +225,99 @@ func TestATemplateThatTakesTooLongIsAnUpstreamFailure(t *testing.T) {
 		t.Fatalf("a template that never answers ended in %v", err)
 	}
 }
+
+// The header and the footer of a PDF, and the PDFs of a batch, come from one host. Each fetch used to build a
+// transport of its own and close it, so every template paid for a connection and its handshake. They share the
+// connections of the engine now, and an answer that is an error is read too, so that it does not take the
+// connection with it.
+func TestTemplatesFromOneHostShareAConnection(t *testing.T) {
+	var opened atomic.Int64
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/missing.html" {
+			http.Error(w, "no such template: "+strings.Repeat("x", 500), http.StatusNotFound)
+			return
+		}
+		_, _ = w.Write([]byte("<b>from " + r.URL.Path + "</b>"))
+	}))
+	srv.Config.ConnState = func(_ net.Conn, state http.ConnState) {
+		if state == http.StateNew {
+			opened.Add(1)
+		}
+	}
+	srv.Start()
+	defer srv.Close()
+	page := templatePage(&listedPolicy{}, nil)
+
+	for _, path := range []string{"/header.html", "/footer.html", "/missing.html", "/header.html", "/footer.html"} {
+		body, err := page.fetchTemplate(context.Background(), srv.URL+path)
+		var e *Error
+		switch {
+		case path == "/missing.html" && (!errors.As(err, &e) || e.Code != CodeHTTPError):
+			t.Fatalf("%s: a missing template ended in %v", path, err)
+		case path != "/missing.html" && (err != nil || body != "<b>from "+path+"</b>"):
+			t.Fatalf("%s: body %q, error %v", path, body, err)
+		}
+	}
+
+	if got := opened.Load(); got != 1 {
+		t.Fatalf("5 templates opened %d connections, want 1", got)
+	}
+	if st := page.engine.Outbound().Stats(); st.Requests != 5 || st.Dials != 1 {
+		t.Fatalf("the pool counted %+v, want 5 requests and 1 connection", st)
+	}
+}
+
+func TestStoppingTheEngineClosesTheConnectionsItKept(t *testing.T) {
+	var closed atomic.Int64
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte("<b>x</b>")) }))
+	srv.Config.ConnState = func(_ net.Conn, state http.ConnState) {
+		if state == http.StateClosed {
+			closed.Add(1)
+		}
+	}
+	srv.Start()
+	defer srv.Close()
+	page := templatePage(&listedPolicy{}, nil)
+	if _, err := page.fetchTemplate(context.Background(), srv.URL+"/header.html"); err != nil {
+		t.Fatal(err)
+	}
+	if closed.Load() != 0 {
+		t.Fatal("the connection was closed after the fetch: it is not kept")
+	}
+
+	if err := page.engine.Stop(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	deadline := time.Now().Add(5 * time.Second)
+	for closed.Load() == 0 && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if closed.Load() != 1 {
+		t.Fatalf("%d connections closed after Stop, want the one that was kept", closed.Load())
+	}
+}
+
+// The engine opens the guarded connections through the policy when the policy can, and the pool does not, when it
+// cannot: the checks of the URL are all that a policy without a dial has.
+func TestTheOutboundPoolIsGuardedByAPolicyThatCanDial(t *testing.T) {
+	srv, _ := counting("<b>x</b>")
+	defer srv.Close()
+	policy := &dialingPolicy{}
+	engine := &Engine{policy: policy}
+	req, _ := http.NewRequest(http.MethodGet, srv.URL, nil)
+
+	_, err := (&http.Client{Transport: engine.Outbound().Guarded()}).Do(req)
+
+	var denied *urlpolicy.DeniedError
+	if !errors.As(err, &denied) || len(policy.dialled) != 1 {
+		t.Fatalf("a policy that can dial was not asked: %v, dialled %v", err, policy.dialled)
+	}
+	// A policy that cannot dial leaves the pool without a guard, and the request goes through.
+	plain := &Engine{policy: &listedPolicy{}}
+	resp, err := (&http.Client{Transport: plain.Outbound().Guarded()}).Do(req)
+	if err != nil {
+		t.Fatalf("a pool without a guard refused: %v", err)
+	}
+	_ = resp.Body.Close()
+}

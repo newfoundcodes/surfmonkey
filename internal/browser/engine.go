@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"net"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -25,6 +26,7 @@ import (
 	"github.com/newfoundcodes/surfmonkey/internal/breaker"
 	"github.com/newfoundcodes/surfmonkey/internal/bundled"
 	"github.com/newfoundcodes/surfmonkey/internal/config"
+	"github.com/newfoundcodes/surfmonkey/internal/outbound"
 )
 
 // URLPolicy decides whether a page may open a URL.
@@ -133,6 +135,9 @@ type Engine struct {
 	policy         URLPolicy
 	egress         config.EgressConfig
 	propagateTrace atomic.Bool
+	// outbound is made on first use by Outbound.
+	outbound     *outbound.Pool
+	outboundOnce sync.Once
 	// onNavigation observes finished navigations (metrics); may be nil.
 	onNavigation atomic.Pointer[func(waitUntil string, d time.Duration, err error)]
 	breaker      *breaker.Breaker // limits.breaker; nil when disabled
@@ -195,6 +200,23 @@ func New(opts Options) (*Engine, error) {
 	e.propagateTrace.Store(opts.PropagateTrace)
 	e.Sessions = newSessionManager(e)
 	return e, nil
+}
+
+// Outbound returns the connections that the server opens by itself, as opposed to the ones of the browser: the
+// header and footer templates of a PDF, and the webhooks of the job queue, which share them. The pool opens its
+// guarded connections through the URL policy, when the policy offers a DialContext (urlpolicy.Policy does), so that
+// the address that a connection goes to is judged where it is made.
+func (e *Engine) Outbound() *outbound.Pool {
+	e.outboundOnce.Do(func() {
+		var guard outbound.Dial
+		if d, ok := e.policy.(interface {
+			DialContext(ctx context.Context, network, addr string) (net.Conn, error)
+		}); ok {
+			guard = d.DialContext
+		}
+		e.outbound = outbound.New(outbound.Options{Guard: guard})
+	})
+	return e.outbound
 }
 
 // ExecPath returns the resolved browser executable.
@@ -1153,6 +1175,7 @@ func (e *Engine) Stop(ctx context.Context) error {
 	if e.Sessions != nil {
 		e.Sessions.stop()
 	}
+	e.Outbound().CloseIdleConnections()
 	var errs []error
 	for _, inst := range instances {
 		inst.healthy.Store(false)
