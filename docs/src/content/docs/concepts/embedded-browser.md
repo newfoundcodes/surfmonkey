@@ -57,13 +57,13 @@ FreeBSD and OpenBSD have no entry at all: Chrome for Testing publishes no build 
 ```mermaid
 flowchart LR
     L["browsers.lock.json<br/>version · URL · sha256"] --> F["tools/bundle fetch<br/>download, verify sha256"]
-    F --> R["repack<br/>zip → tar.zst (zstd best, 64 MiB window)"]
+    F --> R["repack<br/>zip → tar.zst (zstd best, 16 MiB frames)"]
     R --> A["internal/bundled/assets/&lt;os&gt;-&lt;arch&gt;/<br/>bundle.tar.zst + manifest.json"]
     A --> G["go build -tags bundled<br/>//go:embed per platform"]
     G --> B["surfmonkey binary<br/>≈ 20 MB Go + ≈ 100 MB browser"]
 ```
 
-`tools/bundle fetch --os linux --arch amd64` downloads the pinned zip (cached under your user cache directory; on a machine without access to Google's storage, `--from-dir` reads zips that `--download-only` fetched elsewhere, see [Air-gapped and offline builds](/deployment/air-gapped/)), checks it against the lock, strips the top-level directory, normalises permissions (the executable and `.exe` files keep their execute bit, everything else becomes read-only data) and writes a [reproducible](#reproducible-archives) tar archive compressed with zstd. Next to it goes `manifest.json`:
+`tools/bundle fetch --os linux --arch amd64` downloads the pinned zip (cached under your user cache directory; on a machine without access to Google's storage, `--from-dir` reads zips that `--download-only` fetched elsewhere, see [Air-gapped and offline builds](/deployment/air-gapped/)), checks it against the lock, strips the top-level directory, normalises permissions (the executable and `.exe` files keep their execute bit, everything else becomes read-only data) and writes a [reproducible](#reproducible-archives) tar archive compressed with zstd in [independent frames](#frames). Next to it goes `manifest.json`:
 
 ```json title="internal/bundled/assets/linux-amd64/manifest.json"
 {
@@ -76,8 +76,8 @@ flowchart LR
   "source": "https://storage.googleapis.com/…/chrome-headless-shell-linux64.zip",
   "sourceSha256": "2d3a2301…",
   "archive": "bundle.tar.zst",
-  "archiveSha256": "7283404a…",
-  "archiveSize": 103475922,
+  "archiveSha256": "ed96f4c3…",
+  "archiveSize": 105670861,
   "unpackedSize": 295584662,
   "files": 287
 }
@@ -87,13 +87,34 @@ The package `internal/bundled` has one tiny file per platform (`embed_linux_amd6
 
 Archives are never committed; `assets/.gitignore` excludes them and the `.deb`, `.rpm`, `.msi`, `.pkg`, tarballs and the container image are all produced from the same lock file in CI, so every artifact of a release embeds the same Chromium.
 
+## Frames
+
+A zstd stream is decoded on one core, because every block of it may refer to what came before. The archive is therefore written as a series of independent *frames*, each holding 16 MiB of the tar stream (18 frames for the Linux amd64 shell), and the first start decodes them on several cores at once while the checksum is computed alongside. A table at the end of the file, in a zstd skippable frame, records the compressed and the decoded size of every frame. It is part of the archive and covered by the archive's checksum like everything else. Any zstd decoder skips a skippable frame and joins the frames, so the archive is still an ordinary zstd stream, and a person with nothing but `zstd` can look inside it:
+
+```sh
+zstd -dc bundle.tar.zst | tar -t | head
+```
+
+What it costs is compression. A frame cannot refer to the ones before it, so the archive grows by about two per cent: the Linux amd64 shell went from 103.5 to 105.7 MB, and the binary with it. What it buys is time (measured on two CPUs, the unpack of the whole archive from a clean directory):
+
+| | One frame (first releases) | 16 MiB frames |
+| --- | --- | --- |
+| Unpack, `surfmonkey browser install` | 714–770 ms | 408–490 ms |
+| Peak heap of the unpack | 83 MiB | 58 MiB |
+
+The reader runs up to four decoders, at least two; the figures above were measured on two CPUs. The unpack never writes before the checksum of the archive matched, in either layout: the checksum and the first frames are computed at the same time, and what is decoded waits in memory until the hash is known. A reader accepts an archive without a table (one frame, as the first releases wrote them) and unpacks it on one core.
+
+`tools/bundle fetch --frame-mib 32` (or `pack --frame-mib 32`) makes larger frames, which compress better and decode on fewer cores; it gives other bytes than the pinned archive and skips the comparison with the pin, like `--level`. A table lists at most 16384 frames and a frame decodes to at most 64 MiB, which keeps a damaged table from asking for more than that.
+
+**No dictionary.** A zstd dictionary helps with many small inputs that resemble each other, and this archive hardly has any: of its 287 files, 213 are smaller than 64 KiB, and together they are 0.58 MB of 296 MB, about 0.3 MB compressed. Measured with the `zstd` tool at level 19, a dictionary of 110 KiB trained on exactly those files (the best case, since it has seen what it is tested on) made them 62 KB smaller as a tar stream and would have to be stored too, which costs more than it saves; one of 16 KiB saved 6 KB. A dictionary trained on the browser binary to start every frame with, which would have given back part of what the frames cost, made six sampled frames 1 % larger at level 9. The rest of the archive is one 217 MB executable, an ICU data file and resource packs: large files that compress against themselves, which is what a dictionary cannot add to.
+
 ## Reproducible archives
 
-The archive is a function of the pinned download and of nothing else. `tools/bundle` sorts the entries by name, gives every header the same modification time (2000-01-01 UTC) and no owner, uses one tar layout (PAX), keeps the permission bits that matter and compresses with zstd at its best level with an encoder configuration that does not depend on the machine. So the same download gives the same `bundle.tar.zst` on a laptop, on a CI runner and on another CPU architecture, whatever the time, the number of CPUs or the order of the entries in the zip. Only `createdAt` in the manifest records when the archive was made, and it is not part of the archive.
+The archive is a function of the pinned download and of nothing else. `tools/bundle` sorts the entries by name, gives every header the same modification time (2000-01-01 UTC) and no owner, uses one tar layout (PAX), keeps the permission bits that matter and compresses with zstd at its best level, in frames of 16 MiB, with an encoder configuration that does not depend on the machine. Each frame is a function of its own input, so how many of them are compressed at a time cannot change a byte. So the same download gives the same `bundle.tar.zst` on a laptop, on a CI runner and on another CPU architecture, whatever the time, the number of CPUs or the order of the entries in the zip. Only `createdAt` in the manifest records when the archive was made, and it is not part of the archive.
 
 The lock file pins the result: next to the `sha256` of every download it holds the `archiveSha256` and `archiveSize` of the archive made from it, for all six platforms and both flavours. Three things enforce the pin:
 
-- **Every build.** `tools/bundle fetch` compares the archive it just built with the pin and fails when they differ, so a release never embeds bytes that nobody pinned. A lower zstd level (`--level 1`, for quick experiments) gives other bytes and skips the comparison. `tools/bundle verify` and the test of the embedded build check the archive on disk and the one inside the test binary the same way.
+- **Every build.** `tools/bundle fetch` compares the archive it just built with the pin and fails when they differ, so a release never embeds bytes that nobody pinned. A lower zstd level (`--level 1`) or another frame size (`--frame-mib 32`), for quick experiments, gives other bytes and skips the comparison. `tools/bundle verify` and the test of the embedded build check the archive on disk and the one inside the test binary the same way.
 - **Independent rebuilds.** `go run ./tools/bundle reproduce` downloads every pinned build again, repacks it in a scratch directory and compares it with the pin; `--format json` prints a report without times or machine details. The [*Reproducible bundles* workflow](https://github.com/newfoundcodes/surfmonkey/blob/main/.github/workflows/reproducible-bundles.yml) runs it on Linux amd64 and arm64, macOS and Windows when the packer or the lock file changes, every week and before every release, and requires the four reports to be byte-identical.
 - **Published hashes.** The release notes list the pinned hashes of every platform, `surfmonkey-<version>.browsers.lock.json` is attached to the release and covered by its signed `SHA256SUMS`, and `surfmonkey browser verify` prints the hashes of the archive inside the binary in front of you:
 
@@ -105,7 +126,7 @@ surfmonkey browser verify
 embedded      true
 archive       ok
 version       158.0.8127.36
-archiveSha256 7283404af02e6c0f6e240c0475f9da6045b3cc774b578009b37c910089331777
+archiveSha256 ed96f4c37e716f9675ba2a5c5cbfcc0d23ee3278da8f3a8bdfe0371725175b90
 sourceSha256  2d3a23017323c54fd457a678e4351f895c4076d8050e39d5aa6247f93448b73a
 installation  ok
 executable    /var/cache/surfmonkey/browser/chrome-headless-shell-158.0.8127.36-linux-amd64/chrome-headless-shell
@@ -113,7 +134,7 @@ executable    /var/cache/surfmonkey/browser/chrome-headless-shell-158.0.8127.36-
 
 `sourceSha256` is the hash of Google's download, so it can be compared with the file at the URL in the lock; `archiveSha256` is the hash of what was embedded. To rebuild an archive yourself, check out the release's tag and run `go run ./tools/bundle reproduce --platforms linux-amd64`.
 
-A change that alters the bytes shows up twice: the golden test `TestArchiveGolden` fails (a new zstd release, a different tar layout, a different encoder setting) and so does `reproduce`. When the change is intended, `go run ./tools/bundle reproduce --update --accept` pins the new hashes in the same pull request, where they can be reviewed.
+A change that alters the bytes shows up twice: the golden test `TestArchiveGolden` fails (a new zstd release, a different tar layout, a different encoder setting or frame size) and so does `reproduce`. When the change is intended, `go run ./tools/bundle reproduce --update --accept` pins the new hashes in the same pull request, where they can be reviewed.
 
 This covers the browser archive. The executable around it is reproducible too: the date it carries is the time of its commit and not of its build, so the same commit built with the same Go release is the same bytes, and the [*Reproducible build* workflow](/project/release-process/#reproducible-builds) checks it. [Rebuilding a binary](/deployment/verifying-releases/#rebuilding-a-binary) shows how to compare a release with a build of your own; who built the release is what the SLSA attestation described in [Verifying releases](/deployment/verifying-releases/) says.
 
@@ -141,11 +162,11 @@ sequenceDiagram
 
 1. **Resolution.** `browser.source` decides between the embedded browser and a system installation (`auto` prefers the embedded one, `bundled` requires it, `system` ignores it; an explicit `browser.path` always wins). Resolution happens once in `Engine.Start`, before any process is launched.
 2. **Fast path.** The installation directory is `<bundleDir>/<name>-<version>-<os>-<arch>`, for example `/var/cache/surfmonkey/browser/chrome-headless-shell-158.0.8127.36-linux-amd64`. It contains a marker file, `.surfmonkey-bundle.json`, recording the manifest and when and by which Surfmonkey version it was unpacked. When the marker's `archiveSha256` matches the embedded archive and the executable exists, the browser is used as is.
-3. **Verified unpacking.** Otherwise the embedded bytes are hashed and compared with the manifest first — a mismatch means a corrupt or tampered executable and is a hard error (`embedded browser archive does not match its manifest`). The archive is then streamed through the zstd decoder and the tar reader into a temporary sibling directory. Entry names are cleaned and confined to that directory (absolute paths, `..` segments and symbolic links escaping the tree are rejected), device nodes and other exotic entry types are refused, and the total size is bounded by the manifest. Executable bits are restored; on macOS no quarantine attribute is involved because the files are written by Surfmonkey itself, not downloaded by a browser.
+3. **Verified unpacking.** Otherwise the embedded bytes are hashed and compared with the manifest — a mismatch means a corrupt or tampered executable and is a hard error (`embedded browser archive does not match its manifest`), reported before a single file is written. The hash is computed while the [frames](#frames) are decoded, so it takes no time of its own; the decoded archive is then streamed through the tar reader into a temporary sibling directory. Entry names are cleaned and confined to that directory (absolute paths, `..` segments and symbolic links escaping the tree are rejected), device nodes and other exotic entry types are refused, and the total size is bounded by the manifest. Executable bits are restored; on macOS no quarantine attribute is involved because the files are written by Surfmonkey itself, not downloaded by a browser.
 4. **Atomic publication.** The marker is written last and the temporary directory is renamed into place. Concurrent starts (several instances sharing a cache, a package post-install racing a service start) each unpack into their own temporary directory; whoever renames first wins and the others discard their copy after checking the winner's marker. An interrupted unpack leaves only a `.tmp-…` directory that the next start replaces and `surfmonkey browser clean` removes.
 5. **Launch.** From here on the embedded browser is an ordinary executable for the [browser pool](/concepts/browser-pool/): the same flags, supervision, restarts and recycling apply.
 
-Unpacking the 280 MB tree takes well under a second on an SSD and less than 100 MB of memory for the decoder window and buffers; it happens once per version. Package post-install scripts (`.deb`, `.rpm`, `.pkg`) run `surfmonkey browser install` as the service user so even the first start is instant, and the container image ships the tree already unpacked so containers can run with a read-only root filesystem.
+Unpacking the 280 MB tree takes about 0.4 s on two CPUs and an SSD (0.7 s when the archive is a single frame) and about 60 MB of memory for the decoder buffers; it happens once per version. Package post-install scripts (`.deb`, `.rpm`, `.pkg`) run `surfmonkey browser install` as the service user so even the first start is instant, and the container image ships the tree already unpacked so containers can run with a read-only root filesystem.
 
 ### Where it is unpacked
 
