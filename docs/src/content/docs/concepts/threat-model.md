@@ -56,7 +56,7 @@ Out of scope: a compromised host or kernel, a malicious administrator, vulnerabi
 | --- | --- |
 | Navigating, redirecting or framing to private, loopback, link-local, CGNAT, multicast, reserved or NAT64-mapped addresses | The [URL policy](/configuration/security/#url-policy) resolves every host and checks every document request in flight — the navigation, each redirect hop, each frame — by intercepting it before it leaves the browser; `blockPrivateNetworks` is on by default and `allowedHosts`/`deniedHosts` narrow it further |
 | DNS rebinding between the check and the connection | The policy pins what the browser connects to by checking the request the browser is about to make, not a URL string; `host-resolver-rules` and the circuit breaker see the same host |
-| Reaching internal services through webhooks or job callbacks | Callback URLs pass the same policy |
+| Reaching internal services through webhooks or job callbacks | Callback URLs pass the same policy when the job is submitted, the address of every delivery is judged by it when the connection is opened (a name that moved since is refused), and every redirect of a receiver is checked like the URL |
 | `file:` and `data:` documents | Off unless `allowFileUrls`/`allowDataUrls` |
 | Per-caller reach | Tenant and per-key `allowedHosts` apply on top of the global policy; [egress controls](/configuration/limits/#egress-controls) cap redirects and response sizes |
 

@@ -55,7 +55,7 @@ jobs:
 - `queueSize` bounds waiting jobs; submissions beyond it get `429 limit_exceeded`.
 - `retention` keeps finished jobs and their results for polling; `maxResultBytes` fails jobs whose result would exceed it (`result_too_large`). Memory use is roughly the sum of retained results — size accordingly or fetch and delete results promptly.
 - `callbackTimeout` and `callbackRetries` control webhook delivery (exponential backoff starting at 1 s).
-- `allowedCallbacks` is a list of host globs permitted as `callbackUrl`. When empty, callbacks are checked against the [URL policy](/configuration/security/#url-policy), which blocks private networks by default; list your internal webhook receivers here to allow them explicitly.
+- `allowedCallbacks` is a list of host globs permitted as `callbackUrl`. When empty, callbacks are checked against the [URL policy](/configuration/security/#url-policy), which blocks private networks by default; list your internal webhook receivers here to allow them explicitly. A listed host is trusted as it is: the connection goes where its name leads, and the URL policy does not judge the address. Without the list the policy judges the address of every delivery, and every redirect of a receiver is checked like the URL.
 - `webhookSecret` signs every webhook with `Surfmonkey-Signature: t=…,v1=…` (HMAC-SHA256); jobs may override it with their own `callbackSecret`. Set it from the environment (`SURFMONKEY_JOBS_WEBHOOK_SECRET`) rather than in a file that is checked in; the admin configuration view redacts it.
 - `maxDelay` caps how far in the future `notBefore`/`delayMs` may schedule a job.
 

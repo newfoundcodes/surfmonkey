@@ -101,6 +101,10 @@ Binary results are **not** included in the webhook body; fetch them from `/resul
 
 Callback URLs are checked against `jobs.allowedCallbacks` (host globs) when configured, otherwise against the [URL policy](/concepts/security-model/#url-policy) — so a webhook cannot be used to reach private addresses unless you allow it explicitly. Every delivery attempt carries a unique `Surfmonkey-Webhook-Id` (`<job id>-<attempt>`) for deduplication on the receiving side.
 
+The check is made again where it counts. Without `allowedCallbacks`, the URL policy judges the address that each delivery connects to, so a name that pointed at a public address when the job was submitted and points at a private one when it is delivered is refused (and the attempt records why); a host that you listed is trusted as it is. A receiver that answers with a redirect is followed for up to ten hops, and each hop is checked like the callback URL: one that leaves the list, or that the policy refuses, fails the attempt and is not asked.
+
+Connections to a receiver are kept for the next delivery, for 45 seconds, and a receiver that speaks HTTP/2 over TLS is spoken to in it, so a burst of webhooks does not pay for a handshake each. The answer of the receiver is read up to 64 KiB and otherwise ignored; only its status counts. How much this saves, and how to see that it works, is under [Connections for webhooks and templates](/operations/performance-tuning/#connections-for-webhooks-and-templates).
+
 ### Verifying signatures
 
 Configure `jobs.webhookSecret` (or pass a per-job `callbackSecret`) and every webhook is signed:

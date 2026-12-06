@@ -41,7 +41,7 @@ Where the policy runs:
 
 - in the API layer, on `url`, `baseUrl`, session proxies (loosely — proxies often live on private networks) and job callback URLs (`jobs.allowedCallbacks` overrides);
 - in the engine, on every `Document` request paused by interception: main frame, iframes, each redirect hop;
-- `CheckCallback` for webhooks before delivery.
+- on the connections that the server opens by itself, which the interception of the browser never sees: webhooks and the templates that a PDF fetches by URL. `CheckCallback` judges a webhook when its job is submitted, the policy judges the address that each connection goes to when it is opened (so a name that moved since is judged again, and a connection that is used a second time is one that was judged), and every redirect is checked like the URL. A host that `jobs.allowedCallbacks` lists is trusted as it is. A reload that changes the policy ends the connections that were judged under the old rules.
 
 Denials are `403 url_denied` with the reason in `detail` (`host resolves to link-local address 169.254.169.254`). Sub-resource requests (images, scripts, XHR) are not policy-checked; see [Interception](/concepts/interception/#the-decision-pipeline).
 

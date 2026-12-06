@@ -52,7 +52,7 @@ keywords: [pdf, print, a4, letter, header footer, page numbers, invoice, html to
 
 Templates are HTML fragments printed on every page. Chromium injects values into elements with these classes: `date`, `title`, `url`, `pageNumber`, `totalPages`. Templates do not inherit the page's styles, so inline the CSS and set an explicit font size. Leave enough `marginTop`/`marginBottom` for them.
 
-Templates that are shared between many documents can live on a server of yours: `headerTemplateUrl` and `footerTemplateUrl` fetch the fragment (subject to the [URL policy](/configuration/security/#url-policy)) instead of inlining it, so a template change does not require redeploying every client.
+Templates that are shared between many documents can live on a server of yours: `headerTemplateUrl` and `footerTemplateUrl` fetch the fragment (subject to the [URL policy](/configuration/security/#url-policy)) instead of inlining it, so a template change does not require redeploying every client. The server fetches them by itself, holding every redirect and the address of the connection to the URL policy, and keeps the connection for the next template from the same host.
 
 ## Page breaks
 

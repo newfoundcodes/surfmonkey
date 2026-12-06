@@ -133,6 +133,42 @@ GOGC=25 go test ./internal/browser -run '^$' -bench LargePDF -benchtime 3x -coun
 go test ./internal/browser -run '^$' -bench SmallPDF -benchtime 300x -count 3
 ```
 
+## Connections for webhooks and templates
+
+The server opens connections of its own for two things: the webhooks that report a job, and the header and footer templates that a PDF fetches from a URL (`headerTemplateUrl`, `footerTemplateUrl`). The browser's connections are its own and are not part of this. Both were wasteful. A template fetch built a transport, used it once and closed it, so each template paid for a connection and its handshake. A webhook delivery closed the answer of the receiver without reading it, and a connection that is closed with its answer unread is closed with it: a receiver that answers with a body, which most do, cost a new connection for every delivery.
+
+Both go through one pool now. A connection stays for the next request; an answer is read, up to 64 KiB, so that it can; an HTTPS receiver that speaks HTTP/2 is spoken to in it and many deliveries ride one connection. The limits are set and are not options:
+
+| What | Limit |
+| --- | --- |
+| Idle connections kept | 64 in all, 16 for one host (the standard library keeps two) |
+| How long an idle connection is kept | 45 seconds, less than the 60 after which load balancers close theirs, so the server is the one that closes it and never sends on a connection that the other side has just closed |
+| Opening a connection, and the TLS handshake after it | 10 seconds each |
+| The headers of an answer | 256 KiB |
+| A silent HTTP/2 connection | asked whether it is still there after 30 seconds, and dropped when it does not answer within 15, so a connection that a firewall forgot does not hold its requests until their own timeout |
+
+The pool does not take away what the URL policy decides: see [Where the policy runs](/concepts/security-model/#url-policy). The address of every connection that is opened for a template, or for a webhook when `jobs.allowedCallbacks` is empty, is judged when the connection is made, a connection is only used again if it was judged, and a reload that changes `security.urlPolicy` ends the ones that were judged under the old rules. A request that goes through the proxy of the environment (`HTTPS_PROXY`) is sent as it was before, since the proxy resolves the names.
+
+What a delivery costs, on the loopback of a machine with 2 vCPU and 7.8 GiB (Go 1.26): a POST of 2 KiB that the receiver answers with 17 bytes. "Kept" reads the answer and keeps the connection, which is what the pool does. "Dropped" closes the answer unread, which is what the webhooks did. Three runs of 1,500 requests, lowest and highest:
+
+| Receiver | Kept | Dropped | Connections opened per request, dropped |
+| --- | --- | --- | --- |
+| HTTP | 32 to 34 µs | 101 to 105 µs | 1 |
+| HTTPS, HTTP/1.1 | 40 to 44 µs | 2.03 to 2.05 ms | 1 |
+| HTTPS, HTTP/2 | 62 to 64 µs | 56 to 61 µs | 0.0007 |
+
+What to take from it:
+
+- **A new TLS connection cost 2 ms here, 50 times a request on a kept one.** Both ends run on this machine, so that is the CPU of the handshake on both sides, most of it the RSA-2048 signature of the key of the test server (an ECDSA certificate costs much less). The loopback has no round trips. Across a network a new connection also costs the round trips of TCP and of TLS, one for the first and one to two for the second, and that is where the time of a delivery to a receiver far away goes.
+- **HTTP/2 does not need the answer to be read**: closing it resets the stream and the connection stays, so the two rows are the same. A request costs more in it than on a kept HTTP/1.1 connection (62 µs against 40), because of the framing; what it saves is connections when many deliveries go at once.
+- **Only a delivery that comes within 45 seconds of the last one finds a connection.** A queue that delivers one webhook a minute opens a connection for each, as before.
+
+To see it on a running server, compare `rate(surfmonkey_outbound_requests_total[5m])` with `rate(surfmonkey_outbound_connections_opened_total[5m])` (the *Webhook and template connections* panel of the dashboard draws both). When the two run together, deliveries are sparser than 45 seconds or the receiver closes its connection after each answer, and there is nothing to reuse. To measure it on your own hardware, from a source checkout:
+
+```sh
+go test ./internal/outbound -run '^$' -bench Webhook -benchtime 1500x -count 3
+```
+
 ## Measuring
 
 ```sh
