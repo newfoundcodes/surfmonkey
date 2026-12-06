@@ -2,7 +2,6 @@ package bundled
 
 import (
 	"archive/tar"
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -14,35 +13,51 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
-
-	"github.com/klauspost/compress/zstd"
 )
 
 // extractStats summarises an extraction.
 type extractStats struct {
-	files int
-	bytes int64
+	files  int
+	bytes  int64
+	frames int // independent frames the archive was decoded in, 0 for a plain zstd stream
 }
 
 // extractArchive unpacks a zstd compressed tar archive into dir while
 // verifying its checksum. Entries are confined to dir: absolute names, parent
 // references and symbolic links pointing outside the tree are rejected.
+//
+// Nothing is written before the checksum has matched. The archive is hashed
+// on one core while the first frames are decoded on the others, so the check
+// costs no time of its own, and the decoded data stays in memory until the
+// hash is known.
 func extractArchive(ctx context.Context, data []byte, dir string, m *Manifest) (extractStats, error) {
 	var stats extractStats
-	// Verify the archive before touching the disk. The data lives in the
-	// binary's read-only segment, so a mismatch means a corrupt or tampered
-	// executable.
-	sum := sha256.Sum256(data)
-	if got := hex.EncodeToString(sum[:]); !strings.EqualFold(got, m.ArchiveSHA) {
-		return stats, fmt.Errorf("%w: sha256 %s, manifest says %s", ErrCorrupt, got, m.ArchiveSHA)
-	}
-	dec, err := zstd.NewReader(bytes.NewReader(data), zstd.WithDecoderConcurrency(0))
-	if err != nil {
-		return stats, fmt.Errorf("open zstd stream: %w", err)
-	}
-	defer dec.Close()
-
 	limit := m.UnpackedSize*2 + 64<<20 // generous bound against corrupt archives
+	hashed := make(chan string, 1)
+	go func() {
+		sum := sha256.Sum256(data)
+		hashed <- hex.EncodeToString(sum[:])
+	}()
+	dec, frames, openErr := openArchive(data, limit)
+	if dec != nil {
+		defer func() { _ = dec.Close() }()
+	}
+	// The data lives in the binary's read-only segment, so a mismatch means a
+	// corrupt or tampered executable. It is reported before anything the
+	// archive's own structure may say, which a corrupt archive can get wrong.
+	select {
+	case got := <-hashed:
+		if !strings.EqualFold(got, m.ArchiveSHA) {
+			return stats, fmt.Errorf("%w: sha256 %s, manifest says %s", ErrCorrupt, got, m.ArchiveSHA)
+		}
+	case <-ctx.Done():
+		return stats, ctx.Err()
+	}
+	if openErr != nil {
+		return stats, openErr
+	}
+	stats.frames = frames
+
 	tr := tar.NewReader(dec)
 	type pendingLink struct{ name, target string }
 	var links []pendingLink

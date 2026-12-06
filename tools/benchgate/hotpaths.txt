@@ -21,6 +21,7 @@ internal/browser    LargePDF             cold  # a document of 60 MB, seconds an
 internal/browser    GlobMatch            hot   # every request that a page makes, against the intercept rules
 internal/browser    JSCall               hot   # every element query
 internal/browser    ImageSize            hot   # every screenshot
+internal/bundled    ExtractArchive       cold  # the first start of a version
 internal/imagediff  Compare              hot   # every visual comparison
 internal/metrics    CounterInc           hot   # every request
 internal/metrics    HistogramObserve     hot   # every request

@@ -27,18 +27,12 @@ type fakeEntry struct {
 	typ  byte
 }
 
-// buildArchive produces a small tar.zst and the manifest describing it, then
-// installs both as the package's embedded data for the duration of the test.
-func buildArchive(t *testing.T, entries []fakeEntry) Manifest {
+// tarStream builds the tar stream of the entries and counts the regular files
+// and their bytes.
+func tarStream(t *testing.T, entries []fakeEntry) (stream []byte, unpacked int64, files int) {
 	t.Helper()
 	var buf bytes.Buffer
-	enc, err := zstd.NewWriter(&buf)
-	if err != nil {
-		t.Fatal(err)
-	}
-	tw := tar.NewWriter(enc)
-	var unpacked int64
-	files := 0
+	tw := tar.NewWriter(&buf)
 	for _, e := range entries {
 		hdr := &tar.Header{Name: e.name, Mode: e.mode, ModTime: time.Unix(0, 0), Format: tar.FormatPAX}
 		switch e.typ {
@@ -65,22 +59,71 @@ func buildArchive(t *testing.T, entries []fakeEntry) Manifest {
 	if err := tw.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if err := enc.Close(); err != nil {
-		t.Fatal(err)
-	}
-	sum := sha256.Sum256(buf.Bytes())
+	return buf.Bytes(), unpacked, files
+}
+
+// embed installs an archive and the manifest that describes it as the
+// package's embedded data for the duration of the test.
+func embed(t *testing.T, data []byte, unpacked int64, files int) Manifest {
+	t.Helper()
+	sum := sha256.Sum256(data)
 	exe := "chrome-headless-shell"
 	if runtime.GOOS == "windows" {
 		exe += ".exe"
 	}
 	m := Manifest{
 		Name: "chrome-headless-shell", Version: "1.2.3.4", Platform: "test", OS: runtime.GOOS, Arch: runtime.GOARCH,
-		Executable: exe, Archive: "bundle.tar.zst", ArchiveSHA: hex.EncodeToString(sum[:]), ArchiveSize: int64(buf.Len()),
+		Executable: exe, Archive: "bundle.tar.zst", ArchiveSHA: hex.EncodeToString(sum[:]), ArchiveSize: int64(len(data)),
 		UnpackedSize: unpacked, Files: files, CreatedAt: time.Now().UTC(),
 	}
 	mj, _ := json.Marshal(m)
-	setEmbedded(t, buf.Bytes(), mj)
+	setEmbedded(t, data, mj)
 	return m
+}
+
+// buildArchive produces a small tar.zst, one zstd frame as the first
+// releases wrote it, and the manifest describing it, then installs both as
+// the package's embedded data for the duration of the test.
+func buildArchive(t *testing.T, entries []fakeEntry) Manifest {
+	t.Helper()
+	stream, unpacked, files := tarStream(t, entries)
+	var buf bytes.Buffer
+	enc, err := zstd.NewWriter(&buf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := enc.Write(stream); err != nil {
+		t.Fatal(err)
+	}
+	if err := enc.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return embed(t, buf.Bytes(), unpacked, files)
+}
+
+// buildFramedArchive does the same with independent frames of frameBytes and
+// a frame table.
+func buildFramedArchive(t *testing.T, entries []fakeEntry, frameBytes int) Manifest {
+	t.Helper()
+	stream, unpacked, files := tarStream(t, entries)
+	return embed(t, framed(t, stream, frameBytes, 2), unpacked, files)
+}
+
+// framed compresses a stream the way tools/bundle does.
+func framed(t testing.TB, stream []byte, frameBytes, concurrency int) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	fw, err := NewFrameWriter(&buf, FrameOptions{Level: zstd.SpeedDefault, FrameBytes: frameBytes, Concurrency: concurrency})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fw.Write(stream); err != nil {
+		t.Fatal(err)
+	}
+	if err := fw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
 }
 
 func setEmbedded(t *testing.T, a, mj []byte) {
