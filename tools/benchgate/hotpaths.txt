@@ -12,6 +12,12 @@
 internal/api        DecodeQuery          hot   # every request that is a GET with a query
 internal/api        ToProblem            hot   # every error response
 internal/api        ServerConstruction   cold  # start-up
+internal/api        OneShotRequest       hot   # every one-shot request, with and without ready pages
+internal/browser    OneShotSetup         hot   # the page that every one-shot request starts from
+internal/browser    BlockPatternCost     hot   # every request that a page makes, against the patterns of blockUrls and the presets
+internal/browser    BlockPresets         cold  # measures what the presets save on a page, which is a study and not a path
+internal/browser    SmallPDF             hot   # every PDF of a small document
+internal/browser    LargePDF             cold  # a document of 60 MB, seconds an operation: measures memory
 internal/browser    GlobMatch            hot   # every request that a page makes, against the intercept rules
 internal/browser    JSCall               hot   # every element query
 internal/browser    ImageSize            hot   # every screenshot
