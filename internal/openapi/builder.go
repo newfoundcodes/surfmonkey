@@ -100,6 +100,10 @@ type Op struct {
 	// Idempotent documents that the operation honours an Idempotency-Key
 	// header: a repeated key returns the first response.
 	Idempotent bool
+	// Cacheable names the operation as cache.operations does when the server can keep its results (the render
+	// cache): the operation says that a Cache-Control request header is honoured and which response headers
+	// tell a stored answer from a fresh one. Empty means the operation is never cached.
+	Cacheable string
 	// CodeSamples adds x-codeSamples for documentation renderers.
 	CodeSamples []CodeSample
 	Extensions  map[string]any
@@ -486,6 +490,14 @@ func (b *Builder) Add(method, path string, op Op) error {
 					o.Responses.Set(key, &Response{Ref: "#/components/responses/" + key})
 				}
 			}
+		}
+	}
+	if op.Cacheable != "" {
+		o.Extensions["x-surfmonkey-cacheable"] = op.Cacheable
+		o.Parameters = append(o.Parameters, &Parameter{Name: "Cache-Control", In: "header", Description: "Only has an effect when the server keeps results (cache.enabled). `no-store`: neither look for a stored result nor keep this one. `no-cache` or `max-age=0`: do not use a stored result; render a fresh one and keep it. `max-age=N`: use a stored result only when it is at most N seconds old.", Schema: &Schema{Type: "string"}})
+		if resp, ok := o.Responses.Get("200"); ok && resp.Headers != nil {
+			resp.Headers.Set("Surfmonkey-Cache", &Header{Description: "Present when the server keeps results: `hit` (a stored result, as it was rendered), `miss` (rendered for this request and kept), `refresh` (rendered because the request asked for a fresh result, and kept) or `bypass` (rendered and not kept: the request is not one that can be kept).", Schema: StringSchema("")})
+			resp.Headers.Set("Age", &Header{Description: "On a `hit`: seconds since the stored result was rendered.", Schema: IntSchema("")})
 		}
 	}
 	if len(op.CodeSamples) > 0 {
