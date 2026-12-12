@@ -78,6 +78,8 @@ flowchart TB
 | `internal/soak` | Traffic generator, process samplers and leak report for the soak and chaos suites |
 | `internal/pdfx` | PDF document information, metadata written as incremental updates, merging (pdfcpu) |
 | `internal/htmltemplate` | Go `html/template` rendering of request HTML with a helper library and output bounds |
+| `internal/outbound` | The connections the server opens by itself, for webhooks and for the header and footer templates of PDFs: one pool for plain and guarded targets, HTTP/2, the URL policy judged when a connection is made, counters |
+| `internal/rendercache` | The store behind the render cache: answers kept with a TTL, bounded by entries, bytes and the size of one entry, evicted least recently used first, and one render for many requests for the same key |
 | `internal/devices` | Device and network presets |
 | `internal/imagediff` | Pixel comparison with anti-aliasing detection and diff rendering |
 | `internal/version` | Build information injected with `-ldflags` |

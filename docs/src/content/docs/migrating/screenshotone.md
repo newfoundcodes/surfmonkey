@@ -181,7 +181,7 @@ curl -X POST localhost:9876/api/v1/jobs -H 'Content-Type: application/json' -d '
 
 ## What has no counterpart
 
-- **The cache.** `cache` and `cache_ttl` keep a result for a time, so a second request is free. Surfmonkey renders fresh every time; see [Are results cached?](/operations/faq/#are-results-cached). Put a cache in front of it, keyed on a hash of the request.
+- **The `cache` and `cache_ttl` options.** They are not request parameters here. The [render cache](/configuration/cache/) is a server setting, off by default: with `cache.enabled` the server keeps the answer to the same request for `cache.ttl`, and a client asks for a fresh one with `Cache-Control: no-cache`. It keeps answers in the memory of one server and does not store files; for a copy that outlives a restart or is shared, put a cache or your own storage in front of it, keyed on a hash of the request. See [Are results cached?](/operations/faq/#are-results-cached).
 - **`block_cookie_banners`, `block_chats` and `block_banners_by_heuristics`.** Surfmonkey keeps no lists of consent dialogs or chat widgets. Name what you want gone in `blockUrls`, `hideSelectors` or `removeSelectors`, or click the accept button with an `actions` step.
 - **`ip_country_code` and the proxy network.** Surfmonkey does not bring proxies. `proxy` takes one that you run or rent.
 - **Storage of the result.** There is no hosted copy of a result and no upload to your bucket. Write the bytes where you want them.

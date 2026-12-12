@@ -23,6 +23,8 @@ internal/imagediff/     pixel comparison
 internal/pdfx/          PDF metadata, merging and inspection
 internal/htmltemplate/  server-side HTML templating
 internal/ratelimit/     token buckets, in-process or Redis-backed
+internal/outbound/      shared connections for webhooks and PDF templates
+internal/rendercache/   the in-memory store of the render cache
 internal/devices/       device and network presets
 internal/version/       build information
 packaging/              nfpm (deb/rpm), systemd, WiX (msi), macOS pkg, Homebrew, Docker assets

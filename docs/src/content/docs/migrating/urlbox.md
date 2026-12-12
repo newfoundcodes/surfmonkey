@@ -192,7 +192,7 @@ The token expires, and can be limited to one path prefix. See [Short-lived token
 
 ## What has no counterpart
 
-- **Storage, the cache and the CDN.** `ttl`, `renderUrl`, the urlbox storage options and the stored copy do not exist, because Surfmonkey keeps no results. Put the file in your own storage, or put a cache in front of the server and key it on a hash of the request; Surfmonkey renders fresh every time, see [Are results cached?](/operations/faq/#are-results-cached).
+- **Storage, the cache and the CDN.** `ttl`, `renderUrl`, the urlbox storage options and the stored copy do not exist, because Surfmonkey keeps no stored copies: put the file in your own storage, or put a cache in front of the server and key it on a hash of the request. What it can do is keep the answer to the same request in memory for a few minutes, the [render cache](/configuration/cache/) that is off by default; see [Are results cached?](/operations/faq/#are-results-cached).
 - **`hide_cookie_banners` and `click_accept`.** Surfmonkey keeps no list of consent dialogs. Name what you want gone in `hideSelectors` or `removeSelectors`, or click the accept button with an `actions` step.
 - **`solve_captchas` and the proxy network.** Surfmonkey does not get past a CAPTCHA, and does not bring proxies. `proxy` takes one that you run or rent.
 - **`thumb_width`, `thumb_height`, `img_fit` and `max_height`.** Surfmonkey makes the image the page makes. Resize it in your image pipeline.

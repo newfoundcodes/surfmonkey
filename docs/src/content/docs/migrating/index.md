@@ -59,7 +59,7 @@ Every one-shot endpoint takes the same navigation, waiting and emulation fields,
 - You rely on a vendor's evasion of bot detection, CAPTCHA solving or pool of residential proxies. Surfmonkey has none of them; `proxy` takes a proxy that you run or rent.
 - You want a hosted service and no servers of your own. Surfmonkey is software that you run.
 - Your code has to run next to the browser with the whole Playwright or Puppeteer API: handles, callbacks, `exposeFunction`. Surfmonkey is requests and steps, not a process that your code attaches to; see [From a Playwright or Puppeteer server](/migrating/playwright-puppeteer/).
-- You depend on the service caching renders or delivering them from a CDN. Surfmonkey renders fresh on every request; put a cache in front of it if your use allows one.
+- You depend on the service delivering renders from a CDN, or on a cache that is shared by many servers. Surfmonkey can keep answers in the memory of one server (the [render cache](/configuration/cache/), off by default); a CDN or a shared cache in front of it is yours to run.
 
 ## The pages
 

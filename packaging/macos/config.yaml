@@ -2,8 +2,8 @@
 # Surfmonkey configuration for macOS (/usr/local/etc/surfmonkey/config.yaml).
 # Restart the daemon after editing:
 #   sudo launchctl kickstart -k system/io.github.newfoundcodes.surfmonkey
-# The URL policy, limits, log level, request sampling and named keys reload
-# without a restart:
+# The URL policy, limits, render cache, log level, request sampling and named
+# keys reload without a restart:
 #   sudo launchctl kill SIGHUP system/io.github.newfoundcodes.surfmonkey
 # Job database and session snapshots.
 dataDir: /usr/local/var/surfmonkey/state

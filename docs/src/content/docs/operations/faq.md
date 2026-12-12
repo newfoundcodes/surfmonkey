@@ -50,7 +50,7 @@ The browser could not load the page: DNS, TLS, connection refused, or a redirect
 
 ## Are results cached?
 
-No. Every request renders fresh (Chromium's HTTP cache may serve assets within a process unless `disableCache: true`). Put a cache in front if your use case allows it.
+Not unless you turn it on. By default every request renders fresh (Chromium's HTTP cache may serve assets within a process unless `disableCache: true`). With `cache.enabled: true` the server keeps the answer to a plain one-shot request, such as a screenshot or the text of a page, for `cache.ttl` (five minutes by default) and gives it to the next request that is the same without opening the page again; a response says `Surfmonkey-Cache: hit` and how old it is in `Age`, and a client can ask for a fresh one with `Cache-Control: no-cache`. Requests that use a session, run steps or send a body to the page are never kept. See [Render cache](/configuration/cache/).
 
 ## Is there persistence across restarts?
 

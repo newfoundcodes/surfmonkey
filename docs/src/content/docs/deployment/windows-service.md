@@ -74,7 +74,7 @@ sc.exe qfailure Surfmonkey      # recovery actions
 
 The binary detects when it is started by the Service Control Manager and reports start/stop/shutdown states correctly, so `Stop-Service` triggers the same graceful shutdown as `SIGTERM` on Linux.
 
-Windows has no `SIGHUP`; a parameter change is its reload. After editing the configuration file, `sc.exe control Surfmonkey paramchange` applies the URL policy, limits, guard thresholds, log level, request sampling, named keys and registered scripts without dropping sessions, and `POST /api/v1/admin/reload` does the same from any machine. The log records what changed and what needs a restart ([Reloading the configuration](/operations/reload/)).
+Windows has no `SIGHUP`; a parameter change is its reload. After editing the configuration file, `sc.exe control Surfmonkey paramchange` applies the URL policy, limits, guard thresholds, render cache settings, log level, request sampling, named keys and registered scripts without dropping sessions, and `POST /api/v1/admin/reload` does the same from any machine. The log records what changed and what needs a restart ([Reloading the configuration](/operations/reload/)).
 
 ## Browser
 

@@ -276,7 +276,7 @@ surfmonkey reload --dry-run     # validate the configuration and show what would
 surfmonkey reload               # apply it
 ```
 
-Does what `SIGHUP` does, through `POST /api/v1/admin/reload`, so it works in containers, Kubernetes and on Windows where there is no signal to send: the URL policy, limits, guard thresholds, log level, request sampling, named keys and registered scripts change without dropping sessions, and the answer lists what was applied and what still needs a restart (the profile, the listen address, `browser.poolSize`, …). `--dry-run` applies nothing. See [Reloading the configuration](/operations/reload/).
+Does what `SIGHUP` does, through `POST /api/v1/admin/reload`, so it works in containers, Kubernetes and on Windows where there is no signal to send: the URL policy, limits, guard thresholds, render cache settings, log level, request sampling, named keys and registered scripts change without dropping sessions, and the answer lists what was applied and what still needs a restart (the profile, the listen address, `browser.poolSize`, …). `--dry-run` applies nothing. See [Reloading the configuration](/operations/reload/).
 
 ## Connection flags
 

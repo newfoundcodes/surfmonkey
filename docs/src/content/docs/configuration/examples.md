@@ -2,7 +2,7 @@
 title: Configuration examples
 description: Ready-to-use configuration files for local development, a hardened internet-facing deployment, a container, a high-throughput scraping worker, a multi-tenant cluster node and a locked-down single-site renderer.
 sidebar:
-  order: 9
+  order: 10
 keywords: [configuration examples, production config, docker config, scraping config]
 ---
 

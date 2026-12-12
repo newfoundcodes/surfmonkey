@@ -86,5 +86,6 @@ SSE streams end with a `closed` event when their pages close. On Windows the ser
 | What is inside a page (scroll, typed input, JavaScript state, in-flight requests) | No | Pages are reopened at their URL |
 | Rate-limit buckets and quota counters | With Redis | Otherwise per process |
 | Idempotency keys, page buffers (console, network, dialogs), metrics | No | Per process by design |
+| The [render cache](/configuration/cache/) | No | Memory of one process, empty after a restart and refilled by the requests that follow; replicas do not share it |
 
 Surfmonkey still behaves as a worker from the perspective of your architecture — nothing it keeps is a system of record — but a deploy or a crash no longer costs the jobs that were queued or the sessions a long automation depends on.

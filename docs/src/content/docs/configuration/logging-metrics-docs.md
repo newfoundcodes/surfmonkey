@@ -2,7 +2,7 @@
 title: Logging, metrics and docs
 description: Log level, format (text, JSON or the platform's native log) and destination, request and browser logging, sampled request bodies, the audit log of authenticated actions, Prometheus metrics, OpenTelemetry tracing, the profiling endpoints and the OpenAPI and interactive documentation endpoints.
 sidebar:
-  order: 8
+  order: 9
 keywords: [logging, json logs, native logs, journald, event log, unified log, log file, audit log, request sampling, prometheus, metrics, opentelemetry, tracing, otlp, pprof, docs endpoint, openapi settings]
 ---
 

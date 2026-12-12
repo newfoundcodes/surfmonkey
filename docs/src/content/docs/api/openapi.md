@@ -58,6 +58,7 @@ Properties keep **declaration order** of the Go struct, which is why request sch
 | `x-surfmonkey-browser-slot: true` | Operation | The operation occupies a browser slot (`security.maxConcurrentRequests`) |
 | `x-surfmonkey-sse: true` | Operation | The response is a Server-Sent Events stream |
 | `x-surfmonkey-idempotent: true` | Operation | The operation honours an `Idempotency-Key` header (the header parameter and the `409`/`422` responses are added to the operation) |
+| `x-surfmonkey-cacheable: "<name>"` | Operation | The [render cache](/configuration/cache/) can keep the answer to this operation under that name in `cache.operations` (the `Cache-Control` request header and the `Surfmonkey-Cache` and `Age` response headers are added to the operation) |
 | `x-sunset`, `x-surfmonkey-replacement` | Deprecated operation | Sunset date and the operationId of the successor, matching the `Sunset` and `Link` headers described in [Versioning](/api/versioning/) |
 | `x-codeSamples` | Operation | Ready to run examples (`curl`), rendered by Scalar and Redoc |
 | `x-surfmonkey-actions` | Document root | The automation step catalogue: type, description, parameter schema name, result |

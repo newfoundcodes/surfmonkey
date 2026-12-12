@@ -1,18 +1,19 @@
 ---
 title: Reloading the configuration
-description: Change the URL policy, limits, resource guard thresholds, log level, request sampling, named keys and registered scripts on a running server with SIGHUP, surfmonkey reload or POST /api/v1/admin/reload, preview a change with dryRun, and see which settings still need a restart.
+description: Change the URL policy, limits, resource guard thresholds, render cache settings, log level, request sampling, named keys and registered scripts on a running server with SIGHUP, surfmonkey reload or POST /api/v1/admin/reload, preview a change with dryRun, and see which settings still need a restart.
 sidebar:
   order: 7
 keywords: [reload, hot reload, SIGHUP, systemctl reload, surfmonkey reload, kubernetes, admin reload, dryRun, restart required, profile, log level, url policy, limits, sampling, configuration change]
 ---
 
-A running server applies the settings an operator changes most often **without a restart and without dropping a session**: who may be navigated to, how big a request may be, when the resource guards trip, how chatty the log is. Everything else still needs a restart, and the server tells you which is which instead of leaving you to guess.
+A running server applies the settings an operator changes most often **without a restart and without dropping a session**: who may be navigated to, how big a request may be, when the resource guards trip, whether and how long answers are kept, how chatty the log is. Everything else still needs a restart, and the server tells you which is which instead of leaving you to guess.
 
 | Reloads live | Takes effect |
 | --- | --- |
 | [`security.urlPolicy`](/configuration/security/) | The next URL check: navigations, redirects and frames (in pages that are already open too), render and webhook URLs. A page that is already loaded keeps its content. |
 | [`limits`](/configuration/limits/), except the circuit breaker and the guard's switch and interval | The next request. A request in flight finishes with the limits it started with. |
 | `limits.guards` thresholds (`minFreeDiskBytes`, `minFreeDiskPercent`, `minFreeShmBytes`, `maxBrowserRssMb`, `paths`) | At once: the reload takes a sample, so a guard that a new threshold trips (or clears) shows in `/readyz` immediately, not at the next interval. |
+| [`cache`](/configuration/cache/) | At once. A new TTL or bound applies to the answers that are held, switching the cache off or taking an operation off its list drops the answers that are no longer allowed, and a reload that changes the URL policy or the limits drops every answer. |
 | `logging.level` | At once, for every log line that follows. |
 | `logging.sampling` | The next request. |
 | `security.keys` and the keys file | At once. A key removed from the file stops working; a key added starts working. |
