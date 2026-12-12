@@ -3,6 +3,8 @@ package config
 import (
 	"encoding/json"
 	"flag"
+	"reflect"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -37,7 +39,7 @@ func TestCORSDefaultsServeBrowserClients(t *testing.T) {
 			t.Errorf("request header %s is not allowed by default: %v", name, cors.AllowedHeaders)
 		}
 	}
-	for _, name := range []string{"X-Request-ID", "Retry-After", "Location", "Content-Disposition", "Idempotency-Key", "Idempotency-Replayed"} {
+	for _, name := range []string{"X-Request-ID", "Retry-After", "Location", "Content-Disposition", "Idempotency-Key", "Idempotency-Replayed", "Surfmonkey-Cache", "Age"} {
 		if !has(cors.ExposedHeaders, name) {
 			t.Errorf("response header %s is not exposed by default: %v", name, cors.ExposedHeaders)
 		}
@@ -340,5 +342,90 @@ func TestFieldCompletionMetadata(t *testing.T) {
 		if _, leaked := keys[k]; leaked {
 			t.Errorf("%s leaked into the JSON form of a field: %s", k, data)
 		}
+	}
+}
+
+// The cache is off until it is asked for, keeps a bounded amount of memory and only offers the operations that
+// read a page.
+func TestCacheDefaults(t *testing.T) {
+	c := Default().Cache
+	if c.Enabled {
+		t.Fatal("the cache must be off by default: it hands out answers that are as old as they are")
+	}
+	if c.TTL.Std() != 5*time.Minute || c.MaxEntries != 1000 || c.MaxBytes != 128<<20 || c.MaxEntryBytes != 8<<20 {
+		t.Errorf("unexpected defaults: %+v", c)
+	}
+	if strings.Join(c.Operations, ",") != strings.Join(CacheableOperations, ",") {
+		t.Errorf("the default operations are %v, want every cacheable one", c.Operations)
+	}
+	c.Operations[0] = "changed"
+	if CacheableOperations[0] == "changed" || Default().Cache.Operations[0] == "changed" {
+		t.Error("the default list shares memory with the list of cacheable operations")
+	}
+}
+
+func TestCacheValidation(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		mutate func(*Config)
+		want   string
+	}{
+		{"ttl", func(c *Config) { c.Cache.TTL = 0 }, "cache.ttl"},
+		{"entries", func(c *Config) { c.Cache.MaxEntries = 0 }, "cache.maxEntries"},
+		{"bytes", func(c *Config) { c.Cache.MaxBytes = 0 }, "cache.maxBytes"},
+		{"entry bytes", func(c *Config) { c.Cache.MaxEntryBytes = -1 }, "cache.maxEntryBytes"},
+		{"unknown operation", func(c *Config) { c.Cache.Operations = []string{"screenshot", "evaluate"} }, `"evaluate" is not an operation that can be cached`},
+		{"a session operation", func(c *Config) { c.Cache.Operations = []string{"sessions/x/screenshot"} }, `"sessions/x/screenshot" is not an operation`},
+		{"nothing to keep", func(c *Config) { c.Cache.Enabled = true; c.Cache.Operations = nil }, "nothing would be kept"},
+	} {
+		cfg := Default()
+		tc.mutate(cfg)
+		err := cfg.Validate()
+		if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: got %v, want an error naming %q", tc.name, err, tc.want)
+		}
+	}
+	// An empty list is fine while the cache is off, and a short list while it is on.
+	cfg := Default()
+	cfg.Cache.Operations = nil
+	if err := cfg.Validate(); err != nil {
+		t.Errorf("an empty list with the cache off: %v", err)
+	}
+	cfg.Cache.Enabled, cfg.Cache.Operations = true, []string{"pdf", "screenshot"}
+	if err := cfg.Validate(); err != nil {
+		t.Errorf("a short list: %v", err)
+	}
+}
+
+// The list the schema offers is the list the server accepts.
+func TestCacheOperationsTagMatchesTheList(t *testing.T) {
+	f, ok := reflect.TypeOf(CacheConfig{}).FieldByName("Operations")
+	if !ok {
+		t.Fatal("no Operations field")
+	}
+	if got := f.Tag.Get("itemEnum"); got != strings.Join(CacheableOperations, ",") {
+		t.Errorf("itemEnum is %q, the list is %q", got, strings.Join(CacheableOperations, ","))
+	}
+	if !sort.StringsAreSorted(CacheableOperations) {
+		t.Errorf("keep the list sorted: %v", CacheableOperations)
+	}
+}
+
+func TestCacheFromTheEnvironment(t *testing.T) {
+	cfg := Default()
+	env := map[string]string{
+		"SURFMONKEY_CACHE_ENABLED":    "true",
+		"SURFMONKEY_CACHE_TTL":        "90s",
+		"SURFMONKEY_CACHE_OPERATIONS": "screenshot, pdf",
+		"SURFMONKEY_CACHE_MAX_BYTES":  "1048576",
+	}
+	if err := ApplyEnvFunc(cfg, func(k string) (string, bool) { v, ok := env[k]; return v, ok }); err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.Cache.Enabled || cfg.Cache.TTL.Std() != 90*time.Second || cfg.Cache.MaxBytes != 1<<20 || strings.Join(cfg.Cache.Operations, ",") != "screenshot,pdf" {
+		t.Fatalf("not applied: %+v", cfg.Cache)
+	}
+	if err := cfg.Validate(); err != nil {
+		t.Fatal(err)
 	}
 }

@@ -3802,7 +3802,7 @@
       "flag": "server.cors.exposed-headers",
       "doc": "Response headers exposed to browsers.",
       "type": "list",
-      "default": "X-Request-ID,X-Surfmonkey-Duration,X-Surfmonkey-Final-URL,X-Surfmonkey-Status,Surfmonkey-Node,RateLimit,RateLimit-Policy,Retry-After,Location,Content-Disposition,Idempotency-Key,Idempotency-Replayed"
+      "default": "X-Request-ID,X-Surfmonkey-Duration,X-Surfmonkey-Final-URL,X-Surfmonkey-Status,Surfmonkey-Node,RateLimit,RateLimit-Policy,Retry-After,Location,Content-Disposition,Idempotency-Key,Idempotency-Replayed,Surfmonkey-Cache,Age"
     },
     {
       "path": "server.cors.allowCredentials",
@@ -5304,6 +5304,60 @@
       "doc": "How long a running job may go without a heartbeat from its node before another node takes it over. Longer than a GC pause or Redis hiccup, shorter than the time you accept losing on a crash.",
       "type": "duration",
       "default": "1m0s"
+    },
+    {
+      "path": "cache.enabled",
+      "env": "SURFMONKEY_CACHE_ENABLED",
+      "flag": "cache.enabled",
+      "doc": "Keep the answer to a one-shot request for cache.ttl and give it to the next request that is the same, without opening the page again. Off by default: a cached answer shows the page as it was when it was rendered. Requests that name a session or a page, run actions, send a body or keep their page are never cached, and neither are answers to a page that failed or answered 400 or above.",
+      "type": "bool",
+      "default": "false",
+      "live": true
+    },
+    {
+      "path": "cache.ttl",
+      "env": "SURFMONKEY_CACHE_TTL",
+      "flag": "cache.ttl",
+      "doc": "How long a stored answer is given out. A hit does not extend it. A request can ask for a fresher one with Cache-Control: max-age=N or no-cache.",
+      "type": "duration",
+      "default": "5m0s",
+      "live": true
+    },
+    {
+      "path": "cache.maxEntries",
+      "env": "SURFMONKEY_CACHE_MAX_ENTRIES",
+      "flag": "cache.max-entries",
+      "doc": "Most answers kept at the same time; the one used longest ago is dropped first.",
+      "type": "int",
+      "default": "1000",
+      "live": true
+    },
+    {
+      "path": "cache.maxBytes",
+      "env": "SURFMONKEY_CACHE_MAX_BYTES",
+      "flag": "cache.max-bytes",
+      "doc": "Most memory the kept answers may take together; the ones used longest ago are dropped first.",
+      "type": "int",
+      "default": "134217728",
+      "live": true
+    },
+    {
+      "path": "cache.maxEntryBytes",
+      "env": "SURFMONKEY_CACHE_MAX_ENTRY_BYTES",
+      "flag": "cache.max-entry-bytes",
+      "doc": "Answers larger than this are sent as usual and not kept (a long PDF is not held in memory to be offered again).",
+      "type": "int",
+      "default": "8388608",
+      "live": true
+    },
+    {
+      "path": "cache.operations",
+      "env": "SURFMONKEY_CACHE_OPERATIONS",
+      "flag": "cache.operations",
+      "doc": "One-shot operations whose answers are kept, by their path after /api/v1 (screenshot covers POST and GET). Default: every operation that only reads a page.",
+      "type": "list",
+      "default": "accessibility,content,extract,find,forms,headings,images,info,links,metadata,mhtml,pdf,query,screenshot,seo,structured-data,tables,text",
+      "live": true
     },
     {
       "path": "logging.level",

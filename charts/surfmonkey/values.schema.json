@@ -342,6 +342,108 @@
             "null"
           ]
         },
+        "cache": {
+          "additionalProperties": false,
+          "description": "Optional cache of the results of one-shot requests, for read-heavy use that tolerates stale pages.",
+          "properties": {
+            "enabled": {
+              "default": false,
+              "description": "Keep the answer to a one-shot request for cache.ttl and give it to the next request that is the same, without opening the page again. Off by default: a cached answer shows the page as it was when it was rendered. Requests that name a session or a page, run actions, send a body or keep their page are never cached, and neither are answers to a page that failed or answered 400 or above.",
+              "type": "boolean",
+              "x-reload": "live"
+            },
+            "maxBytes": {
+              "default": 134217728,
+              "description": "Most memory the kept answers may take together; the ones used longest ago are dropped first.",
+              "minimum": 1,
+              "type": "integer",
+              "x-reload": "live"
+            },
+            "maxEntries": {
+              "default": 1000,
+              "description": "Most answers kept at the same time; the one used longest ago is dropped first.",
+              "minimum": 1,
+              "type": "integer",
+              "x-reload": "live"
+            },
+            "maxEntryBytes": {
+              "default": 8388608,
+              "description": "Answers larger than this are sent as usual and not kept (a long PDF is not held in memory to be offered again).",
+              "minimum": 1,
+              "type": "integer",
+              "x-reload": "live"
+            },
+            "operations": {
+              "default": [
+                "accessibility",
+                "content",
+                "extract",
+                "find",
+                "forms",
+                "headings",
+                "images",
+                "info",
+                "links",
+                "metadata",
+                "mhtml",
+                "pdf",
+                "query",
+                "screenshot",
+                "seo",
+                "structured-data",
+                "tables",
+                "text"
+              ],
+              "description": "One-shot operations whose answers are kept, by their path after /api/v1 (screenshot covers POST and GET). Default: every operation that only reads a page.",
+              "items": {
+                "enum": [
+                  "accessibility",
+                  "content",
+                  "extract",
+                  "find",
+                  "forms",
+                  "headings",
+                  "images",
+                  "info",
+                  "links",
+                  "metadata",
+                  "mhtml",
+                  "pdf",
+                  "query",
+                  "screenshot",
+                  "seo",
+                  "structured-data",
+                  "tables",
+                  "text"
+                ],
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ],
+              "x-reload": "live"
+            },
+            "ttl": {
+              "default": "5m0s",
+              "description": "How long a stored answer is given out. A hit does not extend it. A request can ask for a fresher one with Cache-Control: max-age=N or no-cache.",
+              "examples": [
+                "30s"
+              ],
+              "minimum": 0,
+              "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+              "type": [
+                "string",
+                "number"
+              ],
+              "x-reload": "live"
+            }
+          },
+          "type": [
+            "object",
+            "null"
+          ]
+        },
         "dataDir": {
           "description": "Directory for state that outlives a process: the job database and session snapshots. Defaults to the per-user state directory (~/.local/state/surfmonkey on Linux, ~/Library/Application Support/surfmonkey on macOS, %LocalAppData%\\surfmonkey\\state on Windows).",
           "type": "string"
@@ -2082,7 +2184,9 @@
                     "Location",
                     "Content-Disposition",
                     "Idempotency-Key",
-                    "Idempotency-Replayed"
+                    "Idempotency-Replayed",
+                    "Surfmonkey-Cache",
+                    "Age"
                   ],
                   "description": "Response headers exposed to browsers.",
                   "items": {

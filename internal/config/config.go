@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -116,6 +117,7 @@ type Config struct {
 	Security  SecurityConfig  `yaml:"security" json:"security" doc:"Authentication, URL policy and rate limiting."`
 	Limits    LimitsConfig    `yaml:"limits" json:"limits" doc:"Hard limits that protect the server."`
 	Jobs      JobsConfig      `yaml:"jobs" json:"jobs" doc:"Asynchronous job queue settings."`
+	Cache     CacheConfig     `yaml:"cache" json:"cache" doc:"Optional cache of the results of one-shot requests, for read-heavy use that tolerates stale pages."`
 	Logging   LoggingConfig   `yaml:"logging" json:"logging" doc:"Logging settings."`
 	Metrics   MetricsConfig   `yaml:"metrics" json:"metrics" doc:"Prometheus metrics settings."`
 	Telemetry TelemetryConfig `yaml:"telemetry" json:"telemetry" doc:"Tracing and profiling."`
@@ -167,6 +169,29 @@ type CompressionConfig struct {
 	Enabled  bool `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Compress JSON, text, HTML, XML, SVG and JavaScript responses when the client sends Accept-Encoding (gzip or br). Images, PDFs, videos and event streams are never compressed."`
 	MinBytes int  `yaml:"minBytes" json:"minBytes" env:"MIN_BYTES" flag:"min-bytes" doc:"Bodies smaller than this are sent uncompressed."`
 	Level    int  `yaml:"level" json:"level" env:"LEVEL" flag:"level" doc:"Compression level 1 (fastest) to 9 (smallest); applies to gzip and, scaled, to brotli."`
+}
+
+// CacheableOperations are the one-shot operations whose results the render cache can keep, named by their path
+// after /api/v1 (the GET and the POST of one path share a name). They only read the page they open, so a
+// result is a fair answer to the same request later. The other one-shot operations are left out on purpose:
+// evaluate, automate, fetch and compare act on pages or on the world; cookies, console, har and performance
+// report what happened during this load, which is the thing a cache would hide; render can return any of
+// those; record films a stretch of time; pdf/merge and pdf/info take documents and not pages. Everything that
+// uses a session is never cached.
+var CacheableOperations = []string{
+	"accessibility", "content", "extract", "find", "forms", "headings", "images", "info", "links",
+	"metadata", "mhtml", "pdf", "query", "screenshot", "seo", "structured-data", "tables", "text",
+}
+
+// CacheConfig controls the render cache: a copy of the answer to a one-shot request, kept in memory for a
+// while and handed out again to a request that is the same in everything that can change the answer.
+type CacheConfig struct {
+	Enabled       bool     `yaml:"enabled" json:"enabled" env:"ENABLED" flag:"enabled" doc:"Keep the answer to a one-shot request for cache.ttl and give it to the next request that is the same, without opening the page again. Off by default: a cached answer shows the page as it was when it was rendered. Requests that name a session or a page, run actions, send a body or keep their page are never cached, and neither are answers to a page that failed or answered 400 or above."`
+	TTL           Duration `yaml:"ttl" json:"ttl" env:"TTL" flag:"ttl" doc:"How long a stored answer is given out. A hit does not extend it. A request can ask for a fresher one with Cache-Control: max-age=N or no-cache."`
+	MaxEntries    int      `yaml:"maxEntries" json:"maxEntries" env:"MAX_ENTRIES" flag:"max-entries" min:"1" doc:"Most answers kept at the same time; the one used longest ago is dropped first."`
+	MaxBytes      int64    `yaml:"maxBytes" json:"maxBytes" env:"MAX_BYTES" flag:"max-bytes" min:"1" doc:"Most memory the kept answers may take together; the ones used longest ago are dropped first."`
+	MaxEntryBytes int64    `yaml:"maxEntryBytes" json:"maxEntryBytes" env:"MAX_ENTRY_BYTES" flag:"max-entry-bytes" min:"1" doc:"Answers larger than this are sent as usual and not kept (a long PDF is not held in memory to be offered again)."`
+	Operations    []string `yaml:"operations" json:"operations" env:"OPERATIONS" flag:"operations" itemEnum:"accessibility,content,extract,find,forms,headings,images,info,links,metadata,mhtml,pdf,query,screenshot,seo,structured-data,tables,text" doc:"One-shot operations whose answers are kept, by their path after /api/v1 (screenshot covers POST and GET). Default: every operation that only reads a page."`
 }
 
 // IdempotencyConfig controls the Idempotency-Key replay cache.
@@ -674,7 +699,7 @@ func Default() *Config {
 				AllowedOrigins: []string{"*"},
 				AllowedMethods: []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
 				AllowedHeaders: []string{"Authorization", "Content-Type", "Idempotency-Key", "X-API-Key", "X-Request-ID"},
-				ExposedHeaders: []string{"X-Request-ID", "X-Surfmonkey-Duration", "X-Surfmonkey-Final-URL", "X-Surfmonkey-Status", "Surfmonkey-Node", "RateLimit", "RateLimit-Policy", "Retry-After", "Location", "Content-Disposition", "Idempotency-Key", "Idempotency-Replayed"},
+				ExposedHeaders: []string{"X-Request-ID", "X-Surfmonkey-Duration", "X-Surfmonkey-Final-URL", "X-Surfmonkey-Status", "Surfmonkey-Node", "RateLimit", "RateLimit-Policy", "Retry-After", "Location", "Content-Disposition", "Idempotency-Key", "Idempotency-Replayed", "Surfmonkey-Cache", "Age"},
 				MaxAge:         Duration(10 * time.Minute),
 			},
 			Compression: CompressionConfig{Enabled: true, MinBytes: 1024, Level: 5},
@@ -791,6 +816,13 @@ func Default() *Config {
 			Results:         ResultsConfig{Backend: "memory", PresignTTL: Duration(time.Hour)},
 			Persistence:     PersistenceConfig{Backend: "sqlite", RequeueInterrupted: true},
 			Queue:           JobQueueConfig{Backend: "memory", KeyPrefix: "surfmonkey:jobs:", Group: "workers", Lease: Duration(time.Minute), Redis: RedisConnection{Timeout: Duration(2 * time.Second)}},
+		},
+		Cache: CacheConfig{
+			TTL:           Duration(5 * time.Minute),
+			MaxEntries:    1000,
+			MaxBytes:      128 << 20,
+			MaxEntryBytes: 8 << 20,
+			Operations:    append([]string(nil), CacheableOperations...),
 		},
 		Logging: LoggingConfig{
 			Level:          "info",
@@ -1232,6 +1264,26 @@ func (c *Config) Validate() error {
 		if c.Jobs.QueueSize <= 0 {
 			add("jobs.queueSize must be positive when jobs are enabled")
 		}
+	}
+	if c.Cache.TTL <= 0 {
+		add("cache.ttl must be positive")
+	}
+	if c.Cache.MaxEntries < 1 {
+		add("cache.maxEntries must be at least 1")
+	}
+	if c.Cache.MaxBytes < 1 {
+		add("cache.maxBytes must be at least 1")
+	}
+	if c.Cache.MaxEntryBytes < 1 {
+		add("cache.maxEntryBytes must be at least 1")
+	}
+	for _, name := range c.Cache.Operations {
+		if !slices.Contains(CacheableOperations, name) {
+			add("cache.operations: %q is not an operation that can be cached (%s)", name, strings.Join(CacheableOperations, ", "))
+		}
+	}
+	if c.Cache.Enabled && len(c.Cache.Operations) == 0 {
+		add("cache.operations is empty, so nothing would be kept: list the operations to cache or leave cache.enabled off")
 	}
 	switch strings.ToLower(c.Logging.Level) {
 	case "debug", "info", "warn", "warning", "error":

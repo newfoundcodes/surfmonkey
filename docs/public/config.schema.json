@@ -410,7 +410,9 @@
                 "Location",
                 "Content-Disposition",
                 "Idempotency-Key",
-                "Idempotency-Replayed"
+                "Idempotency-Replayed",
+                "Surfmonkey-Cache",
+                "Age"
               ]
             },
             "allowCredentials": {
@@ -2426,6 +2428,114 @@
               ]
             }
           }
+        }
+      }
+    },
+    "cache": {
+      "description": "Optional cache of the results of one-shot requests, for read-heavy use that tolerates stale pages.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "description": "Keep the answer to a one-shot request for cache.ttl and give it to the next request that is the same, without opening the page again. Off by default: a cached answer shows the page as it was when it was rendered. Requests that name a session or a page, run actions, send a body or keep their page are never cached, and neither are answers to a page that failed or answered 400 or above.",
+          "markdownDescription": "Keep the answer to a one-shot request for cache.ttl and give it to the next request that is the same, without opening the page again. Off by default: a cached answer shows the page as it was when it was rendered. Requests that name a session or a page, run actions, send a body or keep their page are never cached, and neither are answers to a page that failed or answered 400 or above.\n\n`SURFMONKEY_CACHE_ENABLED` · `--cache.enabled` · reloads live",
+          "type": "boolean",
+          "default": false,
+          "x-reload": "live"
+        },
+        "ttl": {
+          "description": "How long a stored answer is given out. A hit does not extend it. A request can ask for a fresher one with Cache-Control: max-age=N or no-cache.",
+          "markdownDescription": "How long a stored answer is given out. A hit does not extend it. A request can ask for a fresher one with Cache-Control: max-age=N or no-cache.\n\n`SURFMONKEY_CACHE_TTL` · `--cache.ttl` · reloads live",
+          "type": [
+            "string",
+            "number"
+          ],
+          "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+$|^[0-9]+(\\.[0-9]+)?$",
+          "minimum": 0,
+          "default": "5m0s",
+          "examples": [
+            "30s"
+          ],
+          "x-reload": "live"
+        },
+        "maxEntries": {
+          "description": "Most answers kept at the same time; the one used longest ago is dropped first.",
+          "markdownDescription": "Most answers kept at the same time; the one used longest ago is dropped first.\n\n`SURFMONKEY_CACHE_MAX_ENTRIES` · `--cache.max-entries` · reloads live",
+          "type": "integer",
+          "minimum": 1,
+          "default": 1000,
+          "x-reload": "live"
+        },
+        "maxBytes": {
+          "description": "Most memory the kept answers may take together; the ones used longest ago are dropped first.",
+          "markdownDescription": "Most memory the kept answers may take together; the ones used longest ago are dropped first.\n\n`SURFMONKEY_CACHE_MAX_BYTES` · `--cache.max-bytes` · reloads live",
+          "type": "integer",
+          "minimum": 1,
+          "default": 134217728,
+          "x-reload": "live"
+        },
+        "maxEntryBytes": {
+          "description": "Answers larger than this are sent as usual and not kept (a long PDF is not held in memory to be offered again).",
+          "markdownDescription": "Answers larger than this are sent as usual and not kept (a long PDF is not held in memory to be offered again).\n\n`SURFMONKEY_CACHE_MAX_ENTRY_BYTES` · `--cache.max-entry-bytes` · reloads live",
+          "type": "integer",
+          "minimum": 1,
+          "default": 8388608,
+          "x-reload": "live"
+        },
+        "operations": {
+          "description": "One-shot operations whose answers are kept, by their path after /api/v1 (screenshot covers POST and GET). Default: every operation that only reads a page.",
+          "markdownDescription": "One-shot operations whose answers are kept, by their path after /api/v1 (screenshot covers POST and GET). Default: every operation that only reads a page.\n\n`SURFMONKEY_CACHE_OPERATIONS` · `--cache.operations` · reloads live",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string",
+            "enum": [
+              "accessibility",
+              "content",
+              "extract",
+              "find",
+              "forms",
+              "headings",
+              "images",
+              "info",
+              "links",
+              "metadata",
+              "mhtml",
+              "pdf",
+              "query",
+              "screenshot",
+              "seo",
+              "structured-data",
+              "tables",
+              "text"
+            ]
+          },
+          "default": [
+            "accessibility",
+            "content",
+            "extract",
+            "find",
+            "forms",
+            "headings",
+            "images",
+            "info",
+            "links",
+            "metadata",
+            "mhtml",
+            "pdf",
+            "query",
+            "screenshot",
+            "seo",
+            "structured-data",
+            "tables",
+            "text"
+          ],
+          "x-reload": "live"
         }
       }
     },

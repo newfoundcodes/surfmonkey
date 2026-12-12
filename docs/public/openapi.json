@@ -40510,6 +40510,14 @@
               }
             ]
           },
+          "cache": {
+            "description": "Optional cache of the results of one-shot requests, for read-heavy use that tolerates stale pages.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CacheConfig"
+              }
+            ]
+          },
           "logging": {
             "description": "Logging settings.",
             "allOf": [
@@ -40552,6 +40560,7 @@
           "security",
           "limits",
           "jobs",
+          "cache",
           "logging",
           "metrics",
           "telemetry",
@@ -42166,6 +42175,54 @@
           "db",
           "tls",
           "timeout"
+        ]
+      },
+      "CacheConfig": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Keep the answer to a one-shot request for cache.ttl and give it to the next request that is the same, without opening the page again. Off by default: a cached answer shows the page as it was when it was rendered. Requests that name a session or a page, run actions, send a body or keep their page are never cached, and neither are answers to a page that failed or answered 400 or above."
+          },
+          "ttl": {
+            "type": "string",
+            "description": "How long a stored answer is given out. A hit does not extend it. A request can ask for a fresher one with Cache-Control: max-age=N or no-cache.",
+            "example": "30s"
+          },
+          "maxEntries": {
+            "type": "integer",
+            "description": "Most answers kept at the same time; the one used longest ago is dropped first.",
+            "minimum": 1
+          },
+          "maxBytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Most memory the kept answers may take together; the ones used longest ago are dropped first.",
+            "minimum": 1
+          },
+          "maxEntryBytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Answers larger than this are sent as usual and not kept (a long PDF is not held in memory to be offered again).",
+            "minimum": 1
+          },
+          "operations": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "description": "One-shot operations whose answers are kept, by their path after /api/v1 (screenshot covers POST and GET). Default: every operation that only reads a page.",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "enabled",
+          "ttl",
+          "maxEntries",
+          "maxBytes",
+          "maxEntryBytes"
         ]
       },
       "LoggingConfig": {

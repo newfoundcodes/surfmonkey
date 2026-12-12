@@ -511,7 +511,7 @@ func TestSchemaMatchesDocumentedExamples(t *testing.T) {
 // configuration (its top-level keys are sections of the configuration)
 // rather than a Kubernetes manifest, a compose file or an API payload.
 func looksLikeConfiguration(top map[string]any) bool {
-	sections := map[string]bool{"server": true, "browser": true, "sessions": true, "security": true, "limits": true, "jobs": true, "logging": true, "telemetry": true, "metrics": true, "dataDir": true}
+	sections := map[string]bool{"server": true, "browser": true, "sessions": true, "security": true, "limits": true, "jobs": true, "cache": true, "logging": true, "telemetry": true, "metrics": true, "dataDir": true}
 	if len(top) == 0 {
 		return false
 	}

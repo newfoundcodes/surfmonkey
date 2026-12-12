@@ -73,6 +73,11 @@ func TestLiveClassification(t *testing.T) {
 		"telemetry.tracing.sampleRatio":   false,
 		"browser.poolSize":                false,
 		"limits":                          true,
+		"cache.enabled":                   true,
+		"cache.ttl":                       true,
+		"cache.operations":                true,
+		"cache":                           true,
+		"cachex":                          false,
 	} {
 		if got := Live(path); got != want {
 			t.Errorf("Live(%q) = %v, want %v", path, got, want)

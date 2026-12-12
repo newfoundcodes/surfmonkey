@@ -111,6 +111,7 @@ var liveSettings = []string{
 	"security.urlPolicy",
 	"security.keys",
 	"limits",
+	"cache",
 }
 
 // restartSettings are exceptions inside the live prefixes: the circuit
@@ -166,5 +167,6 @@ func Merged(running, fresh *Config) *Config {
 	out.Limits.Breaker = running.Limits.Breaker
 	out.Limits.Guards.Enabled = running.Limits.Guards.Enabled
 	out.Limits.Guards.Interval = running.Limits.Guards.Interval
+	out.Cache = fresh.Cache
 	return &out
 }
