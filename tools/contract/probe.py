@@ -161,6 +161,7 @@ SWEEP = [
     ("POST /api/v1/admin/resources/sample", None, None),
     ("POST /api/v1/admin/sessions/snapshot", None, None),
     ("DELETE /api/v1/admin/breaker", None, None),
+    ("DELETE /api/v1/admin/cache", None, None),
 ]
 
 # What the server refuses with a status of its own, and what it is asked: LABEL, body, the ids that the request names (the
