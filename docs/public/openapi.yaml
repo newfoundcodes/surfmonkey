@@ -841,6 +841,11 @@ paths:
                         - binary
                         - base64
                         - json
+                - name: Cache-Control
+                  in: header
+                  description: 'Only has an effect when the server keeps results (cache.enabled). `no-store`: neither look for a stored result nor keep this one. `no-cache` or `max-age=0`: do not use a stored result; render a fresh one and keep it. `max-age=N`: use a stored result only when it is at most N seconds old.'
+                  schema:
+                    type: string
             responses:
                 "200":
                     description: The image.
@@ -867,6 +872,14 @@ paths:
                             description: Image width.
                             schema:
                                 type: string
+                        Surfmonkey-Cache:
+                            description: 'Present when the server keeps results: `hit` (a stored result, as it was rendered), `miss` (rendered for this request and kept), `refresh` (rendered because the request asked for a fresh result, and kept) or `bypass` (rendered and not kept: the request is not one that can be kept).'
+                            schema:
+                                type: string
+                        Age:
+                            description: 'On a `hit`: seconds since the stored result was rendered.'
+                            schema:
+                                type: integer
                     content:
                         image/png:
                             schema:
@@ -911,12 +924,19 @@ paths:
                   label: curl
                   source: curl 'http://localhost:9876/api/v1/screenshot?url=https://example.com&fullPage=true&format=webp' -o example.webp
             x-surfmonkey-browser-slot: true
+            x-surfmonkey-cacheable: screenshot
         post:
             tags:
                 - Capture
             summary: Screenshot a URL or HTML
             description: Opens the page in a fresh isolated context, applies emulation and actions, and returns an image. Supports full page, element and clipped captures in PNG, JPEG or WebP. Returns binary by default; use encoding=base64 or encoding=json for text responses.
             operationId: screenshot
+            parameters:
+                - name: Cache-Control
+                  in: header
+                  description: 'Only has an effect when the server keeps results (cache.enabled). `no-store`: neither look for a stored result nor keep this one. `no-cache` or `max-age=0`: do not use a stored result; render a fresh one and keep it. `max-age=N`: use a stored result only when it is at most N seconds old.'
+                  schema:
+                    type: string
             requestBody:
                 content:
                     application/json:
@@ -958,6 +978,14 @@ paths:
                             description: Image width.
                             schema:
                                 type: string
+                        Surfmonkey-Cache:
+                            description: 'Present when the server keeps results: `hit` (a stored result, as it was rendered), `miss` (rendered for this request and kept), `refresh` (rendered because the request asked for a fresh result, and kept) or `bypass` (rendered and not kept: the request is not one that can be kept).'
+                            schema:
+                                type: string
+                        Age:
+                            description: 'On a `hit`: seconds since the stored result was rendered.'
+                            schema:
+                                type: integer
                     content:
                         image/png:
                             schema:
@@ -1010,6 +1038,7 @@ paths:
                       -d '{"url":"https://example.com","fullPage":true}' \
                       -o example.png
             x-surfmonkey-browser-slot: true
+            x-surfmonkey-cacheable: screenshot
     /api/v1/pdf:
         get:
             tags:
@@ -1048,6 +1077,11 @@ paths:
                         - binary
                         - base64
                         - json
+                - name: Cache-Control
+                  in: header
+                  description: 'Only has an effect when the server keeps results (cache.enabled). `no-store`: neither look for a stored result nor keep this one. `no-cache` or `max-age=0`: do not use a stored result; render a fresh one and keep it. `max-age=N`: use a stored result only when it is at most N seconds old.'
+                  schema:
+                    type: string
             responses:
                 "200":
                     description: The PDF.
@@ -1056,6 +1090,14 @@ paths:
                             description: Unique id of the request.
                         X-Surfmonkey-Duration:
                             description: Server side processing time in milliseconds.
+                            schema:
+                                type: integer
+                        Surfmonkey-Cache:
+                            description: 'Present when the server keeps results: `hit` (a stored result, as it was rendered), `miss` (rendered for this request and kept), `refresh` (rendered because the request asked for a fresh result, and kept) or `bypass` (rendered and not kept: the request is not one that can be kept).'
+                            schema:
+                                type: string
+                        Age:
+                            description: 'On a `hit`: seconds since the stored result was rendered.'
                             schema:
                                 type: integer
                     content:
@@ -1094,12 +1136,19 @@ paths:
                   label: curl
                   source: curl 'http://localhost:9876/api/v1/pdf?url=https://example.com&format=Letter' -o example.pdf
             x-surfmonkey-browser-slot: true
+            x-surfmonkey-cacheable: pdf
         post:
             tags:
                 - Capture
             summary: Print a URL or HTML to PDF
             description: Renders the page and prints it with Chromium's PDF engine. Supports paper formats, margins, headers/footers with page numbers, page ranges, CSS page sizes, tagged PDFs and outlines.
             operationId: pdf
+            parameters:
+                - name: Cache-Control
+                  in: header
+                  description: 'Only has an effect when the server keeps results (cache.enabled). `no-store`: neither look for a stored result nor keep this one. `no-cache` or `max-age=0`: do not use a stored result; render a fresh one and keep it. `max-age=N`: use a stored result only when it is at most N seconds old.'
+                  schema:
+                    type: string
             requestBody:
                 content:
                     application/json:
@@ -1120,6 +1169,14 @@ paths:
                             description: Unique id of the request.
                         X-Surfmonkey-Duration:
                             description: Server side processing time in milliseconds.
+                            schema:
+                                type: integer
+                        Surfmonkey-Cache:
+                            description: 'Present when the server keeps results: `hit` (a stored result, as it was rendered), `miss` (rendered for this request and kept), `refresh` (rendered because the request asked for a fresh result, and kept) or `bypass` (rendered and not kept: the request is not one that can be kept).'
+                            schema:
+                                type: string
+                        Age:
+                            description: 'On a `hit`: seconds since the stored result was rendered.'
                             schema:
                                 type: integer
                     content:
@@ -1162,6 +1219,7 @@ paths:
                   label: curl
                   source: 'curl -X POST http://localhost:9876/api/v1/pdf -H ''Content-Type: application/json'' -d ''{"url":"https://example.com","format":"A4"}'' -o example.pdf'
             x-surfmonkey-browser-slot: true
+            x-surfmonkey-cacheable: pdf
     /api/v1/pdf/merge:
         post:
             tags:
@@ -1279,6 +1337,12 @@ paths:
             summary: Archive a URL as MHTML
             description: Captures the fully rendered page including sub-resources as a single MHTML file.
             operationId: mhtml
+            parameters:
+                - name: Cache-Control
+                  in: header
+                  description: 'Only has an effect when the server keeps results (cache.enabled). `no-store`: neither look for a stored result nor keep this one. `no-cache` or `max-age=0`: do not use a stored result; render a fresh one and keep it. `max-age=N`: use a stored result only when it is at most N seconds old.'
+                  schema:
+                    type: string
             requestBody:
                 content:
                     application/json:
@@ -1295,6 +1359,14 @@ paths:
                             description: Unique id of the request.
                         X-Surfmonkey-Duration:
                             description: Server side processing time in milliseconds.
+                            schema:
+                                type: integer
+                        Surfmonkey-Cache:
+                            description: 'Present when the server keeps results: `hit` (a stored result, as it was rendered), `miss` (rendered for this request and kept), `refresh` (rendered because the request asked for a fresh result, and kept) or `bypass` (rendered and not kept: the request is not one that can be kept).'
+                            schema:
+                                type: string
+                        Age:
+                            description: 'On a `hit`: seconds since the stored result was rendered.'
                             schema:
                                 type: integer
                     content:
@@ -1333,6 +1405,7 @@ paths:
                 "504":
                     $ref: '#/components/responses/504'
             x-surfmonkey-browser-slot: true
+            x-surfmonkey-cacheable: mhtml
     /api/v1/record:
         post:
             tags:
@@ -1431,6 +1504,11 @@ paths:
                   description: Navigation wait strategy.
                   schema:
                     type: string
+                - name: Cache-Control
+                  in: header
+                  description: 'Only has an effect when the server keeps results (cache.enabled). `no-store`: neither look for a stored result nor keep this one. `no-cache` or `max-age=0`: do not use a stored result; render a fresh one and keep it. `max-age=N`: use a stored result only when it is at most N seconds old.'
+                  schema:
+                    type: string
             responses:
                 "200":
                     description: Rendered HTML.
@@ -1439,6 +1517,14 @@ paths:
                             description: Unique id of the request.
                         X-Surfmonkey-Duration:
                             description: Server side processing time in milliseconds.
+                            schema:
+                                type: integer
+                        Surfmonkey-Cache:
+                            description: 'Present when the server keeps results: `hit` (a stored result, as it was rendered), `miss` (rendered for this request and kept), `refresh` (rendered because the request asked for a fresh result, and kept) or `bypass` (rendered and not kept: the request is not one that can be kept).'
+                            schema:
+                                type: string
+                        Age:
+                            description: 'On a `hit`: seconds since the stored result was rendered.'
                             schema:
                                 type: integer
                     content:
@@ -1464,12 +1550,19 @@ paths:
                 "504":
                     $ref: '#/components/responses/504'
             x-surfmonkey-browser-slot: true
+            x-surfmonkey-cacheable: content
         post:
             tags:
                 - Extract
             summary: Get rendered HTML
             description: Returns the DOM serialized after JavaScript ran, optionally limited to one element.
             operationId: content
+            parameters:
+                - name: Cache-Control
+                  in: header
+                  description: 'Only has an effect when the server keeps results (cache.enabled). `no-store`: neither look for a stored result nor keep this one. `no-cache` or `max-age=0`: do not use a stored result; render a fresh one and keep it. `max-age=N`: use a stored result only when it is at most N seconds old.'
+                  schema:
+                    type: string
             requestBody:
                 content:
                     application/json:
@@ -1489,6 +1582,14 @@ paths:
                             description: Server side processing time in milliseconds.
                             schema:
                                 type: integer
+                        Surfmonkey-Cache:
+                            description: 'Present when the server keeps results: `hit` (a stored result, as it was rendered), `miss` (rendered for this request and kept), `refresh` (rendered because the request asked for a fresh result, and kept) or `bypass` (rendered and not kept: the request is not one that can be kept).'
+                            schema:
+                                type: string
+                        Age:
+                            description: 'On a `hit`: seconds since the stored result was rendered.'
+                            schema:
+                                type: integer
                     content:
                         application/json:
                             schema:
@@ -1516,6 +1617,7 @@ paths:
                 "504":
                     $ref: '#/components/responses/504'
             x-surfmonkey-browser-slot: true
+            x-surfmonkey-cacheable: content
     /api/v1/text:
         get:
             tags:
@@ -1534,6 +1636,11 @@ paths:
                   description: Limit to this element.
                   schema:
                     type: string
+                - name: Cache-Control
+                  in: header
+                  description: 'Only has an effect when the server keeps results (cache.enabled). `no-store`: neither look for a stored result nor keep this one. `no-cache` or `max-age=0`: do not use a stored result; render a fresh one and keep it. `max-age=N`: use a stored result only when it is at most N seconds old.'
+                  schema:
+                    type: string
             responses:
                 "200":
                     description: Visible text.
@@ -1542,6 +1649,14 @@ paths:
                             description: Unique id of the request.
                         X-Surfmonkey-Duration:
                             description: Server side processing time in milliseconds.
+                            schema:
+                                type: integer
+                        Surfmonkey-Cache:
+                            description: 'Present when the server keeps results: `hit` (a stored result, as it was rendered), `miss` (rendered for this request and kept), `refresh` (rendered because the request asked for a fresh result, and kept) or `bypass` (rendered and not kept: the request is not one that can be kept).'
+                            schema:
+                                type: string
+                        Age:
+                            description: 'On a `hit`: seconds since the stored result was rendered.'
                             schema:
                                 type: integer
                     content:
@@ -1567,12 +1682,19 @@ paths:
                 "504":
                     $ref: '#/components/responses/504'
             x-surfmonkey-browser-slot: true
+            x-surfmonkey-cacheable: text
         post:
             tags:
                 - Extract
             summary: Get visible text
             description: Returns the visible text of the page or an element with whitespace collapsed.
             operationId: text
+            parameters:
+                - name: Cache-Control
+                  in: header
+                  description: 'Only has an effect when the server keeps results (cache.enabled). `no-store`: neither look for a stored result nor keep this one. `no-cache` or `max-age=0`: do not use a stored result; render a fresh one and keep it. `max-age=N`: use a stored result only when it is at most N seconds old.'
+                  schema:
+                    type: string
             requestBody:
                 content:
                     application/json:
@@ -1592,6 +1714,14 @@ paths:
                             description: Server side processing time in milliseconds.
                             schema:
                                 type: integer
+                        Surfmonkey-Cache:
+                            description: 'Present when the server keeps results: `hit` (a stored result, as it was rendered), `miss` (rendered for this request and kept), `refresh` (rendered because the request asked for a fresh result, and kept) or `bypass` (rendered and not kept: the request is not one that can be kept).'
+                            schema:
+                                type: string
+                        Age:
+                            description: 'On a `hit`: seconds since the stored result was rendered.'
+                            schema:
+                                type: integer
                     content:
                         application/json:
                             schema:
@@ -1619,6 +1749,7 @@ paths:
                 "504":
                     $ref: '#/components/responses/504'
             x-surfmonkey-browser-slot: true
+            x-surfmonkey-cacheable: text
     /api/v1/evaluate:
         post:
             tags:
@@ -1679,6 +1810,12 @@ paths:
             summary: Scrape structured records
             description: 'Declarative scraping: a root selector identifies repeated items and fields read text or attributes relative to each item.'
             operationId: extract
+            parameters:
+                - name: Cache-Control
+                  in: header
+                  description: 'Only has an effect when the server keeps results (cache.enabled). `no-store`: neither look for a stored result nor keep this one. `no-cache` or `max-age=0`: do not use a stored result; render a fresh one and keep it. `max-age=N`: use a stored result only when it is at most N seconds old.'
+                  schema:
+                    type: string
             requestBody:
                 content:
                     application/json:
@@ -1702,6 +1839,14 @@ paths:
                             description: Unique id of the request.
                         X-Surfmonkey-Duration:
                             description: Server side processing time in milliseconds.
+                            schema:
+                                type: integer
+                        Surfmonkey-Cache:
+                            description: 'Present when the server keeps results: `hit` (a stored result, as it was rendered), `miss` (rendered for this request and kept), `refresh` (rendered because the request asked for a fresh result, and kept) or `bypass` (rendered and not kept: the request is not one that can be kept).'
+                            schema:
+                                type: string
+                        Age:
+                            description: 'On a `hit`: seconds since the stored result was rendered.'
                             schema:
                                 type: integer
                     content:
@@ -1731,6 +1876,7 @@ paths:
                 "504":
                     $ref: '#/components/responses/504'
             x-surfmonkey-browser-slot: true
+            x-surfmonkey-cacheable: extract
     /api/v1/query:
         post:
             tags:
@@ -1738,6 +1884,12 @@ paths:
             summary: Query elements
             description: Returns serialized elements (tag, attributes, text, box, visibility, selector, XPath) matching a CSS selector or XPath.
             operationId: query
+            parameters:
+                - name: Cache-Control
+                  in: header
+                  description: 'Only has an effect when the server keeps results (cache.enabled). `no-store`: neither look for a stored result nor keep this one. `no-cache` or `max-age=0`: do not use a stored result; render a fresh one and keep it. `max-age=N`: use a stored result only when it is at most N seconds old.'
+                  schema:
+                    type: string
             requestBody:
                 content:
                     application/json:
@@ -1756,6 +1908,14 @@ paths:
                             description: Unique id of the request.
                         X-Surfmonkey-Duration:
                             description: Server side processing time in milliseconds.
+                            schema:
+                                type: integer
+                        Surfmonkey-Cache:
+                            description: 'Present when the server keeps results: `hit` (a stored result, as it was rendered), `miss` (rendered for this request and kept), `refresh` (rendered because the request asked for a fresh result, and kept) or `bypass` (rendered and not kept: the request is not one that can be kept).'
+                            schema:
+                                type: string
+                        Age:
+                            description: 'On a `hit`: seconds since the stored result was rendered.'
                             schema:
                                 type: integer
                     content:
@@ -1785,12 +1945,19 @@ paths:
                 "504":
                     $ref: '#/components/responses/504'
             x-surfmonkey-browser-slot: true
+            x-surfmonkey-cacheable: query
     /api/v1/links:
         post:
             tags:
                 - Extract
             summary: List links
             operationId: links
+            parameters:
+                - name: Cache-Control
+                  in: header
+                  description: 'Only has an effect when the server keeps results (cache.enabled). `no-store`: neither look for a stored result nor keep this one. `no-cache` or `max-age=0`: do not use a stored result; render a fresh one and keep it. `max-age=N`: use a stored result only when it is at most N seconds old.'
+                  schema:
+                    type: string
             requestBody:
                 content:
                     application/json:
@@ -1810,6 +1977,14 @@ paths:
                             description: Server side processing time in milliseconds.
                             schema:
                                 type: integer
+                        Surfmonkey-Cache:
+                            description: 'Present when the server keeps results: `hit` (a stored result, as it was rendered), `miss` (rendered for this request and kept), `refresh` (rendered because the request asked for a fresh result, and kept) or `bypass` (rendered and not kept: the request is not one that can be kept).'
+                            schema:
+                                type: string
+                        Age:
+                            description: 'On a `hit`: seconds since the stored result was rendered.'
+                            schema:
+                                type: integer
                     content:
                         application/json:
                             schema:
@@ -1837,12 +2012,19 @@ paths:
                 "504":
                     $ref: '#/components/responses/504'
             x-surfmonkey-browser-slot: true
+            x-surfmonkey-cacheable: links
     /api/v1/images:
         post:
             tags:
                 - Extract
             summary: List images
             operationId: images
+            parameters:
+                - name: Cache-Control
+                  in: header
+                  description: 'Only has an effect when the server keeps results (cache.enabled). `no-store`: neither look for a stored result nor keep this one. `no-cache` or `max-age=0`: do not use a stored result; render a fresh one and keep it. `max-age=N`: use a stored result only when it is at most N seconds old.'
+                  schema:
+                    type: string
             requestBody:
                 content:
                     application/json:
@@ -1862,6 +2044,14 @@ paths:
                             description: Server side processing time in milliseconds.
                             schema:
                                 type: integer
+                        Surfmonkey-Cache:
+                            description: 'Present when the server keeps results: `hit` (a stored result, as it was rendered), `miss` (rendered for this request and kept), `refresh` (rendered because the request asked for a fresh result, and kept) or `bypass` (rendered and not kept: the request is not one that can be kept).'
+                            schema:
+                                type: string
+                        Age:
+                            description: 'On a `hit`: seconds since the stored result was rendered.'
+                            schema:
+                                type: integer
                     content:
                         application/json:
                             schema:
@@ -1889,6 +2079,7 @@ paths:
                 "504":
                     $ref: '#/components/responses/504'
             x-surfmonkey-browser-slot: true
+            x-surfmonkey-cacheable: images
     /api/v1/metadata:
         get:
             tags:
@@ -1902,6 +2093,11 @@ paths:
                   required: true
                   schema:
                     type: string
+                - name: Cache-Control
+                  in: header
+                  description: 'Only has an effect when the server keeps results (cache.enabled). `no-store`: neither look for a stored result nor keep this one. `no-cache` or `max-age=0`: do not use a stored result; render a fresh one and keep it. `max-age=N`: use a stored result only when it is at most N seconds old.'
+                  schema:
+                    type: string
             responses:
                 "200":
                     description: Metadata.
@@ -1910,6 +2106,14 @@ paths:
                             description: Unique id of the request.
                         X-Surfmonkey-Duration:
                             description: Server side processing time in milliseconds.
+                            schema:
+                                type: integer
+                        Surfmonkey-Cache:
+                            description: 'Present when the server keeps results: `hit` (a stored result, as it was rendered), `miss` (rendered for this request and kept), `refresh` (rendered because the request asked for a fresh result, and kept) or `bypass` (rendered and not kept: the request is not one that can be kept).'
+                            schema:
+                                type: string
+                        Age:
+                            description: 'On a `hit`: seconds since the stored result was rendered.'
                             schema:
                                 type: integer
                     content:
@@ -1935,12 +2139,19 @@ paths:
                 "504":
                     $ref: '#/components/responses/504'
             x-surfmonkey-browser-slot: true
+            x-surfmonkey-cacheable: metadata
         post:
             tags:
                 - Extract
             summary: Get document metadata
             description: Title, description, canonical, robots, meta tags, Open Graph, Twitter cards, icons, alternates, feeds, headings and JSON-LD.
             operationId: metadata
+            parameters:
+                - name: Cache-Control
+                  in: header
+                  description: 'Only has an effect when the server keeps results (cache.enabled). `no-store`: neither look for a stored result nor keep this one. `no-cache` or `max-age=0`: do not use a stored result; render a fresh one and keep it. `max-age=N`: use a stored result only when it is at most N seconds old.'
+                  schema:
+                    type: string
             requestBody:
                 content:
                     application/json:
@@ -1959,6 +2170,14 @@ paths:
                             description: Server side processing time in milliseconds.
                             schema:
                                 type: integer
+                        Surfmonkey-Cache:
+                            description: 'Present when the server keeps results: `hit` (a stored result, as it was rendered), `miss` (rendered for this request and kept), `refresh` (rendered because the request asked for a fresh result, and kept) or `bypass` (rendered and not kept: the request is not one that can be kept).'
+                            schema:
+                                type: string
+                        Age:
+                            description: 'On a `hit`: seconds since the stored result was rendered.'
+                            schema:
+                                type: integer
                     content:
                         application/json:
                             schema:
@@ -1986,12 +2205,19 @@ paths:
                 "504":
                     $ref: '#/components/responses/504'
             x-surfmonkey-browser-slot: true
+            x-surfmonkey-cacheable: metadata
     /api/v1/tables:
         post:
             tags:
                 - Extract
             summary: Extract tables
             operationId: tables
+            parameters:
+                - name: Cache-Control
+                  in: header
+                  description: 'Only has an effect when the server keeps results (cache.enabled). `no-store`: neither look for a stored result nor keep this one. `no-cache` or `max-age=0`: do not use a stored result; render a fresh one and keep it. `max-age=N`: use a stored result only when it is at most N seconds old.'
+                  schema:
+                    type: string
             requestBody:
                 content:
                     application/json:
@@ -2011,6 +2237,14 @@ paths:
                             description: Server side processing time in milliseconds.
                             schema:
                                 type: integer
+                        Surfmonkey-Cache:
+                            description: 'Present when the server keeps results: `hit` (a stored result, as it was rendered), `miss` (rendered for this request and kept), `refresh` (rendered because the request asked for a fresh result, and kept) or `bypass` (rendered and not kept: the request is not one that can be kept).'
+                            schema:
+                                type: string
+                        Age:
+                            description: 'On a `hit`: seconds since the stored result was rendered.'
+                            schema:
+                                type: integer
                     content:
                         application/json:
                             schema:
@@ -2038,12 +2272,19 @@ paths:
                 "504":
                     $ref: '#/components/responses/504'
             x-surfmonkey-browser-slot: true
+            x-surfmonkey-cacheable: tables
     /api/v1/forms:
         post:
             tags:
                 - Extract
             summary: Describe forms
             operationId: forms
+            parameters:
+                - name: Cache-Control
+                  in: header
+                  description: 'Only has an effect when the server keeps results (cache.enabled). `no-store`: neither look for a stored result nor keep this one. `no-cache` or `max-age=0`: do not use a stored result; render a fresh one and keep it. `max-age=N`: use a stored result only when it is at most N seconds old.'
+                  schema:
+                    type: string
             requestBody:
                 content:
                     application/json:
@@ -2062,6 +2303,14 @@ paths:
                             description: Server side processing time in milliseconds.
                             schema:
                                 type: integer
+                        Surfmonkey-Cache:
+                            description: 'Present when the server keeps results: `hit` (a stored result, as it was rendered), `miss` (rendered for this request and kept), `refresh` (rendered because the request asked for a fresh result, and kept) or `bypass` (rendered and not kept: the request is not one that can be kept).'
+                            schema:
+                                type: string
+                        Age:
+                            description: 'On a `hit`: seconds since the stored result was rendered.'
+                            schema:
+                                type: integer
                     content:
                         application/json:
                             schema:
@@ -2089,6 +2338,7 @@ paths:
                 "504":
                     $ref: '#/components/responses/504'
             x-surfmonkey-browser-slot: true
+            x-surfmonkey-cacheable: forms
     /api/v1/structured-data:
         post:
             tags:
@@ -2096,6 +2346,12 @@ paths:
             summary: Extract structured data
             description: JSON-LD blocks, microdata items and RDFa.
             operationId: structuredData
+            parameters:
+                - name: Cache-Control
+                  in: header
+                  description: 'Only has an effect when the server keeps results (cache.enabled). `no-store`: neither look for a stored result nor keep this one. `no-cache` or `max-age=0`: do not use a stored result; render a fresh one and keep it. `max-age=N`: use a stored result only when it is at most N seconds old.'
+                  schema:
+                    type: string
             requestBody:
                 content:
                     application/json:
@@ -2114,6 +2370,14 @@ paths:
                             description: Server side processing time in milliseconds.
                             schema:
                                 type: integer
+                        Surfmonkey-Cache:
+                            description: 'Present when the server keeps results: `hit` (a stored result, as it was rendered), `miss` (rendered for this request and kept), `refresh` (rendered because the request asked for a fresh result, and kept) or `bypass` (rendered and not kept: the request is not one that can be kept).'
+                            schema:
+                                type: string
+                        Age:
+                            description: 'On a `hit`: seconds since the stored result was rendered.'
+                            schema:
+                                type: integer
                     content:
                         application/json:
                             schema:
@@ -2141,6 +2405,7 @@ paths:
                 "504":
                     $ref: '#/components/responses/504'
             x-surfmonkey-browser-slot: true
+            x-surfmonkey-cacheable: structured-data
     /api/v1/seo:
         post:
             tags:
@@ -2148,6 +2413,12 @@ paths:
             summary: Run an SEO audit
             description: Checks title, description, headings, canonical, viewport, alt texts, link text, structured data and more, returning a score and issues.
             operationId: seo
+            parameters:
+                - name: Cache-Control
+                  in: header
+                  description: 'Only has an effect when the server keeps results (cache.enabled). `no-store`: neither look for a stored result nor keep this one. `no-cache` or `max-age=0`: do not use a stored result; render a fresh one and keep it. `max-age=N`: use a stored result only when it is at most N seconds old.'
+                  schema:
+                    type: string
             requestBody:
                 content:
                     application/json:
@@ -2166,55 +2437,12 @@ paths:
                             description: Server side processing time in milliseconds.
                             schema:
                                 type: integer
-                    content:
-                        application/json:
+                        Surfmonkey-Cache:
+                            description: 'Present when the server keeps results: `hit` (a stored result, as it was rendered), `miss` (rendered for this request and kept), `refresh` (rendered because the request asked for a fresh result, and kept) or `bypass` (rendered and not kept: the request is not one that can be kept).'
                             schema:
-                                $ref: '#/components/schemas/JSONResponse'
-                "400":
-                    $ref: '#/components/responses/400'
-                "401":
-                    $ref: '#/components/responses/401'
-                "403":
-                    $ref: '#/components/responses/403'
-                "404":
-                    $ref: '#/components/responses/404'
-                "413":
-                    $ref: '#/components/responses/413'
-                "422":
-                    $ref: '#/components/responses/422'
-                "429":
-                    $ref: '#/components/responses/429'
-                "500":
-                    $ref: '#/components/responses/500'
-                "502":
-                    $ref: '#/components/responses/502'
-                "503":
-                    $ref: '#/components/responses/503'
-                "504":
-                    $ref: '#/components/responses/504'
-            x-surfmonkey-browser-slot: true
-    /api/v1/headings:
-        post:
-            tags:
-                - Extract
-            summary: List headings
-            operationId: headings
-            requestBody:
-                content:
-                    application/json:
-                        schema:
-                            $ref: '#/components/schemas/RenderRequest'
-                        example:
-                            url: https://example.com
-                required: true
-            responses:
-                "200":
-                    description: Heading outline.
-                    headers:
-                        X-Request-ID:
-                            description: Unique id of the request.
-                        X-Surfmonkey-Duration:
-                            description: Server side processing time in milliseconds.
+                                type: string
+                        Age:
+                            description: 'On a `hit`: seconds since the stored result was rendered.'
                             schema:
                                 type: integer
                     content:
@@ -2244,6 +2472,73 @@ paths:
                 "504":
                     $ref: '#/components/responses/504'
             x-surfmonkey-browser-slot: true
+            x-surfmonkey-cacheable: seo
+    /api/v1/headings:
+        post:
+            tags:
+                - Extract
+            summary: List headings
+            operationId: headings
+            parameters:
+                - name: Cache-Control
+                  in: header
+                  description: 'Only has an effect when the server keeps results (cache.enabled). `no-store`: neither look for a stored result nor keep this one. `no-cache` or `max-age=0`: do not use a stored result; render a fresh one and keep it. `max-age=N`: use a stored result only when it is at most N seconds old.'
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/RenderRequest'
+                        example:
+                            url: https://example.com
+                required: true
+            responses:
+                "200":
+                    description: Heading outline.
+                    headers:
+                        X-Request-ID:
+                            description: Unique id of the request.
+                        X-Surfmonkey-Duration:
+                            description: Server side processing time in milliseconds.
+                            schema:
+                                type: integer
+                        Surfmonkey-Cache:
+                            description: 'Present when the server keeps results: `hit` (a stored result, as it was rendered), `miss` (rendered for this request and kept), `refresh` (rendered because the request asked for a fresh result, and kept) or `bypass` (rendered and not kept: the request is not one that can be kept).'
+                            schema:
+                                type: string
+                        Age:
+                            description: 'On a `hit`: seconds since the stored result was rendered.'
+                            schema:
+                                type: integer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/JSONResponse'
+                "400":
+                    $ref: '#/components/responses/400'
+                "401":
+                    $ref: '#/components/responses/401'
+                "403":
+                    $ref: '#/components/responses/403'
+                "404":
+                    $ref: '#/components/responses/404'
+                "413":
+                    $ref: '#/components/responses/413'
+                "422":
+                    $ref: '#/components/responses/422'
+                "429":
+                    $ref: '#/components/responses/429'
+                "500":
+                    $ref: '#/components/responses/500'
+                "502":
+                    $ref: '#/components/responses/502'
+                "503":
+                    $ref: '#/components/responses/503'
+                "504":
+                    $ref: '#/components/responses/504'
+            x-surfmonkey-browser-slot: true
+            x-surfmonkey-cacheable: headings
     /api/v1/find:
         post:
             tags:
@@ -2251,6 +2546,12 @@ paths:
             summary: Find text
             description: Searches the visible text and returns matches with context and selectors.
             operationId: find
+            parameters:
+                - name: Cache-Control
+                  in: header
+                  description: 'Only has an effect when the server keeps results (cache.enabled). `no-store`: neither look for a stored result nor keep this one. `no-cache` or `max-age=0`: do not use a stored result; render a fresh one and keep it. `max-age=N`: use a stored result only when it is at most N seconds old.'
+                  schema:
+                    type: string
             requestBody:
                 content:
                     application/json:
@@ -2270,6 +2571,14 @@ paths:
                             description: Server side processing time in milliseconds.
                             schema:
                                 type: integer
+                        Surfmonkey-Cache:
+                            description: 'Present when the server keeps results: `hit` (a stored result, as it was rendered), `miss` (rendered for this request and kept), `refresh` (rendered because the request asked for a fresh result, and kept) or `bypass` (rendered and not kept: the request is not one that can be kept).'
+                            schema:
+                                type: string
+                        Age:
+                            description: 'On a `hit`: seconds since the stored result was rendered.'
+                            schema:
+                                type: integer
                     content:
                         application/json:
                             schema:
@@ -2297,12 +2606,19 @@ paths:
                 "504":
                     $ref: '#/components/responses/504'
             x-surfmonkey-browser-slot: true
+            x-surfmonkey-cacheable: find
     /api/v1/info:
         post:
             tags:
                 - Extract
             summary: Get page summary
             operationId: info
+            parameters:
+                - name: Cache-Control
+                  in: header
+                  description: 'Only has an effect when the server keeps results (cache.enabled). `no-store`: neither look for a stored result nor keep this one. `no-cache` or `max-age=0`: do not use a stored result; render a fresh one and keep it. `max-age=N`: use a stored result only when it is at most N seconds old.'
+                  schema:
+                    type: string
             requestBody:
                 content:
                     application/json:
@@ -2319,6 +2635,14 @@ paths:
                             description: Unique id of the request.
                         X-Surfmonkey-Duration:
                             description: Server side processing time in milliseconds.
+                            schema:
+                                type: integer
+                        Surfmonkey-Cache:
+                            description: 'Present when the server keeps results: `hit` (a stored result, as it was rendered), `miss` (rendered for this request and kept), `refresh` (rendered because the request asked for a fresh result, and kept) or `bypass` (rendered and not kept: the request is not one that can be kept).'
+                            schema:
+                                type: string
+                        Age:
+                            description: 'On a `hit`: seconds since the stored result was rendered.'
                             schema:
                                 type: integer
                     content:
@@ -2348,6 +2672,7 @@ paths:
                 "504":
                     $ref: '#/components/responses/504'
             x-surfmonkey-browser-slot: true
+            x-surfmonkey-cacheable: info
     /api/v1/fetch:
         post:
             tags:
@@ -2567,6 +2892,12 @@ paths:
                 - Analyze
             summary: Get the accessibility tree
             operationId: accessibility
+            parameters:
+                - name: Cache-Control
+                  in: header
+                  description: 'Only has an effect when the server keeps results (cache.enabled). `no-store`: neither look for a stored result nor keep this one. `no-cache` or `max-age=0`: do not use a stored result; render a fresh one and keep it. `max-age=N`: use a stored result only when it is at most N seconds old.'
+                  schema:
+                    type: string
             requestBody:
                 content:
                     application/json:
@@ -2583,6 +2914,14 @@ paths:
                             description: Unique id of the request.
                         X-Surfmonkey-Duration:
                             description: Server side processing time in milliseconds.
+                            schema:
+                                type: integer
+                        Surfmonkey-Cache:
+                            description: 'Present when the server keeps results: `hit` (a stored result, as it was rendered), `miss` (rendered for this request and kept), `refresh` (rendered because the request asked for a fresh result, and kept) or `bypass` (rendered and not kept: the request is not one that can be kept).'
+                            schema:
+                                type: string
+                        Age:
+                            description: 'On a `hit`: seconds since the stored result was rendered.'
                             schema:
                                 type: integer
                     content:
@@ -2612,6 +2951,7 @@ paths:
                 "504":
                     $ref: '#/components/responses/504'
             x-surfmonkey-browser-slot: true
+            x-surfmonkey-cacheable: accessibility
     /api/v1/har:
         post:
             tags:
@@ -13123,6 +13463,99 @@ paths:
                     $ref: '#/components/responses/500'
             security:
                 - adminKey: []
+    /api/v1/admin/cache:
+        get:
+            tags:
+                - Admin
+            summary: Show the render cache
+            description: 'Whether the server keeps the answers to one-shot requests (cache.enabled), how much it holds and what became of it: requests answered from it, answers that expired, were evicted or purged. It never lists the pages that were asked for, only figures per operation.'
+            operationId: adminCache
+            responses:
+                "200":
+                    description: The cache.
+                    headers:
+                        X-Request-ID:
+                            description: Unique id of the request.
+                        X-Surfmonkey-Duration:
+                            description: Server side processing time in milliseconds.
+                            schema:
+                                type: integer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/CacheStatus'
+                "401":
+                    $ref: '#/components/responses/401'
+                "403":
+                    $ref: '#/components/responses/403'
+                "429":
+                    $ref: '#/components/responses/429'
+                "500":
+                    $ref: '#/components/responses/500'
+            security:
+                - adminKey: []
+        delete:
+            tags:
+                - Admin
+            summary: Purge the render cache
+            description: 'Removes the kept answers, all of them or only those of one operation or of one host (the host of the page that was asked for; an answer to HTML sent in the request has none). Requests that are being rendered right now are not affected: what they make is kept when they finish. A reload that changes the URL policy or the limits purges everything by itself.'
+            operationId: adminPurgeCache
+            parameters:
+                - name: operation
+                  in: query
+                  description: Only the answers of this operation, named as cache.operations names it.
+                  schema:
+                    type: string
+                    enum:
+                        - accessibility
+                        - content
+                        - extract
+                        - find
+                        - forms
+                        - headings
+                        - images
+                        - info
+                        - links
+                        - metadata
+                        - mhtml
+                        - pdf
+                        - query
+                        - screenshot
+                        - seo
+                        - structured-data
+                        - tables
+                        - text
+                - name: host
+                  in: query
+                  description: Only the answers to pages of this host (without the port).
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Answers removed.
+                    headers:
+                        X-Request-ID:
+                            description: Unique id of the request.
+                        X-Surfmonkey-Duration:
+                            description: Server side processing time in milliseconds.
+                            schema:
+                                type: integer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/CountResult'
+                "400":
+                    $ref: '#/components/responses/400'
+                "401":
+                    $ref: '#/components/responses/401'
+                "403":
+                    $ref: '#/components/responses/403'
+                "429":
+                    $ref: '#/components/responses/429'
+                "500":
+                    $ref: '#/components/responses/500'
+            security:
+                - adminKey: []
     /api/v1/admin/jobs/purge:
         post:
             tags:
@@ -13900,7 +14333,7 @@ paths:
             tags:
                 - Admin
             summary: Reload the configuration
-            description: 'Re-reads the configuration the way the server read it at start (file, environment variables, command line flags) and applies what can change without a restart and without dropping sessions: named keys and the keys file, registered scripts, the URL policy (security.urlPolicy), the limits (limits.*, except limits.breaker, limits.guards.enabled and limits.guards.interval), the log level and request sampling (logging.level, logging.sampling). A configuration that does not load or validate changes nothing and answers 400. Settings that differ but need a restart are listed in restartRequired and keep their running values. SIGHUP does the same; dryRun=true validates the configuration and shows the changes without applying them.'
+            description: 'Re-reads the configuration the way the server read it at start (file, environment variables, command line flags) and applies what can change without a restart and without dropping sessions: named keys and the keys file, registered scripts, the URL policy (security.urlPolicy), the limits (limits.*, except limits.breaker, limits.guards.enabled and limits.guards.interval), the render cache (cache.*), the log level and request sampling (logging.level, logging.sampling). A configuration that does not load or validate changes nothing and answers 400. Settings that differ but need a restart are listed in restartRequired and keep their running values. SIGHUP does the same; dryRun=true validates the configuration and shows the changes without applying them.'
             operationId: adminReload
             parameters:
                 - name: dryRun
@@ -29163,6 +29596,106 @@ components:
                 - url
                 - attached
                 - instance
+        CacheStatus:
+            type: object
+            properties:
+                enabled:
+                    type: boolean
+                    description: Whether answers are kept (cache.enabled).
+                ttlSeconds:
+                    type: integer
+                    format: int64
+                    description: How long a kept answer is given out (cache.ttl).
+                    example: 300
+                entries:
+                    type: integer
+                    description: Answers held now.
+                bytes:
+                    type: integer
+                    format: int64
+                    description: 'Memory they take: bodies, headers and what each entry costs.'
+                maxEntries:
+                    type: integer
+                    description: Most answers held (cache.maxEntries).
+                maxBytes:
+                    type: integer
+                    format: int64
+                    description: Most memory they may take (cache.maxBytes).
+                maxEntryBytes:
+                    type: integer
+                    format: int64
+                    description: Largest answer that is kept (cache.maxEntryBytes).
+                hits:
+                    type: integer
+                    format: int64
+                    description: Requests answered from a kept answer since start.
+                misses:
+                    type: integer
+                    format: int64
+                    description: Requests that were rendered and kept since start.
+                refreshes:
+                    type: integer
+                    format: int64
+                    description: 'Requests that asked for a fresh answer (Cache-Control: no-cache or max-age=0) since start.'
+                bypasses:
+                    type: integer
+                    format: int64
+                    description: 'Requests to a cacheable operation that were not eligible, or asked not to be cached (Cache-Control: no-store), since start.'
+                expired:
+                    type: integer
+                    format: int64
+                    description: Answers removed because they reached the TTL, since start.
+                evicted:
+                    type: integer
+                    format: int64
+                    description: Answers removed to stay inside cache.maxEntries and cache.maxBytes, since start.
+                purged:
+                    type: integer
+                    format: int64
+                    description: 'Answers removed on purpose: an administrator''s purge, a reload that changed the URL policy or the limits, or the cache being switched off, since start.'
+                operations:
+                    type: array
+                    description: What is held, for each operation that has an answer in the cache.
+                    items:
+                        $ref: '#/components/schemas/CacheOperationStatus'
+            required:
+                - enabled
+                - ttlSeconds
+                - entries
+                - bytes
+                - maxEntries
+                - maxBytes
+                - maxEntryBytes
+                - hits
+                - misses
+                - refreshes
+                - bypasses
+                - expired
+                - evicted
+                - purged
+        CacheOperationStatus:
+            type: object
+            properties:
+                operation:
+                    type: string
+                    description: Operation, named as cache.operations names it.
+                    example: screenshot
+                entries:
+                    type: integer
+                    description: Answers held.
+                bytes:
+                    type: integer
+                    format: int64
+                    description: Memory they take.
+                oldestAgeSeconds:
+                    type: integer
+                    format: int64
+                    description: Age of the answer that was kept the longest ago.
+            required:
+                - operation
+                - entries
+                - bytes
+                - oldestAgeSeconds
         GCResponse:
             type: object
             properties:
@@ -29687,7 +30220,7 @@ components:
                     description: 'Nothing was applied: the response shows what a reload would do.'
                 applied:
                     type: array
-                    description: 'Settings that changed and take effect now, without dropping sessions: the URL policy, the limits, the resource guard thresholds, the log level and request sampling.'
+                    description: 'Settings that changed and take effect now, without dropping sessions: the URL policy, the limits, the resource guard thresholds, the render cache settings, the log level and request sampling.'
                     items:
                         $ref: '#/components/schemas/Change'
                 restartRequired:

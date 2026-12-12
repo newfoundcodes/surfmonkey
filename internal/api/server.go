@@ -42,6 +42,7 @@ type Server struct {
 	jobs    jobs.Service
 	limiter ratelimit.Allower
 	idem    *idempotencyStore
+	rcache  *renderCache // cache.*: the answers to one-shot requests, kept for a while
 	closers []func() error
 
 	recordingOnce    sync.Once
@@ -109,6 +110,8 @@ type Server struct {
 	mQuotaExceeded  *metrics.Counter
 	mBreakerRefused *metrics.Counter
 	mAborted        *metrics.Counter
+	mCache          *metrics.Counter
+	mCacheRemoved   *metrics.Gauge
 }
 
 // Options configure a Server.
@@ -207,6 +210,8 @@ func New(opts Options) (*Server, error) {
 	if ic := opts.Config.Server.Idempotency; ic.Enabled {
 		s.idem = newIdempotencyStore(ic.TTL.Std(), ic.MaxEntries, ic.MaxBodyBytes)
 	}
+	s.rcache = newRenderCache(opts.Config.Cache)
+	s.closers = append(s.closers, s.rcache.Close)
 	if opts.Config.Security.RateLimit.Enabled {
 		rl := opts.Config.Security.RateLimit
 		local := ratelimit.New(rl.RequestsPerSecond, rl.Burst, rl.MaxClients)
@@ -576,6 +581,16 @@ func (s *Server) setupMetrics() {
 	})
 	r.CounterFunc("surfmonkey_outbound_requests_total", "Requests the server sends by itself: webhook deliveries and the fetches of PDF header and footer templates.", func() float64 { return float64(s.engine.Outbound().Stats().Requests) })
 	r.CounterFunc("surfmonkey_outbound_connections_opened_total", "Connections opened for them; the difference to the requests is what reusing connections saved.", func() float64 { return float64(s.engine.Outbound().Stats().Dials) })
+	s.mCache = r.Counter("surfmonkey_cache_requests_total", "Requests to an operation whose answers the render cache can keep, while it is on, by what it did: hit (answered without opening the page), miss (rendered and kept), refresh (rendered and kept because the request asked for a fresh answer) or bypass (rendered and not kept: not a request whose answer can be kept).", "operation", "result")
+	r.GaugeFunc("surfmonkey_cache_entries", "Answers the render cache holds.", func() float64 { return float64(s.rcache.store.Stats().Entries) })
+	r.GaugeFunc("surfmonkey_cache_bytes", "Memory the answers in the render cache take: bodies, headers and what each entry costs (cache.maxBytes bounds it).", func() float64 { return float64(s.rcache.store.Stats().Bytes) })
+	s.mCacheRemoved = r.ObservedCounter("surfmonkey_cache_evictions_total", "Answers removed from the render cache, by reason: expired (they reached cache.ttl), capacity (the cache was over cache.maxEntries or cache.maxBytes) or purged (an administrator's purge, a reload that changed what answers depend on, or the cache being switched off).", "reason")
+	r.BeforeCollect(func() {
+		st := s.rcache.store.Stats()
+		s.mCacheRemoved.Set(float64(st.Expired), "expired")
+		s.mCacheRemoved.Set(float64(st.Evicted), "capacity")
+		s.mCacheRemoved.Set(float64(st.Purged), "purged")
+	})
 	r.CounterFunc("surfmonkey_browser_pages_opened_total", "Pages opened since start.", func() float64 { return float64(s.engine.Stats.PagesOpened.Load()) })
 	r.CounterFunc("surfmonkey_browser_navigations_total", "Navigations since start.", func() float64 { return float64(s.engine.Stats.Navigations.Load()) })
 	r.CounterFunc("surfmonkey_browser_screenshots_total", "Screenshots since start.", func() float64 { return float64(s.engine.Stats.Screenshots.Load()) })

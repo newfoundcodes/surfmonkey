@@ -330,6 +330,17 @@ func (s *Server) routeHandler(h HandlerFunc, op openapi.Op) http.Handler {
 				s.mTenantRequests.Inc(c.Tenant.Name)
 			}
 		}
+		// render is the work of the operation: a browser slot, then the handler.
+		render := func(c *Ctx) error {
+			if op.Heavy {
+				release, err := s.acquireSlot(c.R.Context(), s.slotClient(c))
+				if err != nil {
+					return err
+				}
+				defer release()
+			}
+			return h(c)
+		}
 		run := func(c *Ctx) error {
 			if isNewWork(op, c.R.URL.Path) {
 				if err := s.refuseIfExhausted(c); err != nil {
@@ -341,14 +352,12 @@ func (s *Server) routeHandler(h HandlerFunc, op openapi.Op) http.Handler {
 					return err
 				}
 			}
-			if op.Heavy {
-				release, err := s.acquireSlot(c.R.Context(), s.slotClient(c))
-				if err != nil {
-					return err
-				}
-				defer release()
+			if op.Cacheable != "" {
+				// After the checks every request passes, so that an answer from the cache is counted and limited
+				// like any other, and before the slot, which an answer from the cache does not need.
+				return s.cached(c, op, render)
 			}
-			return h(c)
+			return render(c)
 		}
 		if op.Idempotent {
 			if err := s.idempotent(c, run); err != nil {

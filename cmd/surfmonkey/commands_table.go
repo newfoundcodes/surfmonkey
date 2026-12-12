@@ -324,7 +324,7 @@ Keys defined in security.keys belong to the configuration file: change them ther
 			Name:    "reload",
 			Summary: "Ask a running server to re-read its configuration",
 			Args:    "[--dry-run] [flags]",
-			Long: `Ask a running server to re-read its configuration and apply what can change without a restart: the URL policy, limits, resource guard thresholds, log level, request sampling, named keys and registered scripts. Sessions are not touched. The answer lists what was applied and what still needs a restart.
+			Long: `Ask a running server to re-read its configuration and apply what can change without a restart: the URL policy, limits, resource guard thresholds, render cache settings, log level, request sampling, named keys and registered scripts. Sessions are not touched. The answer lists what was applied and what still needs a restart.
 
 It does what SIGHUP does, and works where there is no shell to send a signal from (containers, Kubernetes, Windows).`,
 			Flags:    []flagDef{sw("dry-run", "Validate the configuration and show what a reload would change, without applying anything")},

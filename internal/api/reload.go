@@ -17,7 +17,7 @@ type ReloadResponse struct {
 	Scripts         int             `json:"scripts" doc:"Registered scripts after the reload."`
 	Config          string          `json:"config,omitempty" doc:"Configuration file re-read."`
 	DryRun          bool            `json:"dryRun,omitempty" doc:"Nothing was applied: the response shows what a reload would do."`
-	Applied         []config.Change `json:"applied,omitempty" doc:"Settings that changed and take effect now, without dropping sessions: the URL policy, the limits, the resource guard thresholds, the log level and request sampling."`
+	Applied         []config.Change `json:"applied,omitempty" doc:"Settings that changed and take effect now, without dropping sessions: the URL policy, the limits, the resource guard thresholds, the render cache settings, the log level and request sampling."`
 	RestartRequired []config.Change `json:"restartRequired,omitempty" doc:"Settings in the configuration that differ from what the server runs with and need a restart. The server keeps using the running values."`
 	Warnings        []string        `json:"warnings,omitempty"`
 }
@@ -52,7 +52,7 @@ func (s *Server) registerReloadRoute(r *Router) {
 	}, openapi.Op{
 		ID:      "adminReload",
 		Summary: "Reload the configuration",
-		Description: "Re-reads the configuration the way the server read it at start (file, environment variables, command line flags) and applies what can change without a restart and without dropping sessions: named keys and the keys file, registered scripts, the URL policy (security.urlPolicy), the limits (limits.*, except limits.breaker, limits.guards.enabled and limits.guards.interval), the log level and request sampling (logging.level, logging.sampling). " +
+		Description: "Re-reads the configuration the way the server read it at start (file, environment variables, command line flags) and applies what can change without a restart and without dropping sessions: named keys and the keys file, registered scripts, the URL policy (security.urlPolicy), the limits (limits.*, except limits.breaker, limits.guards.enabled and limits.guards.interval), the render cache (cache.*), the log level and request sampling (logging.level, logging.sampling). " +
 			"A configuration that does not load or validate changes nothing and answers 400. Settings that differ but need a restart are listed in restartRequired and keep their running values. SIGHUP does the same; dryRun=true validates the configuration and shows the changes without applying them.",
 		Tags: []string{"Admin"}, Admin: true,
 		Params:    []openapi.Param{{Name: "dryRun", In: "query", Type: "boolean", Description: "Validate and report the changes without applying them."}},
@@ -164,12 +164,20 @@ func (s *Server) reload(dryRun bool) (ReloadResponse, error) {
 // piece is a single atomic swap, so requests in flight finish with the
 // values they started with and new ones see the new values.
 func (s *Server) applyLive(next *config.Config) {
-	if !reflect.DeepEqual(s.policy.Config(), next.Security.URLPolicy) {
+	changedPolicy := !reflect.DeepEqual(s.policy.Config(), next.Security.URLPolicy)
+	if changedPolicy {
 		s.policy.Update(next.Security.URLPolicy)
 		// A connection that was judged under the old rules is not trusted under the new ones.
 		s.engine.Outbound().Reset()
 	}
+	changedLimits := rendersDiffer(s.effectiveConfig().Limits, next.Limits)
 	s.engine.SetLimits(next.Limits)
+	s.rcache.apply(next.Cache)
+	if changedPolicy || changedLimits {
+		// An answer that was kept was made under rules that no longer hold: what may be opened, and how large
+		// or long a request may be.
+		s.rcache.purge("", "")
+	}
 	sampling := next.Logging.Sampling
 	s.sampling.Store(&sampling)
 	if s.logLevel != nil {
@@ -184,3 +192,12 @@ func (s *Server) applyLive(next *config.Config) {
 // effectiveConfig is the configuration the server runs with now: what it
 // started with plus whatever a reload applied.
 func (s *Server) effectiveConfig() *config.Config { return s.live.Load() }
+
+// rendersDiffer reports whether two sets of limits can make the same request give different answers. The thresholds
+// of the resource guards say when the server refuses work, which an answer does not depend on, and the circuit
+// breaker needs a restart.
+func rendersDiffer(a, b config.LimitsConfig) bool {
+	a.Guards, b.Guards = config.GuardsConfig{}, config.GuardsConfig{}
+	a.Breaker, b.Breaker = config.BreakerConfig{}, config.BreakerConfig{}
+	return !reflect.DeepEqual(a, b)
+}

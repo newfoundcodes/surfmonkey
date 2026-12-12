@@ -146,6 +146,7 @@ func (s *Server) withPage(c *Ctx, req *RenderRequest, fn func(rc *renderContext)
 			return err
 		}
 		rc.navigation = res
+		c.nav = res
 	}
 	if len(req.Actions) > 0 {
 		stepsStart := time.Now()

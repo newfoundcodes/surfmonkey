@@ -34,8 +34,9 @@ type Ctx struct {
 	aud       *auditInfo           // facts collected for the audit log
 	problem   string               // error code of the response, when any
 	op        string
-	timings   *timings // Server-Timing phases
-	live      bool     // answers a request of the HTTP server, and not a batch item or a job that is recorded
+	timings   *timings                // Server-Timing phases
+	live      bool                    // answers a request of the HTTP server, and not a batch item or a job that is recorded
+	nav       *browser.NavigateResult // how the page of a one-shot request loaded, for the render cache
 }
 
 // callerID is the stable, non-secret id of the caller for limits and

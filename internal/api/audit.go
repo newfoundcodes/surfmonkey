@@ -59,6 +59,27 @@ func (ai *auditInfo) addTarget(u string) {
 	ai.targets = append(ai.targets, u)
 }
 
+// addField records a fact about the request that goes into its event as a field.
+func (ai *auditInfo) addField(name string, value any) {
+	if ai == nil {
+		return
+	}
+	ai.mu.Lock()
+	defer ai.mu.Unlock()
+	if ai.fields == nil {
+		ai.fields = map[string]any{}
+	}
+	ai.fields[name] = value
+}
+
+// auditField adds a field to the audit event of the request.
+func (c *Ctx) auditField(name string, value any) {
+	if c == nil || c.aud == nil {
+		return
+	}
+	c.aud.addField(name, value)
+}
+
 // target records a URL the request navigates to or fetches.
 func (c *Ctx) target(u string) {
 	if c == nil || c.aud == nil {

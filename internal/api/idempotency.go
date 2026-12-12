@@ -143,8 +143,9 @@ func (st *idempotencyStore) Len() int {
 	return len(st.entries)
 }
 
-// idemRecorder captures a response so it can be stored.
-type idemRecorder struct {
+// responseRecorder passes a response on and keeps a copy of it, up to a limit, so that it can be stored: the replay
+// of an Idempotency-Key and the render cache both do.
+type responseRecorder struct {
 	http.ResponseWriter
 	status int
 	body   bytes.Buffer
@@ -152,14 +153,14 @@ type idemRecorder struct {
 	over   bool
 }
 
-func (r *idemRecorder) WriteHeader(code int) {
+func (r *responseRecorder) WriteHeader(code int) {
 	if r.status == 0 {
 		r.status = code
 	}
 	r.ResponseWriter.WriteHeader(code)
 }
 
-func (r *idemRecorder) Write(b []byte) (int, error) {
+func (r *responseRecorder) Write(b []byte) (int, error) {
 	if r.status == 0 {
 		r.status = http.StatusOK
 	}
@@ -174,13 +175,13 @@ func (r *idemRecorder) Write(b []byte) (int, error) {
 	return r.ResponseWriter.Write(b)
 }
 
-func (r *idemRecorder) Flush() {
+func (r *responseRecorder) Flush() {
 	if f, ok := r.ResponseWriter.(http.Flusher); ok {
 		f.Flush()
 	}
 }
 
-func (r *idemRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
+func (r *responseRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
 
 // idempotent wraps a handler so repeated POSTs with the same
 // Idempotency-Key return the first response.
@@ -218,7 +219,7 @@ func (s *Server) idempotent(c *Ctx, next func(*Ctx) error) error {
 		_, err := c.W.Write(replay.body)
 		return err
 	}
-	rec := &idemRecorder{ResponseWriter: c.W, limit: s.idem.maxBody}
+	rec := &responseRecorder{ResponseWriter: c.W, limit: s.idem.maxBody}
 	c.W = rec
 	c.W.Header().Set(idempotencyHeader, key)
 	stored := false

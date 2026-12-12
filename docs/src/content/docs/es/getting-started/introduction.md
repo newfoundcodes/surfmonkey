@@ -25,7 +25,7 @@ Surfmonkey es un servidor escrito en Go que lanza y supervisa Chromium headless 
 | Ejecutar muchas operaciones en una sola petición, o en segundo plano con un webhook | `POST /api/v1/batch`, `POST /api/v1/jobs` |
 | Comparar dos renderizados píxel a píxel | `POST /api/v1/compare` |
 
-La lista completa son 266 operaciones en 22 grupos; consulta el [resumen de la API](/es/api/overview/).
+La lista completa son 268 operaciones en 22 grupos; consulta el [resumen de la API](/es/api/overview/).
 
 ## Por qué un servidor y no una biblioteca
 

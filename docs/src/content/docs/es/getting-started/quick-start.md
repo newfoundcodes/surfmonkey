@@ -70,7 +70,7 @@ surfmonkey serve
 
 ```text
 INFO browser pool started executable=…/chrome-headless-shell source=bundled instances=1 version=HeadlessChrome/158.0.8127.36 sandbox=true
-INFO surfmonkey listening url=http://127.0.0.1:9876 version=1.0.0 operations=266 auth=false
+INFO surfmonkey listening url=http://127.0.0.1:9876 version=1.0.0 operations=268 auth=false
 ```
 
 De forma predeterminada el servidor escucha en `127.0.0.1:9876` sin autenticación. Ambos son valores de configuración: `--server.host 0.0.0.0 --server.port 8080` o las variables de entorno equivalentes los cambian. No expongas nunca el servidor más allá del loopback sin definir `security.apiKeys`; consulta [Autenticación](/es/api/authentication/).

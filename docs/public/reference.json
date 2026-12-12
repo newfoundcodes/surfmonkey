@@ -6175,6 +6175,33 @@
       "help": "Connections opened for them; the difference to the requests is what reusing connections saved."
     },
     {
+      "name": "surfmonkey_cache_requests_total",
+      "type": "counter",
+      "help": "Requests to an operation whose answers the render cache can keep, while it is on, by what it did: hit (answered without opening the page), miss (rendered and kept), refresh (rendered and kept because the request asked for a fresh answer) or bypass (rendered and not kept: not a request whose answer can be kept).",
+      "labels": [
+        "operation",
+        "result"
+      ]
+    },
+    {
+      "name": "surfmonkey_cache_entries",
+      "type": "gauge",
+      "help": "Answers the render cache holds."
+    },
+    {
+      "name": "surfmonkey_cache_bytes",
+      "type": "gauge",
+      "help": "Memory the answers in the render cache take: bodies, headers and what each entry costs (cache.maxBytes bounds it)."
+    },
+    {
+      "name": "surfmonkey_cache_evictions_total",
+      "type": "counter",
+      "help": "Answers removed from the render cache, by reason: expired (they reached cache.ttl), capacity (the cache was over cache.maxEntries or cache.maxBytes) or purged (an administrator's purge, a reload that changed what answers depend on, or the cache being switched off).",
+      "labels": [
+        "reason"
+      ]
+    },
+    {
       "name": "surfmonkey_browser_pages_opened_total",
       "type": "counter",
       "help": "Pages opened since start."
@@ -6335,7 +6362,7 @@
     },
     {
       "name": "Cache-Control",
-      "description": "public, max-age=3600 on reference and OpenAPI endpoints, private, no-cache on other tagged GET responses, no-store when security.secureHeaders is on."
+      "description": "public, max-age=3600 on reference and OpenAPI endpoints, private, no-cache on other tagged GET responses, no-store when security.secureHeaders is on. As a request header on the operations the render cache can keep: no-store (do not use or fill it), no-cache or max-age=0 (render a fresh answer), max-age=N (accept a kept answer at most N seconds old)."
     },
     {
       "name": "Content-Security-Policy",
@@ -6364,6 +6391,14 @@
     {
       "name": "Idempotency-Replayed",
       "description": "true when the response was served from the idempotency cache instead of running the request again."
+    },
+    {
+      "name": "Surfmonkey-Cache",
+      "description": "What the render cache (cache.enabled) did with a request to an operation whose answers it can keep: hit (answered from a kept answer, the page was not opened), miss (rendered, and kept for the next request), refresh (rendered because the request asked for a fresh answer, and kept) or bypass (rendered and not kept, because the request cannot be kept or asked not to be). Absent on errors and while the cache is off."
+    },
+    {
+      "name": "Age",
+      "description": "On a render cache hit: seconds since the kept answer was rendered."
     },
     {
       "name": "Deprecation",

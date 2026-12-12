@@ -6,7 +6,7 @@ sidebar:
 keywords: [api overview, endpoints, rest, base url, versioning]
 ---
 
-The API is served from one base URL — `http://127.0.0.1:9876` by default — and consists of 266 operations on 218 paths. Everything except a few infrastructure routes lives under `/api/v1`.
+The API is served from one base URL — `http://127.0.0.1:9876` by default — and consists of 268 operations on 219 paths. Everything except a few infrastructure routes lives under `/api/v1`.
 
 ## Shape of the API
 

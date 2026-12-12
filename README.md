@@ -71,7 +71,7 @@ tar xzf surfmonkey-linux-amd64.tar.gz
 # 2. start the server – the embedded Chromium build is unpacked on first start
 ./surfmonkey serve
 # unpacking embedded browser version=158.0.8127.36 ...
-# surfmonkey listening url=http://127.0.0.1:9876 operations=266
+# surfmonkey listening url=http://127.0.0.1:9876 operations=268
 
 # 3. take a screenshot
 curl -o example.png 'http://localhost:9876/api/v1/screenshot?url=https://example.com&fullPage=true'
@@ -343,7 +343,7 @@ The agent can then see a page (`screenshot`), read it (`page_text`), pull record
 
 ## API overview
 
-266 operations across 218 paths, grouped by tag. The complete, always current reference is generated from the code and served at `/openapi.json`, `/openapi.yaml` and `/docs`.
+268 operations across 219 paths, grouped by tag. The complete, always current reference is generated from the code and served at `/openapi.json`, `/openapi.yaml` and `/docs`.
 
 | Tag | Ops | What it covers |
 | --- | ---: | --- |
@@ -637,6 +637,8 @@ internal/imagediff/    visual comparison
 internal/pdfx/         PDF metadata, merging and inspection
 internal/htmltemplate/ server-side HTML templating with contextual escaping
 internal/ratelimit/    token buckets, in-process or shared through Redis
+internal/outbound/     the connections the server opens for webhooks and PDF header and footer templates, shared and judged by the URL policy
+internal/rendercache/  the bounded in-memory store behind the render cache: answers with a TTL, least recently used eviction, one render per key
 packaging/             nfpm, systemd, WiX, launchd, Docker assets; Homebrew, Scoop, winget, AUR and Nix templates; the APT/YUM repository scripts; the GitHub Action
 charts/                the Helm chart and its render tests
 deploy/                Terraform, Pulumi, Packer, Fly.io and Railway examples for AWS and Cloud Run, and the tests that compare them with the server

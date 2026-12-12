@@ -56,6 +56,7 @@ func (s *Server) registerAdminRoutes(r *Router) {
 	r.Handle("GET", "/api/v1/admin/browser", s.handleAdminBrowser, openapi.Op{ID: "adminBrowser", Summary: "Describe the browser pool", Tags: tag, Admin: true, Responses: []openapi.Resp{{Status: 200, Description: "Pool.", Body: BrowserPoolResponse{}}}})
 	r.Handle("POST", "/api/v1/admin/browser/restart", s.handleAdminRestart, openapi.Op{ID: "adminRestartBrowser", Summary: "Restart the browser processes", Description: "Closes every session and recycles each Chromium process.", Tags: tag, Admin: true, Responses: []openapi.Resp{{Status: 200, Description: "Pool after the restart.", Body: BrowserPoolResponse{}}}})
 	r.Handle("GET", "/api/v1/admin/browser/targets", s.handleAdminTargets, openapi.Op{ID: "adminTargets", Summary: "List browser targets", Description: "Every target (pages, workers, iframes) known to the browser processes.", Tags: tag, Admin: true, Responses: []openapi.Resp{{Status: 200, Description: "Targets.", Body: TargetsResponse{}}}})
+	s.registerCacheRoutes(r)
 	r.Handle("POST", "/api/v1/admin/jobs/purge", s.handleAdminPurgeJobs, openapi.Op{ID: "adminPurgeJobs", Summary: "Purge finished jobs", Tags: tag, Admin: true, Responses: []openapi.Resp{{Status: 200, Description: "Purged jobs.", Body: CountResult{}}}})
 	r.Handle("POST", "/api/v1/admin/gc", s.handleAdminGC, openapi.Op{ID: "adminGc", Summary: "Run garbage collection", Tags: tag, Admin: true, Responses: []openapi.Resp{{Status: 200, Description: "Memory before and after.", Body: GCResponse{}}}})
 	s.registerDrainRoutes(r)

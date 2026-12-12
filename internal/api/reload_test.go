@@ -173,7 +173,7 @@ func nested(m map[string]any, path ...string) any {
 }
 
 // TestReloadAppliesLiveSettings changes the URL policy, the limits, the
-// guard thresholds, the log level and request sampling on a running server,
+// guard thresholds, the log level and request sampling on a running server (the render cache has its own test),
 // and reports a setting that needs a restart without applying it.
 func TestReloadAppliesLiveSettings(t *testing.T) {
 	f := newReloadFixture(t, true)
