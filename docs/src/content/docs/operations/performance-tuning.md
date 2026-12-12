@@ -1,9 +1,9 @@
 ---
 title: Performance tuning
-description: Where time and memory go, settings that change throughput and latency, request-level optimisations and a method for measuring.
+description: Where time and memory go, settings that change throughput and latency, request-level optimisations, ready pages, blocking, large documents, connections, the render cache and a method for measuring.
 sidebar:
   order: 3
-keywords: [performance, tuning, latency, throughput, memory, chromium flags, blocking resources]
+keywords: [performance, tuning, latency, throughput, memory, chromium flags, blocking resources, render cache, cache hit]
 ---
 
 ## Where time goes
@@ -26,6 +26,7 @@ Memory is Chromium's: 100–200 MB per process baseline, 50–400 MB per open pa
 | `security.maxConcurrentRequests` | More parallel work until CPU/memory saturate; too high increases latency for everyone |
 | `browser.poolSize` | Spreads pages over processes; 2–4 on multi-core hosts |
 | `browser.warmPages` | Keeps blank pages ready so that a one-shot request skips its setup (about 40 ms with the embedded browser) for 12–35 MB per page; see [Ready pages](#ready-pages) |
+| `cache.enabled`, `cache.ttl` | Keeps the answer to a one-shot request and gives it to the next request that is the same: a hit opens no page and takes no slot (about 0.3 to 1 ms where a render takes 180 to 240 ms); no answer is older than `ttl`. Off by default; see [Answers that are kept](#answers-that-are-kept) |
 | `browser.recycleAfterPages` | Keeps memory flat for long-running processes (500–2000) |
 | `browser.blockedUrls` | Globally skip trackers, ads, media — often the single biggest win for scraping |
 | `limits.maxResponseBodyBytes` | Bounds the PDFs that have to be held in memory (base64, JSON, metadata, info); PDFs sent as bytes are not held, see [Large documents](#large-documents) |
@@ -39,6 +40,7 @@ Memory is Chromium's: 100–200 MB per process baseline, 50–400 MB per open pa
 ## Request-level optimisations
 
 - **Block what you do not render**: `blockPresets: ["fast-text"]` for text extraction (images, media and fonts), `["no-trackers"]` for pages that wait for advertising and analytics hosts, and `blockUrls` for what neither covers; [Blocking what a page does not need](#blocking-what-a-page-does-not-need) has the numbers.
+- **Do not open a page twice**: when many requests ask for the same few pages and a copy that is a few minutes old will do, [`cache.enabled`](/configuration/cache/) gives the answer that was made for the first one to the others; a client that needs a fresh one sends `Cache-Control: no-cache`.
 - **Pick the cheapest wait**: `domcontentloaded` for static HTML, `load` as default, `networkidle` only for SPAs; prefer `waitForSelector` over `waitForTimeout`.
 - **Right-size captures**: viewport screenshots instead of full page; JPEG/WebP with `quality: 70–85` instead of PNG; `scale: 1` unless retina is required; `optimizeForSpeed: true` for previews.
 - **Reuse state**: a session with `keepPage` avoids re-authentication and warm caches when rendering many pages of one site; `/render` with several `include` sections avoids loading the page several times.
@@ -167,6 +169,30 @@ To see it on a running server, compare `rate(surfmonkey_outbound_requests_total[
 
 ```sh
 go test ./internal/outbound -run '^$' -bench Webhook -benchtime 1500x -count 3
+```
+
+## Answers that are kept
+
+The largest saving there is for a page that is asked for again and again is not to open it. With [`cache.enabled`](/configuration/cache/) the server keeps the answer to a one-shot request for `cache.ttl` (five minutes) and gives it to the next request that is the same: no browser slot, no page, no navigation. It is off by default, because what it hands out is the page as it was when it was rendered. The [cache page](/configuration/cache/) says which requests are kept and what to decide before turning it on.
+
+What a hit costs, on a machine with 2 vCPU and 7.8 GiB (Go 1.26, the system Chrome): the same request sent over HTTP to a small page on the same machine, one at a time. "Render" is the request with `Cache-Control: no-store`, which opens the page the way a server with the cache off does for every request; "hit" is the answer of the cache. Five runs of 40 requests, lowest and highest:
+
+| Operation | Answer | Render | Hit | Heap of a hit |
+| --- | --- | --- | --- | --- |
+| `POST /api/v1/content` | 1,051 bytes of JSON | 177 to 204 ms | 0.23 to 0.45 ms | 50 KB, 271 allocations |
+| `POST /api/v1/screenshot` (JPEG, quality 70) | 9,788 bytes | 228 to 274 ms | 0.80 to 1.28 ms | 65 KB, 289 allocations |
+
+What to take from it:
+
+- **A hit costs what any request costs the server, and does not depend on the page.** Here that is a fraction of a millisecond for a small JSON answer and about a millisecond for a screenshot. A page that takes three seconds to load answers as fast once it is kept; a render of this small page took 180 to 270 ms, and across a network it takes what the site takes.
+- **A hit holds no slot.** `security.maxConcurrentRequests` bounds renders, and a dashboard whose visitors all ask for the same thumbnails stops costing browser time after the first of them. The requests are still counted by the rate limit and the quota, and the URL policy still applies.
+- **What it costs is memory and age.** `cache.maxBytes` (128 MiB by default) holds the answers, and a screenshot of a long page is megabytes, so look at `surfmonkey_cache_bytes` before raising `maxEntries`. No answer is older than `ttl`, and a hit does not extend it.
+- **Measure the share before the time.** `sum(rate(surfmonkey_cache_requests_total{result="hit"}[5m])) / sum(rate(surfmonkey_cache_requests_total{result=~"hit|miss|refresh"}[5m]))` is the fraction of requests that did not open a page; the *Render cache answers* panel of the dashboard draws the four results. When it is low, the requests are not the same: look for something that changes on every call, such as a timestamp in the URL or a query parameter that is there to defeat a cache.
+
+To measure it on your own hardware (it needs a browser):
+
+```sh
+go test ./internal/api -run '^$' -bench RenderCache -benchtime 40x -count 5
 ```
 
 ## Measuring
