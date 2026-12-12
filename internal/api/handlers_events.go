@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/newfoundcodes/surfmonkey/internal/browser"
+	"github.com/newfoundcodes/surfmonkey/internal/openapi"
 )
 
 // handleEvents streams page events as Server-Sent Events.
@@ -231,4 +232,13 @@ func (s *Server) handleScreencast(c *Ctx) error {
 			}
 		}
 	}
+}
+
+// registerPageEventRoutes registers the routes of a page for the event stream and the live frames.
+func (s *Server) registerPageEventRoutes(r *Router) {
+	P := pagePath
+
+	r.Handle("GET", P+"/events", s.handleEvents, openapi.Op{ID: "pageEvents", Summary: "Stream page events", Description: "Server-Sent Events stream of console messages, exceptions, requests, responses, failures, dialogs, navigations, lifecycle events, frames and downloads. Use the types query parameter to filter and Last-Event-ID or after to resume. The stream ends when the page closes.", Tags: []string{"Events"}, SSE: true, Params: []openapi.Param{{Name: "types", Description: "Comma separated event types to include."}, {Name: "after", Type: "integer", Description: "Replay buffered console and network entries with a larger sequence number first."}}, Responses: []openapi.Resp{{Status: 200, Description: "Event stream."}}})
+
+	r.Handle("GET", P+"/screencast", s.handleScreencast, openapi.Op{ID: "pageScreencast", Summary: "Stream live frames of the page", Description: "Streams viewport frames as they render. By default a Server-Sent Events stream of `frame` events (JSON with base64 image data, size, scroll offset and timestamp); with mode=mjpeg (or Accept: multipart/x-mixed-replace) a motion JPEG stream that an <img src> can show live. Frames are acknowledged automatically; slow consumers skip frames instead of stalling the browser. The stream ends when the client disconnects, after maxFrames or durationMs, or when the page closes.", Tags: []string{"Events"}, SSE: true, Params: []openapi.Param{{Name: "mode", Enum: []string{"sse", "mjpeg"}, Description: "sse (default) or mjpeg."}, {Name: "format", Enum: []string{"jpeg", "png"}, Description: "Frame format for SSE streams."}, {Name: "quality", Type: "integer", Description: "JPEG quality 0-100 (default 70)."}, {Name: "maxWidth", Type: "integer", Description: "Scale frames down to this width."}, {Name: "maxHeight", Type: "integer", Description: "Scale frames down to this height."}, {Name: "everyNthFrame", Type: "integer", Description: "Send every n-th frame only."}, {Name: "maxFrames", Type: "integer", Description: "Stop after this many frames."}, {Name: "durationMs", Type: "integer", Description: "Stop after this many milliseconds."}}, Responses: []openapi.Resp{{Status: 200, Description: "Frame stream."}, {Status: 409, Description: "A screencast is already running for the page.", Body: Problem{}}}})
 }
