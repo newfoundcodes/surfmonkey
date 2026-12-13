@@ -84,7 +84,7 @@ flowchart TB
 | `internal/imagediff` | Pixel comparison with anti-aliasing detection and diff rendering |
 | `internal/version` | Build information injected with `-ldflags` |
 
-Dependencies point downwards only: `api` imports `browser`, `browser` imports `bundled` for the embedded executable and `breaker` for the circuit breaker, and nothing imports `api`. The engine knows about the URL policy through a small interface so it can enforce it on redirects without depending on configuration types. State that must outlive the process — the job database, session snapshots — lives under `dataDir`; state that must be shared between nodes — rate-limit buckets, quota counters, the job queue — lives in Redis, and everything else stays in memory.
+Every package is under `internal/`, on purpose: the supported surface is the HTTP API, the command line and the configuration ([record 0006](/concepts/decisions/0006-internal-go-packages/)). Dependencies point downwards only: `api` imports `browser`, `browser` imports `bundled` for the embedded executable and `breaker` for the circuit breaker, and nothing imports `api`. The engine knows about the URL policy through a small interface so it can enforce it on redirects without depending on configuration types. State that must outlive the process — the job database, session snapshots — lives under `dataDir`; state that must be shared between nodes — rate-limit buckets, quota counters, the job queue — lives in Redis, and everything else stays in memory.
 
 ## Three request styles, one engine
 
@@ -114,13 +114,14 @@ A few rules keep the system predictable. They show up again and again in the fol
 
 ## Design decisions
 
-Four decisions shape how the pieces above fit together. Each has a short record that says what the situation was, what was decided, what else could have been done and what it costs:
+Six decisions shape how the pieces above fit together. Each has a short record that says what the situation was, what was decided, what else could have been done and what it costs:
 
 - [0001. Embed Chromium in the release binary](/concepts/decisions/0001-embedded-browser/) — why a release carries the browser it runs and nothing is downloaded at run time.
 - [0002. Embed the headless shell by default and offer full Chrome as a flavour](/concepts/decisions/0002-headless-shell-by-default/) — which Chromium build goes in, and what the other one is for.
 - [0003. Stream events over SSE and keep the WebSocket for interactive control](/concepts/decisions/0003-sse-and-websocket/) — one-way streams over plain HTTP, and a socket for clients that act many times a second.
 - [0004. Run jobs in the server, with SQLite behind them and Redis only for clusters](/concepts/decisions/0004-in-memory-jobs/) — where the queue lives, what survives a restart and when a service of its own is needed.
 - [0005. Keep the documentation of each release beside the development documentation](/concepts/decisions/0005-versioned-documentation/) — what the root of the site is, how a release gets its pages and why the list reads `versions.json` when a page is opened.
+- [0006. Keep every Go package internal and let programs embed Surfmonkey through its HTTP API](/concepts/decisions/0006-internal-go-packages/) — why the packages above are not an API for other Go programs, what is, and what would change that.
 
 The [architecture decision records](/concepts/decisions/) page lists them all and says how a new one is written and how one that no longer holds is replaced.
 

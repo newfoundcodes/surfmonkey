@@ -37,6 +37,8 @@ docs/                   this site (Astro + Starlight)
 .github/workflows/      CI, builds, releases, fuzzing, security, docs
 ```
 
+Every Go package of the server is under `internal/`, and nothing outside it declares an API ([record 0006](/concepts/decisions/0006-internal-go-packages/)): a change to a signature needs no deprecation period, and a package that has to be importable by other programs needs a new record first. `cmd/surfmonkey` holds a test that keeps it so.
+
 ## Prerequisites
 
 Go 1.26+, a Chromium based browser for integration tests, Node.js 22 for the docs, optionally `golangci-lint`, `nfpm`, `actionlint`, `shellcheck`, WiX 5 and Docker. `make setup` installs the Go tools, the git hooks and the documentation toolchain ([below](#developer-environment)); the dev container has all of it.

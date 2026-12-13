@@ -80,6 +80,10 @@ Whatever Chromium supports works inside pages: HTTP/2 and HTTP/3, WebSockets, se
 
 They run inside the page like any page script — no server access. `security.disableEvaluate` turns them off entirely.
 
+## Can I import Surfmonkey's Go packages in my own program?
+
+No: every package is under `internal/`, which Go keeps other modules from importing, and the Go packages are not part of what Surfmonkey promises to keep working. A Go program uses it as any other does: it runs the server beside it (or as a child process) and calls the API, with [a few lines of `net/http`](/api/clients/#go) or a client generated from the OpenAPI document. The reasons, the alternatives and what would change the answer are in [record 0006](/concepts/decisions/0006-internal-go-packages/).
+
 ## Can I generate a client library?
 
 Yes, from `/openapi.json`; see [OpenAPI document](/api/openapi/).
