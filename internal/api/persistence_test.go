@@ -3,6 +3,7 @@ package api
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -95,8 +96,8 @@ func TestAPIJobPersistenceAcrossRestart(t *testing.T) {
 	if shot["status"] != "succeeded" || shot["resultExpired"] != true {
 		t.Fatalf("binary result not marked expired: %v", shot)
 	}
-	if resp, _ := h2.do("GET", "/api/v1/jobs/"+plain["id"].(string)+"/result", nil); resp.StatusCode != http.StatusGone {
-		t.Fatalf("expired result download: %d", resp.StatusCode)
+	if resp, body := h2.do("GET", "/api/v1/jobs/"+plain["id"].(string)+"/result", nil); resp.StatusCode != http.StatusGone || !strings.Contains(string(body), `"code":"result_missing"`) {
+		t.Fatalf("expired result download: %d %s", resp.StatusCode, body)
 	}
 	// The pending webhook was replayed and delivered on attempt 3.
 	var delivered bool

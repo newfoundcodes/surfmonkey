@@ -123,8 +123,8 @@ func TestFailureAndCancel(t *testing.T) {
 	waitStatus(t, q, s.ID, StatusCanceled)
 	p, _ := q.Submit(context.Background(), SubmitOptions{Type: "panic", Request: json.RawMessage(`{}`)})
 	done = waitStatus(t, q, p.ID, StatusFailed)
-	if done.Error == nil || done.Error.Code != "failed" {
-		t.Fatalf("panic should fail the job: %+v", done.Error)
+	if done.Error == nil || done.Error.Code != "internal_error" {
+		t.Fatalf("panic should fail the job as an unexpected failure: %+v", done.Error)
 	}
 	if err := q.Delete(p.ID); err != nil {
 		t.Fatal(err)

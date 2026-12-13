@@ -17620,6 +17620,21 @@
               }
             }
           },
+          "413": {
+            "description": "The file is larger than limits.maxDownloadBytes.",
+            "headers": {
+              "X-Request-ID": {
+                "description": "Unique id of the request."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "$ref": "#/components/responses/401"
           },

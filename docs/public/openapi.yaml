@@ -11389,6 +11389,15 @@ paths:
                                 type: string
                                 description: Base64 encoded data when encoding=base64 is requested.
                                 contentEncoding: base64
+                "413":
+                    description: The file is larger than limits.maxDownloadBytes.
+                    headers:
+                        X-Request-ID:
+                            description: Unique id of the request.
+                    content:
+                        application/problem+json:
+                            schema:
+                                $ref: '#/components/schemas/Problem'
                 "401":
                     $ref: '#/components/responses/401'
                 "403":

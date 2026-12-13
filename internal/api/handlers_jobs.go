@@ -246,7 +246,7 @@ func (s *Server) handleJobResult(c *Ctx) error {
 	data, ct, ext, err := s.jobs.Result(c.R.Context(), job.ID)
 	if err != nil {
 		if errors.Is(err, jobs.ErrResultMissing) {
-			return Errorf(http.StatusGone, "not_found", "the job result is no longer available")
+			return Errorf(http.StatusGone, "result_missing", "the job result is no longer available")
 		}
 		return err
 	}

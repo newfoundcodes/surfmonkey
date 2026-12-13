@@ -23,7 +23,7 @@ func (s *Server) registerPageDownloadsRoutes(r *Router) {
 
 	r.Handle("GET", P+"/downloads", s.handleDownloads, openapi.Op{ID: "listDownloads", Summary: "List downloads", Tags: dl, Responses: []openapi.Resp{{Status: 200, Description: "Downloads.", Body: DownloadsResponse{}}}})
 	r.Handle("GET", P+"/downloads/{guid}", s.handleDownload, openapi.Op{ID: "getDownload", Summary: "Get a download", Tags: dl, Responses: []openapi.Resp{{Status: 200, Description: "Download.", Body: browser.DownloadEntry{}}}})
-	r.Handle("GET", P+"/downloads/{guid}/file", s.handleDownloadFile, openapi.Op{ID: "getDownloadFile", Summary: "Fetch a downloaded file", Tags: dl, Responses: []openapi.Resp{{Status: 200, Description: "File content.", Binary: true, BinaryTypes: []string{"application/octet-stream"}}}})
+	r.Handle("GET", P+"/downloads/{guid}/file", s.handleDownloadFile, openapi.Op{ID: "getDownloadFile", Summary: "Fetch a downloaded file", Tags: dl, Responses: []openapi.Resp{{Status: 200, Description: "File content.", Binary: true, BinaryTypes: []string{"application/octet-stream"}}, {Status: 413, Description: "The file is larger than limits.maxDownloadBytes.", Body: Problem{}}}})
 	r.Handle("DELETE", P+"/downloads/{guid}", s.handleDeleteDownload, openapi.Op{ID: "deleteDownload", Summary: "Delete a downloaded file", Tags: dl, Responses: []openapi.Resp{{Status: 200, Description: "Deleted.", Body: DeleteResult{}}}})
 }
 
@@ -94,7 +94,7 @@ func (s *Server) handleDownloadFile(c *Ctx) error {
 		return NotFound("downloaded file is not available")
 	}
 	if max := s.limits().MaxDownloadBytes; max > 0 && st.Size() > max {
-		return Errorf(http.StatusRequestEntityTooLarge, "limit_exceeded", "download exceeds %d bytes", max)
+		return Errorf(http.StatusRequestEntityTooLarge, "download_too_large", "download exceeds %d bytes", max)
 	}
 	f, err := os.Open(path)
 	if err != nil {

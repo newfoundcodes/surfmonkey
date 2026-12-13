@@ -286,7 +286,10 @@ func (w *wsConn) dispatch(ctx context.Context, cmd WSCommand) {
 		if json.Unmarshal(body, &p) == nil && p.Status != 0 {
 			res.Error = &p
 		} else {
-			res.Error = &Problem{Status: status, Title: http.StatusText(status), Detail: string(body), Code: "error"}
+			// The answer of an operation that runs steps is the document of the run: it is the detail, and the
+			// failure of the step it stopped at is what the code and the details say.
+			e := errorOfAnswer(status, body)
+			res.Error = &Problem{Type: problemTypeBase + e.Code, Status: status, Title: http.StatusText(status), Detail: string(body), Code: e.Code, Details: e.Details}
 		}
 	} else if len(body) > 0 {
 		if json.Valid(body) && strings.Contains(contentType, "json") {

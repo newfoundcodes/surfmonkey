@@ -1073,7 +1073,7 @@ func (s *Server) handleCompare(c *Ctx) error {
 	res, diff, err := imagediff.Compare(imgA, imgB, opts)
 	if err != nil {
 		if errIs(err, imagediff.ErrTooLarge) {
-			return Errorf(http.StatusRequestEntityTooLarge, "limit_exceeded", "images exceed %d pixels", s.limits().MaxImageDiffPixels)
+			return Errorf(http.StatusRequestEntityTooLarge, "image_too_large", "images exceed %d pixels", s.limits().MaxImageDiffPixels)
 		}
 		return err
 	}
@@ -1362,11 +1362,7 @@ func (s *Server) registerJobRunners() {
 				return nil, Errorf(p.Status, p.Code, "%s", p.Detail).WithDetails(p.Details)
 			}
 			if rec.status >= 400 {
-				var p Problem
-				if json.Unmarshal(rec.body.Bytes(), &p) == nil {
-					return nil, Errorf(p.Status, p.Code, "%s", p.Detail).WithDetails(p.Details)
-				}
-				return nil, fmt.Errorf("operation failed with status %d", rec.status)
+				return nil, errorOfAnswer(rec.status, rec.body.Bytes())
 			}
 			ct := rec.Header().Get("Content-Type")
 			if strings.HasPrefix(ct, "application/json") {

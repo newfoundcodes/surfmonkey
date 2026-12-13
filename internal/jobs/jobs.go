@@ -871,7 +871,8 @@ func toErrorInfo(err error) *ErrorInfo {
 	if errors.Is(err, context.DeadlineExceeded) {
 		return &ErrorInfo{Code: "timeout", Message: err.Error()}
 	}
-	return &ErrorInfo{Code: "failed", Message: err.Error()}
+	// An error that says nothing of itself is the unexpected failure that the API calls it everywhere else.
+	return &ErrorInfo{Code: "internal_error", Message: err.Error()}
 }
 
 func (j *Job) finish(status Status, res *Result, errInfo *ErrorInfo, retention time.Duration) {

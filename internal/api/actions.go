@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"reflect"
 	"sort"
 	"strings"
@@ -187,6 +188,33 @@ func schemaNameFor(step string) string {
 	return "Step" + strings.ToUpper(step[:1]) + step[1:] + "Params"
 }
 
+// stepFailure is the error of a run that stopped at step i, because of the problem p. It answers with the
+// status of that problem, and not with one of its own: a step that timed out is a 504 and one whose element
+// is not there a 404, so a client that retries on a status keeps doing so for a sequence of steps.
+func stepFailure(i int, typ string, p *Problem) *APIError {
+	return Errorf(p.Status, "step_failed", "step %d (%s) failed: %s", i, typ, p.Detail).WithDetails(map[string]any{"step": i, "type": typ, "error": p})
+}
+
+// errorOfAnswer is the error that an answer with an error status stands for, for the callers that run
+// an operation on behalf of another request (a job, a message of the websocket) and see only its answer.
+// Operations answer an error with a problem document, except those that run steps: their answer is the
+// document of the run, and what failed is one of its steps.
+func errorOfAnswer(status int, body []byte) *APIError {
+	var p Problem
+	if json.Unmarshal(body, &p) == nil && p.Code != "" {
+		return Errorf(p.Status, p.Code, "%s", p.Detail).WithDetails(p.Details)
+	}
+	var run AutomateResponse
+	if json.Unmarshal(body, &run) == nil {
+		for _, st := range run.Steps {
+			if st.Error != nil {
+				return stepFailure(st.Index, st.Type, st.Error)
+			}
+		}
+	}
+	return Errorf(http.StatusInternalServerError, browser.CodeInternal, "the operation answered %d without saying why", status)
+}
+
 // runSteps executes steps sequentially. Execution stops at the first failing
 // non-optional step; the error is returned together with the results so far.
 func (s *Server) runSteps(ctx context.Context, p *browser.Page, steps []Step, timeout time.Duration) ([]StepResult, error) {
@@ -225,10 +253,7 @@ func (s *Server) runSteps(ctx context.Context, p *browser.Page, steps []Step, ti
 			res.Error = toProblem(err, "", "")
 			res.Result = value
 			if !st.Optional {
-				failed = Errorf(res.Error.Status, "step_failed", "step %d (%s) failed: %s", i, st.Type, res.Error.Detail).WithDetails(map[string]any{"step": i, "type": st.Type, "error": res.Error})
-				if res.Error.Status >= 500 && res.Error.Status != 502 && res.Error.Status != 504 {
-					failed.(*APIError).Status = res.Error.Status
-				}
+				failed = stepFailure(i, st.Type, res.Error)
 				if ctx.Err() != nil {
 					failed = err
 				}
