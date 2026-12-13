@@ -92,7 +92,7 @@ When the request carries `sessionId`, the existing session is used instead and t
 
 ### 7. Actions
 
-If the request has `actions`, `runSteps` executes them sequentially with the same per-step dispatch as `/automate`. Results are attached to `meta.actions`; a failing non-optional step aborts the request with `422 step_failed` and the step index in `details`.
+If the request has `actions`, `runSteps` executes them sequentially with the same per-step dispatch as `/automate`. Results are attached to `meta.actions`; a failing non-optional step aborts the request with `step_failed`, which has the status of the step's own error (`422` for a failed assertion, `504` for a timeout) and the step index in `details`.
 
 ### 8. The operation
 

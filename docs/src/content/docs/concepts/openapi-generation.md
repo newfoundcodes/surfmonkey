@@ -54,7 +54,7 @@ The builder assembles the document:
 
 - `info` from the `docs.*` configuration and the build version; `servers[0]` from `server.publicUrl` or the bound address.
 - Tags with descriptions in the order they are first used, matching the sidebar of this documentation.
-- Standard error responses (`400`, `401`, `403`, `404`, `409`, `413`, `422`, `429`, `500`, `501`, `502`, `503`, `504`) as `components.responses`, attached to operations according to their flags (admin routes get `403`, slot users get `503`/`504`, …).
+- Standard error responses (`400`, `401`, `403`, `404`, `409`, `413`, `415`, `422`, `429`, `500`, `501`, `502`, `503`, `504`) as `components.responses`, attached to operations according to their flags (admin routes get `403`, slot users get `503`/`504`, …).
 - Security schemes `apiKey`, `bearer`, `adminKey`; `NoAuth` operations get `security: [{}]`, `Admin` ones `[{adminKey: []}]`.
 - Standard response headers (`X-Request-ID`, `X-Surfmonkey-Duration`) on every success response, plus capture headers where declared.
 - Binary responses as multiple media types including `text/plain` (base64) and `application/json` (envelope).

@@ -9,7 +9,7 @@ keywords: [conventions, json, query parameters, encoding, headers, units, pagina
 ## Requests
 
 - Bodies are JSON (`Content-Type: application/json`). Unknown fields are rejected with `400 invalid_argument` — a typo never silently does nothing. Field names are camelCase.
-- Bodies are limited to `server.maxBodyBytes` (32 MiB); larger bodies get `413 payload_too_large`.
+- Bodies are limited to `server.maxBodyBytes` (32 MiB); larger bodies get `413 payload_too_large`. Any other content type than JSON (or `text/plain`) gets `415 unsupported_media_type`.
 - The common one-shot endpoints (`screenshot`, `pdf`, `content`, `text`, `metadata`, `links`, …) have **GET variants** that take every field as a query parameter. Nested objects use dots (`viewport.width=800`), maps too (`headers.Authorization=Bearer%20x`), arrays are comma separated (`blockResourceTypes=Image,Font`), booleans accept `true`/`false`/`1`/`0`. When a parameter is repeated the last value wins. `pretty=1` indents JSON responses.
 - Optional request bodies (for example `POST …/reload`) may be omitted entirely or sent as `{}`.
 - Binary responses are decided by the endpoint and the `encoding` field, not by `Accept`. For JSON responses `Accept` (or `?response=`) may select CBOR or MessagePack instead of JSON, see [Response formats](#response-formats).

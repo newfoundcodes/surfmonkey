@@ -229,7 +229,7 @@ The options of Puppeteer's `page.screenshot()` and `page.pdf()` are the ones tha
 - A one-shot request starts from a clean context, and throws it away. Nothing from the last request is in it: not the cookies, not the storage, not the cache.
 - Playwright checks that an element can be acted on before it acts. Surfmonkey waits for the state that the step names, `visible` for a click unless `waitFor` says otherwise, and then acts. Add a `wait` step for any other condition.
 - The whole script of a request shares one `timeout`, and a request may hold at most `limits.maxActionsPerRequest` steps, 200 by default. Longer work goes in a session.
-- A step that fails stops the script and the request answers `422`. `automate` still sends the list of steps, the failed one with its `error` and the later ones `skipped`; `actions` of another endpoint end in a problem document with the code `step_failed`, whose `details` name the step. Mark a step `optional` to go on without it.
+- A step that fails stops the script and the request answers with the status of the step's error (`422` for a failed assertion or a script exception, `504` for a timeout). `automate` still sends the list of steps, the failed one with its `error` and the later ones `skipped`; `actions` of another endpoint end in a problem document with the code `step_failed`, whose `details` name the step. Mark a step `optional` to go on without it.
 - Surfmonkey rejects a field it does not know with `400 invalid_argument`, so a misspelled option is found at once.
 
 To run the server where the Playwright container ran, see [Docker](/deployment/docker/).

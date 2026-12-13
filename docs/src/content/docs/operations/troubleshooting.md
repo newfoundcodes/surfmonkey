@@ -66,7 +66,7 @@ Start with `surfmonkey doctor` on the host (as the service user when possible) a
 
 **`401 unauthorized`** — Key missing or wrong header name (`security.apiKeyHeader`). **`403 forbidden`** on `/admin` — not an admin key, or remote access without `adminKeys`.
 
-**`413 payload_too_large`** — Body above `server.maxBodyBytes`; check proxy limits too (`client_max_body_size`).
+**`413 payload_too_large`** — Body above `server.maxBodyBytes`; check proxy limits too (`client_max_body_size`). **`415 unsupported_media_type`** — The body is sent with another content type than `application/json`; set `Content-Type: application/json`.
 
 ## Sessions and events
 

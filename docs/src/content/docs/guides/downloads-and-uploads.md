@@ -42,7 +42,7 @@ curl -X DELETE $P/downloads/4e1c…
 ```
 
 - The `download` SSE event fires when a download starts and when it finishes, so you can stream `…/events?types=download` instead of polling.
-- Files larger than `limits.maxDownloadBytes` (256 MiB) cannot be fetched through the API (`413 limit_exceeded`).
+- Files larger than `limits.maxDownloadBytes` (256 MiB) cannot be fetched through the API (`413 download_too_large`).
 - Downloads initiated by one-shot requests are discarded with the ephemeral session; use a session when you need the file.
 - Fetching the file requires the same API key as the page; downloaded files are never served from a public URL.
 
