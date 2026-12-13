@@ -835,6 +835,7 @@ const LINK_REWRITES = [
 	[/\(ROADMAP\.md\)/g, '(/project/roadmap/)'],
 	[/\(docs\/src\/content\/docs\/([^)#]+)\.md(#[^)]*)?\)/g, '(/$1/$2)'],
 	[/\(docs\/adr\/README\.md\)/g, '(/concepts/decisions/)'],
+	[/\(docs\/adr\/(\d{4}-[a-z0-9-]+)\.md(#[^)]*)?\)/g, '(/concepts/decisions/$1/$2)'],
 ];
 
 async function generateProject() {
