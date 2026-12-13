@@ -156,7 +156,7 @@ func NewBuilder(info Info, problemType any) *Builder {
 	b.Spec.Security = []SecurityRequirement{{"apiKey": {}}, {"bearer": {}}}
 	b.Spec.Components.Headers.Set("X-Request-ID", &Header{Description: "Unique id of the request, echoed from the request when supplied.", Schema: StringSchema("")})
 	b.Spec.Components.Headers.Set("X-Surfmonkey-Duration", &Header{Description: "Server side processing time in milliseconds.", Schema: IntSchema("")})
-	b.errStatus = []int{400, 401, 403, 404, 409, 413, 422, 429, 500, 501, 502, 503, 504}
+	b.errStatus = []int{400, 401, 403, 404, 409, 413, 415, 422, 429, 500, 501, 502, 503, 504}
 	if problemType != nil {
 		problemRef := b.Gen.SchemaOf(problemType)
 		for _, st := range b.errStatus {
@@ -183,6 +183,8 @@ func errorDescription(status int) string {
 		return "The resource is in a conflicting state (for example a closed page)."
 	case 413:
 		return "The request body is too large."
+	case 415:
+		return "The request body is not JSON: send Content-Type: application/json."
 	case 422:
 		return "Client supplied JavaScript threw an exception."
 	case 429:
@@ -443,7 +445,8 @@ func (b *Builder) Add(method, path string, op Op) error {
 			}
 		}
 		if op.Request != nil {
-			statuses = append(statuses, 413)
+			// The body is read, and it is JSON.
+			statuses = append(statuses, 413, 415)
 		}
 		sort.Ints(statuses)
 		last := 0
