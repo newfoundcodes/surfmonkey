@@ -103,8 +103,8 @@ The Homebrew, Scoop, winget and AUR files under `packaging/` are templates: `@VE
 
 1. Add request/response types to `internal/api` (or reuse `internal/browser/types.go`).
 2. Implement the browser side in `internal/browser` as a `Page` method.
-3. Register the route in the relevant `register*` function with an `openapi.Op` (summary, description, tags, request, responses, `Heavy` when it uses a browser slot).
-4. If it makes sense as an automation step, add it to `actions.go`.
+3. Register the route in the relevant `register*` function with an `openapi.Op` (summary, description, tags, request, responses, `Heavy` when it uses a browser slot). The routes of a page are registered next to their handlers, in `handlers_pages_<domain>.go` (navigation, capture, dom, input, emulation, network, storage, console, downloads, scripting, diagnostics).
+4. If it makes sense as an automation step, add it to the `actions_<domain>.go` file of its domain (`internal/api/actions.go` holds the model and the runner).
 5. Write tests, run `make openapi`, and document it in `docs/`.
 
 ## Documentation

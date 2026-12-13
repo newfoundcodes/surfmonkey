@@ -200,8 +200,8 @@ The first run of axe found 3,900 elements. The faint grey of the text, in both t
 
 1. Define request/response types (`internal/api` or `internal/browser/types.go`).
 2. Implement the page method in `internal/browser`.
-3. Register the route with an `openapi.Op` in the matching `register*` function; set `Heavy: true` if it uses the browser.
-4. Add it as an automation step if it makes sense (`internal/api/actions.go`).
+3. Register the route with an `openapi.Op` in the matching `register*` function; set `Heavy: true` if it uses the browser. The routes of a page sit next to their handlers in `handlers_pages_<domain>.go` (navigation, capture, dom, input, emulation, network, storage, console, downloads, scripting, diagnostics).
+4. Add it as an automation step if it makes sense: a `stepDef` in the `actions_<domain>.go` file of its domain (`internal/api/actions.go` holds the model and the runner).
 5. Tests, `make openapi`, docs.
 
 ## Documentation site
