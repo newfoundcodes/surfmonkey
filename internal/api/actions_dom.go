@@ -40,15 +40,15 @@ func domSteps() []*stepDef {
 			}
 			return envelope(cap, nil), nil
 		}},
-		{Name: "content", Description: "Return the document HTML.", Params: contentParams{}, Returns: "string", run: func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
-			o, err := decodeStep[contentParams](raw)
+		{Name: "content", Description: "Return the document HTML.", Params: ContentParams{}, Returns: "string", run: func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
+			o, err := decodeStep[ContentParams](raw)
 			if err != nil {
 				return nil, err
 			}
 			return p.Content(ctx, browser.ElementRef{Selector: o.Selector, FrameRef: o.FrameRef})
 		}},
-		{Name: "text", Description: "Return the visible text.", Params: contentParams{}, Returns: "string", run: func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
-			o, err := decodeStep[contentParams](raw)
+		{Name: "text", Description: "Return the visible text.", Params: ContentParams{}, Returns: "string", run: func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
+			o, err := decodeStep[ContentParams](raw)
 			if err != nil {
 				return nil, err
 			}
@@ -60,22 +60,22 @@ func domSteps() []*stepDef {
 		{Name: "metadata", Description: "Return title, meta tags, Open Graph and JSON-LD.", Returns: "object", run: func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
 			return p.Metadata(ctx)
 		}},
-		{Name: "links", Description: "List links.", Params: linksParams{}, Returns: "object", run: func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
-			o, err := decodeStep[linksParams](raw)
+		{Name: "links", Description: "List links.", Params: LinksParams{}, Returns: "object", run: func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
+			o, err := decodeStep[LinksParams](raw)
 			if err != nil {
 				return nil, err
 			}
 			return p.Links(ctx, o.Unique, o.Limit)
 		}},
-		{Name: "images", Description: "List images.", Params: limitParams{}, Returns: "object", run: func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
-			o, err := decodeStep[limitParams](raw)
+		{Name: "images", Description: "List images.", Params: LimitParams{}, Returns: "object", run: func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
+			o, err := decodeStep[LimitParams](raw)
 			if err != nil {
 				return nil, err
 			}
 			return p.Images(ctx, o.Limit)
 		}},
-		{Name: "tables", Description: "Extract tables.", Params: tablesParams{}, Returns: "object", run: func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
-			o, err := decodeStep[tablesParams](raw)
+		{Name: "tables", Description: "Extract tables.", Params: TablesParams{}, Returns: "object", run: func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
+			o, err := decodeStep[TablesParams](raw)
 			if err != nil {
 				return nil, err
 			}
@@ -93,8 +93,8 @@ func domSteps() []*stepDef {
 		{Name: "headings", Description: "List headings.", Returns: "array", run: func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
 			return p.Headings(ctx)
 		}},
-		{Name: "find", Description: "Search visible text.", Params: findParams{}, Returns: "object", run: func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
-			o, err := decodeStep[findParams](raw)
+		{Name: "find", Description: "Search visible text.", Params: FindParams{}, Returns: "object", run: func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
+			o, err := decodeStep[FindParams](raw)
 			if err != nil {
 				return nil, err
 			}
@@ -114,15 +114,15 @@ func domSteps() []*stepDef {
 			}
 			return p.Extract(ctx, o)
 		}},
-		{Name: "injectStyle", Description: "Append a style element.", Params: cssParams{}, Returns: "OKResult", run: func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
-			o, err := decodeStep[cssParams](raw)
+		{Name: "injectStyle", Description: "Append a style element.", Params: StyleParams{}, Returns: "OKResult", run: func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
+			o, err := decodeStep[StyleParams](raw)
 			if err != nil {
 				return nil, err
 			}
 			return OKResult{OK: true}, p.InjectStyle(ctx, o.CSS, o.ID)
 		}},
-		{Name: "hide", Description: "Hide elements.", Params: selectorsParams{}, Returns: "CountResult", run: hideStep("hide")},
-		{Name: "remove", Description: "Remove elements.", Params: selectorsParams{}, Returns: "CountResult", run: hideStep("remove")},
-		{Name: "highlight", Description: "Outline elements.", Params: selectorsParams{}, Returns: "CountResult", run: hideStep("highlight")},
+		{Name: "hide", Description: "Hide elements.", Params: SelectorsParams{}, Returns: "CountResult", run: hideStep("hide")},
+		{Name: "remove", Description: "Remove elements.", Params: SelectorsParams{}, Returns: "CountResult", run: hideStep("remove")},
+		{Name: "highlight", Description: "Outline elements.", Params: SelectorsParams{}, Returns: "CountResult", run: hideStep("highlight")},
 	}
 }

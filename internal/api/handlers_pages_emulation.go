@@ -9,14 +9,12 @@ import (
 
 // UserAgentRequest overrides the user agent.
 type UserAgentRequest struct {
-	UserAgent      string `json:"userAgent" doc:"User-Agent string."`
-	AcceptLanguage string `json:"acceptLanguage,omitempty" doc:"Accept-Language value."`
-	Platform       string `json:"platform,omitempty" doc:"navigator.platform value."`
+	UserAgentParams
 }
 
 // HeadersRequest sets extra headers.
 type HeadersRequest struct {
-	Headers map[string]string `json:"headers" doc:"Headers sent with every request. Send an empty object to clear."`
+	HeadersParams
 }
 
 // TimezoneRequest sets the timezone.
@@ -55,12 +53,12 @@ type DeviceRequest struct {
 
 // PermissionsRequest grants permissions.
 type PermissionsRequest struct {
-	Permissions []string `json:"permissions" doc:"Permissions to grant." example:"[\"geolocation\",\"notifications\"]"`
+	PermissionsParams
 }
 
 // PatternsRequest sets URL patterns.
 type PatternsRequest struct {
-	Patterns []string `json:"patterns" doc:"URL patterns (Chromium wildcard syntax). Empty clears." example:"[\"*.ads.example.com*\"]"`
+	PatternsParams
 }
 
 // NetworkConditionsRequest throttles the network.

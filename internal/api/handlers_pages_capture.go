@@ -19,7 +19,7 @@ type PageContentResponse struct {
 
 // SetContentRequest replaces the document.
 type SetContentRequest struct {
-	HTML           string          `json:"html" doc:"Document HTML."`
+	SetContentParams
 	TemplateData   json.RawMessage `json:"templateData,omitempty" doc:"When set, html is a Go html/template rendered with this JSON as the data (dot), with the same helpers as the one-shot endpoints."`
 	TemplateStrict bool            `json:"templateStrict,omitempty" doc:"Fail the request when the template references a missing key."`
 }

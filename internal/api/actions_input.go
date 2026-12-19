@@ -47,27 +47,27 @@ func inputSteps() []*stepDef {
 			}
 			return p.Press(ctx, o)
 		}},
-		{Name: "hover", Description: "Move the mouse over an element or point.", Params: hoverParams{}, Returns: "ActionResult", run: func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
-			o, err := decodeStep[hoverParams](raw)
+		{Name: "hover", Description: "Move the mouse over an element or point.", Params: HoverParams{}, Returns: "ActionResult", run: func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
+			o, err := decodeStep[HoverParams](raw)
 			if err != nil {
 				return nil, err
 			}
 			return p.Hover(ctx, browser.ElementRef{Selector: o.Selector, FrameRef: o.FrameRef}, o.X, o.Y)
 		}},
-		{Name: "focus", Description: "Focus an element.", Params: selectorParams{}, Returns: "ActionResult", run: selectorStep(func(ctx context.Context, p *browser.Page, sel browser.ElementRef) (any, error) {
+		{Name: "focus", Description: "Focus an element.", Params: SelectorParams{}, Returns: "ActionResult", run: selectorStep(func(ctx context.Context, p *browser.Page, sel browser.ElementRef) (any, error) {
 			return p.Focus(ctx, sel)
 		})},
-		{Name: "blur", Description: "Remove focus from an element.", Params: selectorParams{}, Returns: "ActionResult", run: selectorStep(func(ctx context.Context, p *browser.Page, sel browser.ElementRef) (any, error) {
+		{Name: "blur", Description: "Remove focus from an element.", Params: SelectorParams{}, Returns: "ActionResult", run: selectorStep(func(ctx context.Context, p *browser.Page, sel browser.ElementRef) (any, error) {
 			return p.Blur(ctx, sel)
 		})},
-		{Name: "clear", Description: "Clear an input.", Params: selectorParams{}, Returns: "ActionResult", run: selectorStep(func(ctx context.Context, p *browser.Page, sel browser.ElementRef) (any, error) {
+		{Name: "clear", Description: "Clear an input.", Params: SelectorParams{}, Returns: "ActionResult", run: selectorStep(func(ctx context.Context, p *browser.Page, sel browser.ElementRef) (any, error) {
 			return p.Clear(ctx, sel)
 		})},
-		{Name: "scrollIntoView", Description: "Scroll an element into view.", Params: selectorParams{}, Returns: "ActionResult", run: selectorStep(func(ctx context.Context, p *browser.Page, sel browser.ElementRef) (any, error) {
+		{Name: "scrollIntoView", Description: "Scroll an element into view.", Params: SelectorParams{}, Returns: "ActionResult", run: selectorStep(func(ctx context.Context, p *browser.Page, sel browser.ElementRef) (any, error) {
 			return p.ScrollIntoView(ctx, sel)
 		})},
-		{Name: "submit", Description: "Submit the form containing an element.", Params: submitParams{}, Returns: "ActionResult", run: func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
-			o, err := decodeStep[submitParams](raw)
+		{Name: "submit", Description: "Submit the form containing an element.", Params: SubmitParams{}, Returns: "ActionResult", run: func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
+			o, err := decodeStep[SubmitParams](raw)
 			if err != nil {
 				return nil, err
 			}

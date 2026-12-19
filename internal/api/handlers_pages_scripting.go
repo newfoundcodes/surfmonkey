@@ -9,9 +9,8 @@ import (
 
 // InitScriptRequest registers an init script.
 type InitScriptRequest struct {
-	Source   string `json:"source,omitempty" doc:"JavaScript evaluated before any page script in every new document. Required unless scriptId is set." example:"Object.defineProperty(navigator, 'webdriver', {get: () => false})"`
-	ScriptID string `json:"scriptId,omitempty" doc:"Register a script pre-registered on the server (security.scripts.dir) instead of source; allowed even when client JavaScript is disabled."`
-	ID       string `json:"id,omitempty" doc:"Client chosen id."`
+	InitScriptParams
+	ID string `json:"id,omitempty" doc:"Client chosen id."`
 }
 
 // InitScriptResponse identifies a registered script.

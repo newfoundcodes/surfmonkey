@@ -135,17 +135,17 @@ func (s *Server) stepDefs() map[string]*stepDef {
 
 func selectorStep(fn func(ctx context.Context, p *browser.Page, sel browser.ElementRef) (any, error)) func(context.Context, *Server, *browser.Page, json.RawMessage, time.Duration) (any, error) {
 	return func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
-		o, err := decodeStep[selectorParams](raw)
+		o, err := decodeStep[SelectorParams](raw)
 		if err != nil {
 			return nil, err
 		}
-		return fn(ctx, p, o.ref())
+		return fn(ctx, p, o.Ref())
 	}
 }
 
 func hideStep(mode string) func(context.Context, *Server, *browser.Page, json.RawMessage, time.Duration) (any, error) {
 	return func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
-		o, err := decodeStep[selectorsParams](raw)
+		o, err := decodeStep[SelectorsParams](raw)
 		if err != nil {
 			return nil, err
 		}

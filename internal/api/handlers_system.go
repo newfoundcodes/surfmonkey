@@ -328,7 +328,7 @@ func (s *Server) capabilities() Capabilities {
 		Jobs: s.jobs != nil, Evaluate: !s.cfg.Security.DisableEvaluate, Scripts: s.scripts.Count(), RawCDP: !s.cfg.Security.DisableRawCDP, Admin: !s.cfg.Security.DisableAdminAPI,
 		Metrics: s.cfg.Metrics.Enabled, Tracing: s.tracingExporter(), Pprof: s.cfg.Telemetry.Pprof.Enabled && !s.cfg.Security.DisableAdminAPI, Docs: s.cfg.Docs.Enabled, SSE: true,
 		FileURLs: pol.AllowFileURLs, DataURLs: pol.AllowDataURLs, PrivateNetworks: !pol.BlockPrivateNetworks,
-		Formats: []string{"png", "jpeg", "webp"}, WaitUntil: []string{"load", "domcontentloaded", "networkidle", "networkalmostidle", "commit", "none"},
+		Formats: []string{"png", "jpeg", "webp"}, WaitUntil: waitUntilValues,
 		Actions:         s.stepTypes(),
 		APIVersion:      1,
 		SelectorEngines: []string{"css", "xpath", "text", "role", "testid", "aria", "label", "id", "name", "placeholder", "alt", "title", "nth", "visible"},

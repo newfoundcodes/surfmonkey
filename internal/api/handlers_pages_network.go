@@ -11,7 +11,7 @@ import (
 
 // InterceptRulesRequest adds rules.
 type InterceptRulesRequest struct {
-	Rules []browser.InterceptRule `json:"rules" doc:"Rules to add."`
+	InterceptRulesParams
 }
 
 // InterceptRulesResponse lists rules.

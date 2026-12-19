@@ -32910,7 +32910,8 @@
           },
           "text": {
             "type": "string",
-            "description": "Text to find."
+            "description": "Text to find.",
+            "example": "Sign in"
           },
           "selector": {
             "type": "string",
@@ -38080,7 +38081,7 @@
         "properties": {
           "after": {
             "type": "integer",
-            "description": "Return once more than this many popups have been opened (use the page summary's popupCount from before the action)."
+            "description": "Return once more than this many popups have been opened (0 = any popup). Use the popupCount of the page summary from before the action to wait for exactly the popup that the action opens."
           },
           "timeout": {
             "type": "integer",
@@ -38661,6 +38662,15 @@
               "type": "string"
             }
           },
+          "frameId": {
+            "type": "string",
+            "description": "Run inside this frame (ids come from GET …/frames and frame events) instead of the main frame."
+          },
+          "frameSelector": {
+            "type": "string",
+            "description": "Run inside the frame of the \u003ciframe\u003e matching this selector, resolved in the main frame (chain selectors with \u003e\u003e for nested frames).",
+            "example": "iframe#checkout"
+          },
           "mode": {
             "type": "string",
             "description": "hide, remove, highlight or show.",
@@ -38670,15 +38680,6 @@
               "highlight",
               "show"
             ]
-          },
-          "frameId": {
-            "type": "string",
-            "description": "Run inside this frame (ids come from GET …/frames and frame events) instead of the main frame."
-          },
-          "frameSelector": {
-            "type": "string",
-            "description": "Run inside the frame of the \u003ciframe\u003e matching this selector, resolved in the main frame (chain selectors with \u003e\u003e for nested frames).",
-            "example": "iframe#checkout"
           }
         }
       },
@@ -39001,7 +39002,15 @@
           },
           "waitUntil": {
             "type": "string",
-            "description": "Lifecycle event for waitForNavigation."
+            "description": "Lifecycle event to wait for.",
+            "enum": [
+              "load",
+              "domcontentloaded",
+              "networkidle",
+              "networkalmostidle",
+              "commit",
+              "none"
+            ]
           },
           "frameId": {
             "type": "string",
@@ -44698,7 +44707,7 @@
           },
           "nested": {
             "type": "boolean",
-            "description": "Return a nested tree instead of a flat list."
+            "description": "Nested tree instead of a flat list."
           }
         }
       },
@@ -44724,7 +44733,15 @@
         "properties": {
           "waitUntil": {
             "type": "string",
-            "description": "Lifecycle event to wait for."
+            "description": "Lifecycle event to wait for.",
+            "enum": [
+              "load",
+              "domcontentloaded",
+              "networkidle",
+              "networkalmostidle",
+              "commit",
+              "none"
+            ]
           }
         }
       },
@@ -44733,7 +44750,10 @@
         "properties": {
           "patterns": {
             "type": "array",
-            "description": "URL patterns.",
+            "description": "URL patterns (Chromium wildcard syntax). Empty clears.",
+            "example": [
+              "*.ads.example.com*"
+            ],
             "items": {
               "type": "string"
             }
@@ -44745,7 +44765,8 @@
         "properties": {
           "selector": {
             "type": "string",
-            "description": "Selector of the element (CSS, text=, role=, testid=, xpath= … chained with \u003e\u003e)."
+            "description": "Selector: CSS by default, or an engine prefix such as text=, role=, testid=, xpath= chained with \u003e\u003e.",
+            "example": "#email"
           },
           "frameId": {
             "type": "string",
@@ -44787,7 +44808,8 @@
         "properties": {
           "selector": {
             "type": "string",
-            "description": "Selector of the element (CSS, text=, role=, testid=, xpath= … chained with \u003e\u003e)."
+            "description": "Selector: CSS by default, or an engine prefix such as text=, role=, testid=, xpath= chained with \u003e\u003e.",
+            "example": "#email"
           },
           "frameId": {
             "type": "string",
@@ -44808,11 +44830,11 @@
         "properties": {
           "selector": {
             "type": "string",
-            "description": "Limit to this element."
+            "description": "Return only this element (CSS, text=, role=, … chained with \u003e\u003e)."
           },
           "textContent": {
             "type": "boolean",
-            "description": "Use textContent instead of innerText (text step)."
+            "description": "For text: use textContent instead of innerText."
           },
           "frameId": {
             "type": "string",
@@ -44854,7 +44876,8 @@
         "properties": {
           "text": {
             "type": "string",
-            "description": "Text to search."
+            "description": "Text to find.",
+            "example": "Sign in"
           },
           "selector": {
             "type": "string",
@@ -44866,7 +44889,7 @@
           },
           "limit": {
             "type": "integer",
-            "description": "Maximum matches returned."
+            "description": "Maximum matches."
           },
           "frameId": {
             "type": "string",
@@ -44887,7 +44910,8 @@
         "properties": {
           "selector": {
             "type": "string",
-            "description": "Selector of the element (CSS, text=, role=, testid=, xpath= … chained with \u003e\u003e)."
+            "description": "Selector: CSS by default, or an engine prefix such as text=, role=, testid=, xpath= chained with \u003e\u003e.",
+            "example": "#email"
           },
           "frameId": {
             "type": "string",
@@ -44908,7 +44932,15 @@
         "properties": {
           "waitUntil": {
             "type": "string",
-            "description": "Lifecycle event to wait for."
+            "description": "Lifecycle event to wait for.",
+            "enum": [
+              "load",
+              "domcontentloaded",
+              "networkidle",
+              "networkalmostidle",
+              "commit",
+              "none"
+            ]
           }
         }
       },
@@ -44917,7 +44949,7 @@
         "properties": {
           "includeBodies": {
             "type": "boolean",
-            "description": "Include response bodies."
+            "description": "Include response bodies (can be large)."
           }
         }
       },
@@ -44926,7 +44958,7 @@
         "properties": {
           "headers": {
             "type": "object",
-            "description": "Extra headers sent with every request.",
+            "description": "Headers sent with every request. Send an empty object to clear.",
             "additionalProperties": {
               "type": "string"
             }
@@ -44939,6 +44971,10 @@
           "selectors": {
             "type": "array",
             "description": "Selectors (CSS, text=, role=, … chained with \u003e\u003e).",
+            "example": [
+              ".cookie-banner",
+              "#chat-widget"
+            ],
             "items": {
               "type": "string"
             }
@@ -44960,6 +44996,10 @@
           "selectors": {
             "type": "array",
             "description": "Selectors (CSS, text=, role=, … chained with \u003e\u003e).",
+            "example": [
+              ".cookie-banner",
+              "#chat-widget"
+            ],
             "items": {
               "type": "string"
             }
@@ -44980,7 +45020,7 @@
         "properties": {
           "selector": {
             "type": "string",
-            "description": "Element to hover."
+            "description": "Element to hover (CSS, text=, role=, … chained with \u003e\u003e)."
           },
           "x": {
             "type": "number",
@@ -45015,11 +45055,12 @@
         "properties": {
           "source": {
             "type": "string",
-            "description": "JavaScript source evaluated in every new document."
+            "description": "JavaScript evaluated before any page script in every new document. Required unless scriptId is set.",
+            "example": "Object.defineProperty(navigator, 'webdriver', {get: () =\u003e false})"
           },
           "scriptId": {
             "type": "string",
-            "description": "A script pre-registered on the server (security.scripts.dir) instead of source."
+            "description": "Register a script pre-registered on the server (security.scripts.dir) instead of source; allowed even when client JavaScript is disabled."
           }
         }
       },
@@ -45028,11 +45069,12 @@
         "properties": {
           "css": {
             "type": "string",
-            "description": "CSS source."
+            "description": "CSS source.",
+            "example": "body { background: white !important }"
           },
           "id": {
             "type": "string",
-            "description": "Id of the style element."
+            "description": "Id attribute of the style element."
           }
         },
         "required": [
@@ -45044,7 +45086,7 @@
         "properties": {
           "rules": {
             "type": "array",
-            "description": "Interception rules.",
+            "description": "Rules to add.",
             "items": {
               "$ref": "#/components/schemas/InterceptRule"
             }
@@ -45070,6 +45112,10 @@
           "permissions": {
             "type": "array",
             "description": "Permissions to grant.",
+            "example": [
+              "geolocation",
+              "notifications"
+            ],
             "items": {
               "type": "string"
             }
@@ -45081,11 +45127,19 @@
         "properties": {
           "ignoreCache": {
             "type": "boolean",
-            "description": "Bypass the cache."
+            "description": "Bypass the HTTP cache."
           },
           "waitUntil": {
             "type": "string",
-            "description": "Lifecycle event to wait for."
+            "description": "Lifecycle event to wait for.",
+            "enum": [
+              "load",
+              "domcontentloaded",
+              "networkidle",
+              "networkalmostidle",
+              "commit",
+              "none"
+            ]
           }
         }
       },
@@ -45095,6 +45149,10 @@
           "selectors": {
             "type": "array",
             "description": "Selectors (CSS, text=, role=, … chained with \u003e\u003e).",
+            "example": [
+              ".cookie-banner",
+              "#chat-widget"
+            ],
             "items": {
               "type": "string"
             }
@@ -45115,7 +45173,8 @@
         "properties": {
           "selector": {
             "type": "string",
-            "description": "Selector of the element (CSS, text=, role=, testid=, xpath= … chained with \u003e\u003e)."
+            "description": "Selector: CSS by default, or an engine prefix such as text=, role=, testid=, xpath= chained with \u003e\u003e.",
+            "example": "#email"
           },
           "frameId": {
             "type": "string",
@@ -45224,7 +45283,7 @@
         "properties": {
           "selector": {
             "type": "string",
-            "description": "Element inside the form to submit."
+            "description": "Element inside the form."
           },
           "waitForNavigation": {
             "type": "boolean",
@@ -45232,7 +45291,15 @@
           },
           "waitUntil": {
             "type": "string",
-            "description": "Lifecycle event for waitForNavigation."
+            "description": "Lifecycle event to wait for.",
+            "enum": [
+              "load",
+              "domcontentloaded",
+              "networkidle",
+              "networkalmostidle",
+              "commit",
+              "none"
+            ]
           },
           "frameId": {
             "type": "string",
@@ -45279,11 +45346,11 @@
         "properties": {
           "selector": {
             "type": "string",
-            "description": "Limit to this element."
+            "description": "Return only this element (CSS, text=, role=, … chained with \u003e\u003e)."
           },
           "textContent": {
             "type": "boolean",
-            "description": "Use textContent instead of innerText (text step)."
+            "description": "For text: use textContent instead of innerText."
           },
           "frameId": {
             "type": "string",
@@ -45342,7 +45409,15 @@
         "properties": {
           "waitUntil": {
             "type": "string",
-            "description": "Lifecycle event to wait for."
+            "description": "Lifecycle event to wait for.",
+            "enum": [
+              "load",
+              "domcontentloaded",
+              "networkidle",
+              "networkalmostidle",
+              "commit",
+              "none"
+            ]
           }
         }
       },
@@ -45351,12 +45426,12 @@
         "properties": {
           "after": {
             "type": "integer",
-            "description": "Return once more than this many popups exist (0 = any popup)."
+            "description": "Return once more than this many popups have been opened (0 = any popup). Use the popupCount of the page summary from before the action to wait for exactly the popup that the action opens."
           },
           "timeout": {
             "type": "integer",
             "format": "int64",
-            "description": "Timeout in milliseconds."
+            "description": "Timeout in milliseconds (default 30000)."
           }
         }
       }

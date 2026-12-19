@@ -10,18 +10,13 @@ import (
 
 // FindTextRequest searches text on a page.
 type FindTextRequest struct {
-	Text          string `json:"text" doc:"Text to find." example:"Sign in"`
-	Selector      string `json:"selector,omitempty" doc:"Search inside this element."`
-	CaseSensitive bool   `json:"caseSensitive,omitempty" doc:"Case sensitive search."`
-	Limit         int    `json:"limit,omitempty" doc:"Maximum matches."`
-	browser.FrameRef
+	FindParams
 }
 
 // SelectorsRequest targets several elements.
 type SelectorsRequest struct {
-	Selectors []string `json:"selectors" doc:"Selectors (CSS, text=, role=, … chained with >>)." example:"[\".cookie-banner\",\"#chat-widget\"]"`
-	Mode      string   `json:"mode,omitempty" doc:"hide, remove, highlight or show." enum:"hide,remove,highlight,show"`
-	browser.FrameRef
+	SelectorsParams
+	Mode string `json:"mode,omitempty" doc:"hide, remove, highlight or show." enum:"hide,remove,highlight,show"`
 }
 
 // RectRequest asks for an element box.
@@ -39,8 +34,7 @@ type RectResponse struct {
 
 // StyleRequest injects CSS.
 type StyleRequest struct {
-	CSS string `json:"css" doc:"CSS source." example:"body { background: white !important }"`
-	ID  string `json:"id,omitempty" doc:"Id attribute of the style element."`
+	StyleParams
 }
 
 // ElementQueryResult wraps a query result.

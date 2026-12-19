@@ -41,9 +41,7 @@ type RecordRequest struct {
 // ContentRequest fetches rendered HTML or text.
 type ContentRequest struct {
 	RenderRequest
-	Selector    string `json:"selector,omitempty" doc:"Return only this element (CSS, text=, role=, … chained with >>)."`
-	TextContent bool   `json:"textContent,omitempty" doc:"For text: use textContent instead of innerText."`
-	browser.FrameRef
+	ContentParams
 }
 
 // ContentResponse carries HTML or text.
@@ -86,47 +84,37 @@ type JSONResponse struct {
 // LinksRequest lists links.
 type LinksRequest struct {
 	RenderRequest
-	Unique bool `json:"unique,omitempty" doc:"Deduplicate by href."`
-	Limit  int  `json:"limit,omitempty" doc:"Maximum links."`
+	LinksParams
 }
 
 // LimitRequest carries a limit.
 type LimitRequest struct {
 	RenderRequest
-	Limit int `json:"limit,omitempty" doc:"Maximum items."`
+	LimitParams
 }
 
 // TablesRequest extracts tables.
 type TablesRequest struct {
 	RenderRequest
-	Selector string `json:"selector,omitempty" doc:"Table selector (default table)."`
-	Limit    int    `json:"limit,omitempty" doc:"Maximum tables."`
-	MaxRows  int    `json:"maxRows,omitempty" doc:"Maximum rows per table."`
-	browser.FrameRef
+	TablesParams
 }
 
 // FindRequest searches text.
 type FindRequest struct {
 	RenderRequest
-	Text          string `json:"text" doc:"Text to find."`
-	Selector      string `json:"selector,omitempty" doc:"Search inside this element."`
-	CaseSensitive bool   `json:"caseSensitive,omitempty" doc:"Case sensitive search."`
-	Limit         int    `json:"limit,omitempty" doc:"Maximum matches."`
-	browser.FrameRef
+	FindParams
 }
 
 // AccessibilityRequest fetches the accessibility tree.
 type AccessibilityRequest struct {
 	RenderRequest
-	Depth           int  `json:"depth,omitempty" doc:"Maximum depth."`
-	InterestingOnly bool `json:"interestingOnly,omitempty" doc:"Skip ignored and anonymous nodes."`
-	Nested          bool `json:"nested,omitempty" doc:"Nested tree instead of a flat list."`
+	AccessibilityParams
 }
 
 // HARRequest exports a HAR.
 type HARRequest struct {
 	RenderRequest
-	IncludeBodies bool `json:"includeBodies,omitempty" doc:"Include response bodies (can be large)."`
+	HARParams
 }
 
 // FetchRequest loads a URL and reports response metadata.

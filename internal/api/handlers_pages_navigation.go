@@ -9,16 +9,15 @@ import (
 
 // ReloadRequest reloads a page.
 type ReloadRequest struct {
-	IgnoreCache bool           `json:"ignoreCache,omitempty" doc:"Bypass the HTTP cache."`
-	WaitUntil   string         `json:"waitUntil,omitempty" doc:"Lifecycle event to wait for." enum:"load,domcontentloaded,networkidle,networkalmostidle,commit,none"`
-	Timeout     browser.Millis `json:"timeout,omitempty" doc:"Timeout in milliseconds."`
+	ReloadParams
+	Timeout browser.Millis `json:"timeout,omitempty" doc:"Timeout in milliseconds."`
 }
 
 // HistoryNavRequest moves through history.
 type HistoryNavRequest struct {
-	WaitUntil string         `json:"waitUntil,omitempty" doc:"Lifecycle event to wait for." enum:"load,domcontentloaded,networkidle,networkalmostidle,commit,none"`
-	Timeout   browser.Millis `json:"timeout,omitempty" doc:"Timeout in milliseconds."`
-	EntryID   int64          `json:"entryId,omitempty" doc:"History entry id to navigate to (goto only)."`
+	WaitUntilParams
+	Timeout browser.Millis `json:"timeout,omitempty" doc:"Timeout in milliseconds."`
+	EntryID int64          `json:"entryId,omitempty" doc:"History entry id to navigate to (goto only)."`
 }
 
 // HistoryResponse lists history entries.

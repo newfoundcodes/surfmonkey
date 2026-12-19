@@ -11,8 +11,8 @@ import (
 // networkSteps are the step types for interception, the HAR, cookies and web storage.
 func networkSteps() []*stepDef {
 	return []*stepDef{
-		{Name: "har", Description: "Export the network log as HAR.", Params: harParams{}, Returns: "HAR", run: func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
-			o, err := decodeStep[harParams](raw)
+		{Name: "har", Description: "Export the network log as HAR.", Params: HARParams{}, Returns: "HAR", run: func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
+			o, err := decodeStep[HARParams](raw)
 			if err != nil {
 				return nil, err
 			}
@@ -64,8 +64,8 @@ func networkSteps() []*stepDef {
 			}
 			return nil, BadRequest("unknown storage op %q", o.Op)
 		}},
-		{Name: "intercept", Description: "Add interception rules.", Params: rulesParams{}, Returns: "array of InterceptRule", run: func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
-			o, err := decodeStep[rulesParams](raw)
+		{Name: "intercept", Description: "Add interception rules.", Params: InterceptRulesParams{}, Returns: "array of InterceptRule", run: func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
+			o, err := decodeStep[InterceptRulesParams](raw)
 			if err != nil {
 				return nil, err
 			}

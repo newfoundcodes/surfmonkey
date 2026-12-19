@@ -43,7 +43,7 @@ func FuzzStepUnmarshal(f *testing.F) {
 		if !json.Valid(out) {
 			t.Fatalf("invalid json produced: %s", out)
 		}
-		_, _ = decodeStep[selectorParams](st.Params)
+		_, _ = decodeStep[SelectorParams](st.Params)
 	})
 }
 

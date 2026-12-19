@@ -11,29 +11,17 @@ import (
 
 // HoverRequest moves the mouse.
 type HoverRequest struct {
-	Selector string  `json:"selector,omitempty" doc:"Element to hover (CSS, text=, role=, … chained with >>)."`
-	X        float64 `json:"x,omitempty" doc:"Viewport X when no selector."`
-	Y        float64 `json:"y,omitempty" doc:"Viewport Y when no selector."`
-	browser.FrameRef
+	HoverParams
 }
 
 // SelectorRequest targets one element.
 type SelectorRequest struct {
-	Selector string `json:"selector" doc:"Selector: CSS by default, or an engine prefix such as text=, role=, testid=, xpath= chained with >>." example:"#email"`
-	browser.FrameRef
-}
-
-// Ref converts the request into an element reference.
-func (r SelectorRequest) Ref() browser.ElementRef {
-	return browser.ElementRef{Selector: r.Selector, FrameRef: r.FrameRef}
+	SelectorParams
 }
 
 // SubmitRequest submits a form.
 type SubmitRequest struct {
-	Selector          string `json:"selector" doc:"Element inside the form."`
-	WaitForNavigation bool   `json:"waitForNavigation,omitempty" doc:"Wait for the resulting navigation."`
-	WaitUntil         string `json:"waitUntil,omitempty" doc:"Lifecycle event for waitForNavigation."`
-	browser.FrameRef
+	SubmitParams
 }
 
 // ActionsRequest runs steps on an existing page.

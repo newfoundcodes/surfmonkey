@@ -46,15 +46,15 @@ func scriptingSteps() []*stepDef {
 		{Name: "performance", Description: "Collect performance metrics.", Returns: "PerformanceMetrics", run: func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
 			return p.Performance(ctx)
 		}},
-		{Name: "accessibility", Description: "Return the accessibility tree.", Params: a11yParams{}, Returns: "array", run: func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
-			o, err := decodeStep[a11yParams](raw)
+		{Name: "accessibility", Description: "Return the accessibility tree.", Params: AccessibilityParams{}, Returns: "array", run: func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
+			o, err := decodeStep[AccessibilityParams](raw)
 			if err != nil {
 				return nil, err
 			}
 			return p.AccessibilityTree(ctx, o.Depth, o.InterestingOnly, o.Nested)
 		}},
-		{Name: "initScript", Description: "Register a script for every new document.", Params: sourceParams{}, Returns: "object with id", run: func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
-			o, err := decodeStep[sourceParams](raw)
+		{Name: "initScript", Description: "Register a script for every new document.", Params: InitScriptParams{}, Returns: "object with id", run: func(ctx context.Context, s *Server, p *browser.Page, raw json.RawMessage, timeout time.Duration) (any, error) {
+			o, err := decodeStep[InitScriptParams](raw)
 			if err != nil {
 				return nil, err
 			}

@@ -534,8 +534,7 @@ type PopupListResponse struct {
 
 // WaitPopupRequest waits for a popup.
 type WaitPopupRequest struct {
-	After   int            `json:"after,omitempty" doc:"Return once more than this many popups have been opened (use the page summary's popupCount from before the action)."`
-	Timeout browser.Millis `json:"timeout,omitempty" doc:"Timeout in milliseconds (default 30000)."`
+	WaitPopupParams
 }
 
 func (s *Server) handleListPopups(c *Ctx) error {
