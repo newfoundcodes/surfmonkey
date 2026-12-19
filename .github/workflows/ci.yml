@@ -164,12 +164,14 @@ jobs:
     strategy:
       matrix:
         include:
+          # platforms:start embedded (written from scripts/platforms by make platforms)
           - { goos: linux, goarch: amd64 }
           - { goos: linux, goarch: arm64 }
           - { goos: darwin, goarch: amd64 }
           - { goos: darwin, goarch: arm64 }
           - { goos: windows, goarch: amd64 }
           - { goos: windows, goarch: arm64 }
+          # platforms:end
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -197,10 +199,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # platforms:start slim (written from scripts/platforms by make platforms)
           - { goos: freebsd, goarch: amd64 }
           - { goos: freebsd, goarch: arm64 }
           - { goos: openbsd, goarch: amd64 }
           - { goos: openbsd, goarch: arm64 }
+          # platforms:end
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
