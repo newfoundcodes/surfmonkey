@@ -85,6 +85,7 @@ The types decide the next version and the commit list of the release notes: a `f
 - Prefer table driven tests. Integration tests must call `requireBrowser(t)` so they skip cleanly when no browser is installed.
 - New parsers or matchers should come with a fuzz target.
 - A build is a function of the commit: nothing that `scripts/build.sh` or the Makefile stamps into a binary or reads while building may come from the clock, the folder or the machine (`scripts/source-date.sh` gives the date, `-trimpath` stays, no C). `make repro` builds HEAD twice in different folders and compares the hashes; the *Reproducible build* workflow does it on four kinds of runner for every change to the build and every week.
+- The platforms that are built are listed once, in `scripts/platforms`. `scripts/build.sh` reads it, `make platforms` writes the matrices of the workflows from it, and the tests of `tools/ciconfig` hold what cannot be written to it, so a platform is added there and the tests say what else it needs ([the platforms](docs/src/content/docs/project/release-process.md#the-platforms)).
 - Code that decides what is allowed or how much (the URL policy, the limits, the decoder of parameters) is tested at the edges: the length at which a limit starts, the number at which an address stops being one. Those are the tests that `make mutation-test` asks for.
 
 ### The Helm chart

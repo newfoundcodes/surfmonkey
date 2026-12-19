@@ -86,6 +86,8 @@ make action-test      # test the GitHub Action: its unit tests, its steps end to
 make mcp-test         # drive surfmonkey mcp with the official MCP Python SDK: both protocol families and --url, against a real browser
 make hooks-test       # test the git hooks in repositories on disk: as git hooks and under the pre-commit framework
 make cross            # dist/ binaries for linux, darwin, windows × amd64, arm64
+make platforms        # write the matrices of the workflows from scripts/platforms, the list of the platforms that are built
+make platforms-check  # fail when a matrix is not what the list says
 make deb rpm          # Linux packages via nfpm
 make docker           # container image
 make docs             # build the documentation site
