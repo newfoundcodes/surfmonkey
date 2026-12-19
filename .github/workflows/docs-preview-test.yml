@@ -10,9 +10,9 @@ name: Docs preview tests
 on:
   push:
     branches: [main]
-    paths: ["tools/docspreview/**", "tools/internal/prcomment/**", ".github/workflows/docs-preview.yml", ".github/workflows/docs-preview-test.yml", "docs/src/components/ThemeProvider.astro", "docs/src/components/MarkdownContent.astro", "docs/scripts/generate-api-reference.mjs", "cmd/**", "internal/**", "go.mod", "go.sum"]
+    paths: ["tools/docspreview/**", "tools/internal/prcomment/**", ".github/workflows/docs-preview.yml", ".github/workflows/docs-preview-test.yml", "docs/src/components/ThemeProvider.astro", "docs/src/components/MarkdownContent.astro", "docs/scripts/api-reference/project.mjs", "cmd/**", "internal/**", "go.mod", "go.sum"]
   pull_request:
-    paths: ["tools/docspreview/**", "tools/internal/prcomment/**", ".github/workflows/docs-preview.yml", ".github/workflows/docs-preview-test.yml", "docs/src/components/ThemeProvider.astro", "docs/src/components/MarkdownContent.astro", "docs/scripts/generate-api-reference.mjs", "cmd/**", "internal/**", "go.mod", "go.sum"]
+    paths: ["tools/docspreview/**", "tools/internal/prcomment/**", ".github/workflows/docs-preview.yml", ".github/workflows/docs-preview-test.yml", "docs/src/components/ThemeProvider.astro", "docs/src/components/MarkdownContent.astro", "docs/scripts/api-reference/project.mjs", "cmd/**", "internal/**", "go.mod", "go.sum"]
   workflow_dispatch:
 
 permissions:

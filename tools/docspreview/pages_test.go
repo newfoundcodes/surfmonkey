@@ -46,7 +46,7 @@ func TestWhichPageAFileIs(t *testing.T) {
 // The files outside docs/ that are pages are listed here and in the script that makes them pages; a page that one list has and
 // the other does not is a change that shows nowhere, or a screenshot of a page that is not there.
 func TestTheMirroredFilesAreTheOnesTheGeneratorMirrors(t *testing.T) {
-	src, err := os.ReadFile("../../docs/scripts/generate-api-reference.mjs")
+	src, err := os.ReadFile("../../docs/scripts/api-reference/project.mjs")
 	if err != nil {
 		t.Fatal(err)
 	}

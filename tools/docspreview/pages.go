@@ -9,7 +9,7 @@ import (
 // contentRoot is where the pages that people write are.
 const contentRoot = "docs/src/content/docs/"
 
-// mirrored are the files outside docs/ that the site shows as pages (PROJECT_FILES in docs/scripts/generate-api-reference.mjs).
+// mirrored are the files outside docs/ that the site shows as pages (PROJECT_FILES in docs/scripts/api-reference/project.mjs).
 var mirrored = map[string]string{
 	"CHANGELOG.md":       "/project/changelog/",
 	"CONTRIBUTING.md":    "/project/contributing/",

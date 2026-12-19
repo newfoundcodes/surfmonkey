@@ -16,7 +16,7 @@ export const OG = Object.freeze({
   type: 'image/png',
   /** Where the cards are served, under the root of the site. */
   dir: '/og',
-  /** The one image of the site, drawn at build time from an SVG (scripts/generate-api-reference.mjs). */
+  /** The one image of the site, drawn at build time from an SVG (scripts/api-reference/assets.mjs). */
   fallback: '/og.png',
   fallbackAlt: 'Surfmonkey — headless Chromium as an HTTP API',
 });

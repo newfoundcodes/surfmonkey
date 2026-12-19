@@ -103,7 +103,7 @@ test('the cards draw the monkey of the logo', () => {
 });
 
 test('every PNG that the site names as an icon is one that the build writes, and none of them is committed', () => {
-  const generator = read('scripts', 'generate-api-reference.mjs');
+  const generator = read('scripts', 'api-reference', 'assets.mjs');
   const ignored = read('public', '.gitignore').split('\n');
   const manifest = JSON.parse(read('public', 'site.webmanifest'));
   const config = read('astro.config.mjs');
@@ -111,7 +111,7 @@ test('every PNG that the site names as an icon is one that the build writes, and
   for (const m of config.matchAll(/withBase\('\/([\w-]+\.png)'\)/g)) named.add(m[1]);
   assert.ok(named.size >= 4, `only ${[...named]} are named`);
   for (const name of named) {
-    assert.ok(generator.includes(`'${name}'`), `${name} is named as an icon and generate-api-reference.mjs does not write it`);
+    assert.ok(generator.includes(`'${name}'`), `${name} is named as an icon and api-reference/assets.mjs does not write it`);
     assert.ok(ignored.includes(name), `${name} is written by the build and is not in public/.gitignore`);
   }
   // What a launcher cuts to a shape is the one that has the tile to its edge; the others are the picture as it is.

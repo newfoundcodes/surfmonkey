@@ -1,6 +1,6 @@
 /**
  * Finds the "Try it" placeholders of the page (one per operation, written by
- * generate-api-reference.mjs) and gives each a button that opens its panel. The
+ * api-reference/endpoints.mjs) and gives each a button that opens its panel. The
  * playground data (public/playground.json) is fetched the first time a panel
  * opens, so a page nobody tries pays for nothing but this file.
  */

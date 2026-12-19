@@ -5,7 +5,7 @@
  * of the tile transparent. Everything else is made from it:
  *
  *   docs/src/assets/logo.svg, docs/public/favicon.svg    the same picture as vector paths (scripts/trace-icon.py)
- *   docs/public/*.png                                    made at every build by generate-api-reference.mjs
+ *   docs/public/*.png                                    made at every build by api-reference/assets.mjs
  *   tools/picker/extension/icons/{16,32,48,128}.png      the icons of the browser extension (this script)
  *   internal/api/docs_icon.png                           the favicon of the API reference page (this script)
  *

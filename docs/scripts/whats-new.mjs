@@ -3,7 +3,7 @@
 // A section of the changelog may open with a `### Highlights` list, a handful of lines on what a release is for.
 // This turns those lists into one page, newest release first, and points each release at the changelog for the rest.
 // A release without highlights is described by the areas that its changes fall under, so the page is never empty and
-// never makes up a summary. generate-api-reference.mjs writes the page next to the copy of the changelog.
+// never makes up a summary. api-reference/project.mjs writes the page next to the copy of the changelog.
 //
 // `node scripts/whats-new.mjs` prints the page and what is wrong with it, for a look without a build.
 import { readFile } from 'node:fs/promises';
