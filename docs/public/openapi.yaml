@@ -26272,6 +26272,8 @@ components:
                         - domcontentloaded
                         - networkidle
                         - networkalmostidle
+                        - commit
+                        - none
         ActionResult:
             type: object
             properties:

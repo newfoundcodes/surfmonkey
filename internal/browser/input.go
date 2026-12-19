@@ -29,7 +29,7 @@ type ClickOptions struct {
 	WaitFor           string   `json:"waitFor,omitempty" doc:"Element state to wait for before clicking." enum:"attached,visible,enabled"`
 	Timeout           Millis   `json:"timeout,omitempty" doc:"Timeout in milliseconds."`
 	WaitForNavigation bool     `json:"waitForNavigation,omitempty" doc:"Wait for a navigation triggered by the click to finish."`
-	WaitUntil         string   `json:"waitUntil,omitempty" doc:"Lifecycle event for waitForNavigation." enum:"load,domcontentloaded,networkidle,networkalmostidle"`
+	WaitUntil         string   `json:"waitUntil,omitempty" doc:"Lifecycle event for waitForNavigation." enum:"load,domcontentloaded,networkidle,networkalmostidle,commit,none"`
 }
 
 // TypeOptions configure typing.
