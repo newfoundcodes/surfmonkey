@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/newfoundcodes/surfmonkey/tools/internal/platforms"
 )
 
 // The workflow is the main user of this tool and it cannot run anywhere but on GitHub. What can be checked here is that every
@@ -197,6 +199,16 @@ func globRegexp(t *testing.T, glob string) *regexp.Regexp {
 	return regexp.MustCompile(b.String())
 }
 
+// releasePlatforms are the platforms that a release has installers for, which are what the tool builds when it is told no platform.
+func releasePlatforms(t *testing.T) []string {
+	t.Helper()
+	l, err := platforms.Read(sourceTree)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return l.Select("embedded").Strings()
+}
+
 func TestTheBuildsThatDifferAreKeptWhereTheWorkflowLooksForThem(t *testing.T) {
 	temp := t.TempDir()
 	keep := filepath.Join(temp, "repro")
@@ -205,7 +217,8 @@ func TestTheBuildsThatDifferAreKeptWhereTheWorkflowLooksForThem(t *testing.T) {
 	w := newWorld(t)
 	w.binary = func(dir, target string) []byte { return []byte("binary of " + target + " built in " + dir) }
 	a, _, _ := w.app()
-	err := a.check(checkOpts{buildOpts: buildOpts{repo: w.repo, script: defaultScript, targets: defaultTargets, env: nil}, keep: keep})
+	targets := releasePlatforms(t)
+	err := a.check(checkOpts{buildOpts: buildOpts{repo: w.repo, script: defaultScript, targets: targets, env: nil}, keep: keep})
 	if err == nil {
 		t.Fatal("builds that differ passed")
 	}
@@ -220,9 +233,9 @@ func TestTheBuildsThatDifferAreKeptWhereTheWorkflowLooksForThem(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	binaries := make([]string, 0, len(variants)*len(defaultTargets))
+	binaries := make([]string, 0, len(variants)*len(targets))
 	for _, v := range variants {
-		for _, target := range defaultTargets {
+		for _, target := range targets {
 			binaries = append(binaries, "repro/"+filepath.ToSlash(filepath.Join(v.path, binaryPath(target))))
 		}
 	}

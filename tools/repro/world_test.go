@@ -10,7 +10,18 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/newfoundcodes/surfmonkey/tools/internal/platforms"
 )
+
+// sourceTree is the repository that the tests are of, found before a test changes the folder that it is in.
+var sourceTree = func() string {
+	dir, err := filepath.Abs(filepath.Join("..", ".."))
+	if err != nil {
+		panic(err)
+	}
+	return dir
+}()
 
 // call is a command that the tool ran.
 type call struct {
@@ -51,8 +62,20 @@ type world struct {
 
 func newWorld(t *testing.T) *world {
 	t.Helper()
+	// The checkout has the list of platforms that the names of platforms are read from: the one of the repository.
+	list, err := os.ReadFile(filepath.Join(sourceTree, filepath.FromSlash(platforms.File)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(repo, "scripts"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, filepath.FromSlash(platforms.File)), list, 0o644); err != nil {
+		t.Fatal(err)
+	}
 	return &world{
-		t: t, repo: t.TempDir(), root: t.TempDir(),
+		t: t, repo: repo, root: t.TempDir(),
 		commit:    "0123456789abcdef0123456789abcdef01234567",
 		goVersion: "go1.26.0",
 		binary:    func(dir, target string) []byte { return []byte("binary of " + target) },

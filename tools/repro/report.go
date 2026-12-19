@@ -12,6 +12,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/newfoundcodes/surfmonkey/tools/internal/platforms"
 )
 
 // Binary is one binary that a build made.
@@ -44,16 +46,43 @@ var (
 // maxReport caps what is read of a report: it comes from another job.
 const maxReport = 1 << 20
 
-func parseTargets(list string) ([]string, error) {
+// nameRE is what a name of platforms is made of: all, embedded, slim, an operating system.
+var nameRE = regexp.MustCompile(`^[a-z0-9]+$`)
+
+// parseTargets reads the platforms to build, separated by commas or spaces. Each is os/arch, or a name that scripts/platforms of the
+// checkout gives a meaning (all, embedded, slim, an operating system), so that what the tool builds by default is what the
+// list says and not what a copy of it says.
+func parseTargets(spec, repo string) ([]string, error) {
 	var targets []string
 	seen := map[string]bool{}
-	for _, t := range strings.FieldsFunc(list, func(r rune) bool { return r == ',' || r == ' ' }) {
-		if !targetRE.MatchString(t) {
-			return nil, fmt.Errorf("%q is not a platform, os/arch", t)
-		}
+	add := func(t string) {
 		if !seen[t] {
 			seen[t] = true
 			targets = append(targets, t)
+		}
+	}
+	var list platforms.List
+	for _, t := range strings.FieldsFunc(spec, func(r rune) bool { return r == ',' || r == ' ' }) {
+		if targetRE.MatchString(t) {
+			add(t)
+			continue
+		}
+		if !nameRE.MatchString(t) {
+			return nil, fmt.Errorf("%q is not a platform, os/arch", t)
+		}
+		if list == nil {
+			l, err := platforms.Read(repo)
+			if err != nil {
+				return nil, fmt.Errorf("%q is not os/arch, and a name of platforms is read from %s: %w", t, platforms.File, err)
+			}
+			list = l
+		}
+		chosen := list.Select(t)
+		if len(chosen) == 0 {
+			return nil, fmt.Errorf("%q is not os/arch, and %s has no platform of that name (all, embedded, slim or an operating system)", t, platforms.File)
+		}
+		for _, p := range chosen {
+			add(p.String())
 		}
 	}
 	if len(targets) == 0 {

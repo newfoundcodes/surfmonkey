@@ -28,9 +28,6 @@ import (
 // defaultScript is the script that makes every binary of a release.
 const defaultScript = "scripts/build.sh"
 
-// defaultTargets are the six platforms that a release has installers for.
-var defaultTargets = []string{"linux/amd64", "linux/arm64", "darwin/amd64", "darwin/arm64", "windows/amd64", "windows/arm64"}
-
 // deps are the parts of the world that the commands use, so that the tests can replace them.
 type deps struct {
 	// output runs a short command in dir with env as its whole environment and returns what it printed on stdout, trimmed.
@@ -145,14 +142,14 @@ func addBuildFlags(fs *flag.FlagSet) buildFlags {
 	return buildFlags{
 		repo:    fs.String("repo", ".", "the checkout to build"),
 		script:  fs.String("script", defaultScript, "the build script, relative to the checkout"),
-		targets: fs.String("targets", strings.Join(defaultTargets, ","), "the platforms to build, as os/arch separated by commas"),
+		targets: fs.String("targets", "embedded", "the platforms to build, separated by commas: os/arch, or a name that scripts/platforms of the checkout gives a meaning (all, embedded, slim, an operating system); the default is the platforms that a release has installers for"),
 		bundled: fs.Bool("bundled", false, "embed the browser (downloads it, or takes it from the cache); the default builds the slim binary, which is all of the code but the archive"),
 		version: fs.String("version", "", "the version to stamp (default 0.0.0-repro+ and the commit): the same for every build that is compared"),
 	}
 }
 
 func (b buildFlags) options() (buildOpts, error) {
-	targets, err := parseTargets(*b.targets)
+	targets, err := parseTargets(*b.targets, *b.repo)
 	if err != nil {
 		return buildOpts{}, err
 	}

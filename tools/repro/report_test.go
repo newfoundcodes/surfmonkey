@@ -28,12 +28,42 @@ func sampleReport() Report {
 }
 
 func TestParseTargets(t *testing.T) {
-	got, err := parseTargets("linux/amd64, windows/arm64 darwin/arm64,linux/amd64")
+	repo := t.TempDir() // no list of platforms: only os/arch is understood
+	got, err := parseTargets("linux/amd64, windows/arm64 darwin/arm64,linux/amd64", repo)
 	if err != nil || strings.Join(got, "|") != "linux/amd64|windows/arm64|darwin/arm64" {
 		t.Errorf("got %v, %v", got, err)
 	}
 	for _, bad := range []string{"", " , ", "linux", "Linux/amd64", "linux/amd64;rm", "linux//amd64", "../x/y", "linux/amd64/v2"} {
-		if got, err := parseTargets(bad); err == nil {
+		if got, err := parseTargets(bad, repo); err == nil {
+			t.Errorf("%q accepted as %v", bad, got)
+		}
+	}
+}
+
+func TestParseTargetsTakesTheNamesOfTheListOfTheCheckout(t *testing.T) {
+	repo := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(repo, "scripts"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	list := "linux/amd64 embedded\nlinux/arm64 embedded\ndarwin/arm64 embedded\nfreebsd/amd64 slim\n"
+	if err := os.WriteFile(filepath.Join(repo, "scripts", "platforms"), []byte(list), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for spec, want := range map[string]string{
+		"embedded":                  "linux/amd64|linux/arm64|darwin/arm64",
+		"slim":                      "freebsd/amd64",
+		"all":                       "linux/amd64|linux/arm64|darwin/arm64|freebsd/amd64",
+		"linux":                     "linux/amd64|linux/arm64",
+		"linux/arm64,embedded,slim": "linux/arm64|linux/amd64|darwin/arm64|freebsd/amd64",
+		"windows/arm64 freebsd":     "windows/arm64|freebsd/amd64", // an os/arch is taken as it is, the list is for names
+	} {
+		got, err := parseTargets(spec, repo)
+		if err != nil || strings.Join(got, "|") != want {
+			t.Errorf("%q: got %v, %v, want %s", spec, got, err, want)
+		}
+	}
+	for _, bad := range []string{"windows", "Embedded", "embedded;rm", "all/"} {
+		if got, err := parseTargets(bad, repo); err == nil {
 			t.Errorf("%q accepted as %v", bad, got)
 		}
 	}
