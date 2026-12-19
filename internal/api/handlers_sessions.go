@@ -106,6 +106,11 @@ func (s *Server) handleCreateSession(c *Ctx) error {
 	if err := s.prepareEmulation(opts.Emulation); err != nil {
 		return err
 	}
+	if opts.URL != "" {
+		if err := s.prepareNavigation(c.R.Context(), &browser.NavigateOptions{URL: opts.URL}); err != nil {
+			return err
+		}
+	}
 	if err := s.tenantSessionOptions(c, &opts); err != nil {
 		return err
 	}
@@ -447,8 +452,11 @@ func (s *Server) handleCreatePage(c *Ctx) error {
 	if err := s.prepareEmulation(opts.Emulation); err != nil {
 		return err
 	}
-	if err := s.checkClientJS(opts.Navigate != nil && opts.Navigate.WaitForFunction != ""); err != nil {
-		return err
+	nav, navigates := firstNavigation(&opts)
+	if navigates {
+		if err := s.prepareNavigation(c.R.Context(), &nav); err != nil {
+			return err
+		}
 	}
 	timeout, err := c.Timeout(0)
 	if err != nil {
@@ -462,14 +470,7 @@ func (s *Server) handleCreatePage(c *Ctx) error {
 	}
 	resp := PageCreatedResponse{}
 	c.target(opts.URL)
-	if opts.URL != "" || opts.Navigate != nil {
-		nav := browser.NavigateOptions{URL: opts.URL}
-		if opts.Navigate != nil {
-			nav = *opts.Navigate
-			if nav.URL == "" {
-				nav.URL = opts.URL
-			}
-		}
+	if navigates {
 		if nav.Timeout == 0 {
 			nav.Timeout = browser.Millis(timeout.Milliseconds())
 		}
@@ -485,6 +486,22 @@ func (s *Server) handleCreatePage(c *Ctx) error {
 	c.auditIDs(sess.ID, pg.ID, "")
 	c.W.Header().Set("Location", s.PublicURL()+"/api/v1/sessions/"+sess.ID+"/pages/"+pg.ID)
 	return c.Created(resp)
+}
+
+// firstNavigation is how a new page is to be loaded, from its url and its navigate options, and whether it is
+// to be loaded at all.
+func firstNavigation(opts *browser.PageOptions) (browser.NavigateOptions, bool) {
+	if opts.URL == "" && opts.Navigate == nil {
+		return browser.NavigateOptions{}, false
+	}
+	nav := browser.NavigateOptions{URL: opts.URL}
+	if opts.Navigate != nil {
+		nav = *opts.Navigate
+		if nav.URL == "" {
+			nav.URL = opts.URL
+		}
+	}
+	return nav, true
 }
 
 func (s *Server) handleListPages(c *Ctx) error {

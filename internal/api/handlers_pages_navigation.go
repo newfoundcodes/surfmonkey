@@ -62,7 +62,7 @@ func (s *Server) handleNavigate(c *Ctx) error {
 	if err := c.Bind(&o, false); err != nil {
 		return err
 	}
-	if err := s.checkClientJS(o.WaitForFunction != ""); err != nil {
+	if err := s.prepareNavigation(c.R.Context(), &o); err != nil {
 		return err
 	}
 	c.target(o.URL)

@@ -70,26 +70,6 @@ func (s *Server) prepareWait(o *browser.WaitOptions) error {
 	return s.checkClientJS(o.Function != "")
 }
 
-// prepareEmulation resolves injectScriptIds into injectScripts and checks
-// client supplied ones.
-func (s *Server) prepareEmulation(e *browser.EmulationOptions) error {
-	if e == nil {
-		return nil
-	}
-	if err := s.checkClientJS(len(e.InjectScripts) > 0); err != nil {
-		return err
-	}
-	for _, id := range e.InjectScriptIDs {
-		src, err := s.registeredScript(id)
-		if err != nil {
-			return err
-		}
-		e.InjectScripts = append(e.InjectScripts, src)
-	}
-	e.InjectScriptIDs = nil
-	return nil
-}
-
 func (s *Server) registerScriptRoutes(r *Router) {
 	r.Handle("GET", "/api/v1/scripts", s.handleListRegisteredScripts, openapi.Op{ID: "listScripts", Summary: "List registered scripts", Description: "Scripts pre-registered on the server under security.scripts.dir, runnable by id through scriptId (evaluate, waits, init scripts) and injectScriptIds (emulation) even when client JavaScript is disabled. Sources are not returned.", Tags: []string{"Automate"}, Responses: []openapi.Resp{{Status: 200, Description: "Registered scripts.", Body: ScriptListResponse{}}}})
 }

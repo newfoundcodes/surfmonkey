@@ -50,9 +50,6 @@ func (s *Server) withPage(c *Ctx, req *RenderRequest, fn func(rc *renderContext)
 	if err := s.prepareEmulation(&req.EmulationOptions); err != nil {
 		return err
 	}
-	if err := s.checkClientJS(req.WaitForFunction != ""); err != nil {
-		return err
-	}
 	if len(req.TemplateData) > 0 && !bytes.Equal(bytes.TrimSpace(req.TemplateData), []byte("null")) {
 		if req.HTML == "" {
 			return BadRequest("templateData requires html")
@@ -67,18 +64,8 @@ func (s *Server) withPage(c *Ctx, req *RenderRequest, fn func(rc *renderContext)
 	needsNavigation := req.URL != "" || req.HTML != ""
 	c.target(req.URL)
 	if needsNavigation {
-		if err := browser.ValidateNavigateOptions(s.limits(), &req.NavigateOptions); err != nil {
+		if err := s.prepareNavigation(c.R.Context(), &req.NavigateOptions); err != nil {
 			return err
-		}
-		if req.URL != "" {
-			if err := s.policy.Check(c.R.Context(), req.URL); err != nil {
-				return err
-			}
-		}
-		if req.HTML != "" && req.BaseURL != "" {
-			if err := s.policy.Check(c.R.Context(), req.BaseURL); err != nil {
-				return err
-			}
 		}
 	} else if req.PageID == "" {
 		return BadRequest("url or html is required")
@@ -212,17 +199,4 @@ func indexAfterScheme(u string) int {
 		}
 	}
 	return -1
-}
-
-// errEvaluateDisabled is returned for any request that would execute client
-// supplied JavaScript while security.disableEvaluate is set.
-var errEvaluateDisabled = Errorf(501, "evaluate_disabled", "client supplied JavaScript is disabled on this server")
-
-// checkClientJS rejects requests that carry client supplied JavaScript when
-// evaluation is disabled.
-func (s *Server) checkClientJS(hasJS bool) error {
-	if hasJS && s.cfg.Security.DisableEvaluate {
-		return errEvaluateDisabled
-	}
-	return nil
 }

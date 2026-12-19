@@ -16,7 +16,7 @@ func navigationSteps() []*stepDef {
 			if err != nil {
 				return nil, err
 			}
-			if err := s.checkClientJS(o.WaitForFunction != ""); err != nil {
+			if err := s.prepareNavigation(ctx, &o); err != nil {
 				return nil, err
 			}
 			targetFrom(ctx, o.URL)
