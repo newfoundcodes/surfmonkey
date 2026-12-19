@@ -200,10 +200,10 @@ The first run of axe found 3,900 elements. The faint grey of the text, in both t
 
 ## Adding an endpoint
 
-1. Define request/response types (`internal/api` or `internal/browser/types.go`).
+1. Define request/response types (`internal/api` or `internal/browser/types.go`). The options of an operation that can also be a route of a page or a step of a script are declared once, in `internal/api/params.go`, as a type whose name ends in `Params`; the request embeds it and the step uses it, so a field, its documentation and its values are the same in all of them. Options that only a step has stay in `actions_params.go`.
 2. Implement the page method in `internal/browser`.
 3. Register the route with an `openapi.Op` in the matching `register*` function; set `Heavy: true` if it uses the browser. The routes of a page sit next to their handlers in `handlers_pages_<domain>.go` (navigation, capture, dom, input, emulation, network, storage, console, downloads, scripting, diagnostics).
-4. Add it as an automation step if it makes sense: a `stepDef` in the `actions_<domain>.go` file of its domain (`internal/api/actions.go` holds the model and the runner).
+4. Add it as an automation step if it makes sense: a `stepDef` in the `actions_<domain>.go` file of its domain (`internal/api/actions.go` holds the model and the runner). The step takes the type of step 1 as its parameters; add the operation to `sharedOptions` in `internal/api/params_test.go`, which fails when a step and its request spell an option differently. A page that is loaded goes through `prepareNavigation` in `internal/api/prepare.go`, so a bad address or option is refused before a session or a tab exists.
 5. Tests, `make openapi`, docs.
 
 ## Documentation site

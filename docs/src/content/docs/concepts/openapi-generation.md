@@ -61,7 +61,7 @@ The builder assembles the document:
 - Request examples, `x-codeSamples`, `x-surfmonkey-browser-slot`, `x-surfmonkey-sse`, `deprecated`.
 - Document-level `x-surfmonkey-actions` (the step catalogue) and `x-surfmonkey-error-codes`.
 
-Automation steps register their parameter types after the routes, as `Step<Type>Params` for step-specific structs or by reusing option objects such as `ClickOptions`; the `Step.type` enum is filled from the catalogue.
+Automation steps register their parameter types after the routes. A step that takes what its request takes shares the Go type with it (declared once in `internal/api/params.go`), and the schema of a step is named after the step, `Step<Type>Params`, whenever the Go type's name is empty or ends in `Params`, which is why those types are named that way: sharing a type does not change the name the document gives it. Other steps reuse an option object such as `ClickOptions`. The `Step.type` enum is filled from the catalogue.
 
 ## Rendering
 
