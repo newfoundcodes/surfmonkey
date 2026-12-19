@@ -73,7 +73,7 @@ Each route is registered with an `openapi.Op` whose flags drive this stage:
 ### 3. Handler (`handleScreenshot` → `withPage`)
 
 - **Binding.** `c.Bind` decodes JSON with `DisallowUnknownFields`; GET variants decode query parameters into the same struct with dotted paths.
-- **Validation.** `browser.ValidateNavigateOptions` checks URL/HTML exclusivity and shape, lengths against limits, timeouts against `limits.maxOperationTimeout`, viewport bounds; then the URL policy runs on `url` (and on `baseUrl` for HTML). These checks happen **before** any browser resource is used so bad requests are cheap.
+- **Validation.** `prepareNavigation` (`internal/api/prepare.go`) checks what the request says about loading the page: a `waitForFunction` is refused when client JavaScript is disabled, `browser.ValidateNavigateOptions` checks URL/HTML exclusivity and shape, the values of `waitUntil` and `method` and lengths and counts against the limits, and the URL policy runs on `url` (and on `baseUrl` for HTML). The timeout is checked against `limits.maxOperationTimeout`, and the emulation (client scripts, registered scripts by id) by `prepareEmulation` in the same file. These checks happen **before** any browser resource is used so bad requests are cheap. Every way of loading a page calls the same two functions (a one-shot request, a new session with a `url`, a new page, the navigate route and the navigate step), so the same input gets the same answer from each.
 - **Context.** A context with the request timeout plus a small grace period bounds the whole operation and is cancelled when the client disconnects.
 
 ### 4. Ephemeral session

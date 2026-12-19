@@ -39,7 +39,7 @@ curl -s -X POST localhost:9876/api/v1/sessions -H 'Content-Type: application/jso
 ```
 
 - `ttl` is the **idle** time in milliseconds before the session is reaped (default `sessions.defaultTtl` = 10 min, capped by `sessions.maxTtl` = 2 h). Every request that touches the session resets it; `POST …/touch` does so without side effects; `PATCH` changes `name`, `ttl` and `metadata`.
-- `url` (or `openPage: true`) opens a first page immediately so you get a page id in the same round trip.
+- `url` (or `openPage: true`) opens a first page immediately so you get a page id in the same round trip. A `url` that cannot be loaded (not absolute, or refused by the URL policy) is refused with `400` or `403` before the session is created.
 - `emulation` applies to every page of the session; pages can add their own.
 - `recordNetwork` / `recordConsole` (default on) control the per-page buffers (`sessions.maxNetworkEntries`, `sessions.maxConsoleEntries`).
 - The response carries a `Location` header pointing at the new session.
