@@ -30,8 +30,10 @@ on:
     branches: [main]
     paths:
       - "scripts/build.sh"
+      - "scripts/platforms"
       - "scripts/source-date.sh"
       - "tools/repro/**"
+      - "tools/internal/platforms/**"
       - "internal/version/**"
       - "go.mod"
       - "go.sum"
@@ -40,8 +42,10 @@ on:
   pull_request:
     paths:
       - "scripts/build.sh"
+      - "scripts/platforms"
       - "scripts/source-date.sh"
       - "tools/repro/**"
+      - "tools/internal/platforms/**"
       - "internal/version/**"
       - "go.mod"
       - "go.sum"

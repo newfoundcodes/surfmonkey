@@ -71,10 +71,12 @@ func TestTheReproducibleBuildRunsWhenWhatItBuildsWithChanges(t *testing.T) {
 	}
 	// Every script that the build runs is something that a change to can make it differ.
 	scripts := regexp.MustCompile(`scripts/[a-z0-9_.-]+\.sh`).FindAllString(commands(readFile(t, "scripts/build.sh")), -1)
-	required := make([]string, 0, 7+len(scripts))
+	required := make([]string, 0, 9+len(scripts))
 	required = append(required,
 		"scripts/build.sh", "scripts/source-date.sh", "tools/repro/**", "go.mod", "go.sum", ".gitattributes",
 		".github/workflows/"+reproWorkflow,
+		// The list of the platforms that the script reads, and the package that the tool reads it with.
+		"scripts/platforms", "tools/internal/platforms/**",
 	)
 	required = append(required, scripts...)
 	for _, p := range required {

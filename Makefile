@@ -382,7 +382,7 @@ rpm:
 ## pkg: Build the macOS installer (run on macOS) for ARCH (amd64, arm64 or universal).
 pkg: ARCH ?= universal
 pkg:
-	scripts/build.sh $(VERSION) darwin/amd64 darwin/arm64
+	scripts/build.sh $(VERSION) darwin
 	@if [ "$(ARCH)" = "universal" ]; then mkdir -p $(DIST)/surfmonkey-darwin-universal && lipo -create -output $(DIST)/surfmonkey-darwin-universal/surfmonkey $(DIST)/surfmonkey-darwin-amd64/surfmonkey $(DIST)/surfmonkey-darwin-arm64/surfmonkey; fi
 	packaging/macos/build-pkg.sh $(VERSION) $(ARCH) $(DIST)/surfmonkey-darwin-$(ARCH)/surfmonkey $(DIST)/Surfmonkey-$(VERSION)-macos-$(ARCH).pkg
 

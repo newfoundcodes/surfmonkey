@@ -1,0 +1,21 @@
+# The platforms that Surfmonkey is built for: one per line, as os/arch and then what its binary carries.
+#
+#   embedded   the browser that internal/bundled/browsers.lock.json pins for the platform (a build with the bundled tag)
+#   slim       no browser of its own: the binary runs the one that the system has (SLIM=1)
+#
+# This is the one list. scripts/build.sh builds the embedded platforms when it is given none, and takes `all`, `embedded`,
+# `slim` or the name of an operating system for the platforms that they name; `make platforms` writes the matrices of the
+# workflows from it and `make platforms-check` fails when one is out of date; the tests of tools/ciconfig hold what cannot be
+# written (the lock file of the browsers, the files that embed them, the assets of a release, the installers, the images) to it.
+#
+# To support a platform, add a line, run `make platforms`, and let `go test ./tools/...` say what else the platform needs.
+linux/amd64    embedded
+linux/arm64    embedded
+darwin/amd64   embedded
+darwin/arm64   embedded
+windows/amd64  embedded
+windows/arm64  embedded
+freebsd/amd64  slim
+freebsd/arm64  slim
+openbsd/amd64  slim
+openbsd/arm64  slim

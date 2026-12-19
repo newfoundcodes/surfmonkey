@@ -117,7 +117,7 @@ jobs:
         env:
           BUILT_BY: github-actions
           SLIM: "1"
-        run: scripts/build.sh "${{ needs.version.outputs.version }}" freebsd/amd64 freebsd/arm64 openbsd/amd64 openbsd/arm64
+        run: scripts/build.sh "${{ needs.version.outputs.version }}" slim
       - name: Archive
         run: |
           cd dist
@@ -287,7 +287,7 @@ jobs:
       - name: Build binaries (embedded browsers)
         run: |
           V="${{ needs.version.outputs.version }}"
-          scripts/build.sh "$V" darwin/amd64 darwin/arm64
+          scripts/build.sh "$V" darwin
           mkdir -p dist/surfmonkey-darwin-universal
           lipo -create -output dist/surfmonkey-darwin-universal/surfmonkey dist/surfmonkey-darwin-amd64/surfmonkey dist/surfmonkey-darwin-arm64/surfmonkey
           lipo -info dist/surfmonkey-darwin-universal/surfmonkey

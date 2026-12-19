@@ -18,6 +18,7 @@ on:
       - "packaging/bsd/**"
       - ".github/workflows/bsd.yml"
       - "scripts/build.sh"
+      - "scripts/platforms"
 
 permissions:
   contents: read
