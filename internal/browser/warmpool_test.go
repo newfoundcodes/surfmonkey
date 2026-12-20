@@ -119,11 +119,42 @@ func TestWarmPoolOffByDefault(t *testing.T) {
 	}
 }
 
+// browserKeepsContextsApart says whether a new browser context of the browser under test starts without the
+// cookies of one that was closed before it. That is the browser's to do, and a ready page cannot make up for a
+// browser that does not (the older full builds of Chrome in some distributions do not), so it is asked with
+// sessions that the pool does not serve: one that refuses downloads is not eligible for a ready page.
+func browserKeepsContextsApart(t *testing.T, eng *Engine, base string) bool {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	no := false
+	read := func(path string) string {
+		sess, err := eng.Sessions.Create(ctx, SessionOptions{AcceptDownloads: &no}, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = eng.Sessions.Close(sess.ID, "done") }()
+		pg, err := sess.NewPage(ctx, PageOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := pg.Navigate(ctx, NavigateOptions{URL: base + path}); err != nil {
+			t.Fatal(err)
+		}
+		return evalJSON(t, pg, `document.cookie`)
+	}
+	read("/") // the page sets a cookie
+	return read("/other") == `""`
+}
+
 // A ready page is used once: what the first request leaves in its browser context (cookies, storage) is not there
 // for the second, which gets a context of its own again.
 func TestIntegrationWarmPageIsFreshEveryTime(t *testing.T) {
 	srv := testServer(t)
 	eng := warmEngine(t, 1)
+	if !browserKeepsContextsApart(t, eng, srv.URL) {
+		t.Skip("this browser shows the cookie of a closed browser context in the next one, ready pages or not; the check needs a browser that keeps them apart")
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 	defer cancel()
 
