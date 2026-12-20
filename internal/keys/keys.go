@@ -112,13 +112,13 @@ func hint(secret string) string {
 
 // Spec describes a key as configured or created.
 type Spec struct {
-	Name         string            `json:"name"`
-	Scopes       []string          `json:"scopes,omitempty"`
-	ExpiresAt    *time.Time        `json:"expiresAt,omitempty"`
-	AllowedHosts []string          `json:"allowedHosts,omitempty"`
-	Tenant       string            `json:"tenant,omitempty"`
-	Disabled     bool              `json:"disabled,omitempty"`
-	Metadata     map[string]string `json:"metadata,omitempty"`
+	Name         string            `json:"name" doc:"Unique name of the key (letters, digits, dot, dash, underscore, @)."`
+	Scopes       []string          `json:"scopes,omitempty" doc:"What the key may do: capture, sessions, cdp, admin. Capture and sessions when empty."`
+	ExpiresAt    *time.Time        `json:"expiresAt,omitempty" doc:"When the key stops working (RFC 3339); it does not expire when absent."`
+	AllowedHosts []string          `json:"allowedHosts,omitempty" doc:"Host globs that the key may navigate to; any host that the URL policy allows when empty."`
+	Tenant       string            `json:"tenant,omitempty" doc:"Tenant that the key belongs to."`
+	Disabled     bool              `json:"disabled,omitempty" doc:"The key is refused without having been deleted."`
+	Metadata     map[string]string `json:"metadata,omitempty" doc:"Labels kept with the key, such as the team or the purpose."`
 }
 
 // Key is one named key with its secret material.
@@ -154,12 +154,12 @@ type Info struct {
 	Spec
 	Source          string     `json:"source" doc:"config (security.keys) or file (created through the API)."`
 	Hint            string     `json:"hint,omitempty" doc:"First characters of the secret, to recognise it."`
-	CreatedAt       time.Time  `json:"createdAt"`
-	RotatedAt       *time.Time `json:"rotatedAt,omitempty"`
+	CreatedAt       time.Time  `json:"createdAt" doc:"When the key was created."`
+	RotatedAt       *time.Time `json:"rotatedAt,omitempty" doc:"When the secret of the key was last rotated; absent when it never was."`
 	PreviousUntil   *time.Time `json:"previousUntil,omitempty" doc:"The rotated-out secret is still accepted until this time."`
-	LastUsedAt      *time.Time `json:"lastUsedAt,omitempty"`
-	LastUsedFrom    string     `json:"lastUsedFrom,omitempty"`
-	LastUsedOp      string     `json:"lastUsedOp,omitempty"`
+	LastUsedAt      *time.Time `json:"lastUsedAt,omitempty" doc:"When the key last authenticated a request; absent when it never has."`
+	LastUsedFrom    string     `json:"lastUsedFrom,omitempty" doc:"Address of the client that the key was last used from."`
+	LastUsedOp      string     `json:"lastUsedOp,omitempty" doc:"The operationId of the last request that the key authenticated."`
 	Expired         bool       `json:"expired" doc:"expiresAt lies in the past."`
 	EffectiveScopes []string   `json:"effectiveScopes" doc:"Scopes after defaults."`
 }

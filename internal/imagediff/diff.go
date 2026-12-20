@@ -45,10 +45,10 @@ type Result struct {
 
 // Box is a rectangle.
 type Box struct {
-	X      int `json:"x"`
-	Y      int `json:"y"`
-	Width  int `json:"width"`
-	Height int `json:"height"`
+	X      int `json:"x" doc:"Left edge of the box, in pixels from the left of the image."`
+	Y      int `json:"y" doc:"Top edge of the box, in pixels from the top of the image."`
+	Width  int `json:"width" doc:"Width of the box in pixels."`
+	Height int `json:"height" doc:"Height of the box in pixels."`
 }
 
 // ErrTooLarge is returned when the images exceed MaxPixels.

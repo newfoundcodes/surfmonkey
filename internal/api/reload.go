@@ -19,7 +19,7 @@ type ReloadResponse struct {
 	DryRun          bool            `json:"dryRun,omitempty" doc:"Nothing was applied: the response shows what a reload would do."`
 	Applied         []config.Change `json:"applied,omitempty" doc:"Settings that changed and take effect now, without dropping sessions: the URL policy, the limits, the resource guard thresholds, the render cache settings, the log level and request sampling."`
 	RestartRequired []config.Change `json:"restartRequired,omitempty" doc:"Settings in the configuration that differ from what the server runs with and need a restart. The server keeps using the running values."`
-	Warnings        []string        `json:"warnings,omitempty"`
+	Warnings        []string        `json:"warnings,omitempty" doc:"Things that the reload noticed and did not stop for, such as a setting that changed and needs a restart to take effect."`
 }
 
 // reloadError is a configuration that could not be loaded or is invalid;

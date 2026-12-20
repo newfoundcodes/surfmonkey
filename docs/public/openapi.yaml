@@ -24540,12 +24540,16 @@ components:
             properties:
                 x:
                     type: integer
+                    description: Left edge of the box, in pixels from the left of the image.
                 y:
                     type: integer
+                    description: Top edge of the box, in pixels from the top of the image.
                 width:
                     type: integer
+                    description: Width of the box in pixels.
                 height:
                     type: integer
+                    description: Height of the box in pixels.
             required:
                 - x
                 - y
@@ -30369,6 +30373,7 @@ components:
                         $ref: '#/components/schemas/KeysInfo'
                 count:
                     type: integer
+                    description: Number of keys listed.
                 file:
                     type: string
                     description: Where keys created through this API are stored.
@@ -30379,23 +30384,30 @@ components:
             properties:
                 name:
                     type: string
+                    description: Unique name of the key (letters, digits, dot, dash, underscore, @).
                 scopes:
                     type: array
+                    description: 'What the key may do: capture, sessions, cdp, admin. Capture and sessions when empty.'
                     items:
                         type: string
                 expiresAt:
                     type: string
                     format: date-time
+                    description: When the key stops working (RFC 3339); it does not expire when absent.
                 allowedHosts:
                     type: array
+                    description: Host globs that the key may navigate to; any host that the URL policy allows when empty.
                     items:
                         type: string
                 tenant:
                     type: string
+                    description: Tenant that the key belongs to.
                 disabled:
                     type: boolean
+                    description: The key is refused without having been deleted.
                 metadata:
                     type: object
+                    description: Labels kept with the key, such as the team or the purpose.
                     additionalProperties:
                         type: string
                 source:
@@ -30407,9 +30419,11 @@ components:
                 createdAt:
                     type: string
                     format: date-time
+                    description: When the key was created.
                 rotatedAt:
                     type: string
                     format: date-time
+                    description: When the secret of the key was last rotated; absent when it never was.
                 previousUntil:
                     type: string
                     format: date-time
@@ -30417,10 +30431,13 @@ components:
                 lastUsedAt:
                     type: string
                     format: date-time
+                    description: When the key last authenticated a request; absent when it never has.
                 lastUsedFrom:
                     type: string
+                    description: Address of the client that the key was last used from.
                 lastUsedOp:
                     type: string
+                    description: The operationId of the last request that the key authenticated.
                 expired:
                     type: boolean
                     description: expiresAt lies in the past.
@@ -30466,6 +30483,7 @@ components:
                     description: Tenant the key belongs to (must exist in security.tenants).
                 metadata:
                     type: object
+                    description: Labels to keep with the key, such as the team or the purpose.
                     additionalProperties:
                         type: string
             required:
@@ -30474,7 +30492,9 @@ components:
             type: object
             properties:
                 key:
-                    $ref: '#/components/schemas/KeysInfo'
+                    description: The key that was created, without its secret.
+                    allOf:
+                        - $ref: '#/components/schemas/KeysInfo'
                 secret:
                     type: string
                     description: The API key. It is shown once; only its hash is stored.
@@ -30486,6 +30506,7 @@ components:
             properties:
                 scopes:
                     type: array
+                    description: 'Replaces the scopes of the key: capture, sessions, cdp, admin.'
                     items:
                         type: string
                 expiresAt:
@@ -30497,6 +30518,7 @@ components:
                     description: Remove the expiry.
                 allowedHosts:
                     type: array
+                    description: Replaces the host globs that the key may navigate to.
                     items:
                         type: string
                 disabled:
@@ -30504,6 +30526,7 @@ components:
                     description: Refuse the key without deleting it (and re-enable it).
                 metadata:
                     type: object
+                    description: Replaces the labels kept with the key.
                     additionalProperties:
                         type: string
         KeyRotateRequest:
@@ -30540,6 +30563,7 @@ components:
                         $ref: '#/components/schemas/Change'
                 warnings:
                     type: array
+                    description: Things that the reload noticed and did not stop for, such as a setting that changed and needs a restart to take effect.
                     items:
                         type: string
             required:

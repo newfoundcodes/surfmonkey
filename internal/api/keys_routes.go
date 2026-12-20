@@ -22,7 +22,7 @@ func configuredKeys(cfg *config.Config) []keys.Config {
 // KeyListResponse lists keys.
 type KeyListResponse struct {
 	Keys  []keys.Info `json:"keys" doc:"Every named key, configuration and file, without secrets."`
-	Count int         `json:"count"`
+	Count int         `json:"count" doc:"Number of keys listed."`
 	File  string      `json:"file,omitempty" doc:"Where keys created through this API are stored."`
 }
 
@@ -34,23 +34,23 @@ type KeyCreateRequest struct {
 	ExpiresAt    *time.Time        `json:"expiresAt,omitempty" doc:"Absolute expiry (RFC 3339)."`
 	AllowedHosts []string          `json:"allowedHosts,omitempty" doc:"Host globs this key may navigate to."`
 	Tenant       string            `json:"tenant,omitempty" doc:"Tenant the key belongs to (must exist in security.tenants)."`
-	Metadata     map[string]string `json:"metadata,omitempty"`
+	Metadata     map[string]string `json:"metadata,omitempty" doc:"Labels to keep with the key, such as the team or the purpose."`
 }
 
 // KeyCreatedResponse returns the secret, once.
 type KeyCreatedResponse struct {
-	Key    keys.Info `json:"key"`
+	Key    keys.Info `json:"key" doc:"The key that was created, without its secret."`
 	Secret string    `json:"secret" doc:"The API key. It is shown once; only its hash is stored."`
 }
 
 // KeyUpdateRequest changes a key created through the API.
 type KeyUpdateRequest struct {
-	Scopes       *[]string          `json:"scopes,omitempty"`
+	Scopes       *[]string          `json:"scopes,omitempty" doc:"Replaces the scopes of the key: capture, sessions, cdp, admin."`
 	ExpiresAt    *time.Time         `json:"expiresAt,omitempty" doc:"New expiry."`
 	ClearExpiry  bool               `json:"clearExpiry,omitempty" doc:"Remove the expiry."`
-	AllowedHosts *[]string          `json:"allowedHosts,omitempty"`
+	AllowedHosts *[]string          `json:"allowedHosts,omitempty" doc:"Replaces the host globs that the key may navigate to."`
 	Disabled     *bool              `json:"disabled,omitempty" doc:"Refuse the key without deleting it (and re-enable it)."`
-	Metadata     *map[string]string `json:"metadata,omitempty"`
+	Metadata     *map[string]string `json:"metadata,omitempty" doc:"Replaces the labels kept with the key."`
 }
 
 // KeyRotateRequest rotates a key.
