@@ -18,12 +18,15 @@ type Generator struct {
 	// Overrides are consulted before reflection.
 	Overrides []SchemaOverride
 	names     map[reflect.Type]string
-	inflight  map[reflect.Type]bool
+	// registered is the type of each component that Register gave its name, which names does not hold:
+	// registering must not make a later use of the type refer to the registered name.
+	registered map[string]reflect.Type
+	inflight   map[reflect.Type]bool
 }
 
 // NewGenerator creates a generator.
 func NewGenerator() *Generator {
-	return &Generator{Components: NewOrderedMap[*Schema](), names: map[reflect.Type]string{}, inflight: map[reflect.Type]bool{}}
+	return &Generator{Components: NewOrderedMap[*Schema](), names: map[reflect.Type]string{}, registered: map[string]reflect.Type{}, inflight: map[reflect.Type]bool{}}
 }
 
 var (
@@ -32,6 +35,20 @@ var (
 	rawMessageType = reflect.TypeOf(json.RawMessage{})
 	bytesType      = reflect.TypeOf([]byte{})
 )
+
+// Types returns the Go type behind each named schema, by the name of the schema, for the schemas that the
+// generator named itself and for the ones that Register named: what a check of the document needs to say
+// which field of which type a property comes from. The map is the caller's to change.
+func (g *Generator) Types() map[string]reflect.Type {
+	out := make(map[string]reflect.Type, len(g.names)+len(g.registered))
+	for t, name := range g.names {
+		out[name] = t
+	}
+	for name, t := range g.registered {
+		out[name] = t
+	}
+	return out
+}
 
 // SchemaOf returns the schema for a value's type.
 func (g *Generator) SchemaOf(v any) *Schema {
@@ -364,6 +381,10 @@ func (g *Generator) Register(name string, v any) *Schema {
 	if _, ok := g.Components.Get(name); !ok {
 		g.Components.Set(name, nil)
 		g.Components.Set(name, g.structSchema(t))
+		if g.registered == nil {
+			g.registered = map[string]reflect.Type{}
+		}
+		g.registered[name] = t
 	}
 	return RefSchema(name)
 }

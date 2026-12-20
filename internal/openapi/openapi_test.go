@@ -146,6 +146,67 @@ func TestRegister(t *testing.T) {
 	}
 }
 
+func TestTypesGiveTheGoTypeBehindEachSchema(t *testing.T) {
+	g := NewGenerator()
+	// Two types that are called alike get two names, and each name leads back to its own type.
+	first := func() any {
+		type item struct {
+			A string `json:"a" doc:"A."`
+		}
+		return item{}
+	}()
+	second := func() any {
+		type item struct {
+			B string `json:"b" doc:"B."`
+		}
+		return item{}
+	}()
+	type params struct {
+		Selector string `json:"selector" doc:"Selector."`
+	}
+	for _, v := range []any{sample{}, first, second} {
+		ref := g.SchemaOf(v)
+		name := strings.TrimPrefix(ref.Ref, "#/components/schemas/")
+		if got := g.Types()[name]; got != reflect.TypeOf(v) {
+			t.Errorf("schema %q is of %v, not of %v", name, got, reflect.TypeOf(v))
+		}
+	}
+	if a, b := g.SchemaOf(first).Ref, g.SchemaOf(second).Ref; a == b {
+		t.Fatalf("two types called alike share the schema %s", a)
+	}
+	// A type that a schema of the sample refers to is behind its schema too.
+	if got := g.Types()["nested"]; got != reflect.TypeOf(nested{}) {
+		t.Errorf("the schema of a nested type is of %v", got)
+	}
+	// A type that Register named is behind the name that it was given, also when it was handed over as a pointer,
+	// and registering it does not turn the name of the type into the registered one.
+	g.Register("StepFocusParams", &params{})
+	if got := g.Types()["StepFocusParams"]; got != reflect.TypeOf(params{}) {
+		t.Errorf("a registered schema is of %v", got)
+	}
+	if ref := g.SchemaOf(params{}).Ref; ref != "#/components/schemas/params" {
+		t.Errorf("a registered type is referred to as %s afterwards", ref)
+	}
+	// Every component that the generator made is accounted for.
+	types := g.Types()
+	for _, name := range g.Components.Keys() {
+		if _, ok := types[name]; !ok {
+			t.Errorf("the schema %q has no type", name)
+		}
+	}
+	// What is handed back is a copy.
+	delete(types, "sample")
+	if _, ok := g.Types()["sample"]; !ok {
+		t.Error("the caller changed the types of the generator")
+	}
+	// A generator that was not made by NewGenerator can register too.
+	bare := &Generator{Components: NewOrderedMap[*Schema](), names: map[reflect.Type]string{}, inflight: map[reflect.Type]bool{}}
+	bare.Register("StepBareParams", params{})
+	if got := bare.Types()["StepBareParams"]; got != reflect.TypeOf(params{}) {
+		t.Errorf("a registered schema of a bare generator is of %v", got)
+	}
+}
+
 type problem struct {
 	Code   string `json:"code"`
 	Status int    `json:"status"`
