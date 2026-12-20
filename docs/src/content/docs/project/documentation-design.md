@@ -94,7 +94,7 @@ other copy of it is made from that file:
 | File | What it is |
 | --- | --- |
 | `src/assets/logo.svg`, `public/favicon.svg` | The picture as one path of vectors, for the header, the footer, the favicon, the cover of the handbook and the Helm chart. `scripts/trace-icon.py` writes both from the PNG. |
-| `public/icon-192.png`, `icon-512.png`, `apple-touch-icon.png` | Made at every build by `scripts/generate-api-reference.mjs`. The touch icon has the tile to its edge, because iOS rounds the corners itself and paints what is transparent black. |
+| `public/icon-192.png`, `icon-512.png`, `apple-touch-icon.png` | Made at every build by `scripts/api-reference/assets.mjs`. The touch icon has the tile to its edge, because iOS rounds the corners itself and paints what is transparent black. |
 | `public/icon-maskable-512.png` | The same, for launchers that cut an icon to a shape of their own: the tile runs to the edge and the monkey stays in the middle 80 %. |
 | `public/og.png` and the cards in `public/og/` | The logo drawn beside the name: from `logo.svg` in the fallback card, and as a copy of its paths in `scripts/og-card.html`. |
 | `tools/picker/extension/icons/`, `internal/api/docs_icon.png` | The icons of the browser extension (16, 32, 48 and 128 pixels) and the favicon of the API reference page that the server serves (64). `node scripts/icons.mjs` writes them. |
