@@ -196,7 +196,7 @@ The first run of axe found 3,900 elements. The faint grey of the text, in both t
 ## Conventions
 
 - `gofmt`; `golangci-lint` configuration in `.golangci.yml`.
-- Every type that appears in the API carries `json`, `doc` and usually `example`/`enum` tags — the OpenAPI document depends on them.
+- Every type that appears in the API carries `json`, `doc` and usually `example`/`enum` tags — the OpenAPI document depends on them. `TestEveryPropertyOfTheDocumentIsDescribed` (`internal/api/doc_coverage_test.go`) holds every property of every schema, named or spelled out by an operation, to having a description, and says which field lacks it and where it is declared; a sibling test does the same for the summary of an operation and the description of a parameter, a response, a tag, a header and a security scheme. A description that is only blanks counts as none, and the check judges that a field is described, not how well.
 - Browser work goes through `Page.Do`; errors are `*browser.Error` with a code.
 - One-line conventional commits: `feat:`, `fix:`, `docs:`, `test:`, `ci:`, `build:`, `chore:`, `refactor:`, `perf:`, `lint:`.
 

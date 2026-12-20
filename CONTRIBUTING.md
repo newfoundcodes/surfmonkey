@@ -78,7 +78,7 @@ The types decide the next version and the commit list of the release notes: a `f
 ## Code guidelines
 
 - Run `gofmt`; CI fails on unformatted code.
-- Keep the public HTTP surface documented: every request and response type carries `json`, `doc`, `example` and (where useful) `enum`, `min`, `max`, `default` and `format` struct tags. The OpenAPI document is generated from them.
+- Keep the public HTTP surface documented: every request and response type carries `json`, `doc`, `example` and (where useful) `enum`, `min`, `max`, `default` and `format` struct tags. The OpenAPI document is generated from them, and it describes every property: a field without a `doc` tag fails `go test ./internal/api` with the file and line where the field is declared, and so does an operation without a summary or a parameter, response or tag without a description.
 - Errors returned to clients are `*browser.Error` or `api.Problem` values with a stable `code`; never leak raw Go errors into responses.
 - Everything that talks to the browser goes through `Page.Do` so operations are serialised per page and bounded by a deadline.
 - Add a reference entry (`/api/v1/reference/...`) when introducing a new enumeration that clients need to discover.
