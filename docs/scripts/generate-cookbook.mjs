@@ -17,6 +17,7 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { slugify, yaml } from './api-reference/markdown.mjs';
 import { examplesDir, readRecipes } from './cookbook.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -24,18 +25,6 @@ const cookbookDir = path.join(root, 'src', 'content', 'docs', 'cookbook');
 const repo = 'https://github.com/newfoundcodes/surfmonkey';
 
 const spec = JSON.parse(await readFile(path.join(root, 'public', 'openapi.json'), 'utf8'));
-
-/* The slug of a tag page and of a heading, as generate-api-reference.mjs makes them. */
-const slugify = (s) =>
-	s
-		.toLowerCase()
-		.replace(/&/g, 'and')
-		.replace(/['’]/g, '')
-		.replace(/[^a-z0-9]+/g, '-')
-		.replace(/^-|-$/g, '');
-
-/** Quotes a value for YAML front matter. */
-const yaml = (s) => JSON.stringify(String(s));
 
 const METHODS = ['get', 'post', 'put', 'patch', 'delete'];
 const operations = [];
