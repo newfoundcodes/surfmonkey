@@ -365,10 +365,10 @@ func (p *Page) hasWebSocketOpen(urlPattern string) bool {
 
 // HARWebSocketMessage is Chrome's HAR extension for WebSocket frames.
 type HARWebSocketMessage struct {
-	Type   string  `json:"type"`
-	Time   float64 `json:"time"`
-	Opcode int     `json:"opcode"`
-	Data   string  `json:"data"`
+	Type   string  `json:"type" doc:"send for a frame that the page sent, receive for one that it got." enum:"send,receive"`
+	Time   float64 `json:"time" doc:"When the frame was observed, in seconds since the Unix epoch (with a fraction of a second)."`
+	Opcode int     `json:"opcode" doc:"WebSocket opcode (1 text, 2 binary, 8 close, 9 ping, 10 pong)."`
+	Data   string  `json:"data" doc:"Frame payload: text as is, binary frames base64 encoded."`
 }
 
 // harWebSocketMessages renders a connection's frames in the format Chrome

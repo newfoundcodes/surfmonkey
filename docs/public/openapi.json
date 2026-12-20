@@ -35815,7 +35815,12 @@
         "type": "object",
         "properties": {
           "log": {
-            "$ref": "#/components/schemas/HARLog"
+            "description": "The archive: the version of the format, who made it, the page and every request that the page made.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HARLog"
+              }
+            ]
           }
         },
         "required": [
@@ -35826,19 +35831,27 @@
         "type": "object",
         "properties": {
           "version": {
-            "type": "string"
+            "type": "string",
+            "description": "Version of the HAR format. Always 1.2."
           },
           "creator": {
-            "$ref": "#/components/schemas/HARCreator"
+            "description": "The application that made the archive.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HARCreator"
+              }
+            ]
           },
           "pages": {
             "type": "array",
+            "description": "The pages of the archive. There is one, the page that made the requests.",
             "items": {
               "$ref": "#/components/schemas/HARPage"
             }
           },
           "entries": {
             "type": "array",
+            "description": "One entry for each request that the page made, in the order that they were recorded.",
             "items": {
               "$ref": "#/components/schemas/HAREntry"
             }
@@ -35853,10 +35866,12 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "description": "Name of the application that made the archive: Surfmonkey."
           },
           "version": {
-            "type": "string"
+            "type": "string",
+            "description": "Version of Surfmonkey that made the archive."
           }
         },
         "required": [
@@ -35868,16 +35883,20 @@
         "type": "object",
         "properties": {
           "startedDateTime": {
-            "type": "string"
+            "type": "string",
+            "description": "When the page started loading, in UTC (RFC 3339): the start of its first request, or the time that the page was created when it made none."
           },
           "id": {
-            "type": "string"
+            "type": "string",
+            "description": "Identifier of the page within the archive, which the entries name in pageref. Always page_1."
           },
           "title": {
-            "type": "string"
+            "type": "string",
+            "description": "Title of the page, or its URL when it has none."
           },
           "pageTimings": {
             "type": "object",
+            "description": "Milliseconds from the start of the page to the DOMContentLoaded event (onContentLoad) and to the load event (onLoad). Surfmonkey does not measure them and writes -1, the value of the format for not available.",
             "additionalProperties": {
               "type": "number"
             }
@@ -35893,44 +35912,63 @@
         "type": "object",
         "properties": {
           "pageref": {
-            "type": "string"
+            "type": "string",
+            "description": "Identifier of the page that made the request: the id of the page of log.pages."
           },
           "startedDateTime": {
-            "type": "string"
+            "type": "string",
+            "description": "When the request started, in UTC (RFC 3339)."
           },
           "time": {
-            "type": "number"
+            "type": "number",
+            "description": "How long the request took, in milliseconds."
           },
           "request": {
-            "$ref": "#/components/schemas/BrowserHARRequest"
+            "description": "The request that the page made.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BrowserHARRequest"
+              }
+            ]
           },
           "response": {
-            "$ref": "#/components/schemas/BrowserHARResponse"
+            "description": "The response that came back. A request that failed before one came has status 0 and its reason in _error.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BrowserHARResponse"
+              }
+            ]
           },
           "cache": {
             "type": "object",
+            "description": "What is known about the cache of the browser for this request: afterRequest with a hitCount of 1 when the response came from the cache, nothing otherwise.",
             "additionalProperties": true
           },
           "timings": {
             "type": "object",
+            "description": "Where the time went, in milliseconds. Surfmonkey reports the whole duration as wait, send and receive as 0 and -1 (not available) for blocked, dns, connect and ssl; _timing has what the browser measured.",
             "additionalProperties": {
               "type": "number"
             }
           },
           "serverIPAddress": {
-            "type": "string"
+            "type": "string",
+            "description": "IP address of the server that answered, as the browser reports it."
           },
           "comment": {
-            "type": "string"
+            "type": "string",
+            "description": "A comment on the entry. Surfmonkey does not write one."
           },
           "_resourceType": {
-            "type": "string"
+            "type": "string",
+            "description": "Type of the resource as DevTools names it (Document, Script, XHR and so on), and websocket for a WebSocket connection. An extension of Chrome DevTools to the format."
           },
           "_timing": {
-            "description": "Arbitrary JSON value."
+            "description": "The resource timing that the browser measured for the request (the Network.ResourceTiming object of the DevTools protocol), when it reported one. An extension of Chrome DevTools to the format."
           },
           "_webSocketMessages": {
             "type": "array",
+            "description": "The frames of a WebSocket connection, in the format that Chrome DevTools exports.",
             "items": {
               "$ref": "#/components/schemas/HARWebSocketMessage"
             }
@@ -35948,38 +35986,51 @@
         "type": "object",
         "properties": {
           "method": {
-            "type": "string"
+            "type": "string",
+            "description": "HTTP method of the request."
           },
           "url": {
-            "type": "string"
+            "type": "string",
+            "description": "Absolute URL of the request."
           },
           "httpVersion": {
-            "type": "string"
+            "type": "string",
+            "description": "Protocol of the request as the browser reports it, such as h2; HTTP/1.1 when it does not."
           },
           "cookies": {
             "type": "array",
+            "description": "Cookies sent with the request. Surfmonkey leaves the list empty; the Cookie header is in headers.",
             "items": {}
           },
           "headers": {
             "type": "array",
+            "description": "Headers of the request.",
             "items": {
               "$ref": "#/components/schemas/HARHeader"
             }
           },
           "queryString": {
             "type": "array",
+            "description": "The parameters of the query string of the URL, in order and as written in it, not decoded.",
             "items": {
               "$ref": "#/components/schemas/HARHeader"
             }
           },
           "postData": {
-            "$ref": "#/components/schemas/HARPost"
+            "description": "The body of the request, when it has one.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HARPost"
+              }
+            ]
           },
           "headersSize": {
-            "type": "integer"
+            "type": "integer",
+            "description": "Size of the headers in bytes. Always -1: the browser does not report it."
           },
           "bodySize": {
-            "type": "integer"
+            "type": "integer",
+            "description": "Size of the body of the request in bytes; 0 when it has none."
           }
         },
         "required": [
@@ -35994,10 +36045,12 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "description": "Name of the header or of the parameter."
           },
           "value": {
-            "type": "string"
+            "type": "string",
+            "description": "Value of the header or of the parameter."
           }
         },
         "required": [
@@ -36009,10 +36062,12 @@
         "type": "object",
         "properties": {
           "mimeType": {
-            "type": "string"
+            "type": "string",
+            "description": "Media type of the body: the Content-Type header of the request."
           },
           "text": {
-            "type": "string"
+            "type": "string",
+            "description": "The body of the request, as text."
           }
         },
         "required": [
@@ -36024,39 +36079,53 @@
         "type": "object",
         "properties": {
           "status": {
-            "type": "integer"
+            "type": "integer",
+            "description": "HTTP status of the response; 0 when the request failed before one came."
           },
           "statusText": {
-            "type": "string"
+            "type": "string",
+            "description": "Reason phrase that came with the status."
           },
           "httpVersion": {
-            "type": "string"
+            "type": "string",
+            "description": "Protocol of the response as the browser reports it, such as h2; HTTP/1.1 when it does not."
           },
           "cookies": {
             "type": "array",
+            "description": "Cookies that the response sets. Surfmonkey leaves the list empty; the Set-Cookie headers are in headers.",
             "items": {}
           },
           "headers": {
             "type": "array",
+            "description": "Headers of the response.",
             "items": {
               "$ref": "#/components/schemas/HARHeader"
             }
           },
           "content": {
-            "$ref": "#/components/schemas/HARContent"
+            "description": "The body of the response.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HARContent"
+              }
+            ]
           },
           "redirectURL": {
-            "type": "string"
+            "type": "string",
+            "description": "Where the response sends the browser: the Location header of a redirect, empty otherwise."
           },
           "headersSize": {
-            "type": "integer"
+            "type": "integer",
+            "description": "Size of the headers in bytes. Always -1: the browser does not report it."
           },
           "bodySize": {
             "type": "integer",
-            "format": "int64"
+            "format": "int64",
+            "description": "Bytes of the body that came over the network, compressed when it was."
           },
           "_error": {
-            "type": "string"
+            "type": "string",
+            "description": "Why the request failed, as the browser says it; empty when it did not. An extension of Chrome DevTools to the format."
           }
         },
         "required": [
@@ -36074,16 +36143,20 @@
         "properties": {
           "size": {
             "type": "integer",
-            "format": "int64"
+            "format": "int64",
+            "description": "Size of the body in bytes: the body itself when it was fetched (includeBodies), the bytes that came over the network when it was not."
           },
           "mimeType": {
-            "type": "string"
+            "type": "string",
+            "description": "Media type of the body, as the browser reports it."
           },
           "text": {
-            "type": "string"
+            "type": "string",
+            "description": "The body, when bodies were asked for and this one could be fetched. See encoding."
           },
           "encoding": {
-            "type": "string"
+            "type": "string",
+            "description": "base64 when text is the body encoded as base64, which is how a binary body is written; absent when it is text as is."
           }
         },
         "required": [
@@ -36095,16 +36168,24 @@
         "type": "object",
         "properties": {
           "type": {
-            "type": "string"
+            "type": "string",
+            "description": "send for a frame that the page sent, receive for one that it got.",
+            "enum": [
+              "send",
+              "receive"
+            ]
           },
           "time": {
-            "type": "number"
+            "type": "number",
+            "description": "When the frame was observed, in seconds since the Unix epoch (with a fraction of a second)."
           },
           "opcode": {
-            "type": "integer"
+            "type": "integer",
+            "description": "WebSocket opcode (1 text, 2 binary, 8 close, 9 ping, 10 pong)."
           },
           "data": {
-            "type": "string"
+            "type": "string",
+            "description": "Frame payload: text as is, binary frames base64 encoded."
           }
         },
         "required": [

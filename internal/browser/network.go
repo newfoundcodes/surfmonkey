@@ -185,94 +185,94 @@ func (p *Page) GetResponseBody(ctx context.Context, requestID string) (*Response
 
 // HAR is a minimal HTTP Archive 1.2 document.
 type HAR struct {
-	Log HARLog `json:"log"`
+	Log HARLog `json:"log" doc:"The archive: the version of the format, who made it, the page and every request that the page made."`
 }
 
 // HARLog is the log section of a HAR document.
 type HARLog struct {
-	Version string     `json:"version"`
-	Creator HARCreator `json:"creator"`
-	Pages   []HARPage  `json:"pages"`
-	Entries []HAREntry `json:"entries"`
+	Version string     `json:"version" doc:"Version of the HAR format. Always 1.2."`
+	Creator HARCreator `json:"creator" doc:"The application that made the archive."`
+	Pages   []HARPage  `json:"pages" doc:"The pages of the archive. There is one, the page that made the requests."`
+	Entries []HAREntry `json:"entries" doc:"One entry for each request that the page made, in the order that they were recorded."`
 }
 
 // HARCreator identifies the producer.
 type HARCreator struct {
-	Name    string `json:"name"`
-	Version string `json:"version"`
+	Name    string `json:"name" doc:"Name of the application that made the archive: Surfmonkey."`
+	Version string `json:"version" doc:"Version of Surfmonkey that made the archive."`
 }
 
 // HARPage is a page record.
 type HARPage struct {
-	StartedDateTime string             `json:"startedDateTime"`
-	ID              string             `json:"id"`
-	Title           string             `json:"title"`
-	PageTimings     map[string]float64 `json:"pageTimings"`
+	StartedDateTime string             `json:"startedDateTime" doc:"When the page started loading, in UTC (RFC 3339): the start of its first request, or the time that the page was created when it made none."`
+	ID              string             `json:"id" doc:"Identifier of the page within the archive, which the entries name in pageref. Always page_1."`
+	Title           string             `json:"title" doc:"Title of the page, or its URL when it has none."`
+	PageTimings     map[string]float64 `json:"pageTimings" doc:"Milliseconds from the start of the page to the DOMContentLoaded event (onContentLoad) and to the load event (onLoad). Surfmonkey does not measure them and writes -1, the value of the format for not available."`
 }
 
 // HAREntry is one request/response pair.
 type HAREntry struct {
-	PageRef         string             `json:"pageref"`
-	StartedDateTime string             `json:"startedDateTime"`
-	Time            float64            `json:"time"`
-	Request         HARRequest         `json:"request"`
-	Response        HARResponse        `json:"response"`
-	Cache           map[string]any     `json:"cache"`
-	Timings         map[string]float64 `json:"timings"`
-	ServerIPAddress string             `json:"serverIPAddress,omitempty"`
-	Comment         string             `json:"comment,omitempty"`
-	ResourceType    string             `json:"_resourceType,omitempty"`
-	Raw             json.RawMessage    `json:"_timing,omitempty"`
+	PageRef         string             `json:"pageref" doc:"Identifier of the page that made the request: the id of the page of log.pages."`
+	StartedDateTime string             `json:"startedDateTime" doc:"When the request started, in UTC (RFC 3339)."`
+	Time            float64            `json:"time" doc:"How long the request took, in milliseconds."`
+	Request         HARRequest         `json:"request" doc:"The request that the page made."`
+	Response        HARResponse        `json:"response" doc:"The response that came back. A request that failed before one came has status 0 and its reason in _error."`
+	Cache           map[string]any     `json:"cache" doc:"What is known about the cache of the browser for this request: afterRequest with a hitCount of 1 when the response came from the cache, nothing otherwise."`
+	Timings         map[string]float64 `json:"timings" doc:"Where the time went, in milliseconds. Surfmonkey reports the whole duration as wait, send and receive as 0 and -1 (not available) for blocked, dns, connect and ssl; _timing has what the browser measured."`
+	ServerIPAddress string             `json:"serverIPAddress,omitempty" doc:"IP address of the server that answered, as the browser reports it."`
+	Comment         string             `json:"comment,omitempty" doc:"A comment on the entry. Surfmonkey does not write one."`
+	ResourceType    string             `json:"_resourceType,omitempty" doc:"Type of the resource as DevTools names it (Document, Script, XHR and so on), and websocket for a WebSocket connection. An extension of Chrome DevTools to the format."`
+	Raw             json.RawMessage    `json:"_timing,omitempty" doc:"The resource timing that the browser measured for the request (the Network.ResourceTiming object of the DevTools protocol), when it reported one. An extension of Chrome DevTools to the format."`
 	// WebSocketMessages holds the frames of a WebSocket connection in the
 	// format Chrome DevTools exports (_webSocketMessages).
-	WebSocketMessages []HARWebSocketMessage `json:"_webSocketMessages,omitempty"`
+	WebSocketMessages []HARWebSocketMessage `json:"_webSocketMessages,omitempty" doc:"The frames of a WebSocket connection, in the format that Chrome DevTools exports."`
 }
 
 // HARRequest is the request half of an entry.
 type HARRequest struct {
-	Method      string      `json:"method"`
-	URL         string      `json:"url"`
-	HTTPVersion string      `json:"httpVersion"`
-	Cookies     []any       `json:"cookies"`
-	Headers     []HARHeader `json:"headers"`
-	QueryString []HARHeader `json:"queryString"`
-	PostData    *HARPost    `json:"postData,omitempty"`
-	HeadersSize int         `json:"headersSize"`
-	BodySize    int         `json:"bodySize"`
+	Method      string      `json:"method" doc:"HTTP method of the request."`
+	URL         string      `json:"url" doc:"Absolute URL of the request."`
+	HTTPVersion string      `json:"httpVersion" doc:"Protocol of the request as the browser reports it, such as h2; HTTP/1.1 when it does not."`
+	Cookies     []any       `json:"cookies" doc:"Cookies sent with the request. Surfmonkey leaves the list empty; the Cookie header is in headers."`
+	Headers     []HARHeader `json:"headers" doc:"Headers of the request."`
+	QueryString []HARHeader `json:"queryString" doc:"The parameters of the query string of the URL, in order and as written in it, not decoded."`
+	PostData    *HARPost    `json:"postData,omitempty" doc:"The body of the request, when it has one."`
+	HeadersSize int         `json:"headersSize" doc:"Size of the headers in bytes. Always -1: the browser does not report it."`
+	BodySize    int         `json:"bodySize" doc:"Size of the body of the request in bytes; 0 when it has none."`
 }
 
 // HARResponse is the response half of an entry.
 type HARResponse struct {
-	Status      int         `json:"status"`
-	StatusText  string      `json:"statusText"`
-	HTTPVersion string      `json:"httpVersion"`
-	Cookies     []any       `json:"cookies"`
-	Headers     []HARHeader `json:"headers"`
-	Content     HARContent  `json:"content"`
-	RedirectURL string      `json:"redirectURL"`
-	HeadersSize int         `json:"headersSize"`
-	BodySize    int64       `json:"bodySize"`
-	Error       string      `json:"_error,omitempty"`
+	Status      int         `json:"status" doc:"HTTP status of the response; 0 when the request failed before one came."`
+	StatusText  string      `json:"statusText" doc:"Reason phrase that came with the status."`
+	HTTPVersion string      `json:"httpVersion" doc:"Protocol of the response as the browser reports it, such as h2; HTTP/1.1 when it does not."`
+	Cookies     []any       `json:"cookies" doc:"Cookies that the response sets. Surfmonkey leaves the list empty; the Set-Cookie headers are in headers."`
+	Headers     []HARHeader `json:"headers" doc:"Headers of the response."`
+	Content     HARContent  `json:"content" doc:"The body of the response."`
+	RedirectURL string      `json:"redirectURL" doc:"Where the response sends the browser: the Location header of a redirect, empty otherwise."`
+	HeadersSize int         `json:"headersSize" doc:"Size of the headers in bytes. Always -1: the browser does not report it."`
+	BodySize    int64       `json:"bodySize" doc:"Bytes of the body that came over the network, compressed when it was."`
+	Error       string      `json:"_error,omitempty" doc:"Why the request failed, as the browser says it; empty when it did not. An extension of Chrome DevTools to the format."`
 }
 
 // HARHeader is a name/value pair.
 type HARHeader struct {
-	Name  string `json:"name"`
-	Value string `json:"value"`
+	Name  string `json:"name" doc:"Name of the header or of the parameter."`
+	Value string `json:"value" doc:"Value of the header or of the parameter."`
 }
 
 // HARPost is request body data.
 type HARPost struct {
-	MimeType string `json:"mimeType"`
-	Text     string `json:"text"`
+	MimeType string `json:"mimeType" doc:"Media type of the body: the Content-Type header of the request."`
+	Text     string `json:"text" doc:"The body of the request, as text."`
 }
 
 // HARContent describes the response body.
 type HARContent struct {
-	Size     int64  `json:"size"`
-	MimeType string `json:"mimeType"`
-	Text     string `json:"text,omitempty"`
-	Encoding string `json:"encoding,omitempty"`
+	Size     int64  `json:"size" doc:"Size of the body in bytes: the body itself when it was fetched (includeBodies), the bytes that came over the network when it was not."`
+	MimeType string `json:"mimeType" doc:"Media type of the body, as the browser reports it."`
+	Text     string `json:"text,omitempty" doc:"The body, when bodies were asked for and this one could be fetched. See encoding."`
+	Encoding string `json:"encoding,omitempty" doc:"base64 when text is the body encoded as base64, which is how a binary body is written; absent when it is text as is."`
 }
 
 // ExportHAR builds a HAR document from the buffered network entries.
