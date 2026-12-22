@@ -1,6 +1,8 @@
 <div align="center">
 
-# 🐒 Surfmonkey
+<img src="assets/newfoundcodes-surfmonkey.png" alt="Surfmonkey logo" width="128" height="128">
+
+# Surfmonkey
 
 **Headless Chromium as a production-grade HTTP API.**
 
@@ -647,6 +649,7 @@ examples/              the cookbook: twenty shell recipes, the fixture site they
 .vscode/               shared editor files: tasks, launch configurations, settings, recommended extensions
 flake.nix              Nix flake
 scripts/               cross compilation, the chart's install test, the git hooks (scripts/hooks)
+assets/                the logo shown at the top of this README (a copy of docs/src/assets/icon.png, which every other icon is made from)
 docs/                  Astro/Starlight documentation site (theme measured on linear.app and polar.sh)
 .github/workflows/     CI, builds, releases, fuzzing, security scanning, docs deployment, browser updates
 ```
