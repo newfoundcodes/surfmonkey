@@ -17,8 +17,8 @@ info:
         name: Surfmonkey
         url: https://github.com/newfoundcodes/surfmonkey
     license:
-        name: MIT
-        url: https://opensource.org/licenses/MIT
+        name: AGPL-3.0-only
+        url: https://www.gnu.org/licenses/agpl-3.0.html
     version: 0.0.0-dev
 servers:
     - url: http://127.0.0.1:9876

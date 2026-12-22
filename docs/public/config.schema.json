@@ -2897,13 +2897,13 @@
           "description": "License name in the OpenAPI document.",
           "markdownDescription": "License name in the OpenAPI document.\n\n`SURFMONKEY_DOCS_LICENSE_NAME` · `--docs.license-name`",
           "type": "string",
-          "default": "MIT"
+          "default": "AGPL-3.0-only"
         },
         "licenseUrl": {
           "description": "License URL in the OpenAPI document.",
           "markdownDescription": "License URL in the OpenAPI document.\n\n`SURFMONKEY_DOCS_LICENSE_URL` · `--docs.license-url`",
           "type": "string",
-          "default": "https://opensource.org/licenses/MIT"
+          "default": "https://www.gnu.org/licenses/agpl-3.0.html"
         },
         "scriptUrl": {
           "description": "Self-hosted copy of Scalar's standalone bundle for /docs instead of the pinned CDN file (air-gapped deployments). The page's Content Security Policy allows exactly this URL.",

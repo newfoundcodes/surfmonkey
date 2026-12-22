@@ -11,7 +11,7 @@ pkgrel=1
 pkgdesc='Headless Chromium as an HTTP API, with the browser embedded in the binary'
 arch=('x86_64' 'aarch64')
 url='https://surfmonkey.newfoundcodes.com'
-license=('MIT')
+license=('AGPL-3.0-only')
 # The shared libraries linked by the embedded chrome-headless-shell (the same
 # set as the Debian and RPM packages).
 depends=(

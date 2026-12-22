@@ -145,7 +145,7 @@ export const onRequest = defineRouteMiddleware(async (context) => {
 			applicationCategory: 'DeveloperApplication',
 			operatingSystem: 'Linux, macOS, Windows',
 			softwareVersion: '1.x',
-			license: 'https://opensource.org/licenses/MIT',
+			license: 'https://www.gnu.org/licenses/agpl-3.0.html',
 			url: 'https://github.com/newfoundcodes/surfmonkey',
 			downloadUrl: 'https://github.com/newfoundcodes/surfmonkey/releases',
 			author: AUTHOR,

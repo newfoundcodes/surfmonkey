@@ -5747,7 +5747,7 @@
       "flag": "docs.license-name",
       "doc": "License name in the OpenAPI document.",
       "type": "string",
-      "default": "MIT"
+      "default": "AGPL-3.0-only"
     },
     {
       "path": "docs.licenseUrl",
@@ -5755,7 +5755,7 @@
       "flag": "docs.license-url",
       "doc": "License URL in the OpenAPI document.",
       "type": "string",
-      "default": "https://opensource.org/licenses/MIT"
+      "default": "https://www.gnu.org/licenses/agpl-3.0.html"
     },
     {
       "path": "docs.scriptUrl",

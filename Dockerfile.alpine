@@ -44,7 +44,7 @@ FROM alpine:3.24 AS runtime
 LABEL org.opencontainers.image.title="Surfmonkey (alpine)" \
       org.opencontainers.image.description="Headless Chromium as an HTTP API, using Alpine's Chromium" \
       org.opencontainers.image.source="https://github.com/newfoundcodes/surfmonkey" \
-      org.opencontainers.image.licenses="MIT"
+      org.opencontainers.image.licenses="AGPL-3.0-only"
 
 # Fonts: Latin, Greek and Cyrillic (liberation, dejavu, noto), emoji, CJK and
 # the Arabic, Hebrew, Thai and Devanagari scripts. Alpine splits Noto by

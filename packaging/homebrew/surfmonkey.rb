@@ -4,7 +4,7 @@ class Surfmonkey < Formula
   desc "Headless Chromium as an HTTP API, with the browser embedded in the binary"
   homepage "https://surfmonkey.newfoundcodes.com"
   version "@VERSION@"
-  license "MIT"
+  license "AGPL-3.0-only"
 
   on_macos do
     if Hardware::CPU.arm?

@@ -23,7 +23,7 @@ maintainers:
   - name: Nathanne Isip
     email: nathanne@nthnn.dev
 annotations:
-  artifacthub.io/license: MIT
+  artifacthub.io/license: AGPL-3.0-only
   artifacthub.io/images: |
     - name: surfmonkey
       image: ghcr.io/newfoundcodes/surfmonkey:1.0.0

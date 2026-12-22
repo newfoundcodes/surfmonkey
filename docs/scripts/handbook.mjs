@@ -413,7 +413,7 @@ export function coverText({ description, date, url, withEndpoints }) {
     facts: [
       ['Edition', date],
       ['Online', url],
-      ['Licence', 'MIT'],
+      ['Licence', 'AGPL-3.0-only'],
       ...(withEndpoints ? [] : [['Endpoint reference', `${url}/api/endpoints/system/`]]),
     ],
   };

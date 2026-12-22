@@ -33,7 +33,7 @@ FROM debian:bookworm-slim AS runtime
 LABEL org.opencontainers.image.title="Surfmonkey" \
       org.opencontainers.image.description="Headless Chromium as an HTTP API, browser included" \
       org.opencontainers.image.source="https://github.com/newfoundcodes/surfmonkey" \
-      org.opencontainers.image.licenses="MIT"
+      org.opencontainers.image.licenses="AGPL-3.0-only"
 
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \

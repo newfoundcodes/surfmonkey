@@ -65,7 +65,7 @@
 	"sm.footer.changelog": "Changelog",
 	"sm.footer.whatsNew": "What's new",
 	"sm.footer.security": "Security",
-	"sm.footer.license": "© {{year}} Nathanne Isip. Released under the MIT License.",
+	"sm.footer.license": "© {{year}} Nathanne Isip. Released under the GNU Affero General Public License v3.0.",
 	"sm.footer.markdown": "Every page is available as Markdown by appending <code>.md</code> to its URL.",
 	"sm.sidebar.api.overview": "Overview",
 	"sm.sidebar.api.conventions": "Conventions",

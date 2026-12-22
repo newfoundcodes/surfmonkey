@@ -478,12 +478,12 @@
               "type": "string"
             },
             "licenseName": {
-              "default": "MIT",
+              "default": "AGPL-3.0-only",
               "description": "License name in the OpenAPI document.",
               "type": "string"
             },
             "licenseUrl": {
-              "default": "https://opensource.org/licenses/MIT",
+              "default": "https://www.gnu.org/licenses/agpl-3.0.html",
               "description": "License URL in the OpenAPI document.",
               "type": "string"
             },

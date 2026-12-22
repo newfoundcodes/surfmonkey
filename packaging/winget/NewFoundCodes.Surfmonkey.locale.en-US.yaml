@@ -8,7 +8,7 @@ PublisherSupportUrl: https://github.com/newfoundcodes/surfmonkey/issues
 Author: Nathanne Isip
 PackageName: Surfmonkey
 PackageUrl: https://surfmonkey.newfoundcodes.com
-License: MIT
+License: AGPL-3.0-only
 LicenseUrl: https://github.com/newfoundcodes/surfmonkey/blob/main/LICENSE
 Copyright: Copyright (c) 2026 Nathanne Isip
 ShortDescription: Headless Chromium as an HTTP API, with the browser embedded in the binary.

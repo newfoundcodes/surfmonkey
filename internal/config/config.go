@@ -846,8 +846,8 @@ func Default() *Config {
 			Description: "HTTP API for driving headless Chromium: screenshots, PDFs, scraping, emulation, sessions and automation.",
 			ContactName: "Surfmonkey",
 			ContactURL:  "https://github.com/newfoundcodes/surfmonkey",
-			LicenseName: "MIT",
-			LicenseURL:  "https://opensource.org/licenses/MIT",
+			LicenseName: "AGPL-3.0-only",
+			LicenseURL:  "https://www.gnu.org/licenses/agpl-3.0.html",
 			ExternalURL: "https://surfmonkey.newfoundcodes.com",
 		},
 	}

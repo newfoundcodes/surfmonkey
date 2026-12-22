@@ -11,7 +11,7 @@ priority: optional
 maintainer: Nathanne Isip <nathanne@nthnn.dev>
 vendor: Nathanne Isip
 homepage: https://surfmonkey.newfoundcodes.com
-license: MIT
+license: AGPL-3.0-only
 description: |
   Headless Chromium as an HTTP API.
   Surfmonkey drives Chromium through the DevTools protocol and exposes

@@ -117,8 +117,8 @@ docs:
   description: HTTP API for driving headless Chromium…
   contactName: Surfmonkey
   contactUrl: https://github.com/newfoundcodes/surfmonkey
-  licenseName: MIT
-  licenseUrl: https://opensource.org/licenses/MIT
+  licenseName: AGPL-3.0-only
+  licenseUrl: https://www.gnu.org/licenses/agpl-3.0.html
   externalUrl: https://surfmonkey.newfoundcodes.com
 ```
 

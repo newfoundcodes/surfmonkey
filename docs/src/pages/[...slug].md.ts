@@ -53,7 +53,7 @@ export const GET: APIRoute = async (context) => {
 		`url: ${url}`,
 		`source: ${source}`,
 		'site: Surfmonkey Documentation',
-		'license: MIT',
+		'license: AGPL-3.0-only',
 		'---',
 		'',
 		`# ${entry.data.title}`,

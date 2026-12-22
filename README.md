@@ -15,7 +15,7 @@ Screenshots, PDFs, scraping, device emulation, stateful browser sessions, networ
 [![Docs](https://github.com/newfoundcodes/surfmonkey/actions/workflows/docs.yml/badge.svg)](https://surfmonkey.newfoundcodes.com)
 [![Go Reference](https://pkg.go.dev/badge/github.com/newfoundcodes/surfmonkey.svg)](https://pkg.go.dev/github.com/newfoundcodes/surfmonkey)
 [![Go Report Card](https://goreportcard.com/badge/github.com/newfoundcodes/surfmonkey)](https://goreportcard.com/report/github.com/newfoundcodes/surfmonkey)
-[![License: MIT](https://img.shields.io/badge/License-MIT-5e6ad2.svg)](LICENSE)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-5e6ad2.svg)](LICENSE)
 
 [Documentation](https://surfmonkey.newfoundcodes.com) · [API reference](https://surfmonkey.newfoundcodes.com/api/overview/) · [OpenAPI document](https://surfmonkey.newfoundcodes.com/openapi.json) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md)
 
@@ -660,4 +660,4 @@ Bug reports, feature requests and pull requests are welcome. Please read [CONTRI
 
 ## License
 
-Surfmonkey is released under the [MIT License](LICENSE). Copyright © 2026 Nathanne Isip.
+Surfmonkey is released under the [GNU Affero General Public License, version 3](LICENSE) (`AGPL-3.0-only`). Copyright © 2026 Nathanne Isip.

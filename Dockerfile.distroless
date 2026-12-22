@@ -61,7 +61,7 @@ FROM gcr.io/distroless/cc-debian12:nonroot AS runtime
 LABEL org.opencontainers.image.title="Surfmonkey (distroless)" \
       org.opencontainers.image.description="Headless Chromium as an HTTP API, browser included, on a distroless base" \
       org.opencontainers.image.source="https://github.com/newfoundcodes/surfmonkey" \
-      org.opencontainers.image.licenses="MIT"
+      org.opencontainers.image.licenses="AGPL-3.0-only"
 
 COPY --from=stage /rootfs/ /
 COPY --from=stage /opt/surfmonkey /opt/surfmonkey

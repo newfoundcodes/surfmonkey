@@ -39,7 +39,7 @@ FROM debian:bookworm-slim AS runtime
 LABEL org.opencontainers.image.title="Surfmonkey (slim)" \
       org.opencontainers.image.description="Headless Chromium as an HTTP API, using the distribution's Chromium" \
       org.opencontainers.image.source="https://github.com/newfoundcodes/surfmonkey" \
-      org.opencontainers.image.licenses="MIT"
+      org.opencontainers.image.licenses="AGPL-3.0-only"
 
 # --no-install-recommends leaves out chromium-sandbox (a setuid helper): the
 # image relies on the user namespace sandbox, with the fallback described in

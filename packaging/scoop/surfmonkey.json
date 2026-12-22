@@ -2,7 +2,7 @@
     "version": "@VERSION@",
     "description": "Headless Chromium as an HTTP API, with the browser embedded in the binary",
     "homepage": "https://surfmonkey.newfoundcodes.com",
-    "license": "MIT",
+    "license": "AGPL-3.0-only",
     "notes": [
         "Surfmonkey embeds its own Chromium build; no browser installation is needed.",
         "Start the API with: surfmonkey serve",
