@@ -10,7 +10,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
-import { EXTENSION_ICONS, EXTENSION_SIZES, ICON, SERVER_ICON, SERVER_ICON_SIZE, TOLERANCE, distance, iconPng, stale, targets } from './icons.mjs';
+import { EXTENSION_ICONS, EXTENSION_SIZES, ICON, README_LOGO, SERVER_ICON, SERVER_ICON_SIZE, TOLERANCE, distance, iconPng, stale, targets } from './icons.mjs';
 
 const docs = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const repo = path.resolve(docs, '..');
@@ -90,6 +90,13 @@ test('the manifest of the extension names the sizes that there are icons for', (
 test('the server embeds its icon, and the file is the one that this script writes', () => {
   const source = readFileSync(path.join(repo, 'internal', 'api', 'docs_ui.go'), 'utf8');
   assert.match(source, new RegExp(`//go:embed ${path.basename(SERVER_ICON).replace('.', '\\.')}\\n`));
+});
+
+test('the logo that README.md shows is the picture itself, byte for byte', () => {
+  assert.ok(readFileSync(README_LOGO).equals(readFileSync(ICON)), 'assets/newfoundcodes-surfmonkey.png is not src/assets/icon.png: run `node scripts/icons.mjs` in docs/');
+  const src = path.posix.join('assets', path.basename(README_LOGO));
+  const readme = readFileSync(path.join(repo, 'README.md'), 'utf8');
+  assert.ok(readme.includes(`<img src="${src}"`), `README.md does not show ${src}`);
 });
 
 test('the cards draw the monkey of the logo', () => {

@@ -3,9 +3,9 @@ name: Docs
 on:
   push:
     branches: [main]
-    paths: ["docs/**", "tools/apicollections/**", "tools/picker/**", "tools/sitecheck/**", "tools/docsversions/**", "packaging/github-action/action.yml", ".github/workflows/docs.yml"]
+    paths: ["docs/**", "assets/**", "tools/apicollections/**", "tools/picker/**", "tools/sitecheck/**", "tools/docsversions/**", "packaging/github-action/action.yml", ".github/workflows/docs.yml"]
   pull_request:
-    paths: ["docs/**", "tools/apicollections/**", "tools/picker/**", "tools/sitecheck/**", "tools/docsversions/**", "packaging/github-action/action.yml", ".github/workflows/docs.yml"]
+    paths: ["docs/**", "assets/**", "tools/apicollections/**", "tools/picker/**", "tools/sitecheck/**", "tools/docsversions/**", "packaging/github-action/action.yml", ".github/workflows/docs.yml"]
   workflow_dispatch:
   # The release workflow builds and checks the site of the commit that is tagged and publishes nothing unless it passes;
   # it deploys nothing.
