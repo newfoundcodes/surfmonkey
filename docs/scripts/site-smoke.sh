@@ -487,6 +487,8 @@ EOF
 # nothing are put into the field at once: typed a letter at a time, the search box can end up showing the results of a shorter word
 # under a message about the whole word (it does not drop a search that a newer one has replaced), which the reader would see too and
 # the statistics would take as it was shown, but which is not a thing to assert on.
+# They are in letters that no page uses: a word that the index does not have is searched for by its start, so most made-up
+# words in Latin letters find something.
 drive feedback-search <<'EOF'
 {
   "url": "__DOCS__/guides/pdf/",
@@ -498,14 +500,14 @@ drive feedback-search <<'EOF'
     {"type": "wait", "function": "document.querySelector('site-search dialog').open && document.activeElement && document.activeElement.matches('.pagefind-ui__search-input')", "timeout": 15000},
     {"type": "type", "text": "pdf margins"},
     {"type": "wait", "function": "window.__sent.length === 1", "timeout": 15000},
-    {"type": "evaluate", "expression": "const f = document.activeElement; f.value = 'xqzjvkwpqzjvk'; f.dispatchEvent(new Event('input', {bubbles: true})); true"},
+    {"type": "evaluate", "expression": "const f = document.activeElement; f.value = 'жщцюъ'; f.dispatchEvent(new Event('input', {bubbles: true})); true"},
     {"type": "wait", "function": "window.__sent.length === 2", "timeout": 15000},
     {"type": "evaluate", "expression": "const f = document.activeElement; f.value = 'someone@example.com'; f.dispatchEvent(new Event('input', {bubbles: true})); true"},
     {"type": "sleep", "ms": 3500},
     {"type": "evaluate", "expression": "const f = document.activeElement; f.value = 'pdf margins'; f.dispatchEvent(new Event('input', {bubbles: true})); true"},
     {"type": "sleep", "ms": 3500},
     {"type": "assert", "message": "the searches that were sent are not the two that were made, once each, with what they showed and the language of the page (an address of e-mail and a repeat are not sent)",
-     "expression": "(() => { const sent = window.__sent.map((x) => ({url: x.slice(0, x.indexOf(' ')), body: JSON.parse(x.slice(x.indexOf(' ') + 1))})); return sent.length === 2 && sent.every((x) => x.url === '__API_FEEDBACK__/v1/search' && x.body.lang === 'en') && sent[0].body.query === 'pdf margins' && sent[0].body.results > 0 && sent[1].body.query === 'xqzjvkwpqzjvk' && sent[1].body.results === 0; })()"}
+     "expression": "(() => { const sent = window.__sent.map((x) => ({url: x.slice(0, x.indexOf(' ')), body: JSON.parse(x.slice(x.indexOf(' ') + 1))})); return sent.length === 2 && sent.every((x) => x.url === '__API_FEEDBACK__/v1/search' && x.body.lang === 'en') && sent[0].body.query === 'pdf margins' && sent[0].body.results > 0 && sent[1].body.query === 'жщцюъ' && sent[1].body.results === 0; })()"}
   ]
 }
 EOF
@@ -549,7 +551,7 @@ if [ -n "$feedback" ]; then
   }
   kept feedback-kept-votes '.votes == 3 and .helpful == 1 and ([.pages[] | select(.page == "/guides/pdf/" and .yes == 1 and .no == 0)] | length) == 1 and ([.pages[] | select(.page == "/es/getting-started/quick-start/" and .no == 1)] | length) == 1 and ([.pages[] | select(.page == "/guides/screenshots/" and .no == 1)] | length) == 1'
   kept feedback-kept-comment '(.comments | length) == 1 and .comments[0].page == "/es/getting-started/quick-start/" and .comments[0].lang == "es" and .comments[0].text == "Falta el ejemplo de margenes"'
-  kept feedback-kept-searches '([.searches[].query] | sort) == ["pdf margins", "xqzjvkwpqzjvk"] and ([.noResults[].query] == ["xqzjvkwpqzjvk"]) and ([.searches[] | select(.query == "pdf margins")][0].count == 1)'
+  kept feedback-kept-searches '([.searches[].query] | sort) == ["pdf margins", "жщцюъ"] and ([.noResults[].query] == ["жщцюъ"]) and ([.searches[] | select(.query == "pdf margins")][0].count == 1)'
 fi
 
 if [ "$failures" -ne 0 ]; then
