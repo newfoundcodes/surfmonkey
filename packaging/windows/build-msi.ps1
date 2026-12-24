@@ -26,4 +26,6 @@ if (-not (Get-Command wix -ErrorAction SilentlyContinue)) {
 wix extension add --global WixToolset.Util.wixext/5.0.2
 $configDir = Join-Path $PSScriptRoot "."
 wix build -arch $Arch -ext WixToolset.Util.wixext -d "Version=$numeric" -d "BinDir=$BinDir" -d "ConfigDir=$configDir" -o $Output (Join-Path $PSScriptRoot "surfmonkey.wxs")
+# $ErrorActionPreference does not stop on a native command that fails.
+if ($LASTEXITCODE -ne 0) { throw "wix build failed with exit code $LASTEXITCODE" }
 Write-Host "built $Output (version $numeric, $Arch)"
