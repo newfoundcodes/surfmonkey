@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -388,7 +389,7 @@ func TestADatabaseFileIsPrivate(t *testing.T) {
 	if err := store.AddFeedback(context.Background(), "2026-11-27", "/", "en", true, ""); err != nil {
 		t.Fatal(err)
 	}
-	if mode := statMode(t, path); mode != "-rw-------" {
+	if mode := statMode(t, path); runtime.GOOS != "windows" && mode != "-rw-------" { // Windows has no permission bits
 		t.Errorf("mode = %s, want -rw-------: what readers typed is for the operator alone", mode)
 	}
 }

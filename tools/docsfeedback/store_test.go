@@ -196,8 +196,10 @@ func TestADatabaseThatCannotBeOpenedSaysSo(t *testing.T) {
 	if _, err := OpenStore(dir); err == nil { // a directory is not a database
 		t.Error("a directory was opened as a database")
 	}
-	if _, err := OpenStore(filepath.Join(dir, "a-file", "inside", "x.db")); err != nil {
+	if store, err := OpenStore(filepath.Join(dir, "a-file", "inside", "x.db")); err != nil {
 		t.Errorf("a folder that does not exist yet was not made: %v", err)
+	} else if err := store.Close(); err != nil {
+		t.Error(err)
 	}
 }
 

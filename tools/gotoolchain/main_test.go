@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -294,6 +295,9 @@ func TestBumpReportsWhatItCannotWrite(t *testing.T) {
 }
 
 func TestTheRealWriterKeepsTheModeOfTheFile(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows has no permission bits")
+	}
 	path := filepath.Join(t.TempDir(), "go.mod")
 	if err := os.WriteFile(path, []byte(plainMod), 0o600); err != nil {
 		t.Fatal(err)

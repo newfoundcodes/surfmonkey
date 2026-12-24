@@ -110,16 +110,18 @@ func TestPageTarget(t *testing.T) {
 	}
 
 	// A file that exists is opened as a file, however it is written, and
-	// what is odd in its name is escaped.
+	// what is odd in its name is escaped. The path of a file URL starts with a
+	// slash, which a Windows path, with its drive letter first, does not.
+	urlPath := func(f string) string { return "/" + strings.TrimPrefix(filepath.ToSlash(f), "/") }
 	for _, f := range []string{plain, odd} {
 		got := pageTarget(f)
 		u, err := url.Parse(got)
-		if err != nil || u.Scheme != "file" || u.Path != filepath.ToSlash(f) {
+		if err != nil || u.Scheme != "file" || u.Path != urlPath(f) {
 			t.Errorf("pageTarget(%q) = %q (%v)", f, got, err)
 		}
 	}
 	t.Chdir(dir)
-	if got := pageTarget("page.html"); got != "file://"+filepath.ToSlash(plain) {
+	if got := pageTarget("page.html"); got != "file://"+urlPath(plain) {
 		t.Errorf("a relative path became %q", got)
 	}
 	// A host name that is also the name of a directory that does not exist is
@@ -744,7 +746,11 @@ func TestOneShotKeepsStandardOutputForTheAnswer(t *testing.T) {
 		t.Fatal(err)
 	}
 	oldOut, oldErr := os.Stdout, os.Stderr
-	t.Cleanup(func() { os.Stdout, os.Stderr = oldOut, oldErr })
+	t.Cleanup(func() {
+		os.Stdout, os.Stderr = oldOut, oldErr
+		// Windows does not remove the directory of a file that is open.
+		_, _ = outFile.Close(), errFile.Close()
+	})
 	os.Stdout, os.Stderr = outFile, errFile
 
 	standInFunc(t, func(string, []byte) (*mcp.Response, error) {

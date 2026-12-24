@@ -8,6 +8,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -158,6 +159,9 @@ func newFakeJournald(t *testing.T, dir string) *fakeJournald {
 
 func (f *fakeJournald) listen(t *testing.T) {
 	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("journald listens on a Unix datagram socket, which Windows does not have")
+	}
 	_ = os.Remove(f.path)
 	conn, err := net.ListenUnixgram("unixgram", &net.UnixAddr{Name: f.path, Net: "unixgram"})
 	if err != nil {

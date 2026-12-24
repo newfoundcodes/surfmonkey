@@ -95,7 +95,9 @@ func TestFlagsAreChecked(t *testing.T) {
 	}
 	defer taken.Close()
 	var out, errs bytes.Buffer
-	if code := run(context.Background(), []string{"serve", "-db", db, "-addr", taken.Addr().String()}, &out, &errs); code != 1 || !strings.Contains(errs.String(), "address already in use") {
+	// The words after "bind:" are the operating system's.
+	refusal := "listen tcp " + taken.Addr().String() + ": bind:"
+	if code := run(context.Background(), []string{"serve", "-db", db, "-addr", taken.Addr().String()}, &out, &errs); code != 1 || !strings.Contains(errs.String(), refusal) {
 		t.Errorf("an address that is taken: exit %d, %q", code, errs.String())
 	}
 }

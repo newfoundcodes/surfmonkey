@@ -223,7 +223,7 @@ if [ "$1 $2" = "repo view" ]; then
     if [ "$1" = "--jq" ]; then expr="$2"; fi
     shift
   done
-  printf '%s' "$REPO_JSON" | ` + jq + ` -r "$expr"
+  printf '%s' "$REPO_JSON" | "` + filepath.ToSlash(jq) + `" -r "$expr" | tr -d '\r'  # gh ends lines with LF everywhere
 fi
 `
 	cases := []struct{ name, repo, want string }{

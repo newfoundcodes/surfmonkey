@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -75,7 +76,7 @@ func TestUnpacksASite(t *testing.T) {
 	}
 	// What the tar said of permissions is not believed.
 	info, err := os.Stat(filepath.Join(out, "index.html"))
-	if err != nil || info.Mode().Perm() != 0o644 {
+	if err != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != 0o644) {
 		t.Errorf("the mode of a file: %v, %v", info, err)
 	}
 
