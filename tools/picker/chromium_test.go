@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -134,6 +136,17 @@ func TestTheExtensionInChromium(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// A key of its own gives the extension an id that the test knows (the first
+	// half of the SHA-256 of the key, written with the letters a to p), so that
+	// it is not taken for one of the extensions that a Google Chrome ships with
+	// and starts by itself, which have service workers too.
+	key := []byte("the element picker of the tests")
+	sum := sha256.Sum256(key)
+	ours := make([]byte, 0, 32)
+	for _, b := range sum[:16] {
+		ours = append(ours, 'a'+b>>4, 'a'+b&0x0f)
+	}
+	ms = setMember(ms, "key", base64.StdEncoding.EncodeToString(key))
 	if files["manifest.json"], err = writeObject(setMember(ms, "host_permissions", []string{"http://127.0.0.1/*"})); err != nil {
 		t.Fatal(err)
 	}
@@ -179,8 +192,8 @@ func TestTheExtensionInChromium(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, info := range infos {
-			if info.Type == "service_worker" && strings.HasPrefix(info.URL, "chrome-extension://") {
-				id, _, _ = strings.Cut(strings.TrimPrefix(info.URL, "chrome-extension://"), "/")
+			if info.Type == "service_worker" && strings.HasPrefix(info.URL, "chrome-extension://"+string(ours)+"/") {
+				id = string(ours)
 			}
 		}
 		if id == "" {
