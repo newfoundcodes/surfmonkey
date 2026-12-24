@@ -188,7 +188,7 @@ jobs:
           grep -F "surfmonkey: browser warmed up" /tmp/apt-install.log
           surfmonkey version
           sudo -u surfmonkey surfmonkey browser info --config /etc/surfmonkey/config.yaml
-          surfmonkey config validate --config /etc/surfmonkey/config.yaml
+          sudo -u surfmonkey surfmonkey config validate --config /etc/surfmonkey/config.yaml
           sudo aa-status 2>/dev/null | grep -i surfmonkey || echo "apparmor profile not listed (apparmor may be unavailable)"
           sudo systemctl start surfmonkey
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:9876/health && break || sleep 1; done
