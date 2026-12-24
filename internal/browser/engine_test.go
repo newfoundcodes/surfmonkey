@@ -410,6 +410,62 @@ func TestIntegrationInputAndWaits(t *testing.T) {
 	}
 }
 
+// A key that a page cancels gives it no character, as with a keyboard: a search box that "/" opens, and that takes the cursor,
+// must not find the "/" typed into it. The keys that do something else do it once.
+func TestIntegrationKeysThatAPageCancels(t *testing.T) {
+	eng := testEngine(t)
+	srv := testServer(t)
+	_, pg := newTestPage(t, eng)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	if _, err := pg.Navigate(ctx, NavigateOptions{URL: srv.URL + "/other"}); err != nil {
+		t.Fatal(err)
+	}
+	const setUp = `document.body.innerHTML = '<input id="s"><textarea id="t"></textarea>';
+document.addEventListener('keydown', (e) => { if (e.key === '/' && document.activeElement !== s) { e.preventDefault(); s.focus(); } })`
+	if _, err := pg.Evaluate(ctx, EvaluateOptions{Expression: setUp}); err != nil {
+		t.Fatal(err)
+	}
+	check := func(when, expression, want string) {
+		t.Helper()
+		ev, err := pg.Evaluate(ctx, EvaluateOptions{Expression: expression})
+		if err != nil || string(ev.Result) != want {
+			t.Fatalf("%s: %s is %s (%v), want %s", when, expression, ev.Result, err, want)
+		}
+	}
+	if _, err := pg.Press(ctx, PressOptions{Key: "/"}); err != nil {
+		t.Fatalf("press: %v", err)
+	}
+	check("press", "[document.activeElement.id, s.value]", `["s",""]`)
+	if _, err := pg.Evaluate(ctx, EvaluateOptions{Expression: "s.blur()"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pg.Keyboard(ctx, KeyboardOptions{Type: "press", Key: "/"}); err != nil {
+		t.Fatalf("keyboard: %v", err)
+	}
+	check("keyboard", "[document.activeElement.id, s.value]", `["s",""]`)
+	// In the box the same key is a character, like any other.
+	if _, err := pg.Type(ctx, TypeOptions{Selector: "#s", Text: "a/Q?é€"}); err != nil {
+		t.Fatalf("type: %v", err)
+	}
+	check("type", "s.value", `"a/Q?\u00e9\u20ac"`) // the result is JSON
+	if _, err := pg.Type(ctx, TypeOptions{Selector: "#t", Text: "one\ntwo"}); err != nil {
+		t.Fatalf("type: %v", err)
+	}
+	if _, err := pg.Press(ctx, PressOptions{Key: "Enter"}); err != nil {
+		t.Fatalf("press: %v", err)
+	}
+	check("enter", "t.value", `"one\ntwo\n"`)
+	if _, err := pg.Press(ctx, PressOptions{Key: "Control+a"}); err != nil {
+		t.Fatalf("press: %v", err)
+	}
+	check("select all", "[t.selectionStart, t.selectionEnd, t.value.length]", `[0,8,8]`)
+	if _, err := pg.Press(ctx, PressOptions{Key: "Backspace"}); err != nil {
+		t.Fatalf("press: %v", err)
+	}
+	check("backspace", "t.value", `""`)
+}
+
 func TestIntegrationNavigationFeatures(t *testing.T) {
 	eng := testEngine(t)
 	srv := testServer(t)

@@ -432,14 +432,14 @@ func (p *Page) Type(ctx context.Context, o TypeOptions) (*ActionResult, error) {
 			return NewError(CodeInvalidArgument, "mode must be keys, insert or ime")
 		}
 		if o.DelayMs <= 0 {
-			if err := chromedp.Do(ctx, chromedp.KeyEvent(o.Text)); err != nil {
+			if err := chromedp.Do(ctx, chromedp.KeyEvent(o.Text, asKeyboard)); err != nil {
 				return AsError(err)
 			}
 			res = p.actionResult(start, nil)
 			return nil
 		}
 		for _, r := range o.Text {
-			if err := chromedp.Do(ctx, chromedp.KeyEvent(string(r))); err != nil {
+			if err := chromedp.Do(ctx, chromedp.KeyEvent(string(r), asKeyboard)); err != nil {
 				return AsError(err)
 			}
 			if err := sleepCtx(ctx, time.Duration(o.DelayMs)*time.Millisecond); err != nil {
@@ -496,7 +496,7 @@ func (p *Page) Press(ctx context.Context, o PressOptions) (*ActionResult, error)
 			}
 		}
 		for i := 0; i < count; i++ {
-			if err := chromedp.Do(ctx, chromedp.KeyEvent(key, chromedp.KeyModifiers(mods...))); err != nil {
+			if err := chromedp.Do(ctx, chromedp.KeyEvent(key, chromedp.KeyModifiers(mods...), asKeyboard)); err != nil {
 				return AsError(err)
 			}
 			if o.DelayMs > 0 && i < count-1 {
@@ -845,7 +845,7 @@ func (p *Page) Keyboard(ctx context.Context, o KeyboardOptions) (*ActionResult, 
 		start := time.Now()
 		switch strings.ToLower(o.Type) {
 		case "press":
-			if err := chromedp.Do(ctx, chromedp.KeyEvent(keyString(o.Key), chromedp.KeyModifiers(mods...))); err != nil {
+			if err := chromedp.Do(ctx, chromedp.KeyEvent(keyString(o.Key), chromedp.KeyModifiers(mods...), asKeyboard)); err != nil {
 				return AsError(err)
 			}
 		case "down", "up":
@@ -872,6 +872,15 @@ func (p *Page) Keyboard(ctx context.Context, o KeyboardOptions) (*ActionResult, 
 		return nil
 	})
 	return res, err
+}
+
+// asKeyboard sends a key press as a keyboard does. chromedp marks the key going down "keyDown", without text, and sends its
+// character after it, and Chrome then gives a page that cancelled the key the character anyway. A keyboard sends "rawKeyDown",
+// and a page that cancels that, as a search box does with the key that opens it, gets no character.
+func asKeyboard(p *input.DispatchKeyEventParams) {
+	if p.Type == input.DispatchKeyEventTypeKeyDown {
+		p.Type = input.DispatchKeyEventTypeRawKeyDown
+	}
 }
 
 func keyParams(name string, mods []kb.Modifier) input.DispatchKeyEventParams {
