@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
@@ -49,6 +50,27 @@ func TestPackagedConfigsValidate(t *testing.T) {
 				t.Fatalf("%s: want the system browser with its sandbox, got source %q, noSandbox %v", rel, cfg.Browser.Source, cfg.Browser.NoSandbox)
 			}
 		}
+	}
+}
+
+// TestInstallerComponentsHaveTheirOwnGUIDs holds the Windows installer to what
+// wix build holds it to, without needing Windows to find out.
+func TestInstallerComponentsHaveTheirOwnGUIDs(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", "packaging", "windows", "surfmonkey.wxs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	components := regexp.MustCompile(`<Component Id="([^"]+)" Guid="([^"]+)"`).FindAllStringSubmatch(string(data), -1)
+	if want := strings.Count(string(data), "<Component "); want == 0 || len(components) != want {
+		t.Fatalf("read the GUIDs of %d of %d components", len(components), want)
+	}
+	owner := map[string]string{}
+	for _, c := range components {
+		guid := strings.ToLower(c[2])
+		if other := owner[guid]; other != "" {
+			t.Errorf("the components %s and %s have the GUID %s", other, c[1], guid)
+		}
+		owner[guid] = c[1]
 	}
 }
 
