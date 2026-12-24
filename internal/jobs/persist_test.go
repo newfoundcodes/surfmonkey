@@ -287,7 +287,15 @@ func TestRecoveryRequeuesAndReplays(t *testing.T) {
 	if last != finished.ID+"-3" {
 		t.Fatalf("webhook id numbering did not continue: %s", last)
 	}
-	attempts, err := q2.Attempts(ctx, finished.ID)
+	// The attempt is logged just after the job says it was delivered.
+	var attempts []*Attempt
+	for {
+		attempts, err = q2.Attempts(ctx, finished.ID)
+		if err != nil || len(attempts) >= 3 || time.Now().After(deadline) {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
 	if err != nil || len(attempts) != 3 || !attempts[2].Replayed || !attempts[2].Delivered || attempts[0].Status != 503 {
 		t.Fatalf("attempt log: %v %+v", err, attempts)
 	}
