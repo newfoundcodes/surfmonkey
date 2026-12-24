@@ -109,7 +109,7 @@ Out of scope: a compromised host or kernel, a malicious administrator, vulnerabi
 | --- | --- |
 | A tampered binary, installer or image | Sigstore signatures on `SHA256SUMS` and on images, SLSA build provenance for every asset, CycloneDX SBOMs — [Verifying releases](/deployment/verifying-releases/) |
 | A tampered or substituted Chromium build | Fetched at build time only, pinned by SHA-256 in `browsers.lock.json`, verified again before every unpack. The repacked archive is reproducible and its hash is pinned too: every release rebuilds it from scratch on four platforms and publishes the hashes in the notes and in the signed lock file asset, so the browser inside a binary can be checked against them with `surfmonkey browser verify` |
-| A compromised dependency | `go mod verify` and a tidy check in CI, `govulncheck` and Trivy on every push and daily, Dependabot and dependency review on pull requests |
+| A compromised dependency | `go mod verify` and a tidy check in CI, `govulncheck` on every push and daily, Dependabot and dependency review on pull requests |
 | A compromised documentation UI | The `/docs` bundle is pinned with Subresource Integrity under a strict Content Security Policy and talks only to this server |
 
 ## Residual risks

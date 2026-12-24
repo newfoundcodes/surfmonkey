@@ -123,7 +123,7 @@ The project checks this itself: the [*Reproducible build* workflow](/project/rel
 ## What is checked before a release is cut
 
 - `go mod verify` confirms that every module in the module cache matches `go.sum` on the runner that cuts the release, and CI fails on an untidy `go.mod`.
-- [govulncheck](https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck) and Trivy run on every push and daily; Dependabot and dependency review gate pull requests.
+- [govulncheck](https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck) runs on every push and daily; Dependabot and dependency review gate pull requests.
 - The embedded browser archive is verified against the SHA-256 pinned in `browsers.lock.json` at build time and again at unpack time on every start, and every archive is rebuilt from scratch on four operating system and CPU combinations, which must all produce the pinned bytes, before a release is published.
 - The binaries are [reproducible](#rebuilding-a-binary): every change to the build is built twice, and on four kinds of machine, and the hashes have to be the same.
 - Workflows run with the least permissions they need; the release job alone holds `id-token: write` (for Sigstore) and `attestations: write`.
