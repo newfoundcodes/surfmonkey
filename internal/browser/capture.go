@@ -307,18 +307,18 @@ func imageSize(data []byte) (int, int) {
 	case n > 30 && string(data[0:4]) == "RIFF" && string(data[8:12]) == "WEBP":
 		switch string(data[12:16]) {
 		case "VP8 ":
-			if n > 30 {
+			if len(data) > 30 {
 				return int(data[26]) | int(data[27]&0x3f)<<8, int(data[28]) | int(data[29]&0x3f)<<8
 			}
 		case "VP8L":
-			if n > 25 {
+			if len(data) > 25 {
 				b := data[21:25]
 				w := 1 + (int(b[0]) | int(b[1]&0x3f)<<8)
 				h := 1 + (int(b[1]>>6) | int(b[2])<<2 | int(b[3]&0x0f)<<10)
 				return w, h
 			}
 		case "VP8X":
-			if n > 30 {
+			if len(data) > 30 {
 				w := 1 + (int(data[24]) | int(data[25])<<8 | int(data[26])<<16)
 				h := 1 + (int(data[27]) | int(data[28])<<8 | int(data[29])<<16)
 				return w, h
