@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -103,7 +104,7 @@ func Fetch(ctx context.Context, client *http.Client, source, userAgent string) (
 	}
 	path := source
 	if err == nil && u.Scheme == "file" {
-		path = u.Path
+		path = filePath(u)
 	}
 	f, err := os.Open(path)
 	if err != nil {
@@ -111,6 +112,19 @@ func Fetch(ctx context.Context, client *http.Client, source, userAgent string) (
 	}
 	defer func() { _ = f.Close() }()
 	return readLimited(f, source)
+}
+
+// filePath is the path of the file that a file URL names. On Windows the drive
+// is part of it, whether it is written file:///C:/dir/feed.json or, as people
+// also do, file://C:/dir/feed.json.
+func filePath(u *url.URL) string {
+	if filepath.VolumeName(u.Host) != "" {
+		return u.Host + u.Path
+	}
+	if rest := strings.TrimPrefix(u.Path, "/"); filepath.VolumeName(rest) != "" {
+		return rest
+	}
+	return u.Path
 }
 
 func fetchHTTP(ctx context.Context, client *http.Client, source, userAgent string) ([]byte, error) {

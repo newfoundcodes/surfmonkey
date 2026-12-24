@@ -303,7 +303,8 @@ func TestFetchFile(t *testing.T) {
 	if err := os.WriteFile(path, []byte(githubFeed), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	for _, source := range []string{path, "file://" + filepath.ToSlash(path)} {
+	slashed := filepath.ToSlash(path)
+	for _, source := range []string{path, "file://" + slashed, "file:///" + strings.TrimPrefix(slashed, "/")} {
 		data, err := Fetch(context.Background(), nil, source, "")
 		if err != nil || string(data) != githubFeed {
 			t.Errorf("%s: %v", source, err)
