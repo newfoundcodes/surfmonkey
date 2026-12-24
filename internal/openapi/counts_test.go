@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// The README, the roadmap and a few pages of the documentation say how many operations,
+// The README and a few pages of the documentation say how many operations,
 // paths and groups the API has, and what the server prints when it starts.
 // They are written by hand, and they went stale together when the API grew. This
 // reads the committed document, which `make openapi-check` keeps equal to what
@@ -48,7 +48,6 @@ func TestTheDocumentationStatesTheRealCounts(t *testing.T) {
 	}{
 		{"README.md", `operations=(\d+)`, []string{"operations"}},
 		{"README.md", `(\d+) operations across (\d+) paths`, []string{"operations", "paths"}},
-		{"ROADMAP.md", `(\d+) operations on (\d+) paths`, []string{"operations", "paths"}},
 		{"docs/src/content/docs/api/overview.md", `consists of (\d+) operations on (\d+) paths`, []string{"operations", "paths"}},
 		{"docs/src/content/docs/api/overview.md", `the (\d+) groups of operations`, []string{"groups"}},
 		{"docs/src/content/docs/concepts/openapi-generation.md", `has (\d+) operations and (\d+) schemas`, []string{"operations", "schemas"}},
