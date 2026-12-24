@@ -40,7 +40,7 @@ buildGoModule {
 
   # Changes with go.mod and go.sum; packaging/nix/update-vendor-hash.sh
   # computes it, and CI fails when it is stale.
-  vendorHash = "sha256-fQwxSmeDCEHELtFJkwEiAfa987+e/V59CsizaetndGg=";
+  vendorHash = "sha256-Qd4Kvo5gMxDMADSjqIFSeo1T6f404mlfyBdHfyLaRyg=";
 
   subPackages = [ "cmd/surfmonkey" ];
   env.CGO_ENABLED = 0;
