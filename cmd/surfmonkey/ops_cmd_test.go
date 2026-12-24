@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -89,6 +90,13 @@ func newOpsFixture(t *testing.T, base ...func(*config.Config)) *opsFixture {
 		t.Fatal(err)
 	}
 	f.srv = srv
+	// Before the directory is removed: Windows does not remove the job database
+	// while the server holds it open.
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		_ = srv.Shutdown(ctx)
+	})
 	f.ts = httptest.NewServer(srv.Handler())
 	t.Cleanup(f.ts.Close)
 	return f

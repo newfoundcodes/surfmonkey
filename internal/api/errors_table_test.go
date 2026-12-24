@@ -150,6 +150,7 @@ func TestTheCatalogueIsTheSameEverywhere(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	shutDownAtEnd(t, srv)
 	want := errorCatalogue()
 	if len(want) != len(errorTable) {
 		t.Fatalf("the catalogue has %d codes, the table %d", len(want), len(errorTable))

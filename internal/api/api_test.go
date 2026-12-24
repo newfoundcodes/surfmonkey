@@ -36,7 +36,19 @@ func newTestServer(t *testing.T, mutate func(*config.Config)) *Server {
 	if err != nil {
 		t.Fatal(err)
 	}
+	shutDownAtEnd(t, srv)
 	return srv
+}
+
+// shutDownAtEnd shuts srv down when the test ends, before its directories are
+// removed: Windows does not remove a database or a log that is still open.
+func shutDownAtEnd(t *testing.T, srv *Server) {
+	t.Helper()
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		_ = srv.Shutdown(ctx)
+	})
 }
 
 func do(t *testing.T, h http.Handler, method, path, body string, headers map[string]string) *httptest.ResponseRecorder {

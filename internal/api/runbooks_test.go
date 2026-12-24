@@ -89,6 +89,7 @@ func TestProblemCarriesRunbook(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	shutDownAtEnd(t, srv)
 	h := srv.Handler()
 	rec := do(t, h, "GET", "/api/v1/sessions/s_missing", "", nil)
 	var p Problem

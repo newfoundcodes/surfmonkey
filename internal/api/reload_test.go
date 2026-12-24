@@ -81,6 +81,7 @@ func newReloadFixture(t *testing.T, switchableLevel bool) *reloadFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
+	shutDownAtEnd(t, srv)
 	f.srv, f.h = srv, srv.Handler()
 	return f
 }

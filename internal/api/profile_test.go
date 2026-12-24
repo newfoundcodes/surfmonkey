@@ -27,7 +27,11 @@ func tryServer(t *testing.T, mutate func(*config.Config)) (*Server, error) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return New(Options{Config: cfg, Engine: eng, Logger: quiet})
+	srv, err := New(Options{Config: cfg, Engine: eng, Logger: quiet})
+	if err == nil {
+		shutDownAtEnd(t, srv)
+	}
+	return srv, err
 }
 
 func production(cfg *config.Config) {

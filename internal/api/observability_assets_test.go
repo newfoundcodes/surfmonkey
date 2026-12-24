@@ -35,6 +35,7 @@ func metricFamilies(t *testing.T) map[string]metrics.Description {
 	if err != nil {
 		t.Fatal(err)
 	}
+	shutDownAtEnd(t, srv)
 	out := map[string]metrics.Description{}
 	for _, d := range srv.metrics.Describe() {
 		out[d.Name] = d

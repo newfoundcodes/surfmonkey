@@ -56,6 +56,7 @@ func TestRequestSampling(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	shutDownAtEnd(t, srv)
 	h := srv.Handler()
 	// Without a browser, a render fails with 503 browser_unavailable: a 5xx.
 	body := `{"url":"https://example.com/page","headers":{"Authorization":"Bearer topsecret","X-Pad":"` + strings.Repeat("x", 200) + `"}}`

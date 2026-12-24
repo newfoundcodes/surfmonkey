@@ -71,6 +71,7 @@ func newCacheFixture(t *testing.T, mutate func(*config.Config)) *cacheFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
+	shutDownAtEnd(t, srv)
 	f := &cacheFixture{t: t, status: 200}
 	f.attach(srv)
 	return f
