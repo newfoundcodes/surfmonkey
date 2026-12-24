@@ -9,12 +9,14 @@ import (
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/newfoundcodes/surfmonkey/internal/config"
 	"github.com/newfoundcodes/surfmonkey/internal/golden"
 	"github.com/newfoundcodes/surfmonkey/internal/pdfx"
 )
@@ -22,7 +24,8 @@ import (
 // The visual tests hold what Surfmonkey makes of fixed pages (the pixels of its screenshots, the text and the breaks of
 // its printed documents) to goldens kept per browser version, so that an update of Chromium that changes the output, or
 // a change here that does, is seen in a picture and not in a customer's report. Every page is in testdata/visual/site
-// and draws only from the files there: its fonts are subsets of DejaVu, which every machine draws with the same glyphs.
+// and draws only from the files there: its fonts are subsets of DejaVu, which every machine draws with the same glyphs,
+// and the browser is told to smooth their edges in greys (greyscaleText), whatever the machine asks for.
 //
 //	go test -run '^TestVisual' ./internal/browser           compare, for a browser that has goldens
 //	SURFMONKEY_VISUAL=require go test ...                   the same, but a browser without goldens fails
@@ -42,6 +45,28 @@ func visualServer(t *testing.T) *httptest.Server {
 	srv := httptest.NewServer(http.FileServer(http.FS(site)))
 	t.Cleanup(srv.Close)
 	return srv
+}
+
+// greyscaleText has the browser smooth the edges of text as it did for the goldens. Chrome on Linux takes that from
+// fontconfig, for the fonts of a page too, and a system that asks for subpixel antialiasing, as Ubuntu does, draws
+// every letter with coloured edges. The configuration is the one of the system with that one thing replaced.
+func greyscaleText(t *testing.T) func(*config.Config) {
+	t.Helper()
+	const fonts = `<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+<fontconfig>
+  <include ignore_missing="yes">/etc/fonts/fonts.conf</include>
+  <match target="font">
+    <edit name="antialias" mode="assign"><bool>true</bool></edit>
+    <edit name="rgba" mode="assign"><const>none</const></edit>
+  </match>
+</fontconfig>
+`
+	file := filepath.Join(t.TempDir(), "fonts.conf")
+	if err := os.WriteFile(file, []byte(fonts), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return func(c *config.Config) { c.Browser.Env = append(c.Browser.Env, "FONTCONFIG_FILE="+file) }
 }
 
 // visualPage opens a page of the site in a viewport of 1280 by 800 and waits until its fonts are in.
@@ -65,7 +90,7 @@ func visualSuite(t *testing.T, eng *Engine) *golden.Suite {
 }
 
 func TestVisualScreenshots(t *testing.T) {
-	eng := testEngine(t)
+	eng := testEngine(t, greyscaleText(t))
 	suite := visualSuite(t, eng)
 	srv := visualServer(t)
 
@@ -173,7 +198,7 @@ func cornerIs(r, g, b uint8) func(*testing.T, image.Image) {
 }
 
 func TestVisualDocuments(t *testing.T) {
-	eng := testEngine(t)
+	eng := testEngine(t, greyscaleText(t))
 	suite := visualSuite(t, eng)
 	srv := visualServer(t)
 
@@ -270,13 +295,16 @@ func withoutMargins(t *testing.T, doc *golden.Text, top, bottom float64) *golden
 	return out
 }
 
-// compact is the text of the runs from the left to the right, without the spaces.
+// ligatures takes apart what a font of the system may draw as one glyph, such as the ffi of "office".
+var ligatures = strings.NewReplacer("\ufb00", "ff", "\ufb01", "fi", "\ufb02", "fl", "\ufb03", "ffi", "\ufb04", "ffl")
+
+// compact is the text of the runs from the left to the right, without the spaces and the ligatures.
 func compact(runs []golden.Run) string {
 	runs = append([]golden.Run(nil), runs...)
 	sort.SliceStable(runs, func(i, j int) bool { return runs[i].X < runs[j].X })
 	var b strings.Builder
 	for _, r := range runs {
-		b.WriteString(strings.ReplaceAll(r.Text, " ", ""))
+		b.WriteString(ligatures.Replace(strings.ReplaceAll(r.Text, " ", "")))
 	}
 	return b.String()
 }

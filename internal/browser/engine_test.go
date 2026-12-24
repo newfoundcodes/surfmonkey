@@ -23,7 +23,7 @@ import (
 
 // testEngine starts an engine for integration tests, or skips when no browser
 // is available.
-func testEngine(t *testing.T) *Engine {
+func testEngine(t *testing.T, mutate ...func(*config.Config)) *Engine {
 	t.Helper()
 	if os.Getenv("SURFMONKEY_SKIP_BROWSER_TESTS") != "" {
 		t.Skip("browser tests disabled")
@@ -36,6 +36,9 @@ func testEngine(t *testing.T) *Engine {
 	cfg := config.Default()
 	cfg.Browser.NoSandbox = true
 	cfg.Browser.StartupTimeout = config.Duration(60 * time.Second)
+	for _, m := range mutate {
+		m(cfg)
+	}
 	eng, err := New(Options{Browser: cfg.Browser, Limits: cfg.Limits, Sessions: cfg.Sessions, Logger: slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))})
 	if err != nil {
 		t.Fatal(err)
