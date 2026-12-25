@@ -176,15 +176,17 @@ drive shortcuts <<'EOF'
 }
 EOF
 
-# The button of a heading: it goes to the heading, puts the address on the clipboard and says so.
+# The button of a heading: it goes to the heading, puts the address on the clipboard and says so. Where the browser says
+# that it has a pointer that can hover, the button shows only under it, so the heading is hovered first, as a reader does.
 drive copy-link <<'EOF'
 {
   "url": "__DOCS__/guides/screenshots/",
   "viewport": {"width": 1280, "height": 900},
   "steps": [
     {"type": "wait", "function": "window.__smShortcuts === true && document.querySelector('.sl-heading-wrapper .sl-anchor-link') !== null", "timeout": 15000},
-    {"type": "evaluate", "expression": "window.copied = null; navigator.clipboard.writeText = (text) => { window.copied = text; return Promise.resolve(); }; window.anchor = document.querySelectorAll('.sl-markdown-content .sl-heading-wrapper .sl-anchor-link')[1]; window.id = anchor.getAttribute('href').slice(1); anchor.setAttribute('data-smoke', ''); true"},
+    {"type": "evaluate", "expression": "window.copied = null; navigator.clipboard.writeText = (text) => { window.copied = text; return Promise.resolve(); }; window.anchor = document.querySelectorAll('.sl-markdown-content .sl-heading-wrapper .sl-anchor-link')[1]; window.id = anchor.getAttribute('href').slice(1); anchor.setAttribute('data-smoke', ''); anchor.closest('.sl-heading-wrapper').setAttribute('data-smoke-heading', ''); true"},
     {"type": "assert", "message": "the link of a heading has no title", "expression": "anchor.title === 'Copy link to heading'"},
+    {"type": "hover", "selector": "[data-smoke-heading]"},
     {"type": "click", "selector": "[data-smoke]"},
     {"type": "wait", "function": "window.copied !== null", "timeout": 10000},
     {"type": "assert", "message": "the address of the heading was not copied, or the page did not go to it",
