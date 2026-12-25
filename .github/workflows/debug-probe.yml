@@ -5,91 +5,27 @@ name: Debug probe
 
 permissions:
   contents: read
-  statuses: write
 
 env:
   GOTOOLCHAIN: auto
-  SURFMONKEY_BUNDLE_CACHE: ${{ github.workspace }}/.bundle-cache
 
 jobs:
-  msi:
-    name: unchanged install step (${{ matrix.try }})
-    runs-on: windows-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        try: [1, 2, 3, 4]
+  dev:
+    name: Chrome dev on ubuntu-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
           cache: true
-      - uses: ./.github/actions/cache-browsers
+      - uses: ./.github/actions/setup-chrome
+        id: chrome
         with:
-          scope: windows-amd64
-      - name: Build binary (embedded browser)
-        shell: bash
-        run: scripts/build.sh "0.0.0-probe" windows/amd64
-      - name: Install WiX
-        shell: pwsh
-        run: |
-          dotnet tool install --global wix --version 5.0.2
-          wix extension add --global WixToolset.Util.wixext/5.0.2
-      - name: Build MSI
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force dist | Out-Null
-          pwsh -File packaging/windows/build-msi.ps1 -Version "0.0.0-probe" -Arch x64 -BinDir "dist\surfmonkey-windows-amd64" -Output "dist\probe.msi"
-      - name: Install and verify (x64)
-        shell: pwsh
-        timeout-minutes: 8
+          chrome-version: dev
+      - name: Browser version
+        run: '"${{ steps.chrome.outputs.chrome-path }}" --version'
+      - name: Integration tests
         env:
-          GH_TOKEN: ${{ github.token }}
-          TRY: ${{ matrix.try }}
-        run: |
-          $script:n = 0
-          $script:seen = @{}
-          $start = Get-Date
-          # A lost runner loses its log, so every finding is also posted as a commit status.
-          function Post($msg) {
-            $script:n++
-            $d = "$msg"; if ($d.Length -gt 140) { $d = $d.Substring(0, 140) }
-            $body = @{ state = "success"; context = ("r{0}/{1:d2}" -f $env:TRY, $script:n); description = $d } | ConvertTo-Json
-            try { Invoke-RestMethod -Method Post -Uri "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/statuses/$env:GITHUB_SHA" -Headers @{ Authorization = "Bearer $env:GH_TOKEN" } -Body $body -ContentType "application/json" | Out-Null } catch { "post failed: $_" }
-            "POST $d" | Out-Host
-          }
-          function Events {
-            $list = @()
-            $list += Get-WinEvent -FilterHashtable @{ LogName = 'System'; Id = 1074, 1076, 6006; StartTime = $start } -ErrorAction SilentlyContinue
-            $list += Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'MsiInstaller'; Id = 1005, 1029, 1031, 1038; StartTime = $start } -ErrorAction SilentlyContinue
-            $list += Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Microsoft-Windows-RestartManager'; Id = 10002, 10005, 10006, 10007, 10010; StartTime = $start } -ErrorAction SilentlyContinue
-            foreach ($e in ($list | Where-Object { $_ } | Sort-Object TimeCreated)) {
-              $key = "$($e.LogName)/$($e.RecordId)"
-              if ($script:seen.ContainsKey($key)) { continue }
-              $script:seen[$key] = 1
-              Post ("event {0} {1} {2}" -f $e.Id, $e.TimeCreated.ToString('HH:mm:ss'), ($e.Message -replace '\s+', ' '))
-            }
-          }
-          $msi = (Resolve-Path dist\probe.msi).Path
-          $p = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /l*v install.log" -Wait -PassThru
-          Post "install exit $($p.ExitCode)"
-          Events
-          $log = Get-Content install.log
-          if (-not ($log -match "archive\s+ok") -or -not ($log -match "installation\s+ok")) { throw "the install log does not show a successful browser verification" }
-          & "C:\Program Files\Surfmonkey\surfmonkey.exe" version
-          & "C:\Program Files\Surfmonkey\surfmonkey.exe" config validate --config "C:\ProgramData\Surfmonkey\config.yaml"
-          & "C:\Program Files\Surfmonkey\surfmonkey.exe" browser info --config "C:\ProgramData\Surfmonkey\config.yaml"
-          Start-Service Surfmonkey
-          $ok = $false
-          for ($i = 0; $i -lt 60; $i++) { try { Invoke-RestMethod http://127.0.0.1:9876/health | Out-Null; $ok = $true; break } catch { Start-Sleep 1 } }
-          if (-not $ok) { Post "service did not become healthy"; throw "service did not become healthy" }
-          Invoke-WebRequest "http://127.0.0.1:9876/api/v1/screenshot?url=https://example.com" -OutFile shot.png
-          Stop-Service Surfmonkey
-          Post ("stopped; left: " + ((Get-Process chrome, surfmonkey -ErrorAction SilentlyContinue | Group-Object Name | ForEach-Object { "$($_.Count) $($_.Name)" }) -join ', '))
-          $p = Start-Process msiexec.exe -ArgumentList "/x `"$msi`" /qn /l*v uninstall.log" -Wait -PassThru
-          Post "uninstall exit $($p.ExitCode)"
-          Events
-          Get-Content uninstall.log | Select-String -Pattern 'RESTART MANAGER|in use|reboot operation|restart is required|3010|1641' | Select-Object -First 6 | ForEach-Object { Post "log $($_.Line -replace '\s+', ' ')" }
-          for ($i = 1; $i -le 9; $i++) { Start-Sleep 10; Events; Post "alive $i" }
+          SURFMONKEY_BROWSER_PATH: ${{ steps.chrome.outputs.chrome-path }}
+        run: go test -race -count=1 -timeout 25m -run 'TestIntegration|TestAPI' ./internal/browser/ ./internal/api/
