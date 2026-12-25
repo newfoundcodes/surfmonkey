@@ -1,7 +1,9 @@
 name: PR title
 
 on:
-  pull_request_target:
+  # Not pull_request_target: GitHub blocks it on public repositories unless a policy allows it, and this check
+  # only reads the title.
+  pull_request:
     types: [opened, edited, synchronize, reopened]
 
 permissions:
