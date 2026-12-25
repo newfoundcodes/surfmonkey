@@ -332,7 +332,7 @@ func (b *Builder) Add(method, path string, op Op) error {
 	}
 	for _, r := range op.Responses {
 		resp := &Response{Description: r.Description, Headers: NewOrderedMap[*Header]()}
-		resp.Headers.Set("X-Request-ID", &Header{Description: "Unique id of the request."})
+		resp.Headers.Set("X-Request-ID", &Header{Description: "Unique id of the request.", Schema: StringSchema("")})
 		if r.Status >= 200 && r.Status < 300 {
 			resp.Headers.Set("X-Surfmonkey-Duration", &Header{Description: "Server side processing time in milliseconds.", Schema: IntSchema("")})
 		}

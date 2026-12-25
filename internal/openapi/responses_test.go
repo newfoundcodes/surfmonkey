@@ -181,3 +181,21 @@ func TestTheConfigurationIsDescribedAsItIsEncoded(t *testing.T) {
 		t.Errorf("an unset choice may be empty, enum is %v", min.Enum)
 	}
 }
+
+// OpenAPI asks every header for a schema or a content, and linters refuse a document that has a header with neither.
+func TestEveryResponseHeaderHasASchema(t *testing.T) {
+	doc := build(t, func(b *Builder) {
+		_ = b.Add("GET", "/made", Op{ID: "made", Responses: []Resp{
+			{Status: 200, Description: "OK.", Headers: map[string]string{"X-Made": "Made up."}},
+			{Status: 404, Description: "Not found."},
+		}})
+	})
+	for code, resp := range responsesOf(doc, "/made", "get") {
+		headers, _ := resp.(map[string]any)["headers"].(map[string]any)
+		for name, header := range headers {
+			if _, ok := header.(map[string]any)["schema"]; !ok {
+				t.Errorf("%s: the header %s has no schema", code, name)
+			}
+		}
+	}
+}

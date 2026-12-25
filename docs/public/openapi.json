@@ -124,7 +124,10 @@
             "description": "Service descriptor.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -163,7 +166,10 @@
             "description": "Healthy.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -184,7 +190,10 @@
             "description": "Degraded; no browser available.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -217,7 +226,10 @@
             "description": "Healthy.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -238,7 +250,10 @@
             "description": "Degraded; no browser available.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -271,7 +286,10 @@
             "description": "Ready.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -292,7 +310,10 @@
             "description": "Not ready or draining.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -325,7 +346,10 @@
             "description": "Alive.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -363,7 +387,10 @@
             "description": "Build information.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -402,7 +429,10 @@
             "description": "Pong.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -440,7 +470,10 @@
             "description": "System information.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -481,7 +514,10 @@
             "description": "Counters.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -526,7 +562,10 @@
             "description": "Capabilities.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -567,7 +606,10 @@
             "description": "Limits.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -612,7 +654,10 @@
             "description": "Routes.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -659,7 +704,10 @@
             "description": "OpenAPI 3.1 document.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -700,7 +748,10 @@
             "description": "AsyncAPI 3.0 document.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -741,7 +792,10 @@
             "description": "JSON Schema document.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -781,7 +835,10 @@
             "description": "OpenAPI 3.1 document.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -822,7 +879,10 @@
             "description": "HTML page.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -861,7 +921,10 @@
             "description": "Metrics.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -900,7 +963,10 @@
             "description": "Usage.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -942,7 +1008,10 @@
             "description": "Usage per subject.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -1002,7 +1071,10 @@
             "description": "Usage.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -1061,7 +1133,10 @@
             "description": "Reset.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -1120,7 +1195,10 @@
             "description": "Token.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -1141,7 +1219,10 @@
             "description": "The token is for a session that does not exist.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -1186,7 +1267,10 @@
             "description": "Registered scripts.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -1333,7 +1417,10 @@
             "description": "The image.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -1492,7 +1579,10 @@
             "description": "The image.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -1687,7 +1777,10 @@
             "description": "The PDF.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -1806,7 +1899,10 @@
             "description": "The PDF.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -1936,7 +2032,10 @@
             "description": "The merged PDF.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -2033,7 +2132,10 @@
             "description": "Document information.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -2110,7 +2212,10 @@
             "description": "The archive.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -2220,7 +2325,10 @@
             "description": "The video.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -2260,7 +2368,10 @@
             "description": "Recording unsupported by the browser.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -2358,7 +2469,10 @@
             "description": "Rendered HTML.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -2454,7 +2568,10 @@
             "description": "Rendered HTML.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -2563,7 +2680,10 @@
             "description": "Visible text.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -2659,7 +2779,10 @@
             "description": "Visible text.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -2756,7 +2879,10 @@
             "description": "Script result.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -2861,7 +2987,10 @@
             "description": "Extracted records.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -2969,7 +3098,10 @@
             "description": "Elements.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -3075,7 +3207,10 @@
             "description": "Links with text, rel, target and internal/external classification.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -3181,7 +3316,10 @@
             "description": "Images with natural and displayed sizes.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -3282,7 +3420,10 @@
             "description": "Metadata.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -3377,7 +3518,10 @@
             "description": "Metadata.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -3483,7 +3627,10 @@
             "description": "Tables as rows and records.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -3588,7 +3735,10 @@
             "description": "Forms and fields.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -3694,7 +3844,10 @@
             "description": "Structured data.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -3800,7 +3953,10 @@
             "description": "Audit.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -3905,7 +4061,10 @@
             "description": "Heading outline.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -4012,7 +4171,10 @@
             "description": "Matches.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -4117,7 +4279,10 @@
             "description": "Summary.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -4215,7 +4380,10 @@
             "description": "Response details.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -4297,7 +4465,10 @@
             "description": "Cookies.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -4385,7 +4556,10 @@
             "description": "Bundle.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -4468,7 +4642,10 @@
             "description": "Metrics.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -4560,7 +4737,10 @@
             "description": "Accessibility nodes.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -4655,7 +4835,10 @@
             "description": "HAR 1.2 document.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -4737,7 +4920,10 @@
             "description": "Console messages and exceptions.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -4826,7 +5012,10 @@
             "description": "Comparison.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -4927,7 +5116,10 @@
             "description": "Script results.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -4948,7 +5140,10 @@
             "description": "Bad Request. A step of the script failed: the body is the result of the script, with the error of that step. Any other failure came before the script ran and is a problem document.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -4968,7 +5163,10 @@
             "description": "Forbidden. A step of the script failed: the body is the result of the script, with the error of that step. Any other failure came before the script ran and is a problem document.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -4988,7 +5186,10 @@
             "description": "Not Found. A step of the script failed: the body is the result of the script, with the error of that step. Any other failure came before the script ran and is a problem document.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -5008,7 +5209,10 @@
             "description": "Conflict. A step of the script failed: the body is the result of the script, with the error of that step. Any other failure came before the script ran and is a problem document.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -5028,7 +5232,10 @@
             "description": "Unprocessable Entity. A step of the script failed: the body is the result of the script, with the error of that step. Any other failure came before the script ran and is a problem document.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -5048,7 +5255,10 @@
             "description": "Internal Server Error. A step of the script failed: the body is the result of the script, with the error of that step. Any other failure came before the script ran and is a problem document.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -5068,7 +5278,10 @@
             "description": "Bad Gateway. A step of the script failed: the body is the result of the script, with the error of that step. Any other failure came before the script ran and is a problem document.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -5088,7 +5301,10 @@
             "description": "Gateway Timeout. A step of the script failed: the body is the result of the script, with the error of that step. Any other failure came before the script ran and is a problem document.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -5182,7 +5398,10 @@
             "description": "Batch results.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -5307,7 +5526,10 @@
             "description": "Sessions.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -5381,7 +5603,10 @@
             "description": "Session created.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -5466,7 +5691,10 @@
             "description": "Session.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -5526,7 +5754,10 @@
             "description": "Closed.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -5596,7 +5827,10 @@
             "description": "Updated session.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -5667,7 +5901,10 @@
             "description": "Session.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -5729,7 +5966,10 @@
             "description": "Cookies.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -5808,7 +6048,10 @@
             "description": "Cookies after the update.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -5882,7 +6125,10 @@
             "description": "Cleared.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -5966,7 +6212,10 @@
             "description": "Storage state.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -6053,7 +6302,10 @@
             "description": "Import summary.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -6141,7 +6393,10 @@
             "description": "Protocol result.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -6162,7 +6417,10 @@
             "description": "The browser process hosting the session has exited.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -6226,7 +6484,10 @@
             "description": "Pages.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -6312,7 +6573,10 @@
             "description": "Page created.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -6405,7 +6669,10 @@
             "description": "Page.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -6476,7 +6743,10 @@
             "description": "Closed.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -6550,7 +6820,10 @@
             "description": "Popups.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -6634,7 +6907,10 @@
             "description": "The popup page.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -6655,7 +6931,10 @@
             "description": "No popup appeared in time.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -6733,7 +7012,10 @@
             "description": "Activated.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -6822,7 +7104,10 @@
             "description": "Navigation result.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -6923,7 +7208,10 @@
             "description": "Navigation result.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -7021,7 +7309,10 @@
             "description": "Navigation result.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -7119,7 +7410,10 @@
             "description": "Navigation result.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -7218,7 +7512,10 @@
             "description": "Navigation result.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -7307,7 +7604,10 @@
             "description": "History.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -7380,7 +7680,10 @@
             "description": "Stopped.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -7469,7 +7772,10 @@
             "description": "Condition met.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -7567,7 +7873,10 @@
             "description": "Navigation result.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -7656,7 +7965,10 @@
             "description": "URL.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -7729,7 +8041,10 @@
             "description": "Title.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -7803,7 +8118,10 @@
             "description": "Summary.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -7876,7 +8194,10 @@
             "description": "Frames.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -8000,7 +8321,10 @@
             "description": "The image.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -8113,7 +8437,10 @@
             "description": "The image.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -8253,7 +8580,10 @@
             "description": "The PDF.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -8353,7 +8683,10 @@
             "description": "The PDF.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -8468,7 +8801,10 @@
             "description": "The archive.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -8569,7 +8905,10 @@
             "description": "HTML.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -8653,7 +8992,10 @@
             "description": "Replaced.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -8755,7 +9097,10 @@
             "description": "Text.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -8841,7 +9186,10 @@
             "description": "Elements.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -8933,7 +9281,10 @@
             "description": "Records.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -9025,7 +9376,10 @@
             "description": "Matches.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -9117,7 +9471,10 @@
             "description": "Box.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -9209,7 +9566,10 @@
             "description": "Affected elements.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -9301,7 +9661,10 @@
             "description": "Injected.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -9383,7 +9746,10 @@
             "description": "Metadata.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -9472,7 +9838,10 @@
             "description": "Links.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -9556,7 +9925,10 @@
             "description": "Images.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -9656,7 +10028,10 @@
             "description": "Tables.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -9732,7 +10107,10 @@
             "description": "Forms.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -9805,7 +10183,10 @@
             "description": "Structured data.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -9878,7 +10259,10 @@
             "description": "Audit.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -9951,7 +10335,10 @@
             "description": "Headings.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -10024,7 +10411,10 @@
             "description": "Fonts.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -10112,7 +10502,10 @@
             "description": "Clicked.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -10209,7 +10602,10 @@
             "description": "Typed.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -10306,7 +10702,10 @@
             "description": "Filled.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -10403,7 +10802,10 @@
             "description": "Pressed.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -10499,7 +10901,10 @@
             "description": "Hovered.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -10595,7 +11000,10 @@
             "description": "Focused.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -10691,7 +11099,10 @@
             "description": "Blurred.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -10787,7 +11198,10 @@
             "description": "Cleared.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -10883,7 +11297,10 @@
             "description": "Scrolled.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -10979,7 +11396,10 @@
             "description": "Checked.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -11075,7 +11495,10 @@
             "description": "Unchecked.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -11171,7 +11594,10 @@
             "description": "Submitted.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -11258,7 +11684,10 @@
             "description": "Clipboard content.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -11279,7 +11708,10 @@
             "description": "The page has no clipboard: a blank page, a document that is not a secure context, or an origin that cannot be granted permissions (a data: URL).",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -11358,7 +11790,10 @@
             "description": "Written.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -11379,7 +11814,10 @@
             "description": "The page has no clipboard: a blank page, a document that is not a secure context, or an origin that cannot be granted permissions (a data: URL).",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -11469,7 +11907,10 @@
             "description": "Selected values in result.value.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -11566,7 +12007,10 @@
             "description": "Scroll position in result.value.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -11663,7 +12107,10 @@
             "description": "Attached.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -11759,7 +12206,10 @@
             "description": "Dropped.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -11856,7 +12306,10 @@
             "description": "Tapped.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -11952,7 +12405,10 @@
             "description": "Dispatched.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -12048,7 +12504,10 @@
             "description": "Dispatched.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -12145,7 +12604,10 @@
             "description": "Results.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -12166,7 +12628,10 @@
             "description": "Bad Request. A step of the script failed: the body is the result of the script, with the error of that step. Any other failure came before the script ran and is a problem document.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -12186,7 +12651,10 @@
             "description": "Forbidden. A step of the script failed: the body is the result of the script, with the error of that step. Any other failure came before the script ran and is a problem document.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -12206,7 +12674,10 @@
             "description": "Not Found. A step of the script failed: the body is the result of the script, with the error of that step. Any other failure came before the script ran and is a problem document.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -12226,7 +12697,10 @@
             "description": "Conflict. A step of the script failed: the body is the result of the script, with the error of that step. Any other failure came before the script ran and is a problem document.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -12246,7 +12720,10 @@
             "description": "Unprocessable Entity. A step of the script failed: the body is the result of the script, with the error of that step. Any other failure came before the script ran and is a problem document.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -12266,7 +12743,10 @@
             "description": "Internal Server Error. A step of the script failed: the body is the result of the script, with the error of that step. Any other failure came before the script ran and is a problem document.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -12286,7 +12766,10 @@
             "description": "Bad Gateway. A step of the script failed: the body is the result of the script, with the error of that step. Any other failure came before the script ran and is a problem document.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -12306,7 +12789,10 @@
             "description": "Gateway Timeout. A step of the script failed: the body is the result of the script, with the error of that step. Any other failure came before the script ran and is a problem document.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -12373,7 +12859,10 @@
             "description": "State.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -12455,7 +12944,10 @@
             "description": "State after the change.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -12540,7 +13032,10 @@
             "description": "State after the reset.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -12617,7 +13112,10 @@
             "description": "Viewport.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -12698,7 +13196,10 @@
             "description": "Viewport.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -12794,7 +13295,10 @@
             "description": "State.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -12890,7 +13394,10 @@
             "description": "Updated.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -12986,7 +13493,10 @@
             "description": "Updated.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -13082,7 +13592,10 @@
             "description": "Updated.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -13178,7 +13691,10 @@
             "description": "Updated.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -13274,7 +13790,10 @@
             "description": "Updated.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -13371,7 +13890,10 @@
             "description": "Updated.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -13470,7 +13992,10 @@
             "description": "Updated.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -13566,7 +14091,10 @@
             "description": "Updated.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -13662,7 +14190,10 @@
             "description": "Updated.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -13758,7 +14289,10 @@
             "description": "Updated.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -13854,7 +14388,10 @@
             "description": "Granted.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -13938,7 +14475,10 @@
             "description": "Reset.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -14025,7 +14565,10 @@
             "description": "Updated.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -14208,7 +14751,10 @@
             "description": "Requests.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -14282,7 +14828,10 @@
             "description": "Cleared.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -14364,7 +14913,10 @@
             "description": "Request.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -14447,7 +14999,10 @@
             "description": "Body.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -14577,7 +15132,10 @@
             "description": "Connections.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -14694,7 +15252,10 @@
             "description": "Connection.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -14715,7 +15276,10 @@
             "description": "Unknown request id.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -14790,7 +15354,10 @@
             "description": "HAR document.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -14866,7 +15433,10 @@
             "description": "Rules.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -14963,7 +15533,10 @@
             "description": "Rules after the addition.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -15047,7 +15620,10 @@
             "description": "Removed.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -15133,7 +15709,10 @@
             "description": "Removed.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -15220,7 +15799,10 @@
             "description": "Updated.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -15315,7 +15897,10 @@
             "description": "Caches.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -15397,7 +15982,10 @@
             "description": "Caches deleted.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -15510,7 +16098,10 @@
             "description": "Entries.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -15601,7 +16192,10 @@
             "description": "Deleted.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -15682,7 +16276,10 @@
             "description": "Registrations.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -15762,7 +16359,10 @@
             "description": "Unregister summary.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -15850,7 +16450,10 @@
             "description": "Update summary.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -15930,7 +16533,10 @@
             "description": "Cleared.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -16015,7 +16621,10 @@
             "description": "Cookies.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -16100,7 +16709,10 @@
             "description": "Cookies after the update.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -16217,7 +16829,10 @@
             "description": "Deleted.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -16307,7 +16922,10 @@
             "description": "The storage area is neither local nor session.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -16322,7 +16940,10 @@
             "description": "Items.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -16415,7 +17036,10 @@
             "description": "Items written.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -16508,7 +17132,10 @@
             "description": "The storage area is neither local nor session.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -16523,7 +17150,10 @@
             "description": "Items removed.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -16618,7 +17248,10 @@
             "description": "The storage area is neither local nor session.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -16633,7 +17266,10 @@
             "description": "Item.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -16722,7 +17358,10 @@
             "description": "The storage area is neither local nor session.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -16737,7 +17376,10 @@
             "description": "Deleted.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -16824,7 +17466,10 @@
             "description": "Cleared.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -16967,7 +17612,10 @@
             "description": "Messages.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -17041,7 +17689,10 @@
             "description": "Cleared.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -17114,7 +17765,10 @@
             "description": "Dialogs and policy.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -17185,7 +17839,10 @@
             "description": "Cleared.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -17269,7 +17926,10 @@
             "description": "Policy.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -17351,7 +18011,10 @@
             "description": "Downloads.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -17433,7 +18096,10 @@
             "description": "Download.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -17513,7 +18179,10 @@
             "description": "Deleted.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -17595,7 +18264,10 @@
             "description": "File content.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -17624,7 +18296,10 @@
             "description": "The file is larger than limits.maxDownloadBytes.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -17705,7 +18380,10 @@
             "description": "Result.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -17794,7 +18472,10 @@
             "description": "Scripts.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -17876,7 +18557,10 @@
             "description": "Registered.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -17971,7 +18655,10 @@
             "description": "Removed.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -18062,7 +18749,10 @@
             "description": "Protocol result.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -18165,7 +18855,10 @@
             "description": "Event stream.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -18316,7 +19009,10 @@
             "description": "Frame stream.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -18338,7 +19034,10 @@
             "description": "A screencast is already running for the page.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -18406,7 +19105,10 @@
             "description": "Metrics.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -18503,7 +19205,10 @@
             "description": "Nodes.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -18591,7 +19296,10 @@
             "description": "Started.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -18678,7 +19386,10 @@
             "description": "Trace.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -18766,7 +19477,10 @@
             "description": "Trace.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -18864,7 +19578,10 @@
             "description": "Started.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -18885,7 +19602,10 @@
             "description": "Already collecting.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -18962,7 +19682,10 @@
             "description": "Coverage report.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -18983,7 +19706,10 @@
             "description": "Not collecting.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -19061,7 +19787,10 @@
             "description": "Heap snapshot.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -19149,7 +19878,10 @@
             "description": "Heap sizes.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -19231,7 +19963,10 @@
             "description": "Started.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -19252,7 +19987,10 @@
             "description": "Unsupported by the browser.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -19345,7 +20083,10 @@
             "description": "The video, MP4 or WebM as the browser wrote it (see the Content-Type).",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -19453,7 +20194,10 @@
             "description": "The video, MP4 or WebM as the browser wrote it (see the Content-Type).",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -19493,7 +20237,10 @@
             "description": "Recording unsupported by the browser.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -19565,7 +20312,10 @@
             "description": "Switching protocols.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -19573,7 +20323,10 @@
             "description": "Not a WebSocket handshake.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -19683,7 +20436,10 @@
             "description": "Jobs.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -19757,7 +20513,10 @@
             "description": "Job accepted.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -19817,7 +20576,10 @@
             "description": "Types.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -19861,7 +20623,10 @@
             "description": "Counters.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -19916,7 +20681,10 @@
             "description": "Job.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -19973,7 +20741,10 @@
             "description": "The job after it was canceled, or the acknowledgement that a finished job was deleted.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -20047,7 +20818,10 @@
             "description": "Result.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -20101,7 +20875,10 @@
             "description": "Redirect to a pre-signed download link.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -20109,7 +20886,10 @@
             "description": "The job has not finished, or it failed and has no result.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -20124,7 +20904,10 @@
             "description": "The stored result expired or was deleted.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -20180,7 +20963,10 @@
             "description": "Attempts, oldest first.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -20255,7 +21041,10 @@
             "description": "Devices.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -20311,7 +21100,10 @@
             "description": "Device.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -20355,7 +21147,10 @@
             "description": "Presets.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -20408,7 +21203,10 @@
             "description": "Preset.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -20452,7 +21250,10 @@
             "description": "Keys.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -20494,7 +21295,10 @@
             "description": "Resource types.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -20536,7 +21340,10 @@
             "description": "Error reasons.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -20577,7 +21384,10 @@
             "description": "Paper formats.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -20618,7 +21428,10 @@
             "description": "Strategies.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -20660,7 +21473,10 @@
             "description": "Step catalogue.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -20702,7 +21518,10 @@
             "description": "JSON Schema document.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -20742,7 +21561,10 @@
             "description": "Methods.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -20784,7 +21606,10 @@
             "description": "Error codes.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -20825,7 +21650,10 @@
             "description": "Permissions.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -20867,7 +21695,10 @@
             "description": "Configuration.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -20917,7 +21748,10 @@
             "description": "Sessions.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -20964,7 +21798,10 @@
             "description": "Closed sessions.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -21013,7 +21850,10 @@
             "description": "Reaped sessions.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -21062,7 +21902,10 @@
             "description": "Pool.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -21112,7 +21955,10 @@
             "description": "Pool after the restart.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -21162,7 +22008,10 @@
             "description": "Targets.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -21212,7 +22061,10 @@
             "description": "The cache.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -21298,7 +22150,10 @@
             "description": "Answers removed.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -21350,7 +22205,10 @@
             "description": "Purged jobs.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -21399,7 +22257,10 @@
             "description": "Memory before and after.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -21449,7 +22310,10 @@
             "description": "Status.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -21506,7 +22370,10 @@
             "description": "Drain started.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -21563,7 +22430,10 @@
             "description": "Status after the cancel.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -21584,7 +22454,10 @@
             "description": "The process is already shutting down.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -21628,7 +22501,10 @@
             "description": "Status.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -21678,7 +22554,10 @@
             "description": "Fresh sample.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -21728,7 +22607,10 @@
             "description": "Tenants.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -21778,7 +22660,10 @@
             "description": "Breaker state.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -21826,7 +22711,10 @@
             "description": "The circuit breaker is disabled (limits.breaker.enabled).",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -21841,7 +22729,10 @@
             "description": "Hosts forgotten.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -21901,7 +22792,10 @@
             "description": "The circuit breaker is disabled (limits.breaker.enabled).",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -21916,7 +22810,10 @@
             "description": "Host state (closed with no counters when unknown).",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -21975,7 +22872,10 @@
             "description": "The circuit breaker is disabled (limits.breaker.enabled).",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -21990,7 +22890,10 @@
             "description": "Reset.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -22060,7 +22963,10 @@
             "description": "The circuit breaker is disabled (limits.breaker.enabled).",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -22075,7 +22981,10 @@
             "description": "Host state.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -22096,7 +23005,10 @@
             "description": "The host is exempt.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -22149,7 +23061,10 @@
             "description": "Keys.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -22207,7 +23122,10 @@
             "description": "The new key and its secret.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -22228,7 +23146,10 @@
             "description": "Name in use.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -22291,7 +23212,10 @@
             "description": "Key.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -22353,7 +23277,10 @@
             "description": "The key is defined in security.keys: change it in the configuration file and reload.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -22368,7 +23295,10 @@
             "description": "Revoked.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -22440,7 +23370,10 @@
             "description": "Updated key.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -22461,7 +23394,10 @@
             "description": "Defined in the configuration.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -22537,7 +23473,10 @@
             "description": "The key is defined in security.keys: change it in the configuration file and reload.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -22552,7 +23491,10 @@
             "description": "The key and its new secret.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -22624,7 +23566,10 @@
             "description": "What was applied and what needs a restart.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -22645,7 +23590,10 @@
             "description": "The configuration cannot be loaded or is invalid; nothing was changed.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -22689,7 +23637,10 @@
             "description": "Status.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -22737,7 +23688,10 @@
             "description": "Status after the write.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
@@ -22758,7 +23712,10 @@
             "description": "Persistence is disabled.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -22802,7 +23759,10 @@
             "description": "Metrics.",
             "headers": {
               "X-Request-ID": {
-                "description": "Unique id of the request."
+                "description": "Unique id of the request.",
+                "schema": {
+                  "type": "string"
+                }
               },
               "X-Surfmonkey-Duration": {
                 "description": "Server side processing time in milliseconds.",
