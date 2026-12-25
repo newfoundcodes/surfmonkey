@@ -97,7 +97,7 @@ zstd -dc bundle.tar.zst | tar -t | head
 
 What it costs is compression. A frame cannot refer to the ones before it, so the archive grows by about two per cent: the Linux amd64 shell went from 103.5 to 105.7 MB, and the binary with it. What it buys is time (measured on two CPUs, the unpack of the whole archive from a clean directory):
 
-| | One frame (first releases) | 16 MiB frames |
+| Measure | One frame (first releases) | 16 MiB frames |
 | --- | --- | --- |
 | Unpack, `surfmonkey browser install` | 714–770 ms | 408–490 ms |
 | Peak heap of the unpack | 83 MiB | 58 MiB |
