@@ -19,10 +19,11 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
-        channel: [stable, beta, canary]
+        # browser-actions/setup-chrome has no canary for Linux; dev is the newest channel it installs there.
+        channel: [stable, beta, dev]
         exclude:
           - os: macos-latest
-            channel: canary
+            channel: dev
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5

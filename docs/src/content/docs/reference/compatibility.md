@@ -20,7 +20,7 @@ Other platforms Go supports (FreeBSD, OpenBSD, Linux on other architectures) bui
 
 **Embedded (default).** Every release embeds Chrome for Testing's `chrome-headless-shell` for `linux64`, `linux-arm64`, `mac-x64`, `mac-arm64` and `win64`; the exact version is pinned in `internal/bundled/browsers.lock.json`, printed by `surfmonkey version` and listed in the release notes. It is the configuration the test suite runs against in CI on all three operating systems. See [Embedded browser](/concepts/embedded-browser/).
 
-**System browsers.** Any Chromium based browser speaking DevTools Protocol 1.3 works through `browser.path`. Tested nightly against Google Chrome **stable, beta and canary** on Linux and macOS. Known to work: Chromium, Google Chrome, Brave, Microsoft Edge, Thorium, Vivaldi.
+**System browsers.** Any Chromium based browser speaking DevTools Protocol 1.3 works through `browser.path`. Tested nightly against Google Chrome **stable, beta and dev** on Linux and **stable and beta** on macOS. Known to work: Chromium, Google Chrome, Brave, Microsoft Edge, Thorium, Vivaldi.
 
 Features that depend on the browser version:
 

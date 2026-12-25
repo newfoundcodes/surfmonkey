@@ -44,7 +44,7 @@ Follow the layers from the outside in; each one assumes the previous may fail.
 - Decide what should happen when the sandbox is unavailable. The packaged configurations for Linux and macOS set `browser.sandboxFallback: false`, so a host that cannot sandbox refuses to start instead of running quietly without it; only the container image keeps the fallback on, because runtimes differ, and it reports `sandbox: false` in `/api/v1/system/info` and `[WARN] sandbox off` in `doctor` when it fired. Turn the fallback off in containers too once the seccomp profile is in place, and alert on `sandbox: false` either way.
 - `browser.hardened: true` on anything that renders pages you do not control: no traffic Chromium starts on its own, no device or advertising APIs in pages ([Hardening profile](/configuration/browser/#hardening-profile)).
 - Keep `ignoreCertificateErrors` off; use per request `ignoreHttpsErrors` for known test hosts only.
-- Keep the browser current by keeping Surfmonkey current: each release embeds a pinned Chrome for Testing build (`surfmonkey version` prints it) and the weekly update workflow tracks Chrome's stable channel. If you run a system browser through `browser.path`, its updates are your responsibility (the nightly CI tests against stable, beta and canary).
+- Keep the browser current by keeping Surfmonkey current: each release embeds a pinned Chrome for Testing build (`surfmonkey version` prints it) and the weekly update workflow tracks Chrome's stable channel. If you run a system browser through `browser.path`, its updates are your responsibility (the nightly CI tests against stable, beta and, on Linux, dev).
 - Prefer `browser.source: bundled` on hardened hosts so a stray system Chrome can never be picked up.
 
 ## 6. Resource limits
