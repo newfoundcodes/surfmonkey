@@ -1,0 +1,70 @@
+pages 1
+
+page 1 595.92x842.88
+(34,50) Quarterly field notes
+(34,74) What the survey teams saw in the third quarter, from the harbour
+(34,90) towns to the upland stations, and what the numbers say about the
+(34,106) season to come.
+(41,143) Printed copy: the signup form and the navigation are left out.
+(46,190) 1,284
+(226,190) 86%
+(407,190) 12.4 mm
+(46,207) Observations logged
+(226,207) Stations reporting on time
+(407,207) Median weekly rainfall
+(34,256) The harbour towns
+(308,256) The upland stations
+(34,275) Tides ran higher than the tables predicted for six weeks of
+(308,275) Snow arrived two weeks late and left on schedule, so the
+(34,288) the quarter, and the teams on the quay kept a second log
+(308,288) season was short. Three stations lost their power to the
+(34,301) of the marks left on the pilings. The two logs agree to
+(308,301) first storm and reported by radio for nine days.
+(34,313) within a few centimetres.
+(317,327) station
+(350,327) upland-07
+(34,335) Fishing boats came in earlier than usual, which the crews
+(317,337) readings: 412
+(34,347) put down to the warm water and the fish moving shallow.
+(317,347) gaps:     3 (power)
+(317,357) status:   restored
+(34,360) Nothing in the data contradicts them: the catch per trip
+(34,373) rose in every town on the list.
+(34,420) Readings by station
+(40,443) Station
+(191,443) Region
+(421,443) Readings
+(533,443) Gaps
+(40,465) harbour-01
+(191,465) Coast
+(439,465) 1,204
+(551,465) 0
+(40,487) harbour-02
+(191,487) Coast
+(439,487) 1,187
+(551,487) 2
+(40,509) delta-04
+(191,509) Estuary
+(447,509) 968
+(551,509) 5
+(40,531) upland-07
+(191,531) Highlands
+(447,531) 412
+(551,531) 3
+(40,552) upland-09
+(191,552) Highlands
+(447,552) 398
+(551,552) 9
+(34,596) Rainfall
+(55,695) week 1
+(499,695) week 12
+(34,740) Join the mailing list
+(34,782) Fieldnotes survey office
+(441,782) Report generated at 12:34:56
+
+document
+pages: 1
+tagged: false
+outlines: false
+size: 595.92x842.88
+title: Quarterly field notes

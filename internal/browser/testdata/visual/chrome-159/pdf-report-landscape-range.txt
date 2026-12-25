@@ -1,0 +1,144 @@
+pages 2
+
+page 1 842.88x595.92
+(45,46) Station
+(227,46) Readings
+(438,46) Gaps
+(573,46) Note
+(45,67) coast-13
+(227,67) 844
+(438,67) 1
+(573,67) relocated
+(45,87) coast-14
+(227,87) 881
+(438,87) 4
+(573,87) on time
+(45,108) coast-15
+(227,108) 918
+(438,108) 0
+(573,108) on time
+(45,128) coast-16
+(227,128) 955
+(438,128) 3
+(573,128) late radio
+(39,158) The office compares each station with its two nearest neighbours and flags any reading that sits outside their range. Most flags turned out to be real weather:
+(39,172) a squall line, a cold pool in a valley, a river that rose overnight. A handful were faults, and a fault is repaired before the next quarter begins, not after the next
+(39,187) storm. Every table in this report is built from the filed readings alone; nothing is estimated to fill a gap.
+(39,213) Maintenance
+(52,231) Instruments recalibrated: 4
+(52,245) Batteries replaced: 7
+(52,259) Visits to the hut: 12
+(39,283) A handful were faults, and a fault is repaired before the next quarter begins, not after the next storm. Every table in this report is built from the filed readings
+(39,298) alone; nothing is estimated to fill a gap. Gaps are shown as gaps, with the cause beside them, because a number that hides a gap is worse than none.
+(39,335) Estuary stations
+(39,359) Readings that came in late were kept apart from the rest, so that a slow radio link could never pass for a quiet week. The office compares each station with its
+(39,373) two nearest neighbours and flags any reading that sits outside their range. Most flags turned out to be real weather: a squall line, a cold pool in a valley, a
+(39,388) river that rose overnight.
+(39,414) Readings
+(45,438) Station
+(224,438) Readings
+(436,438) Gaps
+(572,438) Note
+(45,458) delta-01
+(224,458) 400
+(436,458) 0
+(572,458) on time
+(45,478) delta-02
+(224,478) 437
+(436,478) 3
+(572,478) late radio
+(45,499) delta-03
+(224,499) 474
+(436,499) 6
+(572,499) power loss
+(45,519) delta-04
+(224,519) 511
+(436,519) 2
+(572,519) recalibrated
+(45,540) delta-05
+(224,540) 548
+(436,540) 5
+(572,540) on time
+
+page 2 842.88x595.92
+(45,46) Station
+(224,46) Readings
+(436,46) Gaps
+(572,46) Note
+(45,67) delta-06
+(224,67) 585
+(436,67) 1
+(572,67) relocated
+(45,87) delta-07
+(224,87) 622
+(436,87) 4
+(572,87) on time
+(45,108) delta-08
+(224,108) 659
+(436,108) 0
+(572,108) on time
+(45,128) delta-09
+(224,128) 696
+(436,128) 3
+(572,128) late radio
+(45,148) delta-10
+(224,148) 733
+(436,148) 6
+(572,148) power loss
+(45,169) delta-11
+(224,169) 770
+(436,169) 2
+(572,169) recalibrated
+(45,189) delta-12
+(224,189) 807
+(436,189) 5
+(572,189) on time
+(45,210) delta-13
+(224,210) 844
+(436,210) 1
+(572,210) relocated
+(45,230) delta-14
+(224,230) 881
+(436,230) 4
+(572,230) on time
+(45,250) delta-15
+(224,250) 918
+(436,250) 0
+(572,250) on time
+(45,271) delta-16
+(224,271) 955
+(436,271) 3
+(572,271) late radio
+(45,291) delta-17
+(224,291) 992
+(436,291) 6
+(572,291) power loss
+(45,312) delta-18
+(224,312) 429
+(436,312) 2
+(572,312) recalibrated
+(45,332) delta-19
+(224,332) 466
+(436,332) 5
+(572,332) on time
+(45,352) delta-20
+(224,352) 503
+(436,352) 1
+(572,352) relocated
+(39,382) A handful were faults, and a fault is repaired before the next quarter begins, not after the next storm. Every table in this report is built from the filed readings
+(39,397) alone; nothing is estimated to fill a gap. Gaps are shown as gaps, with the cause beside them, because a number that hides a gap is worse than none. The
+(39,411) survey teams logged every reading twice, once on the instrument and once in the paper book that stays in the hut.
+(39,437) Maintenance
+(52,455) Instruments recalibrated: 5
+(52,469) Batteries replaced: 6
+(52,484) Visits to the hut: 15
+(39,508) Every table in this report is built from the filed readings alone; nothing is estimated to fill a gap. Gaps are shown as gaps, with the cause beside them,
+(39,522) because a number that hides a gap is worse than none. The survey teams logged every reading twice, once on the instrument and once in the paper book
+(39,537) that stays in the hut.
+
+document
+pages: 2
+tagged: false
+outlines: false
+size: 842.88x595.92
+title: Survey report
