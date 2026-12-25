@@ -48,13 +48,18 @@ dnf_setup() {
 
 # dnf_client CONFIG-DIR ARGS...: dnf into an empty installation root, so
 # nothing of the machine is touched. -y imports the repository key, as a user
-# who accepts the prompt does.
+# who accepts the prompt does. dnf installs only as root, into a root of its
+# own too, so another user runs it with a sudo that does not ask.
 dnf_client() {
-  local c="$1"
+  local c="$1" status=0 as_root=()
   shift
-  "${dnf_bin[@]}" -y --quiet --setopt=reposdir="$c/repos" --setopt=cachedir="$c/cache" \
+  [ "$(id -u)" -eq 0 ] || as_root=(sudo -n)
+  "${as_root[@]}" "${dnf_bin[@]}" -y --quiet --setopt=reposdir="$c/repos" --setopt=cachedir="$c/cache" \
     --setopt=persistdir="$c/persist" --setopt=logdir="$c/log" --setopt=install_weak_deps=0 \
     --setopt=metadata_expire=0 --setopt=skip_if_unavailable=0 --setopt=check_config_file_age=0 \
     --setopt=pluginconfpath="$c/none" --setopt=tsflags=noscripts,nodocs \
-    --releasever=1 --forcearch=x86_64 --installroot="$c/root" "$@"
+    --releasever=1 --forcearch=x86_64 --installroot="$c/root" "$@" || status=$?
+  # What was written as root is given back, for the caller to read and remove.
+  [ "${#as_root[@]}" -eq 0 ] || sudo -n chown -R "$(id -u):$(id -g)" "$c"
+  return "$status"
 }
