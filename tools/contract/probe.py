@@ -173,16 +173,18 @@ REFUSED = [
     ("PATCH /api/v1/admin/keys/{name}", {"disabled": True}, {"name": "capture-only"}, 409),
     ("POST /api/v1/admin/keys/{name}/rotate", None, {"name": "capture-only"}, 409),
     ("DELETE /api/v1/admin/keys/{name}", None, {"name": "capture-only"}, 409),
-    # A session that is not there, named in the body of an operation that takes one of its own, and a storage area that is not one.
-    ("POST /api/v1/auth/tokens", {"sessionId": UNKNOWN["sessionId"]}, {}, 404),
-    ("POST /api/v1/evaluate", {"url": SITE + "/form", "sessionId": UNKNOWN["sessionId"], "expression": "1"}, {}, 404),
-    ("POST /api/v1/accessibility", {"url": SITE + "/form", "sessionId": UNKNOWN["sessionId"]}, {}, 404),
-    ("POST /api/v1/content", {"url": SITE + "/form", "sessionId": UNKNOWN["sessionId"]}, {}, 404),
+    # A storage area that is not one.
     ("GET " + _PAGE + "/storage/{area}/{key}", None, {"area": "bogus", "key": "k"}, 400),
     ("DELETE " + _PAGE + "/storage/{area}/{key}", None, {"area": "bogus", "key": "k"}, 400),
     # More popups than the page has opened do not come.
     ("POST " + _PAGE + "/popups/wait", {"after": 1000, "timeout": 300}, {}, 504),
 ]
+
+# What an operation needs, on top of a page and a session, to get as far as looking the session up (mode_sweep).
+IN_SESSION = {
+    "POST /api/v1/automate": {"steps": [{"type": "back"}]},
+    "POST /api/v1/evaluate": {"expression": "1"},
+}
 
 
 class Op:
@@ -803,6 +805,13 @@ class Probe:
             go(label, body, query, **ids)
         for label, body, named, status in REFUSED:
             go(label, body, want=(status,), **named)
+        # An operation that can run in a session that the server holds answers 404 when that session is not there. Every one
+        # is asked: left to the generated requests, whether a run ever names a session to one of them is luck.
+        for o in self.ops:
+            fields = self.body_properties(o)
+            if o.method == "POST" and "{" not in o.path and "404" in o.op["responses"] and "sessionId" in fields:
+                page = {"url": SITE + "/form"} if "url" in fields else {}
+                go(o.label, {**page, "sessionId": UNKNOWN["sessionId"], **IN_SESSION.get(o.label, {})}, want=(404,))
         # A job that is still to run has no result to give, and is canceled instead of deleted.
         queued = go("POST /api/v1/jobs", {"type": "text", "request": {"url": SITE + "/"}, "delayMs": 600000}, want=(202,)).get("id", "none")
         go("GET /api/v1/jobs/{jobId}/result", want=(409,), jobId=queued)

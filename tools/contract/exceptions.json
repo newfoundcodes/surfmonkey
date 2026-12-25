@@ -113,8 +113,7 @@
     {
       "operation": [
         "GET /api/v1/metadata",
-        "GET /api/v1/pdf",
-        "POST /api/v1/record"
+        "GET /api/v1/pdf"
       ],
       "status": "404",
       "reason": "Looks nothing up that could be missing: it loads the URL that it is given and prints, reads or records that page (a selector that the request adds is an unknown field, and a 400). The document lists 404 for every operation that drives a browser."
@@ -123,11 +122,10 @@
       "operation": [
         "GET /api/v1/content",
         "GET /api/v1/screenshot",
-        "GET /api/v1/text",
-        "POST /api/v1/automate"
+        "GET /api/v1/text"
       ],
       "status": "404",
-      "reason": "A selector that matches nothing is not a 404 here: GET and POST /content and GET /screenshot wait for it and end in 504, GET /text answers 200 with empty content, and a click step of /automate waits for its element and ends in 504 (all seen on the fixture site)."
+      "reason": "A selector that matches nothing is not a 404 here: GET and POST /content and GET /screenshot wait for it and end in 504, and GET /text answers 200 with empty content (all seen on the fixture site)."
     },
     {
       "operation": [
