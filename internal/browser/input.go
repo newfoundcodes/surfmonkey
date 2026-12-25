@@ -3,6 +3,7 @@ package browser
 import (
 	"context"
 	"encoding/base64"
+	"math"
 	"os"
 	"path/filepath"
 	"sort"
@@ -96,6 +97,20 @@ type UploadFile struct {
 	Name          string `json:"name" doc:"File name." example:"photo.png"`
 	ContentBase64 string `json:"contentBase64" doc:"Base64 encoded file content."`
 	ContentType   string `json:"contentType,omitempty" doc:"MIME type (informational)."`
+}
+
+// maxPointerCoordinate is far outside any screen and any scroll distance. Chrome cannot hold a pointer event much
+// beyond it: one release refuses the event and another never answers it.
+const maxPointerCoordinate = 1e7
+
+// checkPointer rejects coordinates and wheel deltas that no screen has, before the browser sees them.
+func checkPointer(values ...float64) error {
+	for _, v := range values {
+		if math.IsNaN(v) || math.Abs(v) > maxPointerCoordinate {
+			return NewError(CodeInvalidArgument, "coordinates and wheel deltas must be between -10000000 and 10000000")
+		}
+	}
+	return nil
 }
 
 // UploadOptions set files on a file input.
@@ -303,6 +318,9 @@ func clickWaitState(waitFor string) (string, error) {
 func (p *Page) Click(ctx context.Context, o ClickOptions) (*ActionResult, error) {
 	if o.Selector == "" && o.X == 0 && o.Y == 0 {
 		return nil, NewError(CodeInvalidArgument, "selector or coordinates are required")
+	}
+	if err := checkPointer(o.X, o.Y); err != nil {
+		return nil, err
 	}
 	mods, err := parseModifiers(o.Modifiers)
 	if err != nil {
@@ -513,6 +531,9 @@ func (p *Page) Press(ctx context.Context, o PressOptions) (*ActionResult, error)
 
 // Hover moves the mouse over an element or point.
 func (p *Page) Hover(ctx context.Context, ref ElementRef, x, y float64) (*ActionResult, error) {
+	if err := checkPointer(x, y); err != nil {
+		return nil, err
+	}
 	var res *ActionResult
 	err := p.Do(ctx, 0, func(ctx context.Context) error {
 		start := time.Now()
@@ -676,6 +697,12 @@ func (p *Page) wheel(ctx context.Context, x, y, deltaX, deltaY float64, mods []k
 
 // Scroll scrolls the page.
 func (p *Page) Scroll(ctx context.Context, o ScrollOptions) (*ActionResult, error) {
+	// Only a turn of the wheel is a pointer event: the other ways to scroll run in the page, which stops at its end.
+	if o.Wheel {
+		if err := checkPointer(o.X, o.Y, o.DeltaX, o.DeltaY); err != nil {
+			return nil, err
+		}
+	}
 	var res *ActionResult
 	err := p.Do(ctx, 0, func(ctx context.Context) error {
 		start := time.Now()
@@ -777,6 +804,9 @@ func (p *Page) Upload(ctx context.Context, o UploadOptions) (*ActionResult, erro
 
 // Mouse dispatches a raw mouse event.
 func (p *Page) Mouse(ctx context.Context, o MouseOptions) (*ActionResult, error) {
+	if err := checkPointer(o.X, o.Y, o.DeltaX, o.DeltaY); err != nil {
+		return nil, err
+	}
 	mods, err := parseModifiers(o.Modifiers)
 	if err != nil {
 		return nil, err
@@ -907,6 +937,9 @@ func keyParams(name string, mods []kb.Modifier) input.DispatchKeyEventParams {
 
 // Drag drags an element or point onto another with mouse events.
 func (p *Page) Drag(ctx context.Context, o DragOptions) (*ActionResult, error) {
+	if err := checkPointer(o.FromX, o.FromY, o.ToX, o.ToY); err != nil {
+		return nil, err
+	}
 	var res *ActionResult
 	err := p.Do(ctx, 0, func(ctx context.Context) error {
 		start := time.Now()
@@ -948,6 +981,9 @@ func (p *Page) Drag(ctx context.Context, o DragOptions) (*ActionResult, error) {
 
 // Tap performs a touch tap on an element or point.
 func (p *Page) Tap(ctx context.Context, o TapOptions) (*ActionResult, error) {
+	if err := checkPointer(o.X, o.Y); err != nil {
+		return nil, err
+	}
 	var res *ActionResult
 	err := p.Do(ctx, 0, func(ctx context.Context) error {
 		start := time.Now()

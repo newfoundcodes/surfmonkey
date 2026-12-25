@@ -1,7 +1,9 @@
 package browser
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"math"
 	"reflect"
 	"strings"
@@ -74,6 +76,44 @@ func TestProtocolErrorsAboutParametersAreInvalidArguments(t *testing.T) {
 	}
 	if got := WrapError(CodeTimeout, invalid, "wait").Code; got != CodeTimeout {
 		t.Fatalf("a call site that chose another code keeps it, got %s", got)
+	}
+}
+
+// An operation that runs chromedp actions hands on what the browser answered. A refused parameter is the caller's
+// mistake there too: a drag from a coordinate that no screen has is one.
+func TestARefusedParameterOfAnActionIsAnInvalidArgument(t *testing.T) {
+	refused := fmt.Errorf("drag: %w", &cdproto.Error{Code: -32602, Message: "Invalid coordinates"})
+	if got := AsError(refused); got.Code != CodeInvalidArgument || !strings.Contains(got.Error(), "Invalid coordinates") {
+		t.Fatalf("a refused parameter: %s %q", got.Code, got.Error())
+	}
+	if got := AsError(&cdproto.Error{Code: -32000, Message: "something broke"}).Code; got != CodeInternal {
+		t.Fatalf("another protocol error stays a failure of the server, got %s", got)
+	}
+}
+
+// A pointer event far outside any screen is refused before the browser sees it, in every operation that takes a point.
+func TestPointerCoordinatesThatNoScreenHasAreRefused(t *testing.T) {
+	var page *Page // none of these may get as far as the page
+	ctx := context.Background()
+	for name, run := range map[string]func() (*ActionResult, error){
+		"click": func() (*ActionResult, error) { return page.Click(ctx, ClickOptions{X: 1e300}) },
+		"hover": func() (*ActionResult, error) { return page.Hover(ctx, ElementRef{}, 0, -1e300) },
+		"wheel": func() (*ActionResult, error) { return page.Scroll(ctx, ScrollOptions{Wheel: true, DeltaY: 1e300}) },
+		"mouse": func() (*ActionResult, error) { return page.Mouse(ctx, MouseOptions{Type: "move", X: 2.2e240}) },
+		"drag":  func() (*ActionResult, error) { return page.Drag(ctx, DragOptions{ToY: -1e300}) },
+		"tap":   func() (*ActionResult, error) { return page.Tap(ctx, TapOptions{X: math.Inf(1)}) },
+	} {
+		_, err := run()
+		var e *Error
+		if !errors.As(err, &e) || e.Code != CodeInvalidArgument {
+			t.Errorf("%s: got %v, want an invalid argument", name, err)
+		}
+	}
+	if err := checkPointer(0, -5, 1e7, math.NaN()); err == nil {
+		t.Error("a coordinate that is no number is accepted")
+	}
+	if err := checkPointer(0, -5, 1920.5, maxPointerCoordinate); err != nil {
+		t.Errorf("coordinates of a screen are refused: %v", err)
 	}
 }
 

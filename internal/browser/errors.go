@@ -181,6 +181,7 @@ func AsError(err error) *Error {
 		return &Error{Code: CodeJSException, Message: "script returned no value", cause: err}
 	}
 	msg := err.Error()
+	var pe *cdproto.Error
 	switch {
 	case strings.Contains(msg, "Could not find node"), strings.Contains(msg, "No node with given id"):
 		return &Error{Code: CodeElementNotFound, Message: "element not found", cause: err}
@@ -188,7 +189,9 @@ func AsError(err error) *Error {
 		return &Error{Code: CodeInvalidArgument, Message: "invalid URL", cause: err}
 	case strings.Contains(msg, "wasn't found"), strings.Contains(msg, "not found"):
 		return &Error{Code: CodeProtocol, Message: msg, cause: err}
-	case strings.Contains(msg, "Invalid parameters"), strings.Contains(msg, "invalid argument"):
+	// As in WrapError: what the browser refuses as a parameter was made from the request, a coordinate that no
+	// screen has for one.
+	case strings.Contains(msg, "Invalid parameters"), strings.Contains(msg, "invalid argument"), errors.As(err, &pe) && pe.Code == invalidParamsCode:
 		return &Error{Code: CodeInvalidArgument, Message: msg, cause: err}
 	case strings.Contains(msg, "lost connection"), strings.Contains(msg, "browser"):
 		return &Error{Code: CodeBrowserUnavailable, Message: msg, cause: err}
