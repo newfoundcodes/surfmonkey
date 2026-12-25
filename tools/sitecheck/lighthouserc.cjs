@@ -23,14 +23,16 @@ const dist = path.resolve(__dirname, process.env.DOCS_DIST || '../../docs/dist')
 const origin = `http://127.0.0.1:${PORT}`;
 
 // Transfer sizes in bytes, as Lighthouse counts them (compressed). `total` includes the pages that Astro prefetches
-// for the links in view, which is why it is more than the page: about 1.3 MB on a page with a long sidebar.
+// for the links in view, which is why it is more than the page: about 1.8 MB on a page with a long sidebar.
 const PAGES = {
-  '/': { script: 45_000, stylesheet: 35_000, font: 90_000, document: 18_000, total: 330_000 },
+  // Measured 18.0 KB with the list of versions and the link that preloads the font.
+  '/': { script: 45_000, stylesheet: 35_000, font: 90_000, document: 22_000, total: 330_000 },
   '/getting-started/quick-start/': { script: 48_000, stylesheet: 33_000, font: 90_000, document: 26_000, total: 1_900_000 },
   // Mermaid (35 scripts, 700 KB) loads here, so the page is allowed to be slower to become interactive.
   '/guides/jobs/': { script: 880_000, stylesheet: 33_000, font: 90_000, document: 30_000, total: 2_800_000, interactive: 4_000, blocking: 300 },
   '/api/endpoints/capture/': { script: 60_000, stylesheet: 33_000, font: 90_000, document: 56_000, total: 2_150_000 },
-  '/reference/error-codes/': { script: 46_000, stylesheet: 29_000, font: 90_000, document: 25_000, total: 2_000_000 },
+  // The catalogue went from 41 error codes to 52: measured 25.5 KB, and 2.0 MB with what is prefetched.
+  '/reference/error-codes/': { script: 46_000, stylesheet: 29_000, font: 90_000, document: 32_000, total: 2_500_000 },
   '/guides/playground/': { script: 48_000, stylesheet: 33_000, font: 90_000, document: 27_000, total: 1_900_000 },
   // The translation: the same scripts, styles and fonts, and a document about 4% larger (measured 17.4 and 24.0 KB).
   '/es/': { script: 45_000, stylesheet: 35_000, font: 90_000, document: 20_000, total: 330_000 },
