@@ -66,7 +66,7 @@ type coverageState struct {
 
 // StartCoverage begins collecting JavaScript and CSS coverage.
 func (p *Page) StartCoverage(ctx context.Context, o CoverageOptions) error {
-	return p.Do(ctx, 0, func(ctx context.Context) error {
+	return p.Do(ctx, 0, func(ctx context.Context) (err error) {
 		p.stateMu.Lock()
 		if p.coverage.active {
 			p.stateMu.Unlock()
@@ -75,10 +75,15 @@ func (p *Page) StartCoverage(ctx context.Context, o CoverageOptions) error {
 		p.coverage = coverageState{active: true, js: o.JS == nil || *o.JS, css: o.CSS == nil || *o.CSS, startedAt: time.Now(), includeSrc: o.IncludeSource, styleSheets: map[cdp.StyleSheetID]string{}}
 		js, cssOn := p.coverage.js, p.coverage.css
 		p.stateMu.Unlock()
+		// A start that fails or runs out of time leaves nothing to stop.
+		defer func() {
+			if err != nil {
+				p.stateMu.Lock()
+				p.coverage = coverageState{}
+				p.stateMu.Unlock()
+			}
+		}()
 		if !js && !cssOn {
-			p.stateMu.Lock()
-			p.coverage.active = false
-			p.stateMu.Unlock()
 			return NewError(CodeInvalidArgument, "enable js or css coverage")
 		}
 		if js {

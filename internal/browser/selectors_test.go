@@ -758,6 +758,35 @@ caches.open('assets-v1').then(c => c.put('/cached.txt', new Response('hello', {h
 	}
 }
 
+// A busy page does not answer the commands of a start in time. The next stop must not then ask the browser for a
+// collection that it never began.
+func TestIntegrationCoverageStartThatRunsOutOfTime(t *testing.T) {
+	eng := testEngine(t)
+	_, pg := newTestPage(t, eng)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	busy := `setTimeout(() => { const end = Date.now() + 3000; while (Date.now() < end) {} }, 0)`
+	if _, err := pg.Evaluate(ctx, EvaluateOptions{Expression: busy}); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(200 * time.Millisecond)
+	short, stop := context.WithTimeout(ctx, time.Second)
+	defer stop()
+	if err := pg.StartCoverage(short, CoverageOptions{}); err == nil {
+		t.Fatal("the start answered while the page was busy")
+	}
+	if _, err := pg.StopCoverage(ctx); err == nil || AsError(err).Code != CodeConflict {
+		t.Fatalf("stop after a start that failed: %v", err)
+	}
+	// The page can still be measured afterwards.
+	if err := pg.StartCoverage(ctx, CoverageOptions{}); err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	if _, err := pg.StopCoverage(ctx); err != nil {
+		t.Fatalf("stop: %v", err)
+	}
+}
+
 func TestIntegrationCoverageAndHeap(t *testing.T) {
 	eng := testEngine(t)
 	mux := http.NewServeMux()
