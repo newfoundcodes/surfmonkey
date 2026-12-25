@@ -53,7 +53,7 @@ RUN /usr/local/bin/surfmonkey browser install --browser.bundle-dir /opt/surfmonk
  && mkdir -p /home/nonroot /var/lib/surfmonkey/downloads \
  && chown -R 65532:65532 /home/nonroot /var/lib/surfmonkey \
  && HOME=/home/nonroot setpriv --reuid=65532 --regid=65532 --clear-groups \
-      /usr/local/bin/surfmonkey browser install --warm --browser.bundle-dir /opt/surfmonkey/browser --browser.no-sandbox \
+      /usr/local/bin/surfmonkey browser install --warm --browser.bundle-dir /opt/surfmonkey/browser --browser.no-sandbox=true \
  && /usr/local/bin/distroless-rootfs /opt/surfmonkey/browser /rootfs
 
 # --- runtime stage -----------------------------------------------------------
