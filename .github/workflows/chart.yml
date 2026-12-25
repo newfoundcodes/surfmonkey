@@ -150,6 +150,13 @@ jobs:
         with:
           version: v3.22.1
       - uses: sigstore/cosign-installer@v3
+      # For cosign and the build provenance, which read Docker's login. Helm keeps its own, further down, to itself.
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
       - name: Package
         run: |
           mkdir dist
