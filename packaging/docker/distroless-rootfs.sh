@@ -30,8 +30,18 @@ copy_lib() {
 	install -D -m 0644 "$f" "$out$f"
 }
 
-# Every executable and shared object of the browser bundle.
-find "$browser" -type f \( -perm -u+x -o -name '*.so*' \) -print0 \
+# NSS opens these with dlopen, so ldd of the browser does not list them.
+modules=""
+for f in /usr/lib/*/libsoftokn3.so /usr/lib/*/libfreeblpriv3.so /usr/lib/*/libfreebl3.so /usr/lib/*/libnssckbi.so /usr/lib/*/libnssdbm3.so /usr/lib/*/nss/*.so; do
+	[ -e "$f" ] && modules="$modules $f"
+done
+
+# Every executable and shared object of the browser bundle, and those modules: what they link against is not the
+# browser's to list either (softoken needs SQLite, and without it the browser dies at its first https page).
+{
+	find "$browser" -type f \( -perm -u+x -o -name '*.so*' \) -print0
+	for f in $modules; do printf '%s\0' "$f"; done
+} \
 	| xargs -0 ldd 2>/dev/null \
 	| awk '/=> \//{print $3}' \
 	| sort -u \
@@ -41,9 +51,8 @@ find "$browser" -type f \( -perm -u+x -o -name '*.so*' \) -print0 \
 		copy_lib "$lib"
 	done
 
-# NSS opens these with dlopen, so ldd does not list them.
-for f in /usr/lib/*/libsoftokn3.so /usr/lib/*/libfreeblpriv3.so /usr/lib/*/libfreebl3.so /usr/lib/*/libnssckbi.so /usr/lib/*/libnssdbm3.so /usr/lib/*/nss/*.so; do
-	[ -e "$f" ] && copy_lib "$f"
+for f in $modules; do
+	copy_lib "$f"
 done
 # libgbm and Mesa load drivers with dlopen; headless Chromium renders in
 # software (SwiftShader ships inside the bundle), so only the loader stubs
