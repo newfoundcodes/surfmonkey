@@ -128,7 +128,9 @@ for values in "$chart"/ci/*-values.yaml; do
 
   if [ "$wait_for_pods" = true ]; then
     log "helm test (${name})"
-    helm --namespace "$namespace" test "$release" --timeout "$timeout" --logs
+    # No --logs: the chart removes the test pod when it succeeds, and helm then fails to read what is gone. A pod that
+    # failed stays, and the state of the namespace that is printed on a failure has its logs.
+    helm --namespace "$namespace" test "$release" --timeout "$timeout"
     log "render a page (${name})"
     render
   fi
