@@ -178,8 +178,8 @@ probe unhealthy
 probe admin
 stop_server
 
-step "server with a body limit of 1 KiB"
-start_server body-limit SURFMONKEY_SERVER_MAX_BODY_BYTES=1024
+step "server with a body limit of 1 KiB and a download limit of 1 byte"
+start_server body-limit SURFMONKEY_SERVER_MAX_BODY_BYTES=1024 SURFMONKEY_LIMITS_MAX_DOWNLOAD_BYTES=1
 probe body-limit --body-limit 1024
 stop_server
 

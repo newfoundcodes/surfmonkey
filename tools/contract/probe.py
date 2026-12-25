@@ -176,6 +176,8 @@ REFUSED = [
     # A session that is not there, named in the body of an operation that takes one of its own, and a storage area that is not one.
     ("POST /api/v1/auth/tokens", {"sessionId": UNKNOWN["sessionId"]}, {}, 404),
     ("POST /api/v1/evaluate", {"url": SITE + "/form", "sessionId": UNKNOWN["sessionId"], "expression": "1"}, {}, 404),
+    ("POST /api/v1/accessibility", {"url": SITE + "/form", "sessionId": UNKNOWN["sessionId"]}, {}, 404),
+    ("POST /api/v1/content", {"url": SITE + "/form", "sessionId": UNKNOWN["sessionId"]}, {}, 404),
     ("GET " + _PAGE + "/storage/{area}/{key}", None, {"area": "bogus", "key": "k"}, 400),
     ("DELETE " + _PAGE + "/storage/{area}/{key}", None, {"area": "bogus", "key": "k"}, 400),
     # More popups than the page has opened do not come.
@@ -313,7 +315,7 @@ class Probe:
         if data is None and body is not None:
             data = json.dumps(body).encode()
         if data is not None or o.method in ("POST", "PUT", "PATCH"):
-            headers["Content-Type"] = "application/json"
+            headers.setdefault("Content-Type", "application/json")
             if data is None:
                 data = b"{}"
         req = urllib.request.Request(url, data=data, method=o.method, headers=headers)
@@ -414,6 +416,8 @@ class Probe:
             key = self.key_for(o)
             if self.has_body(o):
                 self.send(o, key, raw=b"{", ids=self.ids)  # JSON that stops: 400
+                if "415" in o.op.get("responses", {}):
+                    self.send(o, key, raw=b"<a/>", ids=self.ids, headers={"Content-Type": "application/xml"})  # not JSON: 415
                 return
             if any(prm.get("in") == "query" and prm.get("required") for prm in o.op.get("parameters", [])):
                 self.send(o, key, ids=self.ids)  # what the operation cannot do without, left out: 400
@@ -668,6 +672,21 @@ class Probe:
         except ValueError:
             return {}
 
+    def download(self):
+        """Has the page of the session start a download. Returns its guid, or None when the page started none."""
+        self.go("POST " + _PAGE + "/navigate", {"url": SITE + "/downloads"})
+        self.go("POST " + _PAGE + "/click", {"selector": "#generate"})
+        downloads = []
+        for _ in range(20):
+            downloads = self.go("GET " + _PAGE + "/downloads").get("downloads") or []
+            if downloads and downloads[0].get("state") in ("completed", "complete"):
+                break
+            time.sleep(0.5)
+        if not downloads:
+            self.problems.append("the page did not start a download")
+            return None
+        return downloads[0].get("guid") or downloads[0].get("id") or "none"
+
     def mode_happy(self):
         """The answers of requests that work, on the operations that need something to be there first: an element to
         click, a rule to remove, a download to fetch. Schemathesis writes requests from the schemas and cannot
@@ -730,21 +749,11 @@ class Probe:
         go("POST " + P + "/recording/stop", {}, want=(200, 400, 409, 501))
 
         # A download that the page started.
-        go("POST " + P + "/navigate", {"url": site + "/downloads"})
-        go("POST " + P + "/click", {"selector": "#generate"})
-        downloads = []
-        for _ in range(20):
-            downloads = go("GET " + P + "/downloads").get("downloads") or []
-            if downloads and downloads[0].get("state") in ("completed", "complete"):
-                break
-            time.sleep(0.5)
-        if downloads:
-            guid = downloads[0].get("guid") or downloads[0].get("id") or "none"
+        guid = self.download()
+        if guid:
             go("GET " + P + "/downloads/{guid}", guid=guid)
             go("GET " + P + "/downloads/{guid}/file", guid=guid, want=(200, 409))
             go("DELETE " + P + "/downloads/{guid}", guid=guid)
-        else:
-            self.problems.append("happy: the page did not start a download")
 
         # The way through the history.
         go("POST " + P + "/navigate", {"url": site + "/products"})
@@ -972,6 +981,10 @@ class Probe:
                 self.send(o, self.key_for(o), body=big, ids=self.ids)  # over the limit: 413
 
         self.each(one, self.ops)
+        # This server hands out no download larger than a byte (limits.maxDownloadBytes): 413.
+        guid = self.download()
+        if guid:
+            self.go("GET " + _PAGE + "/downloads/{guid}/file", want=(413,), guid=guid)
 
     def mode_rate_limit(self):
         def one(o):
