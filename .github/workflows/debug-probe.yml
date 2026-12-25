@@ -1,105 +1,146 @@
 name: Debug probe
-"on":
+'on':
   push:
-    branches: [debug/reboot]
-
+    branches:
+    - debug/reboot
 permissions:
   contents: read
   statuses: write
-
 env:
   GOTOOLCHAIN: auto
   SURFMONKEY_BUNDLE_CACHE: ${{ github.workspace }}/.bundle-cache
-
 jobs:
+  version:
+    name: Resolve version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+    - id: v
+      run: |
+        if [ -n "${{ inputs.version }}" ]; then
+          echo "version=${{ inputs.version }}" >> "$GITHUB_OUTPUT"
+        else
+          echo "version=0.0.0-dev+${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+        fi
   msi:
-    name: uninstall with files in use (${{ matrix.msi }}, ${{ matrix.holder }})
+    name: Windows .msi (x64), recorded (${{ matrix.try }})
+    needs: version
     runs-on: windows-latest
-    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        msi: [original, fixed]
-        holder: [serve, handle]
+        include:
+        - arch: x64
+          goarch: amd64
+          try: 1
+        - arch: x64
+          goarch: amd64
+          try: 2
+        - arch: x64
+          goarch: amd64
+          try: 3
+        - arch: x64
+          goarch: amd64
+          try: 4
+        - arch: x64
+          goarch: amd64
+          try: 5
+        - arch: x64
+          goarch: amd64
+          try: 6
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-          cache: true
-      - uses: ./.github/actions/cache-browsers
-        with:
-          scope: windows-amd64
-      - name: Build binary (embedded browser)
-        shell: bash
-        run: scripts/build.sh "0.0.0-probe" windows/amd64
-      - name: Install WiX
-        shell: pwsh
-        run: |
-          dotnet tool install --global wix --version 5.0.2
-          wix extension add --global WixToolset.Util.wixext/5.0.2
-      - name: Suppress the restart in the installer
-        if: matrix.msi == 'fixed'
-        shell: pwsh
-        run: |
-          $f = "packaging/windows/surfmonkey.wxs"
-          $old = '<MediaTemplate EmbedCab="yes" CompressionLevel="high" />'
-          (Get-Content $f -Raw).Replace($old, $old + '<Property Id="REBOOT" Value="ReallySuppress" />') | Set-Content $f
-          if (-not (Select-String -Path $f -Pattern ReallySuppress -Quiet)) { throw "not patched" }
-      - name: Build MSI
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force dist | Out-Null
-          pwsh -File packaging/windows/build-msi.ps1 -Version "0.0.0-probe" -Arch x64 -BinDir "dist\surfmonkey-windows-amd64" -Output "dist\probe.msi"
-      - name: Install, hold files, uninstall
-        shell: pwsh
-        timeout-minutes: 8
-        env:
-          GH_TOKEN: ${{ github.token }}
-          NAME: ${{ matrix.msi }}-${{ matrix.holder }}
-          HOLDER: ${{ matrix.holder }}
-        run: |
-          $script:n = 0
-          $script:seen = @{}
-          $start = Get-Date
-          function Post($msg) {
-            $script:n++
-            $d = "$msg"; if ($d.Length -gt 140) { $d = $d.Substring(0, 140) }
-            $body = @{ state = "success"; context = ("{0}/{1:d2}" -f $env:NAME, $script:n); description = $d } | ConvertTo-Json
-            try { Invoke-RestMethod -Method Post -Uri "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/statuses/$env:GITHUB_SHA" -Headers @{ Authorization = "Bearer $env:GH_TOKEN" } -Body $body -ContentType "application/json" | Out-Null } catch { "post failed: $_" }
-            "POST $d" | Out-Host
+    - uses: actions/checkout@v4
+    - name: Record the runner
+      shell: pwsh
+      env:
+        GH_TOKEN: ${{ github.token }}
+        TRY: ${{ matrix.try }}
+      run: |
+        @'
+        $start = Get-Date
+        $n = 0
+        $seen = @{}
+        function Post($msg) {
+          $script:n++
+          $d = "$msg"; if ($d.Length -gt 140) { $d = $d.Substring(0, 140) }
+          $body = @{ state = "success"; context = ("w{0}/{1:d3}" -f $env:TRY, $script:n); description = $d } | ConvertTo-Json
+          try { Invoke-RestMethod -TimeoutSec 10 -Method Post -Uri "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/statuses/$env:GITHUB_SHA" -Headers @{ Authorization = "Bearer $env:GH_TOKEN" } -Body $body -ContentType "application/json" | Out-Null } catch { }
+        }
+        Post "recorder up, image $env:ImageVersion"
+        $tick = 0
+        while ($true) {
+          $events = @()
+          $events += Get-WinEvent -FilterHashtable @{ LogName = 'System'; Id = 41, 1074, 1076, 2004, 6006; StartTime = $start } -ErrorAction SilentlyContinue
+          $events += Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'MsiInstaller'; Id = 1005, 1038 ; StartTime = $start } -ErrorAction SilentlyContinue
+          $events += Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Microsoft-Windows-RestartManager'; Id = 10002, 10005, 10006; StartTime = $start } -ErrorAction SilentlyContinue
+          foreach ($e in ($events | Where-Object { $_ } | Sort-Object TimeCreated)) {
+            $key = "$($e.LogName)/$($e.RecordId)"
+            if (-not $seen.ContainsKey($key)) { $seen[$key] = 1; Post ("event {0} {1:HH:mm:ss} {2}" -f $e.Id, $e.TimeCreated, ($e.Message -replace '\s+', ' ')) }
           }
-          function Events {
-            $list = @()
-            $list += Get-WinEvent -FilterHashtable @{ LogName = 'System'; Id = 1074; StartTime = $start } -ErrorAction SilentlyContinue
-            $list += Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'MsiInstaller'; Id = 1005, 1038; StartTime = $start } -ErrorAction SilentlyContinue
-            $list += Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Microsoft-Windows-RestartManager'; Id = 10002, 10005, 10006, 10007, 10010; StartTime = $start } -ErrorAction SilentlyContinue
-            foreach ($e in ($list | Where-Object { $_ } | Sort-Object TimeCreated)) {
-              $key = "$($e.LogName)/$($e.RecordId)"
-              if ($script:seen.ContainsKey($key)) { continue }
-              $script:seen[$key] = 1
-              Post ("event {0} {1} {2}" -f $e.Id, $e.TimeCreated.ToString('HH:mm:ss'), ($e.Message -replace '\s+', ' '))
-            }
+          if ($tick % 5 -eq 0) {
+            $os = Get-CimInstance Win32_OperatingSystem
+            $disk = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'"
+            $cpu = (Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average
+            $busy = (Get-Process | Where-Object { $_.ProcessName -match 'msiexec|surfmonkey|chrome|wix|node' } | Group-Object ProcessName | ForEach-Object { "$($_.Count) $($_.Name)" }) -join ','
+            Post ("{0:HH:mm:ss} cpu {1}% mem {2}M disk {3}G | {4}" -f (Get-Date), $cpu, [int]($os.FreePhysicalMemory / 1KB), [int]($disk.FreeSpace / 1GB), $busy)
           }
-          $msi = (Resolve-Path dist\probe.msi).Path
-          $p = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /l*v install.log" -Wait -PassThru
-          Post "install exit $($p.ExitCode)"
-          if ($env:HOLDER -eq "serve") {
-            # A server started by hand: surfmonkey.exe and the unpacked browser stay in use.
-            Start-Process "C:\Program Files\Surfmonkey\surfmonkey.exe" -ArgumentList 'serve --config "C:\ProgramData\Surfmonkey\config.yaml"' -WindowStyle Hidden
-            $ok = $false
-            for ($i = 0; $i -lt 60; $i++) { try { Invoke-RestMethod http://127.0.0.1:9876/health | Out-Null; $ok = $true; break } catch { Start-Sleep 1 } }
-            Invoke-WebRequest "http://127.0.0.1:9876/api/v1/screenshot?url=https://example.com" -OutFile shot.png
-          } else {
-            # Another program holds one installed file and shares it with nobody.
-            Start-Process pwsh -ArgumentList '-NoProfile', '-Command', '"$f = [IO.File]::Open(''C:\Program Files\Surfmonkey\README.md'', ''Open'', ''Read'', ''None''); Start-Sleep 600"' -WindowStyle Hidden
-            Start-Sleep 5
-          }
-          Post ("before uninstall: " + ((Get-Process chrome*, surfmonkey, pwsh -ErrorAction SilentlyContinue | Group-Object Name | ForEach-Object { "$($_.Count) $($_.Name)" }) -join ', '))
-          $p = Start-Process msiexec.exe -ArgumentList "/x `"$msi`" /qn /l*v uninstall.log" -Wait -PassThru
-          Post "uninstall exit $($p.ExitCode)"
-          Events
-          Get-Content uninstall.log | Select-String -Pattern 'RESTART MANAGER: (?!Session)|in use|reboot operation|restart is required|requires a (system )?restart|Info 1603' | Select-Object -First 6 | ForEach-Object { Post "log $($_.Line -replace '\s+', ' ')" }
-          Post ("after uninstall: " + ((Get-Process chrome*, surfmonkey, pwsh -ErrorAction SilentlyContinue | Group-Object Name | ForEach-Object { "$($_.Count) $($_.Name)" }) -join ', '))
-          for ($i = 1; $i -le 6; $i++) { Start-Sleep 10; Events; Post "alive $i" }
-          Get-Process surfmonkey, chrome* -ErrorAction SilentlyContinue | Stop-Process -Force
+          $tick++
+          Start-Sleep 2
+        }
+        '@ | Set-Content "$env:RUNNER_TEMP\recorder.ps1"
+        Start-Process pwsh -ArgumentList '-NoProfile', '-File', "$env:RUNNER_TEMP\recorder.ps1" -WindowStyle Hidden
+    - uses: actions/setup-go@v5
+      with:
+        go-version-file: go.mod
+        cache: true
+    - uses: ./.github/actions/cache-browsers
+      with:
+        scope: windows-${{ matrix.goarch }}
+    - name: Build binary (embedded browser)
+      shell: bash
+      run: scripts/build.sh "${{ needs.version.outputs.version }}" windows/${{ matrix.goarch }}
+    - name: Install WiX
+      shell: pwsh
+      run: |
+        dotnet tool install --global wix --version 5.0.2
+        wix extension add --global WixToolset.Util.wixext/5.0.2
+    - name: Build MSI
+      shell: pwsh
+      run: |
+        $v = "${{ needs.version.outputs.version }}"
+        New-Item -ItemType Directory -Force dist | Out-Null
+        pwsh -File packaging/windows/build-msi.ps1 -Version $v -Arch ${{ matrix.arch }} -BinDir "dist\surfmonkey-windows-${{ matrix.goarch }}" -Output "dist\Surfmonkey-$v-windows-${{ matrix.goarch }}.msi"
+        Get-ChildItem dist\*.msi
+    - name: Install and verify (x64)
+      if: matrix.arch == 'x64'
+      shell: pwsh
+      run: |
+        $msi = (Get-ChildItem dist\*.msi | Select-Object -First 1).FullName
+        Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /l*v install.log" -Wait
+        Get-Content install.log | Select-String -Pattern "Installation success|error" | Select-Object -First 5
+        # The custom actions unpack and verify the embedded browser; WixQuietExec logs what they print.
+        $log = Get-Content install.log
+        $log | Select-String -Pattern "WixQuietExec" | Select-Object -First 20
+        if (-not ($log -match "archive\s+ok") -or -not ($log -match "installation\s+ok")) { throw "the install log does not show a successful browser verification" }
+        & "C:\Program Files\Surfmonkey\surfmonkey.exe" version
+        & "C:\Program Files\Surfmonkey\surfmonkey.exe" config validate --config "C:\ProgramData\Surfmonkey\config.yaml"
+        & "C:\Program Files\Surfmonkey\surfmonkey.exe" browser info --config "C:\ProgramData\Surfmonkey\config.yaml"
+        Get-Service Surfmonkey | Format-List Name,Status,StartType
+        Start-Service Surfmonkey
+        $ok = $false
+        for ($i = 0; $i -lt 60; $i++) { try { Invoke-RestMethod http://127.0.0.1:9876/health | Out-Null; $ok = $true; break } catch { Start-Sleep 1 } }
+        if (-not $ok) { Get-Content C:\ProgramData\Surfmonkey\logs\surfmonkey.log -Tail 40; throw "service did not become healthy" }
+        $info = Invoke-RestMethod http://127.0.0.1:9876/api/v1/system/info
+        $info.browserRuntime | ConvertTo-Json -Depth 3
+        if ($info.browserRuntime.source -ne "bundled") { throw "expected the embedded browser" }
+        Invoke-WebRequest "http://127.0.0.1:9876/api/v1/screenshot?url=https://example.com" -OutFile shot.png
+        Get-Item shot.png | Format-List Length
+        Stop-Service Surfmonkey
+        Start-Process msiexec.exe -ArgumentList "/x `"$msi`" /qn" -Wait
+    - uses: actions/upload-artifact@v4
+      with:
+        name: windows-msi-${{ matrix.goarch }}-${{ matrix.try }}
+        path: dist/*.msi
+        if-no-files-found: error
+    timeout-minutes: 20
