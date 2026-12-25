@@ -4,6 +4,10 @@ All notable changes to Surfmonkey are documented here. The format follows [Keep 
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-25
+
+Embedded browser: chrome-headless-shell 159.0.8154.112
+
 ### Highlights
 
 - **One file, no browser to install.** Release binaries and installers carry Chrome for Testing's `chrome-headless-shell` inside the executable, verified and unpacked on the first start, so nothing has to be installed or downloaded; the full `chrome` build is a second flavour.
@@ -238,4 +242,5 @@ All notable changes to Surfmonkey are documented here. The format follows [Keep 
 - Documentation site built with Astro and Starlight, including `/llms.txt`, `/llms-full.txt`, Markdown versions of every page, sitemap and robots files.
 - GitHub Actions workflows for CI, installers, releases, fuzzing, CodeQL, vulnerability scanning, OpenAPI linting, documentation deployment, benchmarks and repository hygiene.
 
-[Unreleased]: https://github.com/newfoundcodes/surfmonkey/compare/main...HEAD
+[Unreleased]: https://github.com/newfoundcodes/surfmonkey/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/newfoundcodes/surfmonkey/releases/tag/v0.1.0
