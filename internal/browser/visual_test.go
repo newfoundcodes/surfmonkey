@@ -27,9 +27,11 @@ import (
 // and draws only from the files there: its fonts are subsets of DejaVu, which every machine draws with the same glyphs,
 // and the browser is told to smooth their edges in greys (greyscaleText), whatever the machine asks for.
 //
-//	go test -run '^TestVisual' ./internal/browser           compare, for a browser that has goldens
-//	SURFMONKEY_VISUAL=require go test ...                   the same, but a browser without goldens fails
-//	SURFMONKEY_VISUAL=update go test -run '^TestVisual' -v  write the goldens of this browser (make visual-update)
+//	go test -tags bundled -run '^TestVisual' ./internal/browser  compare (make visual-test TAGS=bundled)
+//	SURFMONKEY_VISUAL=require go test -tags bundled ...          the same, but a version without goldens fails
+//	SURFMONKEY_VISUAL=update go test -tags bundled ...           write the goldens (make visual-update TAGS=bundled)
+//
+// The goldens are the embedded headless shell's, and only it is held to them: see visualSuite.
 //
 // See the package golden for how the goldens are kept and compared.
 
@@ -84,8 +86,18 @@ func visualPage(t *testing.T, eng *Engine, srv *httptest.Server, file string) *P
 	return pg
 }
 
+// visualSuite opens the goldens of the engine's browser. The embedded headless shell makes them and only it is held to
+// them: a full Chrome of the same version, or a distribution's Chromium, places and smooths text its own way.
 func visualSuite(t *testing.T, eng *Engine) *golden.Suite {
 	t.Helper()
+	if eng.Source() != "bundled" || bundledFlavor() != "chrome-headless-shell" {
+		const why = "the goldens are the embedded headless shell's: build with -tags bundled to run it"
+		// A run that asks for the comparison, or for new goldens, must not pass without doing either.
+		if golden.ModeFromEnv() != golden.ModeCompare {
+			t.Fatal(why)
+		}
+		t.Skip(why)
+	}
 	return golden.Open(t, filepath.Join("testdata", "visual"), eng.Version().Product)
 }
 

@@ -167,12 +167,12 @@ cover-gate:
 cover-ratchet:
 	go run ./tools/covergate -profile coverage.txt -ratchet
 
-## visual-test: Hold the screenshots and printed documents of the fixture pages to the goldens of the browser's major version (a version that has none is skipped; TAGS=bundled uses the embedded browser).
+## visual-test: Hold the screenshots and printed documents of the fixture pages to the goldens of the embedded browser's major version (needs TAGS=bundled: other browsers draw text their own way and are skipped).
 visual-test:
 	go test -count=1 ./internal/golden
 	go test $(if $(TAGS),-tags '$(TAGS)') -count=1 -run '^TestVisual' -v ./internal/browser
 
-## visual-update: Write the goldens for the major version of the browser in use, with how far each is from the version before (look at the pictures before committing them).
+## visual-update: Write the goldens for the major version of the embedded browser (TAGS=bundled), with how far each is from the version before (look at the pictures before committing them).
 visual-update:
 	SURFMONKEY_VISUAL=update go test $(if $(TAGS),-tags '$(TAGS)') -count=1 -run '^TestVisual' -v ./internal/browser
 
