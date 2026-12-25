@@ -103,12 +103,18 @@ jobs:
           name: loadtest-${{ github.run_id }}
           path: ${{ runner.temp }}/loadtest
       - name: Put the numbers in the page
+        id: page
         run: |
           # The run measured these; the page is written from the same files, with the tool and the callers that they name.
           python3 -I tools/loadtest/report.py --summary "$RUNNER_TEMP/loadtest/summary.json" --info "$RUNNER_TEMP/loadtest/info.json" \
             --profile baseline --callers "$(jq -r .callers "$RUNNER_TEMP/loadtest/baseline.json")" --seconds "$(jq -r .seconds "$RUNNER_TEMP/loadtest/baseline.json")" --k6 "$(jq -r .tool "$RUNNER_TEMP/loadtest/baseline.json")" \
             --update-docs docs/src/content/docs/operations/performance-tuning.md
+          echo "blob=$(git hash-object docs/src/content/docs/operations/performance-tuning.md)" >> "$GITHUB_OUTPUT"
       - name: Open the pull request
+        # The action pushes the branch before it asks for the pull request. A repository that does not let GitHub Actions
+        # open pull requests refuses only the second, which a person can do: the next step says where.
+        id: pr
+        continue-on-error: true
         uses: peter-evans/create-pull-request@v7
         with:
           token: ${{ secrets.BROWSER_UPDATE_TOKEN || github.token }}
@@ -120,3 +126,12 @@ jobs:
           body: |
             The baseline of the load test of `${{ github.ref_name }}` (`tools/loadtest/run.sh baseline`), put in the Performance tuning page by `tools/loadtest/report.py`.
             The files that the run measured from are in the artifact `loadtest-${{ github.run_id }}` of [the run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}).
+      - name: Say where to open the pull request
+        if: ${{ steps.pr.outcome == 'failure' }}
+        env:
+          WRITTEN: ${{ steps.page.outputs.blob }}
+        run: |
+          # When the numbers of this run are not on the branch, more than the pull request failed, and so does the job.
+          git fetch --quiet origin loadtest-baseline
+          [ "$(git rev-parse FETCH_HEAD:docs/src/content/docs/operations/performance-tuning.md)" = "$WRITTEN" ] || { echo "::error::The numbers of this run did not reach the branch loadtest-baseline."; exit 1; }
+          echo "::warning title=Pull request not opened::The numbers are on the branch loadtest-baseline. Open the pull request at $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/main...loadtest-baseline?expand=1"
