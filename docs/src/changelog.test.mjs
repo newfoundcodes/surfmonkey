@@ -172,6 +172,7 @@ test('the changelog of the repository can be read, and its highlights, when it h
 	for (const section of sections) {
 		const facts = readSection(section.body);
 		assert.deepEqual(facts.problems, [], section.version);
-		if (section.version === UNRELEASED) assert.ok(facts.areas.length > 0, 'the unreleased changes fall under some area');
+		// The commit that prepares a release leaves nothing under it.
+		if (section.version === UNRELEASED && section.body !== '') assert.ok(facts.areas.length > 0, 'the unreleased changes fall under some area');
 	}
 });
