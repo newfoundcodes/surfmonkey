@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -875,6 +876,15 @@ func TestFlattenCoverage(t *testing.T) {
 	}
 }
 
+// editKeys returns the keys that select the text of a field, copy it and paste. Chromium on macOS leaves Ctrl+A, Ctrl+C and
+// Ctrl+V to the menu of the window, so a headless one does nothing with them; the older keys work on every system.
+func editKeys() (selectAll []string, copyKey, pasteKey string) {
+	if runtime.GOOS == "darwin" {
+		return []string{"Home", "Shift+End"}, "Control+Insert", "Shift+Insert"
+	}
+	return []string{"Control+a"}, "Control+c", "Control+v"
+}
+
 func TestIntegrationClipboardAndTypingModes(t *testing.T) {
 	eng := testEngine(t)
 	mux := http.NewServeMux()
@@ -903,7 +913,8 @@ for (const ev of ["compositionstart", "compositionupdate", "compositionend", "in
 	if _, err := pg.Click(ctx, ClickOptions{Selector: "#q"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pg.Press(ctx, PressOptions{Key: "Control+v"}); err != nil {
+	selectAll, copyKey, pasteKey := editKeys()
+	if _, err := pg.Press(ctx, PressOptions{Key: pasteKey}); err != nil {
 		t.Fatal(err)
 	}
 	val, _ := pg.Query(ctx, ElementQuery{Selector: "#q"})
@@ -914,10 +925,12 @@ for (const ev of ["compositionstart", "compositionupdate", "compositionend", "in
 	if _, err := pg.Fill(ctx, FillOptions{Selector: "#q", Value: "copied text"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pg.Press(ctx, PressOptions{Key: "Control+a", Selector: "#q"}); err != nil {
-		t.Fatal(err)
+	for _, key := range selectAll {
+		if _, err := pg.Press(ctx, PressOptions{Key: key, Selector: "#q"}); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if _, err := pg.Press(ctx, PressOptions{Key: "Control+c"}); err != nil {
+	if _, err := pg.Press(ctx, PressOptions{Key: copyKey}); err != nil {
 		t.Fatal(err)
 	}
 	content, err = pg.ClipboardRead(ctx)
