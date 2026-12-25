@@ -210,6 +210,9 @@ jobs:
     name: Windows .msi (${{ matrix.arch }})
     needs: version
     runs-on: windows-latest
+    # The job takes about five minutes, but a runner now and then stops answering while it installs or uses the package,
+    # and without a limit of its own the job then waits for the six hours of the default.
+    timeout-minutes: 20
     strategy:
       matrix:
         include:
@@ -239,7 +242,9 @@ jobs:
           New-Item -ItemType Directory -Force dist | Out-Null
           pwsh -File packaging/windows/build-msi.ps1 -Version $v -Arch ${{ matrix.arch }} -BinDir "dist\surfmonkey-windows-${{ matrix.goarch }}" -Output "dist\Surfmonkey-$v-windows-${{ matrix.goarch }}.msi"
           Get-ChildItem dist\*.msi
-      - name: Install and verify (x64)
+      # Several steps and not one: a runner that stops answering leaves no log, and the step that it was in is then all that
+      # says where.
+      - name: Install the .msi (x64)
         if: matrix.arch == 'x64'
         shell: pwsh
         run: |
@@ -250,10 +255,18 @@ jobs:
           $log = Get-Content install.log
           $log | Select-String -Pattern "WixQuietExec" | Select-Object -First 20
           if (-not ($log -match "archive\s+ok") -or -not ($log -match "installation\s+ok")) { throw "the install log does not show a successful browser verification" }
+      - name: Run the installed program (x64)
+        if: matrix.arch == 'x64'
+        shell: pwsh
+        run: |
           & "C:\Program Files\Surfmonkey\surfmonkey.exe" version
           & "C:\Program Files\Surfmonkey\surfmonkey.exe" config validate --config "C:\ProgramData\Surfmonkey\config.yaml"
           & "C:\Program Files\Surfmonkey\surfmonkey.exe" browser info --config "C:\ProgramData\Surfmonkey\config.yaml"
           Get-Service Surfmonkey | Format-List Name,Status,StartType
+      - name: Start the service and take a screenshot (x64)
+        if: matrix.arch == 'x64'
+        shell: pwsh
+        run: |
           Start-Service Surfmonkey
           $ok = $false
           for ($i = 0; $i -lt 60; $i++) { try { Invoke-RestMethod http://127.0.0.1:9876/health | Out-Null; $ok = $true; break } catch { Start-Sleep 1 } }
@@ -263,7 +276,12 @@ jobs:
           if ($info.browserRuntime.source -ne "bundled") { throw "expected the embedded browser" }
           Invoke-WebRequest "http://127.0.0.1:9876/api/v1/screenshot?url=https://example.com" -OutFile shot.png
           Get-Item shot.png | Format-List Length
+      - name: Stop the service and uninstall (x64)
+        if: matrix.arch == 'x64'
+        shell: pwsh
+        run: |
           Stop-Service Surfmonkey
+          $msi = (Get-ChildItem dist\*.msi | Select-Object -First 1).FullName
           Start-Process msiexec.exe -ArgumentList "/x `"$msi`" /qn" -Wait
       - uses: actions/upload-artifact@v4
         with:
