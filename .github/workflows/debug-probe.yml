@@ -1,0 +1,246 @@
+name: Debug probe
+'on':
+  push:
+    branches:
+    - debug/msi
+permissions:
+  contents: read
+env:
+  GOTOOLCHAIN: auto
+  SURFMONKEY_BUNDLE_CACHE: ${{ github.workspace }}/.bundle-cache
+jobs:
+  suite:
+    name: ${{ matrix.os }} / ${{ matrix.browser }} browser
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    strategy:
+      matrix:
+        include:
+        - os: macos-latest
+          browser: bundled
+    defaults:
+      run:
+        shell: bash
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-go@v5
+      with:
+        go-version-file: go.mod
+        cache: true
+    - name: Cache the browser archive
+      if: matrix.browser == 'bundled'
+      uses: ./.github/actions/cache-browsers
+    - name: Fetch the pinned Chromium build
+      if: matrix.browser == 'bundled'
+      run: go run ./tools/bundle fetch
+    - name: Set up Chrome
+      if: matrix.browser == 'installed'
+      id: chrome
+      uses: browser-actions/setup-chrome@v1
+      with:
+        chrome-version: stable
+    - name: Vet
+      run: go vet ${{ matrix.browser == 'bundled' && '-tags bundled' || '' }} ./...
+    - name: Full suite
+      env:
+        SURFMONKEY_BROWSER_SOURCE: ${{ matrix.browser == 'bundled' && 'bundled' || '' }}
+        SURFMONKEY_BROWSER_PATH: ${{ steps.chrome.outputs.chrome-path }}
+      run: 'set -o pipefail
+
+        go test ${{ matrix.browser == ''bundled'' && ''-tags bundled'' || '''' }} -count=1 -timeout 60m ./... 2>&1 | tee suite.log
+
+        '
+    - name: What failed
+      if: always()
+      run: "{\n  echo \"### ${{ matrix.os }} / ${{ matrix.browser }} browser\"\n  echo\n  if grep -qE '^(--- FAIL|FAIL|panic:)' suite.log 2>/dev/null; then\n    echo '```'\n    grep -E '^(--- FAIL|FAIL|panic:)' suite.log | sort | uniq | head -80\n    echo '```'\n  else\n    echo \"No test failed.\"\n  fi\n} >> \"$GITHUB_STEP_SUMMARY\"\n"
+    - name: Keep the log
+      if: failure()
+      uses: actions/upload-artifact@v4
+      with:
+        name: suite-${{ matrix.os }}-${{ matrix.browser }}
+        path: suite.log
+        retention-days: 14
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os:
+        - macos-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-go@v5
+      with:
+        go-version-file: go.mod
+        cache: true
+    - name: Set up Chrome
+      uses: ./.github/actions/setup-chrome
+      with:
+        chrome-version: stable
+      id: chrome
+    - name: Unit and integration tests (race)
+      if: runner.os != 'Windows'
+      env:
+        SURFMONKEY_BROWSER_PATH: ${{ steps.chrome.outputs.chrome-path }}
+      run: go test -race -count=1 -timeout 20m -coverprofile=coverage.txt -covermode=atomic ./...
+    - name: Unit tests
+      if: runner.os == 'Windows'
+      env:
+        SURFMONKEY_SKIP_BROWSER_TESTS: '1'
+      run: go test -count=1 -timeout 20m ./...
+    - name: Windows integration smoke test
+      if: runner.os == 'Windows'
+      continue-on-error: true
+      env:
+        SURFMONKEY_BROWSER_PATH: ${{ steps.chrome.outputs.chrome-path }}
+      run: go test -count=1 -timeout 20m -run 'TestIntegrationNavigateAndCapture|TestAPIOneShot' ./internal/browser/ ./internal/api/
+    - name: Hold coverage to the floors
+      if: runner.os == 'Linux'
+      run: go run ./tools/covergate -profile coverage.txt -config tools/covergate/floors.json -summary "$GITHUB_STEP_SUMMARY" -split coverage-parts
+    - name: Upload coverage (packages that run without a browser)
+      if: always() && runner.os == 'Linux' && hashFiles('coverage-parts/core.out') != ''
+      uses: codecov/codecov-action@v4
+      with:
+        files: coverage-parts/core.out
+        flags: core
+        token: ${{ secrets.CODECOV_TOKEN }}
+        fail_ci_if_error: false
+    - name: Upload coverage (packages that need a browser)
+      if: always() && runner.os == 'Linux' && hashFiles('coverage-parts/browser.out') != ''
+      uses: codecov/codecov-action@v4
+      with:
+        files: coverage-parts/browser.out
+        flags: browser
+        token: ${{ secrets.CODECOV_TOKEN }}
+        fail_ci_if_error: false
+  action:
+    name: Test on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      matrix:
+        os:
+        - macos-latest
+    env:
+      SURFMONKEY_BROWSER_NO_SANDBOX: 'true'
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-go@v5
+      with:
+        go-version-file: go.mod
+        cache: true
+    - uses: actions/setup-python@v5
+      with:
+        python-version: 3.x
+    - uses: ./.github/actions/setup-chrome
+      id: chrome
+    - name: Lint
+      run: python3 -m py_compile packaging/github-action/surfmonkey_action.py packaging/github-action/test/*.py
+    - name: Build the server
+      run: go build -o dist/surfmonkey ./cmd/surfmonkey
+    - name: Tests - the logic, the install from a mock release, the steps of action.yml
+      env:
+        SURFMONKEY_E2E_BINARY: ${{ github.workspace }}/dist/surfmonkey
+        SURFMONKEY_E2E_ARGS: --browser.source system
+        SURFMONKEY_BROWSER_PATH: ${{ steps.chrome.outputs.chrome-path }}
+      run: 'python3 -m pip install --quiet pyyaml
+
+        python3 -m unittest discover -s packaging/github-action/test -v
+
+        '
+    - name: Publishing script
+      if: runner.os == 'Linux'
+      run: 'shellcheck -x scripts/sync-action.sh scripts/sync-action-test.sh
+
+        scripts/sync-action-test.sh
+
+        '
+    - name: Start the page to check
+      run: 'python3 examples/fixture/server.py --port 8099 >fixture.log 2>&1 &
+
+        for _ in $(seq 1 40); do curl -sf http://127.0.0.1:8099/ >/dev/null && exit 0; sleep 0.25; done
+
+        cat fixture.log
+
+        exit 1
+
+        '
+    - name: Create the baselines
+      uses: ./packaging/github-action
+      with:
+        binary: dist/surfmonkey
+        args: --browser.source system
+        port: '0'
+        task: visual-regression
+        update-baselines: 'true'
+        pages: 'home=http://127.0.0.1:8099/
+
+          '
+        options: '{"viewport": {"width": 800, "height": 600}}'
+        output-dir: out/baselines
+        baseline-dir: out/golden
+        artifact-name: baselines-${{ matrix.os }}
+    - name: The same page matches
+      uses: ./packaging/github-action
+      with:
+        binary: dist/surfmonkey
+        args: --browser.source system
+        port: '0'
+        task: visual-regression
+        pages: 'home=http://127.0.0.1:8099/
+
+          '
+        options: '{"viewport": {"width": 800, "height": 600}}'
+        output-dir: out/same
+        baseline-dir: out/golden
+        artifact-name: same-${{ matrix.os }}
+    - name: Another page does not
+      id: different
+      continue-on-error: true
+      uses: ./packaging/github-action
+      with:
+        binary: dist/surfmonkey
+        args: --browser.source system
+        port: '0'
+        task: visual-regression
+        pages: 'home=http://127.0.0.1:8099/login
+
+          '
+        options: '{"viewport": {"width": 800, "height": 600}}'
+        output-dir: out/different
+        baseline-dir: out/golden
+        artifact-name: different-${{ matrix.os }}
+        upload: 'false'
+    - name: The check failed, and said why
+      run: 'test "${{ steps.different.outcome }}" = "failure"
+
+        test -s out/different/home.diff.png
+
+        grep -q ''"status": "changed"'' out/different/report.json
+
+        '
+    - name: A PDF
+      id: pdf
+      uses: ./packaging/github-action
+      with:
+        binary: dist/surfmonkey
+        args: --browser.source system
+        port: '0'
+        task: pdf
+        pages: 'home=http://127.0.0.1:8099/
+
+          '
+        options: '{"format": "A4"}'
+        output-dir: out/pdf
+        artifact-name: pdf-${{ matrix.os }}
+    - name: The PDF is one
+      run: head -c 5 out/pdf/home.pdf | grep -q '%PDF-'
+    - name: Only the server
+      id: server
+      uses: ./packaging/github-action
+      with:
+        binary: dist/surfmonkey
+        args: --browser.source system
+        port: '0'
+    - name: It answers on the address the action gave
+      run: curl -sf "${{ steps.server.outputs.url }}/health" | grep -q '"status":"ok"' && test "$SURFMONKEY_URL" = "${{ steps.server.outputs.url }}"
