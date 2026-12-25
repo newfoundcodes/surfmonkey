@@ -48,7 +48,8 @@ class Composite(unittest.TestCase):
     def setUp(self) -> None:
         self.pids = []
         self.directory = tempfile.TemporaryDirectory()
-        self.root = Path(self.directory.name)
+        # The action resolves the binary that it is given, and on macOS the temporary directory is a link.
+        self.root = Path(self.directory.name).resolve()
         self.fake = self.root / "bin" / "surfmonkey"
         self.fake.parent.mkdir()
         self.fake.write_text(FAKE)
