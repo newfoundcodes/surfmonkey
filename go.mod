@@ -2,6 +2,8 @@ module github.com/newfoundcodes/surfmonkey
 
 go 1.26.0
 
+toolchain go1.26.12
+
 require (
 	github.com/alicebob/miniredis/v2 v2.40.0
 	github.com/andybalholm/brotli v1.3.0
