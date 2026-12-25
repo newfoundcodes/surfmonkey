@@ -90,6 +90,15 @@ func TestSubmitAndSucceed(t *testing.T) {
 	}
 }
 
+// The clock of Windows steps in milliseconds, so jobs submitted back to back can read the same time.
+func TestCreationTimesOfOneClockStepStayApart(t *testing.T) {
+	q := newQueue(t, 1)
+	now := time.Now()
+	if first, second := q.created(now), q.created(now); !second.After(first) {
+		t.Fatalf("two jobs of one clock step were created at %v and %v", first, second)
+	}
+}
+
 type codedErr struct{}
 
 func (codedErr) Error() string     { return "boom" }

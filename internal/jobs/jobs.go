@@ -173,6 +173,9 @@ type Queue struct {
 	stats   Stats
 	started bool
 
+	// lastCreated is the creation time of the newest job this process submitted.
+	lastCreated time.Time
+
 	persist       Store
 	persistErrors atomic.Int64
 	recovered     Recovered
@@ -436,7 +439,19 @@ func (q *Queue) prepare(ctx context.Context, o SubmitOptions) (*Job, error) {
 			return nil, errors.New("deadline must be after notBefore")
 		}
 	}
-	return &Job{ID: "job_" + randomID(12), Type: o.Type, Status: StatusQueued, Request: o.Request, CallbackURL: o.CallbackURL, Metadata: o.Metadata, Priority: o.Priority, NotBefore: o.NotBefore, Deadline: o.Deadline, CreatedAt: now, Owner: o.Owner, Node: q.node, Traceparent: o.Traceparent, callbackSecret: o.CallbackSecret}, nil
+	return &Job{ID: "job_" + randomID(12), Type: o.Type, Status: StatusQueued, Request: o.Request, CallbackURL: o.CallbackURL, Metadata: o.Metadata, Priority: o.Priority, NotBefore: o.NotBefore, Deadline: o.Deadline, CreatedAt: q.created(now), Owner: o.Owner, Node: q.node, Traceparent: o.Traceparent, callbackSecret: o.CallbackSecret}, nil
+}
+
+// created returns the creation time of a new job. The clock of Windows steps in milliseconds, so jobs submitted
+// back to back can read the same time; keeping the times apart makes "newest first" the order of submission.
+func (q *Queue) created(now time.Time) time.Time {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if !now.After(q.lastCreated) {
+		now = q.lastCreated.Add(time.Nanosecond)
+	}
+	q.lastCreated = now
+	return now
 }
 
 // ErrQueueFull is returned when the queue is at capacity.
