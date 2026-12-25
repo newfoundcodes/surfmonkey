@@ -175,7 +175,7 @@ for f in "${embedded[@]}"; do
   check "${f} embeds the browser (-tags bundled)" grep -q -e '-tags bundled' "$f"
 done
 for f in "${system[@]}"; do
-  if grep -v '^[[:space:]]*#' "$f" | grep -q -e '-tags bundled' -e 'tools/bundle'; then
+  if grep -q -e '-tags bundled' -e 'tools/bundle' < <(grep -v '^[[:space:]]*#' "$f"); then
     bad "${f} must not embed or fetch a browser"
   else
     ok "${f} builds the binary without a browser"

@@ -80,7 +80,7 @@ expect_refusal() {
   if out=$(plan "$@"); then
     echo "FAILED: $label was accepted" >&2
     failed=1
-  elif flat <<<"$out" | grep -qF -- "$want"; then
+  elif grep -qF -- "$want" < <(flat <<<"$out"); then
     echo "ok: refuses $label"
   else
     echo "FAILED: $label was refused, but not for \"$want\"" >&2
