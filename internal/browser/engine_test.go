@@ -75,6 +75,9 @@ func testServer(t *testing.T) *httptest.Server {
 <script>console.log("hello console", {a:1}); window.__ready = true; fetch("/api/data").then(r => r.json()).then(d => { window.__data = d; });</script>
 <div style="height:3000px"></div><p id="bottom">bottom</p></body></html>`, r.Header.Get("X-Custom"))
 	})
+	// The browser asks for an icon whenever it likes. "/" would answer that too and set its cookie, in a context that
+	// opened another page and should have none.
+	mux.HandleFunc("/favicon.ico", http.NotFound)
 	mux.HandleFunc("/other", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html")
 		fmt.Fprint(w, `<html><head><title>Other</title></head><body><h1>Other page</h1></body></html>`)
