@@ -1,5 +1,7 @@
 import { defineRouteMiddleware, type StarlightRouteData } from '@astrojs/starlight/route-data';
 import { getCollection } from 'astro:content';
+// The address that the build publishes the file at, the base path included.
+import interLatin from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url';
 import { languageHead, mirrorPath, pagePath, pagesByLanguage, stripLocale } from './i18n.mjs';
 import { OG, ogCard, ogTags } from './og.mjs';
 import { SITE_URL, absoluteUrl, englishWords, withBase } from './site';
@@ -102,6 +104,9 @@ export const onRequest = defineRouteMiddleware(async (context) => {
 	const sectionLabel = SECTIONS.includes(sectionName) ? t(`sm.section.${sectionName}` as 'sm.section.guides') : t('sm.section.default');
 
 	head.push(
+		// The face that every page is set in, fetched with the head: a font that arrives after the first paint can wrap a line
+		// elsewhere and move the page under the reader.
+		{ tag: 'link', attrs: { rel: 'preload', as: 'font', type: 'font/woff2', href: interLatin, crossorigin: 'anonymous' } },
 		{ tag: 'link', attrs: { rel: 'alternate', type: 'text/markdown', title: `${entry.data.title} (Markdown)`, href: markdownUrl } },
 		{ tag: 'meta', attrs: { name: 'keywords', content: Array.from(new Set(keywords)).join(', ') } },
 		{ tag: 'meta', attrs: { name: 'twitter:title', content: entry.data.title } },
