@@ -12,7 +12,9 @@ browser="$1"
 out="$2"
 mkdir -p "$out"
 
-skip='^(libc|libm|libdl|libpthread|librt|libresolv|libutil|libgcc_s|libstdc\+\+|ld-linux|libnss_|libanl|libBrokenLocale|libmvec|libthread_db)'
+# The names are anchored at ".so": a library whose name only starts like one of glibc's (libmount, libcap) is
+# not part of it and has to be copied.
+skip='^(ld-linux.*|libnss_.*|lib(c|m|dl|pthread|rt|resolv|util|gcc_s|stdc\+\+|anl|BrokenLocale|mvec|thread_db))\.so'
 
 copy_lib() {
 	# $1: path as the loader sees it. Copies the real file and recreates
