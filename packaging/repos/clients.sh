@@ -8,8 +8,11 @@
 apt_setup() {
   local c="$1"
   rm -rf "$c"
-  mkdir -p "$c/sources.list.d" "$c/trusted.gpg.d" "$c/state/lists/partial" "$c/cache/archives/partial"
+  mkdir -p "$c/apt.conf.d" "$c/sources.list.d" "$c/trusted.gpg.d" "$c/state/lists/partial" "$c/cache/archives/partial"
   : >"$c/status"
+  # apt reads this file before the settings of the machine, and it says to look for those nowhere: what a machine sets for
+  # its own apt, an architecture variant for one, is not for a client that stands in for another machine.
+  printf 'Dir::Etc::main "/dev/null";\nDir::Etc::parts "%s/apt.conf.d";\n' "$c" >"$c/apt.conf"
   sed "s#/etc/apt/keyrings/surfmonkey.asc#$3#" "$2" >"$c/sources.list.d/surfmonkey.sources"
 }
 
@@ -17,7 +20,7 @@ apt_setup() {
 apt_client() {
   local c="$1" arch="$2" tool="$3"
   shift 3
-  "$tool" \
+  APT_CONFIG="$c/apt.conf" "$tool" \
     -o "Dir::Etc::sourcelist=/dev/null" -o "Dir::Etc::sourceparts=$c/sources.list.d" \
     -o "Dir::Etc::trusted=/dev/null" -o "Dir::Etc::trustedparts=$c/trusted.gpg.d" \
     -o "Dir::State=$c/state" -o "Dir::State::status=$c/status" -o "Dir::Cache=$c/cache" \
