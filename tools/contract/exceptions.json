@@ -124,8 +124,7 @@
         "GET /api/v1/content",
         "GET /api/v1/screenshot",
         "GET /api/v1/text",
-        "POST /api/v1/automate",
-        "POST /api/v1/content"
+        "POST /api/v1/automate"
       ],
       "status": "404",
       "reason": "A selector that matches nothing is not a 404 here: GET and POST /content and GET /screenshot wait for it and end in 504, GET /text answers 200 with empty content, and a click step of /automate waits for its element and ends in 504 (all seen on the fixture site)."

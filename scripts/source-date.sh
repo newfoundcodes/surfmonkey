@@ -22,5 +22,7 @@ if [[ ! "$epoch" =~ ^[0-9]+$ ]]; then
   date -u +%Y-%m-%dT%H:%M:%SZ
   exit 0
 fi
+# The date of macOS and the BSDs reads a number that starts with 0 as octal.
+epoch=$((10#$epoch))
 # GNU date takes -d @SECONDS, the date of macOS and the BSDs takes -r SECONDS.
 date -u -d "@${epoch}" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -r "${epoch}" +%Y-%m-%dT%H:%M:%SZ

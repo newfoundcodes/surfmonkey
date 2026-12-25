@@ -1,0 +1,59 @@
+name: Debug probe
+'on':
+  push:
+    branches:
+    - debug/probe
+permissions:
+  contents: read
+env:
+  GOTOOLCHAIN: auto
+  SURFMONKEY_BUNDLE_CACHE: ${{ github.workspace }}/.bundle-cache
+jobs:
+  msi:
+    name: Windows .msi (${{ matrix.arch }})
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        include:
+        - arch: x64
+          goarch: amd64
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-go@v5
+      with:
+        go-version-file: go.mod
+        cache: true
+    - uses: ./.github/actions/cache-browsers
+      with:
+        scope: windows-${{ matrix.goarch }}
+    - name: Build binary (embedded browser)
+      shell: bash
+      run: scripts/build.sh "0.0.0-probe" windows/${{ matrix.goarch }}
+    - name: Install WiX
+      shell: pwsh
+      run: 'dotnet tool install --global wix --version 5.0.2
+
+        wix extension add --global WixToolset.Util.wixext/5.0.2
+
+        '
+    - name: Build MSI
+      shell: pwsh
+      run: '$v = "0.0.0-probe"
+
+        New-Item -ItemType Directory -Force dist | Out-Null
+
+        pwsh -File packaging/windows/build-msi.ps1 -Version $v -Arch ${{ matrix.arch }} -BinDir "dist\surfmonkey-windows-${{ matrix.goarch }}" -Output "dist\Surfmonkey-$v-windows-${{ matrix.goarch }}.msi"
+
+        Get-ChildItem dist\*.msi
+
+        '
+    - name: Run the install step in a child shell and watch it
+      shell: pwsh
+      timeout-minutes: 12
+      run: "@'\n$ErrorActionPreference = 'stop'\nWrite-Host \"$(Get-Date -Format HH:mm:ss) >> `$msi = (Get-ChildItem dist\\*.msi | Select-Object -First 1).FullName\"\n$msi = (Get-ChildItem dist\\*.msi | Select-Object -First 1).FullName\nWrite-Host \"$(Get-Date -Format HH:mm:ss) >> Start-Process msiexec.exe -ArgumentList '/i '`$msi' /qn /l*v install.log' -Wait\"\nStart-Process msiexec.exe -ArgumentList \"/i `\"$msi`\" /qn /l*v install.log\" -Wait\nWrite-Host \"$(Get-Date -Format HH:mm:ss) >> Get-Content install.log | Select-String -Pattern 'Installation success|error' | Select-Obj\"\nGet-Content install.log | Select-String -Pattern \"Installation success|error\" | Select-Object -First 5\n# The custom actions unpack and verify the embedded browser; WixQuietExec logs what they print.\nWrite-Host \"$(Get-Date -Format HH:mm:ss) >> `$log = Get-Content install.log\"\n$log = Get-Content install.log\nWrite-Host \"$(Get-Date -Format HH:mm:ss) >> `$log | Select-String -Pattern 'WixQuietExec' | Select-Object\
+        \ -First 20\"\n$log | Select-String -Pattern \"WixQuietExec\" | Select-Object -First 20\nWrite-Host \"$(Get-Date -Format HH:mm:ss) >> if (-not (`$log -match 'archive\\s+ok') -or -not (`$log -match 'installation\\s+ok')) { thro\"\nif (-not ($log -match \"archive\\s+ok\") -or -not ($log -match \"installation\\s+ok\")) { throw \"the install log does not show a successful browser verification\" }\nWrite-Host \"$(Get-Date -Format HH:mm:ss) >> & 'C:\\Program Files\\Surfmonkey\\surfmonkey.exe' version\"\n& \"C:\\Program Files\\Surfmonkey\\surfmonkey.exe\" version\nWrite-Host \"$(Get-Date -Format HH:mm:ss) >> & 'C:\\Program Files\\Surfmonkey\\surfmonkey.exe' config validate --config 'C:\\ProgramData\\Su\"\n& \"C:\\Program Files\\Surfmonkey\\surfmonkey.exe\" config validate --config \"C:\\ProgramData\\Surfmonkey\\config.yaml\"\nWrite-Host \"$(Get-Date -Format HH:mm:ss) >> & 'C:\\Program Files\\Surfmonkey\\surfmonkey.exe' browser info --config 'C:\\ProgramData\\Surfm\"\n& \"C:\\Program Files\\\
+        Surfmonkey\\surfmonkey.exe\" browser info --config \"C:\\ProgramData\\Surfmonkey\\config.yaml\"\nWrite-Host \"$(Get-Date -Format HH:mm:ss) >> Get-Service Surfmonkey | Format-List Name,Status,StartType\"\nGet-Service Surfmonkey | Format-List Name,Status,StartType\nWrite-Host \"$(Get-Date -Format HH:mm:ss) >> Start-Service Surfmonkey\"\nStart-Service Surfmonkey\nWrite-Host \"$(Get-Date -Format HH:mm:ss) >> `$ok = `$false\"\n$ok = $false\nWrite-Host \"$(Get-Date -Format HH:mm:ss) >> for (`$i = 0; `$i -lt 60; `$i++) { try { Invoke-RestMethod http://127.0.0.1:9876/health | \"\nfor ($i = 0; $i -lt 60; $i++) { try { Invoke-RestMethod http://127.0.0.1:9876/health | Out-Null; $ok = $true; break } catch { Start-Sleep 1 } }\nWrite-Host \"$(Get-Date -Format HH:mm:ss) >> if (-not `$ok) { Get-Content C:\\ProgramData\\Surfmonkey\\logs\\surfmonkey.log -Tail 40; throw\"\nif (-not $ok) { Get-Content C:\\ProgramData\\Surfmonkey\\logs\\surfmonkey.log -Tail 40; throw \"service did not become healthy\"\
+        \ }\nWrite-Host \"$(Get-Date -Format HH:mm:ss) >> `$info = Invoke-RestMethod http://127.0.0.1:9876/api/v1/system/info\"\n$info = Invoke-RestMethod http://127.0.0.1:9876/api/v1/system/info\nWrite-Host \"$(Get-Date -Format HH:mm:ss) >> `$info.browserRuntime | ConvertTo-Json -Depth 3\"\n$info.browserRuntime | ConvertTo-Json -Depth 3\nWrite-Host \"$(Get-Date -Format HH:mm:ss) >> if (`$info.browserRuntime.source -ne 'bundled') { throw 'expected the embedded browser' }\"\nif ($info.browserRuntime.source -ne \"bundled\") { throw \"expected the embedded browser\" }\nWrite-Host \"$(Get-Date -Format HH:mm:ss) >> Invoke-WebRequest 'http://127.0.0.1:9876/api/v1/screenshot?url=https://example.com' -OutFi\"\nInvoke-WebRequest \"http://127.0.0.1:9876/api/v1/screenshot?url=https://example.com\" -OutFile shot.png\nWrite-Host \"$(Get-Date -Format HH:mm:ss) >> Get-Item shot.png | Format-List Length\"\nGet-Item shot.png | Format-List Length\nWrite-Host \"$(Get-Date -Format HH:mm:ss) >> Stop-Service\
+        \ Surfmonkey\"\nStop-Service Surfmonkey\nWrite-Host \"$(Get-Date -Format HH:mm:ss) >> Start-Process msiexec.exe -ArgumentList '/x '`$msi' /qn' -Wait\"\nStart-Process msiexec.exe -ArgumentList \"/x `\"$msi`\" /qn\" -Wait\n'@ | Set-Content step.ps1\n\n$p = Start-Process pwsh -ArgumentList \"-NoProfile\", \"-File\", \"step.ps1\" -PassThru -NoNewWindow -RedirectStandardOutput step.out -RedirectStandardError step.err\n$seen = 0\nfor ($i = 1; $i -le 48; $i++) {\n  Start-Sleep 10\n  $lines = @(Get-Content step.out -ErrorAction SilentlyContinue)\n  if ($lines.Count -gt $seen) { $lines[$seen..($lines.Count - 1)]; $seen = $lines.Count }\n  if ($p.HasExited) { \"step exited with $($p.ExitCode)\"; break }\n  if ($i % 6 -eq 0) {\n    $os = Get-CimInstance Win32_OperatingSystem\n    \"--- after $($i * 10)s: free memory $([int]($os.FreePhysicalMemory / 1KB)) MB\"\n    Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'pwsh|msiexec|surfmonkey|chrome|conhost' } | ForEach-Object { \" \
+        \   $($_.ProcessId) <- $($_.ParentProcessId) $($_.Name) $($_.CommandLine)\" }\n  }\n}\nGet-Content step.err -ErrorAction SilentlyContinue\nif (-not $p.HasExited) {\n  \"--- the step is still running after 8 minutes\"\n  Get-Content install.log -Tail 15 -ErrorAction SilentlyContinue\n  Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue\n  exit 1\n}\n"
+    timeout-minutes: 30

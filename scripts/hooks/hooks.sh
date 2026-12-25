@@ -41,7 +41,7 @@ skip() { skipped+=("$1 is not installed, so $2 was not checked ($3)"); }
 # subject_problem prints what is wrong with a commit subject and fails, or succeeds quietly.
 subject_problem() {
   local subject=$1
-  if ! printf '%s\n' "$subject" | grep -Eq "$subject_pattern"; then
+  if ! grep -Eq "$subject_pattern" <<<"$subject"; then
     echo "does not follow Conventional Commits, type: summary in lower case, with the type one of feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert, lint"
     return 1
   fi
@@ -279,7 +279,7 @@ pre_push() {
 
   # What CI would reject in the code or in a generated document. Documentation-only pushes skip it.
   local targets=${SURFMONKEY_PREPUSH_TARGETS-$default_targets}
-  if [ -n "$targets" ] && printf '%s\n' "$changed" | grep -Eq '\.go$|^docs/public/|^go\.(mod|sum)$|^Makefile$|^\.golangci\.yml$'; then
+  if [ -n "$targets" ] && grep -Eq '\.go$|^docs/public/|^go\.(mod|sum)$|^Makefile$|^\.golangci\.yml$' <<<"$changed"; then
     if have make; then
       say "pre-push: make $targets"
       # shellcheck disable=SC2086 # the targets are a list of words

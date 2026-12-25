@@ -46,14 +46,20 @@ COPY --from=build /out/surfmonkey /usr/local/bin/surfmonkey
 COPY packaging/docker/distroless-rootfs.sh /usr/local/bin/distroless-rootfs
 # Unpack and verify the embedded browser, then start it once as the runtime
 # UID so the per-user font cache under /home/nonroot is built at image build
-# time rather than on the first request.
+# time rather than on the first request. Chromium traps under the CPU
+# emulation that builds the image of another architecture, so only an image of
+# the builder's own is warmed.
+ARG BUILDARCH
+ARG TARGETARCH
 RUN /usr/local/bin/surfmonkey browser install --browser.bundle-dir /opt/surfmonkey/browser \
  && chmod -R a+rX /opt/surfmonkey \
  && /usr/local/bin/surfmonkey browser verify --browser.bundle-dir /opt/surfmonkey/browser \
  && mkdir -p /home/nonroot /var/lib/surfmonkey/downloads \
  && chown -R 65532:65532 /home/nonroot /var/lib/surfmonkey \
- && HOME=/home/nonroot setpriv --reuid=65532 --regid=65532 --clear-groups \
-      /usr/local/bin/surfmonkey browser install --warm --browser.bundle-dir /opt/surfmonkey/browser --browser.no-sandbox \
+ && if [ "$TARGETARCH" = "$BUILDARCH" ]; then \
+      HOME=/home/nonroot setpriv --reuid=65532 --regid=65532 --clear-groups \
+        /usr/local/bin/surfmonkey browser install --warm --browser.bundle-dir /opt/surfmonkey/browser --browser.no-sandbox=true; \
+    fi \
  && /usr/local/bin/distroless-rootfs /opt/surfmonkey/browser /rootfs
 
 # --- runtime stage -----------------------------------------------------------

@@ -61,7 +61,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.x"
-      - uses: browser-actions/setup-chrome@v1
+      - uses: ./.github/actions/setup-chrome
         id: chrome
       - name: Lint
         run: python3 -m py_compile packaging/github-action/surfmonkey_action.py packaging/github-action/test/*.py

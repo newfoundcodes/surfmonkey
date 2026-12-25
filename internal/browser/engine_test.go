@@ -456,14 +456,19 @@ document.addEventListener('keydown', (e) => { if (e.key === '/' && document.acti
 		t.Fatalf("press: %v", err)
 	}
 	check("enter", "t.value", `"one\ntwo\n"`)
-	if _, err := pg.Press(ctx, PressOptions{Key: "Control+a"}); err != nil {
-		t.Fatalf("press: %v", err)
+	// Chromium on macOS leaves Ctrl+A to the menu of the window, so a headless one selects nothing with it.
+	afterBackspace := `"one\ntwo"`
+	if runtime.GOOS != "darwin" {
+		if _, err := pg.Press(ctx, PressOptions{Key: "Control+a"}); err != nil {
+			t.Fatalf("press: %v", err)
+		}
+		check("select all", "[t.selectionStart, t.selectionEnd, t.value.length]", `[0,8,8]`)
+		afterBackspace = `""`
 	}
-	check("select all", "[t.selectionStart, t.selectionEnd, t.value.length]", `[0,8,8]`)
 	if _, err := pg.Press(ctx, PressOptions{Key: "Backspace"}); err != nil {
 		t.Fatalf("press: %v", err)
 	}
-	check("backspace", "t.value", `""`)
+	check("backspace", "t.value", afterBackspace)
 }
 
 func TestIntegrationNavigationFeatures(t *testing.T) {

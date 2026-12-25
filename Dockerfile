@@ -37,7 +37,7 @@ LABEL org.opencontainers.image.title="Surfmonkey" \
 
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      ca-certificates tini tzdata \
+      ca-certificates tini tzdata fontconfig \
       libasound2 libatk-bridge2.0-0 libatk1.0-0 libatspi2.0-0 libdbus-1-3 libexpat1 libgbm1 \
       libglib2.0-0 libnspr4 libnss3 libudev1 libx11-6 libxcb1 libxcomposite1 libxdamage1 \
       libxext6 libxfixes3 libxkbcommon0 libxrandr2 \
@@ -55,12 +55,18 @@ COPY packaging/docker/config.yaml /etc/surfmonkey/config.yaml
 # instantly and can run with a read-only root filesystem. The font cache is
 # built system-wide and the browser is started once as the runtime user, so
 # the first request does not pay Chromium's first-run costs (measured at
-# 10+ seconds on a fresh host with the CJK and emoji fonts above).
+# 10+ seconds on a fresh host with the CJK and emoji fonts above). Chromium
+# traps under the CPU emulation that builds the image of another
+# architecture, so only an image of the builder's own is warmed.
+ARG BUILDARCH
+ARG TARGETARCH
 RUN /usr/local/bin/surfmonkey browser install --browser.bundle-dir /opt/surfmonkey/browser \
  && chmod -R a+rX /opt/surfmonkey \
  && /usr/local/bin/surfmonkey browser verify --browser.bundle-dir /opt/surfmonkey/browser \
  && fc-cache -f >/dev/null 2>&1 \
- && runuser -u surfmonkey -- /usr/local/bin/surfmonkey browser install --warm --browser.bundle-dir /opt/surfmonkey/browser --browser.no-sandbox
+ && if [ "$TARGETARCH" = "$BUILDARCH" ]; then \
+      runuser -u surfmonkey -- /usr/local/bin/surfmonkey browser install --warm --browser.bundle-dir /opt/surfmonkey/browser --browser.no-sandbox=true; \
+    fi
 
 # /var/lib/surfmonkey holds the state that outlives a container: the job
 # database, session snapshots and downloads. Mount a volume there to keep

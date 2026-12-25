@@ -1,0 +1,39 @@
+name: Set up Chrome
+description: >
+  browser-actions/setup-chrome with a Chrome that runs on every runner. On macOS that action leaves the content of the
+  application in a folder whose name does not end in .app, and the renderers of such a Chrome never answer: it starts,
+  and every page waits until the timeout. A link to the folder that has the .app name is enough. On Linux and Windows
+  this is the action as it is.
+inputs:
+  chrome-version:
+    description: The channel or version, as browser-actions/setup-chrome takes it.
+    default: stable
+outputs:
+  chrome-path:
+    description: The executable, for SURFMONKEY_BROWSER_PATH.
+    value: ${{ steps.path.outputs.chrome-path }}
+runs:
+  using: composite
+  steps:
+    - name: Download Chrome
+      id: chrome
+      uses: browser-actions/setup-chrome@v1
+      with:
+        chrome-version: ${{ inputs.chrome-version }}
+    - name: Name the executable
+      id: path
+      shell: bash
+      env:
+        CHROME: ${{ steps.chrome.outputs.chrome-path }}
+      run: |
+        set -euo pipefail
+        path="$CHROME"
+        if [ "$RUNNER_OS" = macOS ]; then
+          app="$RUNNER_TEMP/chrome.app"
+          ln -sfn "$(cd "$(dirname "$CHROME")/../.." && pwd)" "$app"
+          path="$app/Contents/MacOS/$(basename "$CHROME")"
+          # The action put the broken copy on the PATH; this one comes before it.
+          echo "$app/Contents/MacOS" >>"$GITHUB_PATH"
+        fi
+        "$path" --version || true
+        echo "chrome-path=$path" >>"$GITHUB_OUTPUT"

@@ -166,6 +166,16 @@ unserve
 
 expect_fail "smoke test needs an image argument" "usage: smoke-test.sh IMAGE" "$here/smoke-test.sh"
 
+# --- distroless-rootfs.sh ------------------------------------------------------
+# It leaves to the base image the libraries of glibc and the GCC runtime, and only those.
+skip="$(sed -n "s/^skip='\(.*\)'$/\1/p" "$here/distroless-rootfs.sh")"
+for lib in ld-linux-x86-64.so.2 ld-linux-aarch64.so.1 libc.so.6 libm.so.6 libpthread.so.0 libnss_files.so.2 libstdc++.so.6 libgcc_s.so.1; do
+  check "distroless leaves ${lib} to the base image" grep -q -E "$skip" <<<"$lib"
+done
+for lib in libmount.so.1 libcap.so.2 libcrypto.so.3 libmd.so.0 libnss3.so libudev.so.1; do
+  if grep -q -E "$skip" <<<"$lib"; then bad "distroless leaves ${lib} out, which the base image does not have"; else ok "distroless copies ${lib}"; fi
+done
+
 # --- the Dockerfiles -----------------------------------------------------------
 cd "$root"
 embedded=(Dockerfile Dockerfile.distroless)
@@ -175,7 +185,7 @@ for f in "${embedded[@]}"; do
   check "${f} embeds the browser (-tags bundled)" grep -q -e '-tags bundled' "$f"
 done
 for f in "${system[@]}"; do
-  if grep -v '^[[:space:]]*#' "$f" | grep -q -e '-tags bundled' -e 'tools/bundle'; then
+  if grep -q -e '-tags bundled' -e 'tools/bundle' < <(grep -v '^[[:space:]]*#' "$f"); then
     bad "${f} must not embed or fetch a browser"
   else
     ok "${f} builds the binary without a browser"

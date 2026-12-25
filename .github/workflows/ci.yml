@@ -61,7 +61,7 @@ jobs:
           go-version-file: go.mod
           cache: true
       - name: Set up Chrome
-        uses: browser-actions/setup-chrome@v1
+        uses: ./.github/actions/setup-chrome
         with:
           chrome-version: stable
         id: chrome
