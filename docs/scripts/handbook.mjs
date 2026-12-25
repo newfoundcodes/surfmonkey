@@ -73,6 +73,7 @@ server:
   requestTimeout: 15m # a book of a thousand sheets is some minutes of work
 limits:
   maxOperationTimeout: 20m
+  maxResponseBodyBytes: 67108864 # the book is held in memory for its page count and metadata, and may be 60 MiB
 browser:
   noSandbox: true # the runners do not let Chrome make its own sandbox, and the book is made of this site's own pages
   proxy: direct:// # no proxy of this machine reaches the static server, which is on it

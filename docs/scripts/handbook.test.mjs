@@ -564,6 +564,7 @@ test('the request that prints the book asks for the bookmarks, the tags, the she
   const minutes = (text) => Number(/(\d+)m/.exec(text)?.[1]);
   assert.ok(request.timeout <= minutes(/requestTimeout:\s*(\S+)/.exec(hb.SERVER_CONFIG)[1]) * 60_000, 'the time that the request asks for is one that the server gives');
   assert.ok(minutes(/maxOperationTimeout:\s*(\S+)/.exec(hb.SERVER_CONFIG)[1]) >= minutes(/requestTimeout:\s*(\S+)/.exec(hb.SERVER_CONFIG)[1]));
+  assert.ok(Number(/maxResponseBodyBytes:\s*(\d+)/.exec(hb.SERVER_CONFIG)?.[1]) >= hb.MAX_BYTES, 'the server sends any book that the check lets through');
 });
 
 test('the server that is started may reach this machine and nothing else', () => {
