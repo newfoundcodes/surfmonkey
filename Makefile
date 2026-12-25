@@ -33,7 +33,8 @@ TAGS := $(if $(SLIM),,-tags bundled)
 FLAVOR ?= chrome-headless-shell
 # The tools that make setup installs with go install. CI takes the latest of each; pin one on the
 # command line (make setup GOLANGCI_LINT_VERSION=v2.15.0) to reproduce a result. WITH_DOCS=0 leaves
-# the documentation toolchain, and so Node.js, out.
+# the documentation toolchain, and so Node.js, out. A tool's newest release can ask for a newer Go than
+# this one, which GOTOOLCHAIN=auto fetches; the dev container and some machines have it set to local.
 GOLANGCI_LINT_VERSION ?= latest
 NFPM_VERSION ?= latest
 ACTIONLINT_VERSION ?= latest
@@ -295,9 +296,9 @@ setup: setup-tools setup-hooks $(if $(filter 0,$(WITH_DOCS)),,setup-docs)
 
 ## setup-tools: Install golangci-lint, nfpm and actionlint with go install (GOLANGCI_LINT_VERSION, NFPM_VERSION and ACTIONLINT_VERSION pin a version).
 setup-tools:
-	go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
-	go install github.com/goreleaser/nfpm/v2/cmd/nfpm@$(NFPM_VERSION)
-	go install github.com/rhysd/actionlint/cmd/actionlint@$(ACTIONLINT_VERSION)
+	GOTOOLCHAIN=auto go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
+	GOTOOLCHAIN=auto go install github.com/goreleaser/nfpm/v2/cmd/nfpm@$(NFPM_VERSION)
+	GOTOOLCHAIN=auto go install github.com/rhysd/actionlint/cmd/actionlint@$(ACTIONLINT_VERSION)
 	@case ":$$PATH:" in *":$(GOBIN_DIR):"*) ;; *) echo "note: $(GOBIN_DIR) is not on your PATH, so golangci-lint, nfpm and actionlint will not be found until it is";; esac
 
 ## setup-docs: Install the documentation toolchain: npm ci in docs/ (needs Node.js 22 or newer).
@@ -373,7 +374,7 @@ openapi-check: schema-check
 deb: ARCH ?= amd64
 deb:
 	scripts/build.sh $(VERSION) linux/$(ARCH)
-	@command -v nfpm >/dev/null || go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest
+	@command -v nfpm >/dev/null || GOTOOLCHAIN=auto go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest
 	mkdir -p $(DIST)
 	sed -e 's/$${VERSION}/$(VERSION)/g' -e 's/$${ARCH}/$(ARCH)/g' -e 's/$${RELEASE}/1/g' packaging/nfpm.yaml > $(DIST)/nfpm-$(ARCH).yaml
 	nfpm package --config $(DIST)/nfpm-$(ARCH).yaml --packager deb --target $(DIST)/
@@ -382,7 +383,7 @@ deb:
 rpm: ARCH ?= amd64
 rpm:
 	scripts/build.sh $(VERSION) linux/$(ARCH)
-	@command -v nfpm >/dev/null || go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest
+	@command -v nfpm >/dev/null || GOTOOLCHAIN=auto go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest
 	mkdir -p $(DIST)
 	sed -e 's/$${VERSION}/$(VERSION)/g' -e 's/$${ARCH}/$(ARCH)/g' -e 's/$${RELEASE}/1/g' packaging/nfpm.yaml > $(DIST)/nfpm-$(ARCH).yaml
 	nfpm package --config $(DIST)/nfpm-$(ARCH).yaml --packager rpm --target $(DIST)/
