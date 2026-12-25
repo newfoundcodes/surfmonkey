@@ -17,6 +17,13 @@
     <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of Surfmonkey is already installed." />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
+    <!--
+      Never restart the machine. When a restart is required, for a file that no program would release,
+      "msiexec /qn" restarts Windows by itself, without asking, and a server must not go down for that. The
+      installer reports 3010 instead, and what is left over is finished at the next restart.
+    -->
+    <Property Id="REBOOT" Value="ReallySuppress" />
+
     <Property Id="ARPURLINFOABOUT" Value="https://surfmonkey.newfoundcodes.com" />
     <Property Id="ARPHELPLINK" Value="https://surfmonkey.newfoundcodes.com" />
     <Property Id="ARPNOMODIFY" Value="1" />

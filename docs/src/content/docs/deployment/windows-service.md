@@ -100,7 +100,7 @@ New-NetFirewallRule -DisplayName "Surfmonkey API" -Direction Inbound -Protocol T
 
 ## Upgrade and uninstall
 
-Run the newer MSI; it upgrades in place, keeps the configuration, stops the service for the file swap and starts it again. Uninstall from *Apps & features* or:
+Run the newer MSI; it upgrades in place, keeps the configuration, stops the service for the file swap and starts it again. The installer never restarts the machine: when a restart is required, for a file that no program would release, it ends with exit code 3010 and finishes at the next restart. Uninstall from *Apps & features* or:
 
 ```powershell
 msiexec /x Surfmonkey-1.0.0-windows-amd64.msi /qn
