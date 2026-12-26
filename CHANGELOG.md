@@ -2,6 +2,12 @@
 
 All notable changes to Surfmonkey are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres to [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+## [0.1.1] - 2026-12-26
+
+Embedded browser: chrome-headless-shell 159.0.8154.112
+
 ### Fixed
 
 - The Helm chart on ghcr.io is now signed with cosign. The chart of 0.1.0 was published without a signature.
@@ -244,5 +250,6 @@ Embedded browser: chrome-headless-shell 159.0.8154.112
 - Documentation site built with Astro and Starlight, including `/llms.txt`, `/llms-full.txt`, Markdown versions of every page, sitemap and robots files.
 - GitHub Actions workflows for CI, installers, releases, fuzzing, CodeQL, vulnerability scanning, OpenAPI linting, documentation deployment, benchmarks and repository hygiene.
 
-[Unreleased]: https://github.com/newfoundcodes/surfmonkey/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/newfoundcodes/surfmonkey/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/newfoundcodes/surfmonkey/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/newfoundcodes/surfmonkey/releases/tag/v0.1.0
