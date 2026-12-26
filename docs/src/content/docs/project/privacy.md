@@ -8,7 +8,7 @@ keywords: [privacy, analytics, feedback, cookies, do not track, global privacy c
 
 The documentation sets no cookie, runs no analytics and loads no script, font, image or style from anybody else: every file of a page comes from the site. The search runs in your browser, on an index that is one of the files of the site, so what you search for does not leave it. Your browser's own storage keeps a few things for you, and nothing but the page that wrote them reads them: the theme you chose, the scroll position of the sidebar and, in the *Try it* panel of an endpoint page, the address of the server you typed, your API key (for that tab only) and the ids of the session and page it opened. The panel sends a request when you press *Send*, to the server you entered, and the site does not see it. A few links go to other sites, such as *Open in ChatGPT*, *Open in Claude* and GitHub, and do nothing until you follow them.
 
-The site is hosted on GitHub Pages, so GitHub sees the requests for its pages as any host does and keeps what [its privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) says. Nothing here changes that.
+The site is hosted on Cloudflare, so Cloudflare sees the requests for its pages as any host does and keeps what [its privacy policy](https://www.cloudflare.com/privacypolicy/) says. Nothing here changes that.
 
 ## Feedback and search statistics
 
