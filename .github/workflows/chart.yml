@@ -85,12 +85,19 @@ jobs:
       - name: Validate the manifests against the Kubernetes schemas
         run: |
           crds='https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+          # The schemas are downloaded, and their server now and then refuses. One that has arrived is kept, so it is asked for
+          # once, and another try asks only for what is still missing.
+          mkdir -p "$RUNNER_TEMP/schemas"
           for version in 1.25.0 1.33.0; do
             for f in charts/surfmonkey/ci/*.yaml charts/testdata/*.yaml; do
               echo "::group::Kubernetes ${version}, ${f}"
-              helm template check charts/surfmonkey --namespace check -f "$f" \
-                | kubeconform -strict -summary -kubernetes-version "$version" \
-                    -schema-location default -schema-location "$crds"
+              helm template check charts/surfmonkey --namespace check -f "$f" > "$RUNNER_TEMP/rendered.yaml"
+              for try in 1 2 3 4; do
+                kubeconform -strict -summary -cache "$RUNNER_TEMP/schemas" -kubernetes-version "$version" \
+                    -schema-location default -schema-location "$crds" "$RUNNER_TEMP/rendered.yaml" && break
+                [ "$try" -lt 4 ] || exit 1
+                sleep $((try * 20))
+              done
               echo "::endgroup::"
             done
           done

@@ -12,6 +12,7 @@ import argparse
 import json
 import sys
 import tempfile
+import time
 import urllib.request
 from pathlib import Path
 
@@ -42,11 +43,24 @@ Loader.yaml_implicit_resolvers = {
 }
 
 
+def download(url: str, waits: tuple = (5, 15, 30, 60)) -> bytes:
+    """What is at url. The server of the schemas now and then answers 503, so a failure that can pass is tried again."""
+    for wait in (*waits, None):
+        try:
+            with urllib.request.urlopen(url, timeout=60) as response:  # noqa: S310 (fixed https URLs)
+                return response.read()
+        except OSError as error:  # which the errors of urllib are, and a timeout and a dropped connection
+            status = getattr(error, "code", None)
+            if wait is None or (status is not None and status < 500 and status != 429):
+                raise  # out of tries, or an answer that asking again will not change
+            print(f"{url}: {error}; trying again in {wait} s", file=sys.stderr)
+            time.sleep(wait)
+
+
 def schema(cache: Path, name: str, url: str) -> dict:
     path = cache / name
     if not path.exists():
-        with urllib.request.urlopen(url, timeout=60) as response:  # noqa: S310 (fixed https URLs)
-            path.write_bytes(response.read())
+        path.write_bytes(download(url))
     return json.loads(path.read_text(encoding="utf-8"))
 
 
