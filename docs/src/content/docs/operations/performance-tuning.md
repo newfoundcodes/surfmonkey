@@ -217,20 +217,20 @@ These are measured, not estimated. `make loadtest` ([`tools/loadtest`](https://g
 
 <!-- baselines:start -->
 
-### Unreleased
+### v0.1.1
 
-Chrome/158.0.8127.36 (bundled), linux/amd64, 2 vCPU, 7.8 GiB; measured on 2026-11-26.
+Chrome/159.0.8154.112 (bundled), linux/amd64, 4 vCPU, 15.3 GiB; measured on 2026-12-26.
 
 | Scenario | Throughput | p50 | p95 | p99 | Failed |
 | --- | --- | --- | --- | --- | --- |
-| `GET /health`, offered at 500 requests/s | 500/s | 0 ms | 0 ms | 1 ms | 0.0 % |
-| `POST /api/v1/screenshot`, JPEG of the fixture article, 4 callers | 12.9/s | 310 ms | 374 ms | 400 ms | 0.0 % |
-| `POST /api/v1/pdf`, A4 of the fixture article, 4 callers | 14.0/s | 282 ms | 350 ms | 388 ms | 0.0 % |
-| `POST /api/v1/content`, HTML of the fixture product list, 4 callers | 14.8/s | 263 ms | 337 ms | 400 ms | 0.0 % |
-| A session flow: create the session, open a page, evaluate, delete the session, 4 callers | 15.0/s | 265 ms | 327 ms | 351 ms | 0.0 % |
-| Mixed: 60 % screenshots, 20 % PDFs, 20 % content, 8 callers | 13.9/s | 567 ms | 742 ms | 827 ms | 0.0 % |
+| `GET /health`, offered at 500 requests/s | 500/s | 0 ms | 0 ms | 0 ms | 0.0 % |
+| `POST /api/v1/screenshot`, JPEG of the fixture article, 4 callers | 16.3/s | 245 ms | 281 ms | 300 ms | 0.0 % |
+| `POST /api/v1/pdf`, A4 of the fixture article, 4 callers | 19.2/s | 208 ms | 241 ms | 259 ms | 0.0 % |
+| `POST /api/v1/content`, HTML of the fixture product list, 4 callers | 21.1/s | 190 ms | 216 ms | 229 ms | 0.0 % |
+| A session flow: create the session, open a page, evaluate, delete the session, 4 callers | 20.7/s | 192 ms | 222 ms | 235 ms | 0.0 % |
+| Mixed: 60 % screenshots, 20 % PDFs, 20 % content, 8 callers | 21.9/s | 370 ms | 453 ms | 493 ms | 0.0 % |
 
-Measured with k6 v1.4.0 (commit/a9f9e3b28a, go1.25.4, linux/amd64): baseline profile, each scenario on its own for 30 seconds after a warm-up, the server a default install (pool of 1), k6 on the same machine. Throughput counts what a row names (a flow for the session row), latency is of the request (of the flow for the session row).
+Measured with k6 v2.4.0 (commit/dd9395906d, go1.26.11, linux/amd64): baseline profile, each scenario on its own for 30 seconds after a warm-up, the server a default install (pool of 1), k6 on the same machine. Throughput counts what a row names (a flow for the session row), latency is of the request (of the flow for the session row).
 
 <!-- baselines:end -->
 
