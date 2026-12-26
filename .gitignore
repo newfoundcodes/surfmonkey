@@ -62,6 +62,9 @@ coverage.html
 /tools/sitecheck/out/
 /docs/.vercel/
 /docs/.netlify/
+# What npm run deploy builds and uploads (docs/scripts/deploy.mjs), and what Wrangler keeps.
+/docs/.deploy/
+/docs/.wrangler/
 npm-debug.log*
 
 # Editors and OS

@@ -1,0 +1,13 @@
+// The documentation site on Cloudflare: its built files as static assets, with no Worker code. `npm run deploy`
+// (scripts/deploy.mjs) builds the folder that is uploaded here.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "surfmonkey-docs",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./.deploy/site",
+    "not_found_handling": "404-page"
+  },
+  // The first deployment makes the DNS record and the certificate of this domain.
+  "routes": [{ "pattern": "surfmonkey.newfoundcodes.com", "custom_domain": true }]
+}

@@ -5,6 +5,8 @@
 docs/node_modules
 docs/dist
 docs/.astro
+docs/.deploy
+docs/.wrangler
 dist
 bin
 *.md

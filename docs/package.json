@@ -13,6 +13,7 @@
     "handbook": "node scripts/handbook.mjs",
     "build": "npm run generate && npm run og && astro build && npm run handbook",
     "preview": "astro preview",
+    "deploy": "node scripts/deploy.mjs",
     "check": "astro check",
     "test": "node --test \"scripts/**/*.test.mjs\" \"src/**/*.test.mjs\"",
     "verify-examples": "bash ../tools/docsverify/run.sh",
@@ -43,5 +44,8 @@
     "unified": "^11.0.5",
     "unist-util-remove": "^4.0.0",
     "unist-util-visit": "^5.2.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
   }
 }
