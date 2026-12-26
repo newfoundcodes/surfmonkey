@@ -191,5 +191,6 @@ jobs:
       - name: Pull it back and compare
         run: |
           # What a user installs has to be what was tested.
+          mkdir pulled # helm pull does not make the folder
           helm pull "oci://${{ steps.push.outputs.ref }}" --version "$VERSION" --destination pulled
           helm show chart "pulled/surfmonkey-${VERSION}.tgz" | grep -E "^(version|appVersion): \"?${VERSION}\"?$"
